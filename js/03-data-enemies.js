@@ -314,26 +314,4 @@ left_leg:[0,-4,-10,-16,-22,-26,-18,-10,-5,-3,-4,-4].map(function(r){return {rot:
   window.BEAST_LAYERS = window.BEAST_LAYERS || {};
   window.BEAST_ANIMS = window.BEAST_ANIMS || {};
 
-  window._drawEnemyAt = function(ctx, id, ox, oy, s, animName, fi){
-    var def = D[id]; if(!def) return false;
-    var anims = def.anims, anim = anims[animName] || anims.idle; if(!anim) return false;
-    fi = ((fi||0)%anim.frameCount+anim.frameCount)%anim.frameCount;
-    var cw=def.canvas.w, ch=def.canvas.h;
-    var rRot=(anim.rootRot&&anim.rootRot[fi])||0, rDy=(anim.rootDy&&anim.rootDy[fi])||0;
-    var rP=anim.rootPivot||{x:0.5,y:0.95};
-    ctx.save(); ctx.translate(ox,oy); ctx.scale(s,s); ctx.translate(0,ch*rDy);
-    ctx.translate(cw*rP.x, ch*rP.y); ctx.rotate(rRot*Math.PI/180); ctx.translate(-cw*rP.x, -ch*rP.y);
-    var Ls = def.layers.slice().sort(function(a,b){return a.z-b.z;});
-    for(var i=0;i<Ls.length;i++){
-      var L=Ls[i]; var k=(anim.keys&&anim.keys[L.id]&&anim.keys[L.id][fi])||{rot:0,dx:0,dy:0};
-      var lw=cw*L.w, lh=ch*L.h, cx=cw*L.x+cw*(k.dx||0)*0.01, cy=ch*L.y+ch*(k.dy||0)*0.01;
-      var px=lw*L.pivot.x, py=lh*L.pivot.y, rot=((L.rot||0)+(k.rot||0))*Math.PI/180;
-      var col=(def.colors&&def.colors[L.id])||L.color||"#888";
-      ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot); ctx.translate(-px,-py);
-      ctx.fillStyle=col; ctx.fillRect(0,0,lw,lh);
-      ctx.strokeStyle="rgba(0,0,0,0.65)"; ctx.lineWidth=2; ctx.strokeRect(1,1,lw-2,lh-2);
-      ctx.restore();
-    }
-    ctx.restore(); return true;
-  };
 })();

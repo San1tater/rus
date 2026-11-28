@@ -4,42 +4,50 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
 <title>廢土求生 v17.5</title>
-  <link rel="stylesheet" href="styles.css?v=G1an52mu">
+  <link rel="stylesheet" href="styles.css?v=F1f24nzl">
 <style id="btn-geom">
-/* ===== btn-geom: 全站按鍵幾何統一（固定 border-box 高度；不涉顏色） ===== */
-html{--btn-h:25px}
-.btn,
-.gp-timer-btn,
-.gp-feed-btn,
-.z3-btn,
-.st-x,
-.modal-hd .x{
+/* ===== btn-geom: 全站按鍵幾何唯一真相，28px；顏色不動 ===== */
+/* ===== rev-btn-unify: 全遊戲按鍵幾何統一（靜態一次注入；顏色一律不动） ===== */
+html{--btn-h:28px;--gp-row-gap:6px}
+.btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+button:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.gp-timer-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.gp-feed-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.z3-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.st-x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.modal-hd .x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn){
   height:var(--btn-h)!important;
   min-height:var(--btn-h)!important;
   max-height:var(--btn-h)!important;
-  padding-top:0!important;
-  padding-bottom:0!important;
-  padding-left:12px!important;
-  padding-right:12px!important;
+  padding:0 12px!important;
   font-size:11px!important;
   font-weight:700!important;
   line-height:1!important;
-  gap:4px!important;
-  border-radius:5px!important;
-  box-sizing:border-box!important;
   display:inline-flex!important;
   align-items:center!important;
   justify-content:center!important;
+  gap:4px!important;
+  border-radius:5px!important;
+  box-sizing:border-box!important;
   white-space:nowrap!important;
-  vertical-align:middle!important
+  vertical-align:middle!important;
+  background-image:none;
 }
+/* ===== rev-row-geom: 等級 / 體力 / 生命 三列等距等長 ===== */
+.gp-vrow{display:grid;grid-template-columns:34px minmax(0,1fr) 72px 46px;align-items:center;gap:8px;height:var(--btn-h);margin:var(--gp-row-gap) 0}
+.gp-vlbl{font-size:10px;color:#8a7c68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gp-vbar{position:relative;height:8px;border-radius:4px;background:#4a1212;border:1px solid #2a1a14;overflow:hidden;min-width:0}
+.gp-vbar>i{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:3px}
+.gp-vnum{font:10px/1 ui-monospace,Menlo,Consolas,monospace;color:#cbbfae;text-align:right;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.gp-vact{display:flex;justify-content:flex-end;align-items:center;min-width:0}
+.gp-vact:empty{visibility:hidden}
+@media(max-width:420px){.gp-vrow{grid-template-columns:30px minmax(0,1fr) 62px 44px;gap:6px}}
 .btn:disabled,
 .gp-timer-btn:disabled,
 .gp-feed-btn:disabled,
 .z3-btn:disabled,
 .st-x:disabled,
 .modal-hd .x:disabled{opacity:0.4!important}
-/* ===== btn-geom:end ===== */
 </style>
 </head>
 <body>
@@ -60,21 +68,21 @@ html{--btn-h:25px}
 </div>
 <div id="modal-layer"><div class="modal-bd"></div><div class="modal"></div></div>
 
-  <script src="js/00-utils.js?v=Qljwtsu"></script>
+  <script src="js/00-utils.js?v=F1tfk7ba"></script>
   <script src="js/01-constants.js?v=Tr8pp2u"></script>
-  <script src="js/02-data-items.js?v=Whcm9zy"></script>
-  <script src="js/03-data-enemies.js?v=pnqn48z"></script>
-  <script src="js/04-data-regions.js?v=gxd44ax"></script>
+  <script src="js/02-data-items.js?v=F1tt4w9u"></script>
+  <script src="js/03-data-enemies.js?v=F1ogelch"></script>
+  <script src="js/04-data-regions.js?v=F9q36wy"></script>
   <script src="js/05-data-vehicles.js?v=Zmal9g9"></script>
-  <script src="js/06-data-boss.js?v=gxd44ax"></script>
+  <script src="js/06-data-boss.js?v=F6vtt88"></script>
   <script src="js/06b-boss-anims.js?v=gxd44ax"></script>
-  <script src="js/07-data-garden.js?v=W1jiw7on"></script>
-  <script src="js/08-state.js?v=M7j6o8w"></script>
-  <script src="js/09-damage.js?v=T1wbk9oc"></script>
+  <script src="js/07-data-garden.js?v=F5c30ii"></script>
+  <script src="js/08-state.js?v=Fzyptp0"></script>
+  <script src="js/09-damage.js?v=Furuxqf"></script>
   <script src="js/10b-puppet-rig.js?v=V1jzin6q"></script>
-  <script src="js/10-render-hero.js?v=Qtqjtyk"></script>
+  <script src="js/10-render-hero.js?v=F1bzm9ui"></script>
   <script src="js/11-render-enemy.js?v=gxd44ax"></script>
-  <script src="js/12-render-boss.js?v=gxd44ax"></script>
+  <script src="js/12-render-boss.js?v=Fxuyyor"></script>
   <script src="js/btr80_annotation.js?v=gxd44ax"></script>
   <script src="js/btr80a_annotation.js?v=gxd44ax"></script>
   <script src="js/btr82_annotation.js?v=gxd44ax"></script>
@@ -117,22 +125,22 @@ if(typeof VEHICLE_ANNOTATION_BMP3M !== 'undefined') A.bmp3m = VEHICLE_ANNOTATION
 if(typeof VEHICLE_ANNOTATION_BMP3A !== 'undefined') A.bmp3a = VEHICLE_ANNOTATION_BMP3A;
   })();
   </script>
-  <script src="js/13-render-vehicle.js?v=R911fsry7"></script>
-  <script src="js/14-ui-common.js?v=G8nilbs"></script>
-  <script src="js/15-explore.js?v=G1eokcnq"></script>
-  <script src="js/16-combat.js?v=Qqypcs0"></script>
-  <script src="js/17a-boss-ui.js?v=Wa0m3pk"></script>
+  <script src="js/13-render-vehicle.js?v=F1ovr6lp"></script>
+  <script src="js/14-ui-common.js?v=Ft85u7p"></script>
+  <script src="js/15-explore.js?v=F1yq3r7o"></script>
+  <script src="js/16-combat.js?v=Fb46f9y"></script>
+  <script src="js/17a-boss-ui.js?v=E1tq1ggt"></script>
   <script src="js/17b-boss-combat.js?v=gxd44ax"></script>
-  <script src="js/18-vehicle-combat.js?v=Z1ld9kkf"></script>
+  <script src="js/18-vehicle-combat.js?v=F13o5u9c"></script>
   <script src="js/19-garage.js?v=Z1875o2e"></script>
-  <script src="js/20-station.js?v=Keqgzrw"></script>
+  <script src="js/20-station.js?v=E12cggfz"></script>
   <script src="js/21a-garden-core.js?v=gxd44ax"></script>
   <script src="js/21b-garden-servants.js?v=gxd44ax"></script>
-  <script src="js/21c-garden-actors.js?v=gxd44ax"></script>
+  <script src="js/21c-garden-actors.js?v=F1h4g5uo"></script>
   <script src="js/21d-garden-features.js?v=gxd44ax"></script>
   <script src="js/21e-garden-log.js?v=gxd44ax"></script>
   <script src="js/22-garden-merchant.js?v=p1xm5w7p"></script>
-  <script src="js/23-garden-raid.js?v=Q1gotp0b"></script>
+  <script src="js/23-garden-raid.js?v=F1lhjk12"></script>
   <script src="js/24-base.js?v=W1c8sl1d"></script>
   <script src="js/25-boot.js?v=gxd44ax"></script>
 

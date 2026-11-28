@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_BMP1M = {
     "w": 545,
     "h": 204
   },
+  "hull": {
+    "x0": 0,
+    "x1": 1
+  },
   "trackMask": {
     "enabled": true,
     "points": [
@@ -229,7 +233,7 @@ const VEHICLE_ANNOTATION_BMP1M = {
   "missiles": [],
   "weaponAreas": [
     {
-      "id": "oos2576w",
+      "id": "os49787r",
       "polygon": [
         {
           "x": 0.4033,
@@ -252,12 +256,12 @@ const VEHICLE_ANNOTATION_BMP1M = {
           "y": 0.143
         },
         {
-          "x": 0.6936,
-          "y": 0.1428
+          "x": 0.6974,
+          "y": 0.1441
         },
         {
-          "x": 0.6932,
-          "y": 0.0971
+          "x": 0.6979,
+          "y": 0.0961
         }
       ],
       "name": "武器 1",
@@ -275,8 +279,8 @@ const VEHICLE_ANNOTATION_BMP1M = {
       "angle": 0
     },
     {
-      "x": 0.6924,
-      "y": 0.1216,
+      "x": 0.6965,
+      "y": 0.119,
       "name": "槍口 2",
       "weaponId": "2a72",
       "layerOrder": "above",

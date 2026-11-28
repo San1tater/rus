@@ -988,7 +988,6 @@ function renderBattleJoystick(z2){
   function move(e){
     if(!battle || !battle.active) return;
     if(e.changedTouches && touchId === null) return;
-    if(battle.consuming) interruptHeal();
     let t = e;
     if(e.changedTouches) t = Array.from(e.changedTouches).find(function(x){ return x.identifier === touchId; }) || e.changedTouches[0];
     let dx = t.clientX - cx;
@@ -999,6 +998,8 @@ function renderBattleJoystick(z2){
     stick.style.top = (radius + dy) + 'px';
     stick.style.transform = 'translate(-50%,-50%)';
     battle.moveDir = dx / radius;
+    var _joyLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(performance.now()) : 0;
+    if(battle.moveDir < 0 && battle.consuming && _joyLock < 2) interruptHeal(); /* rev-move-lock-graded: 前進等待，後退才中斷；受擊硬鎖不中斷 */
   }
   function end(e){
     if(e.changedTouches && touchId !== null){
@@ -1032,7 +1033,7 @@ function buildBattleWeaponInfo(){
   const w = battle.weapon, wdef = w ? w.def : null;
   if(!wdef) return '無武器';
   if(wdef.slot === 'melee') return wdef.name + ' ｜ 近戰';
-  if(wdef.slot === 'throwable') return wdef.name + ' ｜ ×' + getThrowableCount();
+  if(wdef.slot === 'throwable'){ var _sn = (typeof invCount === 'function') ? invCount(w.id, (state.player.equippedRarity && state.player.equippedRarity.throwable) || '一般') : 0; return wdef.name + ' ｜ 庫存 ' + _sn; } /* rev-grenade-stock-display */ /* rev-grenade-one */
   const ammoTotal = battle.ammoRef ? battle.ammoRef.count : 0;
   let rarityIcon = '';
   if(battle.ammoRef){
@@ -1595,6 +1596,24 @@ function manualHeal(){
   if(typeof refreshBattleControlsLive === 'function') refreshBattleControlsLive();
 }
 
+/* rev-move-lock-graded: 移動鎖唯一真相 —— 直接讀 battleHeroAnim（渲染用的同一份狀態）。
+   0 = 自由；1 = committed 動作動畫播放中（僅擋前進，後退保留逃生豁免）；
+   2 = 受擊 hurt（雙向硬鎖，不管搖桿方向）。
+   舊版 canMove 逐一列舉 consuming / reloading / firing / shotLockUntil：
+   點擊切換武器（switch_* 900ms、投擲欄 idle+900ms）完全沒進閘門；
+   近戰／投擲射擊鎖 350ms 短於動畫 571ms，尾段仍可行走；hurt 更被排除在鎖之外。
+   改問「動畫是否仍在播」，任何設定 forcedEnd 的動作自動納管，不再各自維護旗標。
+   hurt 的持續由 battle._hurtUntil 經 _wantAnim 維持，名字未換即仍在受擊。 */
+window._battleMoveLock = function(now){
+  if(typeof battleHeroAnim === 'undefined' || !battleHeroAnim) return 0;
+  var a = battleHeroAnim, n = a.name;
+  if(n === 'hurt') return 2;
+  if(n === 'walk' || n === 'run' || n === 'dead') return 0;
+  if(a.forcedEnd && a.forcedEnd > now) return 1;
+  var def = (typeof GAME_ANIMS !== 'undefined') ? GAME_ANIMS[n] : null;
+  if(def && !def.loop && n !== 'idle' && (a.frame || 0) < def.frameCount - 1) return 1;
+  return 0;
+};
 function battleLoop(now){
 if(!battle) return;
 /* 備彈自動補位 / 空匣自動裝填 */
@@ -1663,8 +1682,12 @@ updateFighterPos();
 const hasMoveInput = (battle.moveDir !== 0);
 /* rev-detect: 後退輸入立即取消殘餘連射，避免被 burst 卡住無法後退 */
 if(hasMoveInput && battle.moveDir < 0){ battle.burstLeft = 0; battle.fireHeld = false; }
-if(hasMoveInput && battle.consuming) interruptHeal();
-const canMove = !battle.consuming && !battle.reloading && (battle.moveDir < 0 || (!battle.firing && now >= (battle.shotLockUntil || 0))); /* rev-detect: 後退豁免射擊鎖 */
+/* rev-move-lock-graded: 1 = 動作動畫播放中（僅擋前進）；2 = 受擊（雙向硬鎖）。
+   治療中斷只有後退觸發，且硬鎖期間不中斷 —— 否則推搖桿前進會瞬間取消治療。 */
+const _moveLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(now) : 0;
+if(battle.moveDir < 0 && battle.consuming && _moveLock < 2) interruptHeal();
+const canMove = !battle.consuming && !battle.reloading && _moveLock < 2
+  && (battle.moveDir < 0 || (!battle.firing && now >= (battle.shotLockUntil || 0) && _moveLock === 0)); /* rev-detect: 後退豁免射擊鎖 */
 if(canMove && hasMoveInput){
 let newPWX = Math.max(0, battle.playerWorldX + battle.moveDir * PLAYER_MOVE_SPEED_MPS * dt);
 const _maxPWX = battle.bossWorldX - BOSS_MIN_GAP_M;

@@ -774,7 +774,7 @@ const canvas = _gardenGetActorCanvas();
 if(!canvas) return;
 const wr = wrap.getBoundingClientRect();
 const w = wr.width || 320, h = wr.height || 320;
-const dpr = window.devicePixelRatio || 1;
+const dpr = window.getCanvasDpr(2);
 const dw = Math.floor(w * dpr), dh = Math.floor(h * dpr);
 if(canvas.width !== dw || canvas.height !== dh){
 canvas.width = dw; canvas.height = dh;

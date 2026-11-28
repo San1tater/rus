@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_T80U = {
     "w": 790,
     "h": 237
   },
+  "hull": {
+    "x0": 0.0464,
+    "x1": 0.7257
+  },
   "trackMask": {
     "enabled": true,
     "points": [
@@ -248,7 +252,7 @@ const VEHICLE_ANNOTATION_T80U = {
   "missiles": [],
   "weaponAreas": [
     {
-      "id": "os21sov2",
+      "id": "od4ge4za",
       "polygon": [
         {
           "x": 0.5214,

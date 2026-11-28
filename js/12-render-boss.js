@@ -335,8 +335,14 @@ function renderBossBattleCanvas(){
   const sprite = canvas.parentElement;
   const w = sprite.clientWidth  || 280;
   const h = sprite.clientHeight || 280;
-  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+  const _dpr = window.getCanvasDpr(2);
+  const _bw = Math.max(1, Math.round(w * _dpr)), _bh = Math.max(1, Math.round(h * _dpr));
+  if(canvas.style.width !== '100%' || canvas.style.height !== '100%'){
+    canvas.style.width = '100%'; canvas.style.height = '100%';
+  }
+  if(canvas.width !== _bw || canvas.height !== _bh){ canvas.width = _bw; canvas.height = _bh; }
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(_dpr, 0, 0, _dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   drawBlockBoss(ctx, w, h, battle.bossId, battleBossAnim.name, battleBossAnim.frame);
 }

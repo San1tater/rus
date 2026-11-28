@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_BMD4 = {
     "w": 556,
     "h": 193
   },
+  "hull": {
+    "x0": 0.0144,
+    "x1": 0.8945
+  },
   "trackMask": {
     "enabled": true,
     "points": [
@@ -255,7 +259,7 @@ const VEHICLE_ANNOTATION_BMD4 = {
   "missiles": [],
   "weaponAreas": [
     {
-      "id": "om7oproz",
+      "id": "omlfz8cu",
       "polygon": [
         {
           "x": 0.6394,

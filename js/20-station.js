@@ -1044,6 +1044,11 @@ function _stDetail(idx){
   const slots = isBomb ? 3 : 1;
 
   if(p.grenades.length !== slots){
+    /* rev-grenade-one: 框數縮減時归還被丟棄框持有的那 1 顆 */
+    for(let _di = slots; _di < p.grenades.length; _di++){
+      const _dg = p.grenades[_di];
+      if(_dg && _dg.held && _dg.id) invAddRaw(_dg.id, _dg.rarity || '一般', 1);
+    }
     const _ng = new Array(slots);
     for(let _gi = 0; _gi < slots && _gi < p.grenades.length; _gi++) _ng[_gi] = p.grenades[_gi];
     p.grenades = _ng;
@@ -1082,17 +1087,18 @@ function _stDetail(idx){
   body += '</div><div class="st-pd-section-title">手榴彈</div><div class="st-pd-grenades">';
 
   for(let g = 0; g < slots; g++){
-/* rev-grenade-oos: 只顯示重量，不顯示倉庫個數；用罄 → 灰階 + 對角叉（與重傷載員同款） */
+/* rev-grenade-oos: 顯示重量 + 倉庫剩餘；待補 → 灰階 + 對角叉（與重傷載員同款）。每框固定 1 顆，不另顯示持有數。 */
 const gi = p.grenades[g];
 const gid = gi ? (typeof gi === 'string' ? gi : gi.id) : null;
 const gr = gi ? (typeof gi === 'string' ? '一般' : (gi.rarity || '一般')) : null;
 const gw = gid ? getItemWeight(gid, gr || '一般') : 0; /* rev-weight-per-slot */
 const bg = gid ? rarityBg(gr) : '';
-const _stock141 = gid ? ((typeof invCount === 'function') ? invCount(gid, gr) : 0) : 0;
-const _oos141 = !!(gid && _stock141 <= 0);
+const _held1 = !!(gi && gi.held); /* rev-grenade-one */
+const _rest1 = gid ? ((typeof invCount === 'function') ? invCount(gid, gr) : 0) : 0;
+const _oos141 = !!(gid && !_held1);
 body += '<div class="st-pd-grenade' + (gid ? ' filled' : '') + (_oos141 ? ' oos' : '') + '" data-grenade="' + g + '"' + (gid ? ' style="border-color:' + bg + '"' : '') + '>';
 body += '<div class="st-pd-grenade-lbl">#' + (g + 1) + '</div>';
-if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + 'kg</div>';
+if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + 'kg · 庫' + _rest1 + '</div>'; /* rev-grenade-stock-display */
 else body += '<div class="st-pd-grenade-icon empty">＋</div>';
 body += '</div>';
 }
@@ -1350,13 +1356,13 @@ function _stPickGrenade(idx, gi){
   });
 
   let body = '';
-  body += '<div style="font-size:10px;color:#7a6f60;margin-bottom:8px;line-height:1.4">配置只決定「傾向使用什麼」，投擲時才從庫存扣除。庫存為 0 則不投擲。</div>';
-  if(cid) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（不影響庫存）</div></div></div>';
+  body += '<div style="font-size:10px;color:#7a6f60;margin-bottom:8px;line-height:1.4">選中即從倉庫取 1 顆放入欄位；投擲後自動再補 1。倉庫為 0 則顯示待補。</div>';
+  if(cid) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（退回庫存）</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">庫存沒有手榴彈</div>';
   for(let li = 0; li < list.length; li++){
     const it = list[li];
     const gw = getItemWeight(it.id, it.rarity || '一般'); /* rev-weight-per-slot */
-    const dis = (bw + gw) > mw;
+    const dis = ((bw + gw) > mw) || (it.count <= 0 && !(it.isCurrent && ci && ci.held)); /* rev-grenade-one */
     const _stockCol = it.count > 0 ? '#4caf50' : '#e05252';
     const _stockTxt = it.count > 0 ? ('×' + it.count) : '缺貨';
     const _curBadge = it.isCurrent ? ' <span style="color:#e8a33d;font-size:9px">（當前配置）</span>' : '';
@@ -1371,13 +1377,21 @@ function _stPickGrenade(idx, gi){
     (function(el){
       el.onclick = function(){
         if(el.getAttribute('data-clear')){
-          /* rev141: 卸下不退庫存（本來就沒扣） */
+          /* rev-grenade-one: 卸下归還手上那 1 顆 */
+          if(ci && ci.held) invAddRaw(cid, cr || '一般', 1);
           p.grenades[gi] = null;
         } else {
           const gid = el.getAttribute('data-gid');
           const grid = el.getAttribute('data-grid');
-          /* rev141: 裝上不扣庫存，只記錄配置 */
-          p.grenades[gi] = { id: gid, rarity: grid };
+          /* rev-grenade-one: 選中即從倉庫取 1；取不到則拒絕，欄位不變 */
+          if(cid === gid && (cr || '一般') === grid && ci && ci.held){ save(); closeModal(); _stRefresh(); _stDetail(idx); return; }
+          if(ci && ci.held) invAddRaw(cid, cr || '一般', 1);
+          if(!invRemove(gid, grid, 1)){
+            if(ci && ci.held) invRemove(cid, cr || '一般', 1);
+            if(typeof notify === 'function') notify('庫存不足，無法取用', 'warn');
+            return;
+          }
+          p.grenades[gi] = { id: gid, rarity: grid, held: true };
         }
         save();
         closeModal();
@@ -1493,7 +1507,7 @@ function _stReturnPassengerEquip(p){
   p.body = null; p.bodyRarity = '';
   if(p.ammoPouch){ invAdd(p.ammoPouch.ammoId, p.ammoPouch.rarity || '一般', p.ammoPouch.count || 0); p.ammoPouch = null; }
   if(p.ammoBox){ invAdd(p.ammoBox.ammoId, p.ammoBox.rarity || '一般', p.ammoBox.count || 0); p.ammoBox = null; }
-  if(Array.isArray(p.grenades)){ for(let i = 0; i < p.grenades.length; i++) p.grenades[i] = null; }
+  if(Array.isArray(p.grenades)){ for(let i = 0; i < p.grenades.length; i++){ const _g = p.grenades[i]; if(_g && _g.held && _g.id) invAddRaw(_g.id, _g.rarity || '一般', 1); p.grenades[i] = null; } } /* rev-grenade-one */
 }
 
 function _stSwapPassenger(idx){

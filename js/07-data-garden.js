@@ -118,8 +118,8 @@ const MERCHANT_TRADE_ITEMS = [
     { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', icon: '🌰', stackable: true }
   ]},
   { category: '特殊地塊', items: [
-    { id: 'black_soil', name: '黑土地', desc: '生長<span style="color:#e05252">↓20%</span> 產量<span style="color:#4caf50">↑20%</span>', price: 10000, rarity: '傳奇', imgIcon: 'black_soil', oneTime: true },
-    { id: 'red_soil',   name: '紅土地', desc: '生長<span style="color:#e05252">↓40%</span> 產量<span style="color:#4caf50">↑30%</span>', price: 30000, rarity: '傳奇', imgIcon: 'red_soil',   oneTime: true }
+    { id: 'black_soil', name: '黑土地', desc: GARDEN_PLOT_TYPES.black_soil.desc, price: 10000, rarity: '傳奇', imgIcon: 'black_soil', oneTime: true },
+    { id: 'red_soil',   name: '紅土地', desc: GARDEN_PLOT_TYPES.red_soil.desc, price: 30000, rarity: '傳奇', imgIcon: 'red_soil',   oneTime: true }
   ]},
   { category: '補給', items: [
     { id: 'ammo_supply_stock',   name: '庫存彈藥包', desc: '庫存彈藥×30', price: 100, rarity: '庫存', imgIcon: 'ammo_pack', stackable: true },
@@ -135,6 +135,10 @@ const GARDEN_WORK_MS = 4000;
 const GARDEN_STAMINA_PER_WORK = 5;
 const GARDEN_WAKEUP_RECOVER = 0.30;
 const GARDEN_SEED_ROT_MS = 48 * 3600 * 1000;
+
+/* 僕人每小時食物消耗，依食物策略 */
+const FOOD_COST_PER_HOUR = { full: 3, normal: 2, half: 1, lick: 0.5, starve: 0 };
+window.FOOD_COST_PER_HOUR = FOOD_COST_PER_HOUR;
 
 const SERVANT_LEAVE_GRACE = {
   '破舊': 12 * 3600 * 1000,
@@ -157,8 +161,3 @@ const GARDEN_RAID_ENEMY_COUNT_PER_LV = 5;
 const GARDEN_RAID_ENEMY_COUNT_MAX = 8;
 
 
-/* ===== 補丁：FOOD_COST_PER_HOUR（原本在舊 08-garden-core.js，07 漏收） ===== */
-if(typeof FOOD_COST_PER_HOUR === 'undefined'){
-  var FOOD_COST_PER_HOUR = { full: 3, normal: 2, half: 1, lick: 0.5, starve: 0 };
-  window.FOOD_COST_PER_HOUR = FOOD_COST_PER_HOUR;
-}

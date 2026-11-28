@@ -10,7 +10,7 @@ function isNamedWeaponId(id){ return parseNamedId(id) !== null; }
 /* rev-fix-slot-label: 全局 slot 名称映射（最早加载，确保所有文件可用） */
 window.slotLabel = function(s){
   if(!s) return '';
-  return { primary:'主武器', secondary:'副武器', melee:'近戰武器', throwable:'投擲物', head:'頭盔', face:'面罩', top:'護甲', top_armored:'護甲', backpack:'背包', pants:'褲子', shoes:'鞋子' }[s] || s;
+  return { primary:'主武器', secondary:'副武器', melee:'近戰武器', throwable:'投擲物', head:'頭盔', face:'面罩', top:'護甲', backpack:'背包', pants:'褲子', shoes:'鞋子' }[s] || s;
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -277,7 +277,7 @@ window._fxProjectPx = function(q, W){
 /* 沿本幀飛過的路徑沉積尾煙。只沉積「壽命內有機會進入畫面」的區段：
    相機在 life 秒內前進 spd*life，加上可視右半窗 srw，即為可達距離。
    更遠的煙在相機抵達前就已消散，沉積它們只是浪費。 */
-window._rpgTrailDeposit = function(owner, b, t0, t1, P){
+window._rpgTrailDeposit = function(owner, b, t0, t1, P, plowTgt){
   if(!owner || !b || !(t1 > t0)) return;
   P = P || window._RPG27; if(!P) return;
   if(!owner.rpgSmoke) owner.rpgSmoke = [];
@@ -300,7 +300,12 @@ window._rpgTrailDeposit = function(owner, b, t0, t1, P){
       r0: P.r0 * (0.85 + Math.random() * 0.3),
       grow: P.grow * (0.8 + Math.random() * 0.5),
       vy: (P.rise || 0.10) * (0.5 + Math.random()),
-      alpha: P.alpha * (0.7 + Math.random() * 0.6)
+      alpha: P.alpha * (0.7 + Math.random() * 0.6),
+      /* rev-plow-hit-only: 命中目標 ＋ 命中點相對車心的偏移。
+         b.impactX 已是該命中高度的實繪邊緣（_getTargetHitVisualWorld 查表一次）。 */
+      _plowTgt: plowTgt || null,
+      _plowOff: (plowTgt && typeof b.impactX === 'number' && typeof plowTgt.worldX === 'number')
+        ? (b.impactX - plowTgt.worldX) : 0
     });
   }
 };
@@ -311,6 +316,17 @@ window._rpgTrailDeposit = function(owner, b, t0, t1, P){
    clientWidth 即佈局寬；未設 CSS 尺寸時它等於 width 屬性，故對舊畫布同樣安全。 */
 window._fxViewW = function(cv){ return (cv && (cv.clientWidth || cv.width)) || 400; };
 window._fxViewH = function(cv){ return (cv && (cv.clientHeight || cv.height)) || 500; };
+
+/* ===== rev-canvas-dpr: 畫布背板密度唯一出口 =====
+   getCanvasDpr(cap)：cap>0 取 min(cap, dpr)，省略則回傳裝置原值。
+   dpr<1（瀏覽器縮放）一律歸 1，避免背板小於 CSS 造成模糊。
+   呼叫端契約：背板 = CSS × dpr，且必須 ctx.setTransform(dpr,0,0,dpr,0,0)；
+   繪製 / 裁切 / 投影一律用邏輯 CSS 座標，逻辑尺寸走 _fxViewW/_fxViewH。 */
+window.getCanvasDpr = function(cap){
+  var d = window.devicePixelRatio || 1;
+  if(!isFinite(d) || d < 1) d = 1;
+  return (cap > 0) ? Math.min(cap, d) : d;
+};
 
 
 /* ===== rev-missile-visual: 導彈/火箭 icon 渲染數據（彈體長=飛行部分，不含藥筒/發射筒） ===== */
@@ -440,35 +456,34 @@ if(typeof s.r0==='number'&&rM>s.r0){var _dR=s.r0/rM;sa*=_dR*_dR;}
    射失落地的煙同樣會被車體犁過 —— 地面不是推進面，但車體是。
    我方飛出的彈（GL-ATGM / ATGM）尾煙在車頭前方，永遠不會被犁到。 */
 window._plowTrailSmoke = function(c, dt){
-if(!c || !c.rpgSmoke || !c.rpgSmoke.length) return;
-var veh = (c.allies && c.allies[0] && c.allies[0].isVehicle) ? c.allies[0] : null;
-if(!veh || typeof window._vehicleHitScreenPos !== 'function') return;
-var hp = window._vehicleHitScreenPos(veh.vehicleId, null);
-if(!hp || typeof hp.nx !== 'number') return;
-var hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
-var sr = (c.sm && c.sm.screenRightWorld) || 2;
-var off = (hp.nx - hr) / Math.max(0.05, 1 - hr) * sr;
-var vwx = (typeof veh.worldX === 'number') ? veh.worldX : 0;
-var planeX = vwx + off;
-var vAdv = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : 0;
-var fr = Math.pow(0.95, dt * 60);
-for(var i = 0; i < c.rpgSmoke.length; i++){
-var s = c.rpgSmoke[i];
-if(s._ft){
-s._fdx += (s._wvx || 0) * dt;
-s._wvx = (s._wvx || 0) * fr;
-s._wx = ((typeof s._ft.worldX === 'number') ? s._ft.worldX : 0) + s._fdx;
-continue;
-}
-if(typeof s._wx !== 'number' || s._wx > planeX) continue;
-s._ft = veh;
-s._fdx = off;
-s._wx = planeX;
-s._wvx = vAdv * (0.10 + Math.random() * 0.15);
-s.vy = (typeof s.vy === 'number' ? s.vy : 0.10) * 3;
-var lf = (typeof s.life === 'number' && s.life > 0) ? s.life : 1.2;
-s.life = s.age + lf * 0.25;
-}
+  /* rev-plow-hit-only: 只推擠「命中載具」的尾煙；未命中／APS 攔截自由飄散。
+     推擠平面 = 沉積時記下的命中點偏移，此處不查表、不重算高度 ——
+     命中點在哪，煙就在哪被推。 */
+  if(!c || !c.rpgSmoke || !c.rpgSmoke.length) return;
+  var vAdv = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : 0;
+  var fr = Math.pow(0.95, dt * 60);
+  for(var i = 0; i < c.rpgSmoke.length; i++){
+    var s = c.rpgSmoke[i];
+    if(s._ft){
+      s._fdx += (s._wvx || 0) * dt;
+      s._wvx = (s._wvx || 0) * fr;
+      s._wx = ((typeof s._ft.worldX === 'number') ? s._ft.worldX : 0) + s._fdx;
+      continue;
+    }
+    var tg = s._plowTgt;
+    if(!tg || typeof tg.worldX !== 'number') continue;
+    if(typeof s._wx !== 'number') continue;
+    var off = (typeof s._plowOff === 'number') ? s._plowOff : 0;
+    var planeX = tg.worldX + off;
+    if(s._wx > planeX) continue;
+    s._ft = tg;
+    s._fdx = off;
+    s._wx = planeX;
+    s._wvx = vAdv * (0.10 + Math.random() * 0.15);
+    s.vy = (typeof s.vy === 'number' ? s.vy : 0.10) * 3;
+    var lf = (typeof s.life === 'number' && s.life > 0) ? s.life : 1.2;
+    s.life = s.age + lf * 0.25;
+  }
 };
 
 /* ===== rev-grenade-is-weapon:start ===== */

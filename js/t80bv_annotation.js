@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_T80BV = {
     "w": 790,
     "h": 235
   },
+  "hull": {
+    "x0": 0.0548,
+    "x1": 0.7308
+  },
   "trackMask": {
     "enabled": true,
     "points": [
@@ -280,7 +284,7 @@ const VEHICLE_ANNOTATION_T80BV = {
   "missiles": [],
   "weaponAreas": [
     {
-      "id": "o6ctkrwf",
+      "id": "o2x39hia",
       "polygon": [
         {
           "x": 0.523,

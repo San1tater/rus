@@ -430,7 +430,7 @@ function renderBattleHeroCanvas(){
      clientWidth 取整與 CSS 實寬有亞像素差，1:1 背板會再被縮放一次 → 邊緣糊。 */
   const w = canvas.clientWidth || 220;
   const h = canvas.clientHeight || 118;
-  const _dpr = Math.max(1, Math.min(2, (window.devicePixelRatio || 1)));
+  const _dpr = window.getCanvasDpr(2);
   const _bw = Math.round(w * _dpr), _bh = Math.round(h * _dpr);
   if(canvas.width !== _bw || canvas.height !== _bh){ canvas.width = _bw; canvas.height = _bh; }
   const ctx = canvas.getContext('2d');
@@ -650,13 +650,3 @@ return;}}
 _raidDrawHuman(ctx,px,py,scale,{head:'ssh68',top:'6b231',primary:'ak74'},{},
 _pmAnim(animName),frameIdx|0,'primary','enemy',true,false,null,true,null);}
 
-/* ===== rev-btn-unify:start ===== */
-(function(){
-'use strict';
-if(document.getElementById('gp-btn-unify')) return;
-var st=document.createElement('style');
-st.id='gp-btn-unify';
-st.textContent='/* ===== rev-btn-unify: 全遊戲按鍵幾何統一（靜態一次注入；顏色一律不动） ===== */\nhtml{--gp-btn-h:28px;--gp-row-gap:6px}\n.btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),\nbutton:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),\n.z3-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),\n.st-x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),\n.modal-hd .x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn){\n  height:var(--gp-btn-h)!important;\n  min-height:var(--gp-btn-h)!important;\n  max-height:var(--gp-btn-h)!important;\n  padding:0 12px!important;\n  font-size:11px!important;\n  line-height:1!important;\n  display:inline-flex!important;\n  align-items:center!important;\n  justify-content:center!important;\n  gap:4px!important;\n  border-radius:5px!important;\n  box-sizing:border-box!important;\n  white-space:nowrap!important;\n  vertical-align:middle!important;\n  background-image:none;\n}\n/* ===== rev-row-geom: 等級 / 體力 / 生命 三列等距等長 ===== */\n.gp-vrow{display:grid;grid-template-columns:34px minmax(0,1fr) 72px 46px;align-items:center;gap:8px;height:var(--gp-btn-h);margin:var(--gp-row-gap) 0}\n.gp-vlbl{font-size:10px;color:#8a7c68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.gp-vbar{position:relative;height:8px;border-radius:4px;background:#4a1212;border:1px solid #2a1a14;overflow:hidden;min-width:0}\n.gp-vbar>i{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:3px}\n.gp-vnum{font:10px/1 ui-monospace,Menlo,Consolas,monospace;color:#cbbfae;text-align:right;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}\n.gp-vact{display:flex;justify-content:flex-end;align-items:center;min-width:0}\n.gp-vact:empty{visibility:hidden}\n@media(max-width:420px){.gp-vrow{grid-template-columns:30px minmax(0,1fr) 62px 44px;gap:6px}}';
-(document.head||document.documentElement).appendChild(st);
-})();
-/* ===== rev-btn-unify:end ===== */

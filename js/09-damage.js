@@ -1,12 +1,5 @@
 'use strict';
 
-const HIT_PART_WEIGHTS = [
-  { part:'head',  pct:15 },
-  { part:'face',  pct:15 },
-  { part:'top',   pct:40 },
-  { part:'other', pct:30 }
-];
-
 /* ===== rev-box3d: 步兵高度分段（依人偶繪製方塊比例，兩位小數） =====
    other=腿方塊 0.42 / top=軀幹方塊 0.42 / face=臉方塊 0.13 / head=頭-臉 0.04
    總判定高 1.01 歸一化後取兩位小數 */
@@ -26,9 +19,6 @@ if(r < HIT_PART_SEGMENTS[i].hi) return HIT_PART_SEGMENTS[i].part;
 return 'head';
 }
 window._partFromYRatio = _partFromYRatio;
-/* rev-box3d-deprecated: 幾何路徑已不使用；僅供未遷移呼叫方（後院/Boss）過渡。
-   分佈改為與高度分段一致，階段 2 遷移完後刪除。 */
-
 
 function getPlayerArmorMMForPart(part){
   if(part === 'head' || part === 'face'){
@@ -764,7 +754,7 @@ var _tTermD = (_aps && typeof _aps.t === 'number') ? _aps.t : (_rayHit ? _rayHit
 if(!(_tTermD > 1e-6)) _tTermD = 1e-6;
 var _dnD = (_lineB === b) ? 1 : _tTermD;
 var _v0D = Math.min(1, _t0T / _dnD), _v1D = Math.min(1, _tEnd / _dnD);
-if(_v1D > _v0D && typeof window._rpgTrailDeposit === 'function') window._rpgTrailDeposit(_ccT, _lineB, _v0D, _v1D, _PD);
+if(_v1D > _v0D && typeof window._rpgTrailDeposit === 'function') window._rpgTrailDeposit(_ccT, _lineB, _v0D, _v1D, _PD, ((!_aps && _rayHit && _rayTgt && _rayTgt.isVehicle) ? _rayTgt : null));
 b._trailT = _tEnd;
       }
     }

@@ -382,19 +382,26 @@ if(window.BTRSupport) window.BTRSupport._disembarked = true;
 const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterIds)) ? window.BTRSupport._rosterIds : ((typeof window._vehicleRosterIds === 'function') ? window._vehicleRosterIds(vid, st) : null);
   /* rev-fix-disembark-rebuild: 无条件重建，不以 _retreatingList 为起点
    * （避免旧载员 _retreating=true 残留 → _tick 无战斗分支跳过 worldX 更新 → 世界定位冻结） */
+  const _livePass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
   const _newList = [];
   let _newCount = 0;
   for(let i = 0; i < st.passengers.length; i++){
     if(_newCount >= cap) break;
     const p = st.passengers[i];
     const srv = state.servants.find(function(s){ return s.id === p.srvId; });
+    /* rev-eq-lock: 裝備讀召喚鎖，消耗品綁 live，避免快照釋放後失效 */
+    var _lp = null;
+    for(var _li = 0; _li < _livePass.length; _li++){
+      if(_livePass[_li] && _livePass[_li].srvId === p.srvId){ _lp = _livePass[_li]; break; }
+    }
+    const _pLive = _lp || p;
     if(!srv) continue;
 if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
     if(srv.injuredUntil && srv.injuredUntil > _nowMs) continue;
     if(typeof srv.hp === 'number' && srv.hp <= 0) continue;
     if(srv._injuredDown) srv._injuredDown = false;
     _newList.push({
-      srv: srv, p: p,
+      srv: srv, p: _pLive,
       screenX: 0.35 + _newCount * 0.01,
       targetX: 0.35,
       worldX: ex.worldX,
@@ -506,9 +513,11 @@ cvs.style.bottom='0px';
 var ctx=cvs.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,cw,chh);
 if(typeof _raidDrawHuman!=='function')return;
 var p=item.p;
-var eq={head:p.helmet||null,top:p.body||null,primary:p.primaryWeapon||null};
-var eqR={head:p.helmetRarity||'一般',top:p.bodyRarity||'一般',primary:p.primaryWeaponRarity||'一般'};
-var wps=p.primaryWeapon?'primary':null;
+/* rev-eq-lock: 精靈裝備讀召喚鎖，與戰鬥 allies 同源 */
+var _eqSrc=window._passengerEq(item.srv&&item.srv.id,p);
+var eq={head:_eqSrc.helmet||null,top:_eqSrc.body||null,primary:_eqSrc.primaryWeapon||null};
+var eqR={head:_eqSrc.helmetRarity||'一般',top:_eqSrc.bodyRarity||'一般',primary:_eqSrc.primaryWeaponRarity||'一般'};
+var wps=_eqSrc.primaryWeapon?'primary':null;
 var animN=animOverride||'idle';
 if(!item.animStart||item._lastAnimN!==animN){item.animStart=now;item._lastAnimN=animN;}
 var fi=(typeof computeAnimFrame==='function')?computeAnimFrame(animN,item.animStart,now):0;
@@ -516,13 +525,13 @@ if(isDead){var da=(typeof GAME_ANIMS!=='undefined'&&GAME_ANIMS.dead)?GAME_ANIMS.
 var st=item._deathStart||item.animStart||now;
 fi=Math.min(da.frameCount-1,Math.floor(Math.max(0,now-st)/(1000/da.fps)));}
 item.animFrame=fi;
-var sc=chh*CHAR_HEIGHT_FACTOR/386;
+var _g=window._passengerSpriteGeom(chh,cw/2),sc=_g.s;
 if(item.fadeIn<1)item.fadeIn=Math.min(1,(item.fadeIn||0)+0.03);
 if(item.clipH===undefined)item.clipH=1;
 else if(item.clipH<1&&typeof item._spawnAt==='number'){var el=now-item._spawnAt;item.clipH=(el>=600)?1:(el<=0?0:el/600);}
 ctx.save();ctx.globalAlpha=item.fadeIn;
 if(item.clipH<1&&!isDead){ctx.beginPath();ctx.rect(0,0,cw,chh*item.clipH);ctx.clip();}
-_raidDrawHuman(ctx,cw/2,chh*0.98,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,false,false,null,true,legOverride||null);
+_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,false,false,null,true,legOverride||null);
 ctx.restore();}
 
 function _renderPass(now){
@@ -773,6 +782,52 @@ function _getPassengerLayer(){
 }
 window._getPassengerLayer = _getPassengerLayer;
 
+/* ===== rev-eq-lock: 載員裝備召喚鎖定 =====
+   電台召喚瞬间捕獲裝備快照，壽命跟隨整段載員支援（跨 BTRSupport._cleanup 存活）。
+   裝備（主武器 / 頭盔 / 上衣）讀鎖；消耗品（彈掛 / 彈藥箱 / 手榴彈）永遠綁 live 車站物件，
+   消耗即時寫穿，因此不需要支援結束的延遲回寫與重綁。下次召喚重新捕獲。 */
+window._passengerEqLock = null;
+window._passengerEqLockCapture = function(st){
+  var m = {};
+  var ps = (st && Array.isArray(st.passengers)) ? st.passengers : [];
+  for(var i = 0; i < ps.length; i++){
+    var p = ps[i];
+    if(!p || !p.srvId) continue;
+    m[p.srvId] = {
+      primaryWeapon: p.primaryWeapon || null,
+      primaryWeaponRarity: p.primaryWeaponRarity || '一般',
+      helmet: p.helmet || null,
+      helmetRarity: p.helmetRarity || '一般',
+      body: p.body || null,
+      bodyRarity: p.bodyRarity || '一般'
+    };
+  }
+  window._passengerEqLock = m;
+  return m;
+};
+window._passengerEq = function(srvId, liveP){
+  var L = window._passengerEqLock;
+  if(L && srvId && L[srvId]) return L[srvId];
+  var p = liveP || {};
+  return {
+    primaryWeapon: p.primaryWeapon || null,
+    primaryWeaponRarity: p.primaryWeaponRarity || '一般',
+    helmet: p.helmet || null,
+    helmetRarity: p.helmetRarity || '一般',
+    body: p.body || null,
+    bodyRarity: p.bodyRarity || '一般'
+  };
+};
+
+/* ===== rev-passenger-geom: 載員精靈幾何唯一出口 =====
+   _drawP 繪製與 16 的載員槍口投影共用同一條換算，避免兩處各抄錨點常數。
+   載員腳底錨定 0.98（玩家 / 敵人為 0.95），scale = 畫布高 × CHAR_HEIGHT_FACTOR / 386。
+   h = 精靈畫布高（= 場景高），cx = 精靈中心 X（px）。 */
+window._passengerSpriteGeom = function(h, cx){
+  var chf = (typeof CHAR_HEIGHT_FACTOR === "number") ? CHAR_HEIGHT_FACTOR : 0.58;
+  return { ox: cx, oy: h * 0.98, s: h * chf / 386 };
+};
+
 function _startCorpses(enemies, enemyWX, ev){
 /* rev-corpse-behind: 屍體只在「玩家前方或腳下」生成。
    根因：_startCombat.onVictoryStart 每次勝利都全域掃描 cleared 事件，
@@ -994,14 +1049,15 @@ function _startCombat(ev, first){
   /* rev-fix-ammo-handler-supply: 彈藥手主武器欄彈藥箱進公共池，供同口徑隊友消耗 */
   for(let _pi1 = 0; _pi1 < fw.length; _pi1++){
     const _p1 = fw[_pi1].p;
-    if(!_p1.primaryWeapon || typeof AMMO === 'undefined' || !AMMO[_p1.primaryWeapon]) continue;
+    const _e1 = window._passengerEq(fw[_pi1].srv && fw[_pi1].srv.id, _p1);
+    if(!_e1.primaryWeapon || typeof AMMO === 'undefined' || !AMMO[_e1.primaryWeapon]) continue;
     if(!(_p1.primaryWeaponBoxCount > 0)) continue;
-    const _adef2 = AMMO[_p1.primaryWeapon];
+    const _adef2 = AMMO[_e1.primaryWeapon];
     if(!_adef2 || !_adef2.cal) continue;
     _publicPool.push({
       cal: _adef2.cal,
-      id: _p1.primaryWeapon,
-      rarity: _p1.primaryWeaponRarity || '一般',
+      id: _e1.primaryWeapon,
+      rarity: _e1.primaryWeaponRarity || '一般',
       count: _p1.primaryWeaponBoxCount,
       _isAmmoHandlerBox: true,
       _ownerP: _p1
@@ -1010,14 +1066,15 @@ function _startCombat(ev, first){
     for(let fi = 0; fi < fw.length; fi++){
       const f2 = fw[fi], srv = f2.srv, p = f2.p;
       if(srv.injuredUntil && Date.now() < srv.injuredUntil) continue;
-      /* v25: 错误的"武器是弹药"判断已删除 */
-      const pw = p.primaryWeapon ? itemDef(p.primaryWeapon) : null;
-      const wO = pw ? { id: p.primaryWeapon, rarity: p.primaryWeaponRarity || '一般', def: pw, slot: 'primary' } : null;
+      /* rev-eq-lock: 裝備讀召喚鎖，消耗品仍讀 live p */
+      const _e = window._passengerEq(srv.id, p);
+      const pw = _e.primaryWeapon ? itemDef(_e.primaryWeapon) : null;
+      const wO = pw ? { id: _e.primaryWeapon, rarity: _e.primaryWeaponRarity || '一般', def: pw, slot: 'primary' } : null;
       /* rev-fix-passenger-armor: 依裝備初始化護甲，避免 armor=0 時 1.2 倍傷害 */
       let _armor = 0, _armorLevel = 0;
       for(const _slot of ['head','top']){
-        const _id = (_slot === 'head') ? p.helmet : p.body;
-        const _rar = (_slot === 'head') ? (p.helmetRarity || '一般') : (p.bodyRarity || '一般');
+        const _id = (_slot === 'head') ? _e.helmet : _e.body;
+        const _rar = (_slot === 'head') ? (_e.helmetRarity || '一般') : (_e.bodyRarity || '一般');
         if(!_id) continue;
         _armor += (typeof equipArmorValue === 'function') ? (equipArmorValue(_id, _rar) || 0) : 0;
         const _d = ARMOR[_id];
@@ -1030,18 +1087,28 @@ function _startCombat(ev, first){
         worldX: _pWX + (f2._slotDX || 0), _slotDX: (f2._slotDX || 0),
 weapon: wO,
         equipData: {
-          head: p.helmet || null,
-          top: p.body || null,
-          primary: p.primaryWeapon || null
+          head: _e.helmet || null,
+          top: _e.body || null,
+          primary: _e.primaryWeapon || null
         },
         ammoPouch: p.ammoPouch || null,
         ammoBox: p.ammoBox || null,
         _publicPool: _publicPool,
-        grenades: Array.isArray(p.grenades) ? p.grenades.map(function(g){
-          if(typeof g === 'string') return { id: g, rarity: '一般' };
-          if(g && g.id) return { id: g.id, rarity: g.rarity || '一般' };
-          return null;
-        }).filter(function(g){ return g !== null; }) : []
+        /* rev-grenade-one: 傳 live 欄位引用（與 ammoPouch 同慣例）—— 消耗 held 才能寫回車站。
+   舊版 .map() 产生複本，快照扣了車站沒扣 → 憑空多顆。 */
+grenades: (function(){
+  var _out = [];
+  if(!Array.isArray(p.grenades)) return _out;
+  for(var _j = 0; _j < p.grenades.length; _j++){
+    var _g = p.grenades[_j];
+    if(!_g) continue;
+    if(typeof _g === 'string'){ _g = { id:_g, rarity:'一般', held:false }; p.grenades[_j] = _g; }
+    if(!_g.id) continue;
+    if(typeof _g.held !== 'boolean') _g.held = false;
+    _out.push(_g);
+  }
+  return _out;
+})()
       });
     }
   }

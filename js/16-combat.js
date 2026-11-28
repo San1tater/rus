@@ -403,7 +403,7 @@ function _setupCanvas(){
   /* rev-fx-dpr: 戰鬥 FX 畫布補 devicePixelRatio —— 與載具畫布一致。
      背板 = CSS × dpr + setTransform(dpr)；繪製與判定一律用邏輯（CSS）座標。
      原本背板 = CSS（1×），0.8px 金色火花被瀏覽器放大 dpr 倍 → 糊成一團。 */
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = window.getCanvasDpr(2);
   const w = z1.clientWidth, h = z1.clientHeight;
   const bw = Math.max(1, Math.floor(w * dpr)), bh = Math.max(1, Math.floor(h * dpr));
   let c = document.getElementById('combat-overlay');
@@ -1358,44 +1358,8 @@ function _autoFireFoot(now){
           state.player.throwableStock--;
           p._nextFireAt = now + 1200;
           _threw = true;
-          /* rev-fix-throw-refill: 欄空時從庫存補 1 顆（按 throwableExplore 偏好） */
-          if(state.player.throwableStock <= 0){
-            try {
-              var _tp = state.preferences.throwableExplore || {};
-              var _tpri = _tp.priority || '一般';
-              var _tex = _tp.exclude || [];
-              var _tfb = _tp.fallback || 'desc';
-              var _tcands = [];
-              for(var _tk in state.inventory){
-                if(state.inventory[_tk] <= 0) continue;
-                var _tparts = _tk.split('@');
-                var _tid = _tparts[0], _trar = _tparts[1];
-                var _tdef = (typeof WEAPONS !== 'undefined') ? WEAPONS[_tid] : null;
-                if(!_tdef || _tdef.slot !== 'throwable') continue;
-                if(_tex.indexOf(_trar) >= 0) continue;
-                _tcands.push({ id: _tid, rarity: _trar });
-              }
-              if(_tcands.length){
-                var _tpriIdx = (typeof RARITY_ORDER !== 'undefined') ? RARITY_ORDER.indexOf(_tpri) : 1;
-                _tcands.sort(function(a, b){
-                  var _ai = RARITY_ORDER.indexOf(a.rarity);
-                  var _bi = RARITY_ORDER.indexOf(b.rarity);
-                  var _ad = Math.abs(_ai - _tpriIdx);
-                  var _bd = Math.abs(_bi - _tpriIdx);
-                  if(_ad !== _bd) return _ad - _bd;
-                  if(_tfb === 'desc') return _bi - _ai;
-                  return _ai - _bi;
-                });
-                var _tchosen = _tcands[0];
-                if(typeof invRemove === 'function') invRemove(_tchosen.id, _tchosen.rarity, 1);
-                state.player.equipped = state.player.equipped || {};
-                state.player.equipped.throwable = _tchosen.id;
-                state.player.equippedRarity = state.player.equippedRarity || {};
-                state.player.equippedRarity.throwable = _tchosen.rarity;
-                state.player.throwableStock = 1;
-              }
-            } catch(_te){ console.warn('[throwable refill]', _te); }
-          }
+                    /* rev-grenade-one: 補料統一走 ensure（優先同款，再按偏好）—— 原本此處自行掃描庫存，是第二份實作。 */
+          if(state.player.throwableStock <= 0){ try{ ensureThrowableFromBackpack('explore'); }catch(_te){} }
         }
       }
     }
@@ -1520,11 +1484,21 @@ var W=fx.clientWidth,H=fx.clientHeight;if(!W||!H)return null;
 var ex=window._explore,ls=(ex&&ex.passengersFollowing)||[],it=null;
 for(var i=0;i<ls.length;i++){if(ls[i].srv&&a.srv&&ls[i].srv.id===a.srv.id){it=ls[i];break;}}
 if(!it)return null;
-var an=(it._lastAnimN==='death')?'dead':(it._lastAnimN||'idle');
-var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,an,it.animFrame|0,false);
+/* rev-passenger-muzzle-pose: 動作姿勢以戰鬥 ally 為權威，不讀渲染快取。
+   開火瞬間 _renderPass 尚未更新 it._lastAnimN / it.animFrame，讀 it 會拿到開火前姿勢。
+   移動（walk / run）仍讀 it：由世界位移逐幀推導，無事件時序問題。 */
+var now=performance.now(),an,fi=0;
+if(a._injuredDown||a.hp<=0){an='dead';fi=it.animFrame|0;}
+else if(a._reloadEnd&&now<a._reloadEnd){an='reload';fi=Math.floor(Math.max(0,now-(a._reloadAnimStart||now))/(1000/R.fps('reload')));}
+else if(a._fireAnimUntil&&a._fireAnimUntil>now){an='fire_primary';fi=Math.floor(Math.max(0,now-(a._fireAnimStart||now))/(1000/R.fps('fire_primary')));}
+else{an=(it._lastAnimN==='death')?'dead':(it._lastAnimN||'idle');fi=it.animFrame|0;}
+var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,an,fi,false);
 if(!m)return null;
-var cw=H*1.2,s=(H*CHAR_HEIGHT_FACTOR)/386,left=it.screenX*W-cw/2;
-return{x:(left+cw/2+s*(m.x-200))/W,y:(H*0.96+s*(m.y-515))/H};}
+/* rev-passenger-geom: 與 _drawP 共用 15 的幾何唯一出口（腳底 0.98），不再自抄常數。
+   原式的 cw 在 left 與回傳中互相抵消，已移除。 */
+var g=(typeof window._passengerSpriteGeom==='function')?window._passengerSpriteGeom(H,it.screenX*W):null;
+if(!g)return null;
+return{x:(g.ox+g.s*(m.x-200))/W,y:(g.oy+g.s*(m.y-515))/H};}
 
 function _getEnemyMuzzlePos(e,p,isRPG){
 var R=window.PuppetRig,fx=document.getElementById('combat-overlay');
@@ -1785,18 +1759,25 @@ function _firePassenger(a, t, now, w){
 
   /* rev-fix-passenger-grenade-branch: 10% 概率優先投雷 */
   if(a.grenades && a.grenades.length > 0 && now >= (a._nextGrenadeAt || 0) && Math.random() < 0.10){
-    /* rev141: 手榴彈 = 配置；找第一個庫存有貨的配置，扣 1 庫存才投；無貨則不投 */
+    /* rev-grenade-one: 消耗欄位持有的那 1 顆（不再扣倉庫），随即補 1；補不到則待補。
+     欄位物件為 live 引用，held 異動直接寫回車站。 */
     let _chosenG141 = null, _chosenDef141 = null;
     for(const _cfg141 of a.grenades){
-      const _cnt141 = (typeof invCount === 'function') ? invCount(_cfg141.id, _cfg141.rarity) : 0;
-      if(_cnt141 <= 0) continue;
+      if(!_cfg141 || !_cfg141.id) continue;
       const _def141 = (typeof WEAPONS !== 'undefined') ? WEAPONS[_cfg141.id] : null;
-      if(_def141 && _def141.slot === 'throwable'){ _chosenG141 = _cfg141; _chosenDef141 = _def141; break; }
+      if(!_def141 || _def141.slot !== 'throwable') continue;
+      const _r141 = _cfg141.rarity || '一般';
+      if(!_cfg141.held){
+        if(!invRemove(_cfg141.id, _r141, 1)) continue;
+        _cfg141.held = true;
+      }
+      _chosenG141 = _cfg141; _chosenDef141 = _def141; break;
     }
     if(_chosenG141 && _chosenDef141){
       const _gr141 = _rangeOfWeaponDef(_chosenDef141);
       if(window.canEngage(_gr141, t, Math.abs(t.worldX - a.worldX))){
-        invRemove(_chosenG141.id, _chosenG141.rarity, 1);
+        _chosenG141.held = false;
+        if(invRemove(_chosenG141.id, _chosenG141.rarity || '一般', 1)) _chosenG141.held = true;
         a._nextGrenadeAt = now + 1500;
         _passengerThrowGrenade(a, t, _chosenDef141, _chosenG141.rarity, now, _chosenG141.id);
         return;

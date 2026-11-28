@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_BTR80 = {
     "w": 636,
     "h": 213
   },
+  "hull": {
+    "x0": 0.0204,
+    "x1": 0.9969
+  },
   "trackMask": {
     "enabled": false,
     "points": [

@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_BMP2 = {
     "w": 545,
     "h": 215
   },
+  "hull": {
+    "x0": 0,
+    "x1": 1
+  },
   "trackMask": {
     "enabled": true,
     "points": [
@@ -295,7 +299,7 @@ const VEHICLE_ANNOTATION_BMP2 = {
   ],
   "weaponAreas": [
     {
-      "id": "omq3vxb1",
+      "id": "oqj3h4om",
       "polygon": [
         {
           "x": 0.5983,

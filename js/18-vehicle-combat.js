@@ -1703,11 +1703,12 @@ c._forceLeaveAt = 0;
       /* 彈藥手主武器欄彈藥箱一併進公共池（與 _startCombat 同語義） */
 for(let _pi3 = 0; _pi3 < _fw2.length; _pi3++){
 const _p3 = _fw2[_pi3].p;
-if(!_p3 || !_p3.primaryWeapon || typeof AMMO === 'undefined' || !AMMO[_p3.primaryWeapon]) continue;
+const _e3 = window._passengerEq(_fw2[_pi3].srv && _fw2[_pi3].srv.id, _p3);
+if(!_p3 || !_e3.primaryWeapon || typeof AMMO === 'undefined' || !AMMO[_e3.primaryWeapon]) continue;
 if(!(_p3.primaryWeaponBoxCount > 0)) continue;
-const _adef3 = AMMO[_p3.primaryWeapon];
+const _adef3 = AMMO[_e3.primaryWeapon];
 if(!_adef3 || !_adef3.cal) continue;
-_publicPool2.push({ cal:_adef3.cal, id:_p3.primaryWeapon, rarity:_p3.primaryWeaponRarity || '一般', count:_p3.primaryWeaponBoxCount, _isAmmoHandlerBox:true, _ownerP:_p3 });
+_publicPool2.push({ cal:_adef3.cal, id:_e3.primaryWeapon, rarity:_e3.primaryWeaponRarity || '一般', count:_p3.primaryWeaponBoxCount, _isAmmoHandlerBox:true, _ownerP:_p3 });
 }
 for(let _fi2 = 0; _fi2 < _fw2.length; _fi2++){
         const _f2 = _fw2[_fi2];
@@ -1716,12 +1717,14 @@ for(let _fi2 = 0; _fi2 < _fw2.length; _fi2++){
         if(_srv2.injuredUntil && _srv2.injuredUntil > Date.now()) continue;
         if(typeof _srv2.hp === 'number' && _srv2.hp <= 0) continue;
         const _pp2 = _f2.p || {};
-        const _pwDef2 = _pp2.primaryWeapon ? itemDef(_pp2.primaryWeapon) : null;
-        const _wO2 = _pwDef2 ? { id: _pp2.primaryWeapon, rarity: _pp2.primaryWeaponRarity || '一般', def: _pwDef2, slot: 'primary' } : null;
+        /* rev-eq-lock: 裝備讀召喚鎖，與精靈同源 */
+        const _e2 = window._passengerEq(_srv2.id, _pp2);
+        const _pwDef2 = _e2.primaryWeapon ? itemDef(_e2.primaryWeapon) : null;
+        const _wO2 = _pwDef2 ? { id: _e2.primaryWeapon, rarity: _e2.primaryWeaponRarity || '一般', def: _pwDef2, slot: 'primary' } : null;
         let _armor2 = 0, _armorLevel2 = 0;
         for(const _slot2 of ['head','top']){
-          const _id2 = (_slot2 === 'head') ? _pp2.helmet : _pp2.body;
-          const _rar2 = (_slot2 === 'head') ? (_pp2.helmetRarity || '一般') : (_pp2.bodyRarity || '一般');
+          const _id2 = (_slot2 === 'head') ? _e2.helmet : _e2.body;
+          const _rar2 = (_slot2 === 'head') ? (_e2.helmetRarity || '一般') : (_e2.bodyRarity || '一般');
           if(!_id2) continue;
           _armor2 += (typeof equipArmorValue === 'function') ? (equipArmorValue(_id2, _rar2) || 0) : 0;
           const _d2 = ARMOR[_id2];
@@ -1735,18 +1738,28 @@ for(let _fi2 = 0; _fi2 < _fw2.length; _fi2++){
           worldX: _exWX2 + (_f2._slotDX || 0), _slotDX: (_f2._slotDX || 0),
           weapon: _wO2,
           equipData: {
-            head: _pp2.helmet || null,
-            top: _pp2.body || null,
-            primary: _pp2.primaryWeapon || null
+            head: _e2.helmet || null,
+            top: _e2.body || null,
+            primary: _e2.primaryWeapon || null
           },
           ammoPouch: _pp2.ammoPouch || null,
           ammoBox: _pp2.ammoBox || null,
           _publicPool: _publicPool2,
-          grenades: Array.isArray(_pp2.grenades) ? _pp2.grenades.map(function(g){
-            if(typeof g === 'string') return { id: g, rarity: '一般' };
-            if(g && g.id) return { id: g.id, rarity: g.rarity || '一般' };
-            return null;
-          }).filter(function(g){ return g !== null; }) : []
+          /* rev-grenade-one: 傳 live 欄位引用（與 ammoPouch 同慣例）—— 消耗 held 才能寫回車站。
+   舊版 .map() 产生複本，快照扣了車站沒扣 → 憑空多顆。 */
+grenades: (function(){
+  var _out = [];
+  if(!Array.isArray(_pp2.grenades)) return _out;
+  for(var _j = 0; _j < _pp2.grenades.length; _j++){
+    var _g = _pp2.grenades[_j];
+    if(!_g) continue;
+    if(typeof _g === 'string'){ _g = { id:_g, rarity:'一般', held:false }; _pp2.grenades[_j] = _g; }
+    if(!_g.id) continue;
+    if(typeof _g.held !== 'boolean') _g.held = false;
+    _out.push(_g);
+  }
+  return _out;
+})()
         });
       }
     }
@@ -2195,38 +2208,3 @@ window._vehicleToFoot = function(){
   return true;
 };
 
-/* rev-rebind-src: 支援結束釋放快照後，把跟隨載員與步戰代理的 p / 彈藥來源重新綁回 live station。
-   否則下車後的步戰消耗會寫進已作廢的快照 → 彈藥憑空回復。 */
-window._rebindPassengerSnapshots = function(){
-  var ex = window._explore;
-  if(!ex || !Array.isArray(ex.passengersFollowing)) return;
-  var live = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
-  var byId = {};
-  for(var i = 0; i < live.length; i++){ if(live[i] && live[i].srvId) byId[live[i].srvId] = live[i]; }
-  for(var j = 0; j < ex.passengersFollowing.length; j++){
-    var it = ex.passengersFollowing[j];
-    if(it && it.srv && byId[it.srv.id]) it.p = byId[it.srv.id];
-  }
-  var c = window._combat;
-  if(!c || !c.active || c.sceneType !== 'foot' || !Array.isArray(c.allies)) return;
-  var pool = [];
-  for(var k = 0; k < ex.passengersFollowing.length; k++){
-    var pp = ex.passengersFollowing[k].p;
-    if(!pp) continue;
-    if(pp.ammoBox && pp.ammoBox.ammoId && typeof AMMO !== 'undefined' && AMMO[pp.ammoBox.ammoId]){
-      pool.push({ cal: AMMO[pp.ammoBox.ammoId].cal, id: pp.ammoBox.ammoId, rarity: pp.ammoBox.rarity || '一般', count: pp.ammoBox.count || 0, _src: pp.ammoBox });
-    }
-    if(pp.primaryWeapon && typeof AMMO !== 'undefined' && AMMO[pp.primaryWeapon] && (pp.primaryWeaponBoxCount > 0)){
-      pool.push({ cal: AMMO[pp.primaryWeapon].cal, id: pp.primaryWeapon, rarity: pp.primaryWeaponRarity || '一般', count: pp.primaryWeaponBoxCount, _isAmmoHandlerBox: true, _ownerP: pp });
-    }
-  }
-  for(var m = 1; m < c.allies.length; m++){
-    var a = c.allies[m];
-    if(!a || !a.isPassenger || !a.srv) continue;
-    var lp = byId[a.srv.id];
-    if(!lp) continue;
-    a.ammoPouch = lp.ammoPouch || null;
-    a.ammoBox = lp.ammoBox || null;
-    a._publicPool = pool;
-  }
-};

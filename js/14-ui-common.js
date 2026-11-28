@@ -141,10 +141,9 @@ function openSlotDetail(slot){
     if(slot === 'melee') body += '<div class="stat-line"><span class="k">每輪攻擊次數</span><span class="v">' + getMeleeHits(def.rpm) + '</span></div>';
     if(def.armor != null) body += '<div class="stat-line"><span class="k">裝甲值</span><span class="v">' + armorBreakdownText(id, rar) + '</span></div>';
     body += '<div class="stat-line"><span class="k">重量</span><span class="v">' + getItemWeight(id, rar).toFixed(2) + ' kg</span></div>';
-    if(def.armored) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#4a90d9">帶護臂甲</span></div>';
     if(def.explosive) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#e05252">' + (slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）') + '</span></div>';
     if(def.fixed) body += '<div class="stat-line"><span class="k">固定</span><span class="v" style="color:#4a90d9">不可卸下</span></div>';
-    if(slot === 'throwable') body += '<div class="stat-line"><span class="k">庫存</span><span class="v">' + getThrowableCount() + '</span></div>';
+    if(slot === 'throwable') body += '<div class="stat-line"><span class="k">庫存</span><span class="v">' + ((typeof invCount === 'function') ? invCount(id, rar) : 0) + '</span></div>'; /* rev-grenade-stock-display */
   } else {
     body = '<div class="detail-title">空槽位</div><div class="detail-sub">' + labels[slot] + ' 尚未裝備任何物品</div>';
   }
@@ -371,7 +370,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     if(newDef.slot === 'melee') body += '<div class="stat-line"><span class="k">每輪攻擊</span><span class="v">' + getMeleeHits(newDef.rpm) + ' 次</span></div>';
     if(newDef.armor != null) body += '<div class="stat-line"><span class="k">裝甲值</span><span class="v">' + armorBreakdownText(newId, newRarity) + '</span></div>';
     body += '<div class="stat-line"><span class="k">重量</span><span class="v">' + getItemWeight(newId, newRarity).toFixed(2) + ' kg</span></div>';
-    if(newDef.armored) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#4a90d9">帶護臂甲</span></div>';
     if(newDef.explosive) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#e05252">' + (newDef.slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）') + '</span></div>';
   }
 
@@ -489,13 +487,12 @@ function openItemDetail(id, rarity, returnFn){
   if(d.slot === 'melee') body += '<div class="stat-line"><span class="k">每輪攻擊次數</span><span class="v">' + getMeleeHits(d.rpm) + '</span></div>';
   if(d.armor != null) body += '<div class="stat-line"><span class="k">裝甲值</span><span class="v">' + armorBreakdownText(id, rarity) + '</span></div>';
   if(!AMMO[id]) body += '<div class="stat-line"><span class="k">重量</span><span class="v">' + getItemWeight(id, rarity).toFixed(2) + ' kg</span></div>';
-  if(d.armored) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#4a90d9">帶護臂甲</span></div>';
   if(d.explosive) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#e05252">' + (d.slot === 'throwable' ? '爆炸群傷' : '爆炸群傷') + '</span></div>';
   if(d.fixed) body += '<div class="stat-line"><span class="k">固定</span><span class="v" style="color:#4a90d9">不可卸下</span></div>';
-  /* rev-fix-stackable-owned: 「持有」只對可堆疊物品有意義（無 slot，或投擲物）；其餘為唯一實例 */
+  /* rev-stock-label-unify: 可堆疊物品（材料 / 投擲物）的數量一律稱「庫存」—— 與倉庫等價，避免兩套說法。其餘為唯一實例，不顯示數量。 */
   var _stackable = !d.slot || d.slot === 'throwable';
   if(_stackable){
-    body += '<div class="stat-line"><span class="k">持有</span><span class="v">' + invCount(id, rarity) + '</span></div>';
+    body += '<div class="stat-line"><span class="k">庫存</span><span class="v">' + invCount(id, rarity) + '</span></div>'; /* rev-stock-label-unify */
   }
   const ft = el('div', 'modal-ft');
   if(d.slot && !d.fixed) ft.innerHTML = '<button class="btn primary" id="m-equip">裝備</button>';

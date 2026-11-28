@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_BMP3M = {
     "w": 626,
     "h": 234
   },
+  "hull": {
+    "x0": 0.0288,
+    "x1": 0.9952
+  },
   "trackMask": {
     "enabled": true,
     "points": [
@@ -231,7 +235,7 @@ const VEHICLE_ANNOTATION_BMP3M = {
   "missiles": [],
   "weaponAreas": [
     {
-      "id": "o3gr5hbc",
+      "id": "oz8760hh",
       "polygon": [
         {
           "x": 0.6892,

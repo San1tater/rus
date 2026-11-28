@@ -159,6 +159,34 @@ function load(){
     state.player = Object.assign(d.player, s.player || {});
     state.player.equipped = Object.assign(d.player.equipped, (s.player && s.player.equipped) || {});
     state.player.throwableStock = parseInt(state.player.throwableStock || 0, 10);
+    /* rev-grenade-one: 遷移到「欄位持有 1 顆」模型（冪等）。
+       口袋多於 1 → 差額歸還倉庫；載員舊框無 held → 各補扣 1，不足標待補。 */
+    try{
+      var _ps = state.player.throwableStock || 0;
+      var _pid = state.player.equipped && state.player.equipped.throwable;
+      if(_pid && _ps > 1){
+        var _pr = (state.player.equippedRarity && state.player.equippedRarity.throwable) || '一般';
+        var _pk = _pid + "@" + _pr;
+        state.inventory[_pk] = (state.inventory[_pk] || 0) + (_ps - 1);
+        state.player.throwableStock = 1;
+      } else if(_ps > 1){ state.player.throwableStock = 1; }
+      var _psg = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
+      for(var _pi = 0; _pi < _psg.length; _pi++){
+        var _pp = _psg[_pi];
+        if(!_pp || !Array.isArray(_pp.grenades)) continue;
+        for(var _gj = 0; _gj < _pp.grenades.length; _gj++){
+          var _g = _pp.grenades[_gj];
+          if(!_g) continue;
+          if(typeof _g === 'string'){ _g = { id:_g, rarity:'一般' }; _pp.grenades[_gj] = _g; }
+          if(!_g.id){ _pp.grenades[_gj] = null; continue; }
+          if(!_g.rarity) _g.rarity = '一般';
+          if(typeof _g.held === "boolean") continue;
+          var _gk = _g.id + "@" + _g.rarity;
+          if((state.inventory[_gk] || 0) > 0){ state.inventory[_gk]--; if(state.inventory[_gk] <= 0) delete state.inventory[_gk]; _g.held = true; }
+          else { _g.held = false; }
+        }
+      }
+    }catch(_eMig){ console.warn("[grenade-one migrate]", _eMig); }
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
 
     state.proficiency = Object.assign(d.proficiency, s.proficiency || {});
@@ -989,6 +1017,47 @@ function _sanitizeState(){
       }
     }
   }
+  /* rev-6b43-retire: 6B43 已從定義移除 —— 清掉存檔各處殘留（背包 / 玩家裝備 /
+     解鎖記錄 / 載員護甲 / 守衛塔）。只針對此 id：通用「定義不存在就刪」會誤刪
+     需要 _eqMigrateAll 重建的具名武器。冪等。 */
+  try{
+    var _rid = '6b43';
+    for(var _rk in state.inventory){
+      if(_rk.split('@')[0] === _rid){ removed.push('inventory:' + _rk); delete state.inventory[_rk]; }
+    }
+    if(state.player && state.player.equipped){
+      for(var _rs in state.player.equipped){
+        if(state.player.equipped[_rs] === _rid){
+          removed.push('player.equipped.' + _rs);
+          state.player.equipped[_rs] = null;
+          if(state.player.equippedRarity) delete state.player.equippedRarity[_rs];
+        }
+      }
+    }
+    if(state.unlockedEquip){
+      for(var _ru in state.unlockedEquip){
+        if(_ru.split('@')[0] === _rid){ removed.push('unlockedEquip:' + _ru); delete state.unlockedEquip[_ru]; }
+      }
+    }
+    var _rps = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
+    for(var _ri = 0; _ri < _rps.length; _ri++){
+      var _rp = _rps[_ri]; if(!_rp) continue;
+      if(_rp.body === _rid){ removed.push('passenger[' + _ri + '].body'); _rp.body = null; _rp.bodyRarity = ''; }
+      if(_rp.helmet === _rid){ removed.push('passenger[' + _ri + '].helmet'); _rp.helmet = null; _rp.helmetRarity = ''; }
+    }
+    var _rpl = (state.garden && Array.isArray(state.garden.plots)) ? state.garden.plots : [];
+    for(var _rj = 0; _rj < _rpl.length; _rj++){
+      var _rtc = _rpl[_rj] && _rpl[_rj].towerConfig;
+      if(!_rtc || !_rtc.eq) continue;
+      for(var _rt in _rtc.eq){
+        if(_rtc.eq[_rt] === _rid){
+          removed.push('tower[' + _rj + '].eq.' + _rt);
+          _rtc.eq[_rt] = null;
+          if(_rtc.eqRarity) delete _rtc.eqRarity[_rt];
+        }
+      }
+    }
+  }catch(_eRetire){ console.warn('[6b43 retire]', _eRetire); }
   if(removed.length > 0 || fixed.length > 0){
     console.warn('[sanitize] removed=' + removed.length + ' fixed=' + fixed.length);
     if(removed.length > 0) console.warn('[sanitize] removed:', removed.slice(0, 30));
@@ -1477,7 +1546,6 @@ function equipArmorValue(id, rarity){
     base = 10 * getHelmetTotalLevel(id);
   } else if(def.slot === 'top'){
     base = 10 * (def.level || 1) * 1.5;
-    if(def.armored) base *= 1.2;
   } else {
     base = 10 * (def.level || 1);
   }
@@ -1803,28 +1871,34 @@ function _refreshThrowableSlot(){
   finally{ _refreshThrowableSlot._busy = false; }
 }
 function equipThrowable(id, rarity){
-  /* rev-throw-swap-refund: 換裝前先把手上那疊回沖倉庫。
-     舊版直接覆蓋 throwableStock / equipped，舊那疊（可能 400+）憑空消失；
-     unequipThrowable 本來就有回沖，equipThrowable 漏了 —— 補在源頭，所有呼叫者受益。
-     同 id 同稀有度視為續補，兩邊數量相加，不經倉庫繞一圈。 */
-  var _oldId = state.player.equipped.throwable;
-  var _oldRar = state.player.equippedRarity.throwable || '一般';
-  var _oldCnt = state.player.throwableStock || 0;
-  var _same = (_oldId === id && _oldRar === rarity);
-  if(_oldId && _oldCnt > 0 && !_same) invAddRaw(_oldId, _oldRar, _oldCnt);
-  var k = invKey(id, rarity);
-  var total = (state.inventory[k] || 0) + (_same ? _oldCnt : 0);
-  delete state.inventory[k];
-  state.player.throwableStock = total;
+  /* rev-grenade-one: 欄位只持有 1 顆，倉庫保有剩餘 —— 玩家與載員因此可選同款。
+     舊版 delete inventory[k] 把整疊搬進口袋，invCount 歸零 → 載員被判缺料；
+     換裝時直接覆蓋 throwableStock，舊那疊（可能 400+）憑空消失。 */
+  var _r = rarity || '一般';
+  var _oid = state.player.equipped.throwable;
+  var _orar = state.player.equippedRarity.throwable || '一般';
+  var _oheld = (state.player.throwableStock || 0) > 0;
+  if(_oid === id && _orar === _r && _oheld){
+    if(typeof _refreshThrowableSlot === 'function') _refreshThrowableSlot();
+    return true;
+  }
+  if(_oid && _oheld) invAddRaw(_oid, _orar, 1);
+  if(!invRemove(id, _r, 1)){
+    if(_oid && _oheld) invRemove(_oid, _orar, 1);
+    if(typeof notify === 'function') notify('庫存不足，無法取用', 'warn');
+    return false;
+  }
   state.player.equipped.throwable = id;
-  state.player.equippedRarity.throwable = rarity;
+  state.player.equippedRarity.throwable = _r;
+  state.player.throwableStock = 1;
   if(typeof _refreshThrowableSlot === 'function') _refreshThrowableSlot();
+  return true;
 }function unequipThrowable(){
+  /* rev-grenade-one: 归還手上那 1 顆（不是整疊）。 */
   var id = state.player.equipped.throwable;
   if(!id) return;
   var rarity = state.player.equippedRarity.throwable || '一般';
-  var cnt = state.player.throwableStock || 0;
-  if(cnt > 0) invAddRaw(id, rarity, cnt);
+  if((state.player.throwableStock || 0) > 0) invAddRaw(id, rarity, 1);
   state.player.throwableStock = 0;
   state.player.equipped.throwable = null;
   delete state.player.equippedRarity.throwable;
@@ -1832,18 +1906,24 @@ function equipThrowable(id, rarity){
 }
 function getThrowableCount(){ return parseInt(state.player.throwableStock || 0, 10); }
 function ensureThrowableFromBackpack(context){
-  if(getThrowableCount() > 0) return true;
+  /* rev-grenade-one: 用完補 1 —— 優先同款，同款沒了才按偏好換下一種。
+     舊版把整疊搬走（delete inventory[k]），载員因此選不到同款。 */
+  if((state.player.throwableStock || 0) > 0) return true;
   var _ctx = context || 'combat';
-  var t = (_ctx === 'combat')
-    ? pickThrowableByPreferenceOrOrder(_ctx)
-    : pickThrowableByPreference(_ctx);
+  var _cur = state.player.equipped.throwable;
+  var _cr = state.player.equippedRarity.throwable || '一般';
+  var t = null;
+  if(_cur && invCount(_cur, _cr) > 0) t = { id:_cur, rarity:_cr };
+  if(!t){
+    t = (_ctx === 'combat')
+      ? pickThrowableByPreferenceOrOrder(_ctx)
+      : pickThrowableByPreference(_ctx);
+  }
   if(!t) return false;
-  var total = invCount(t.id, t.rarity);
-  if(total <= 0) return false;
-  delete state.inventory[invKey(t.id, t.rarity)];
+  if(!invRemove(t.id, t.rarity, 1)) return false;
   state.player.equipped.throwable = t.id;
   state.player.equippedRarity.throwable = t.rarity;
-  state.player.throwableStock = total;
+  state.player.throwableStock = 1;
   if(typeof _refreshThrowableSlot === 'function') _refreshThrowableSlot();
   return true;
 }

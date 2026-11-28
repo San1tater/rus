@@ -14,6 +14,10 @@ const VEHICLE_ANNOTATION_BTR82A = {
     "w": 623,
     "h": 220
   },
+  "hull": {
+    "x0": 0.0016,
+    "x1": 1
+  },
   "trackMask": {
     "enabled": false,
     "points": [
@@ -137,7 +141,7 @@ const VEHICLE_ANNOTATION_BTR82A = {
   "missiles": [],
   "weaponAreas": [
     {
-      "id": "o7m1hd0j",
+      "id": "ov37wcpq",
       "polygon": [
         {
           "x": 0.6528,
