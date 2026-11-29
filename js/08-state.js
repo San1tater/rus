@@ -188,6 +188,21 @@ function load(){
       }
     }catch(_eMig){ console.warn("[grenade-one migrate]", _eMig); }
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
+    /* ===== rev-vd-report-removed: 擊毀報告已拆除 =====
+       舊日誌仍帶「點擊查看詳情」後綴與 vehicleDestroyed 資料，但開啟器已不存在，
+       留著就是謊言。清掉後綴與欄位，保留摘要文字（陣亡人數仍有用）。 */
+    try {
+      if(Array.isArray(state.logs)){
+        for(var _liVd = 0; _liVd < state.logs.length; _liVd++){
+          var _lgVd = state.logs[_liVd];
+          if(!_lgVd || _lgVd.type !== 'vehicle_destroyed') continue;
+          if(typeof _lgVd.html === 'string'){
+            _lgVd.html = _lgVd.html.replace('，<span class="log-link">點擊查看詳情</span>', '');
+          }
+          if(_lgVd.vehicleDestroyed) delete _lgVd.vehicleDestroyed;
+        }
+      }
+    } catch(_eVd){ console.warn("[vd-report migrate]", _eVd); }
 
     state.proficiency = Object.assign(d.proficiency, s.proficiency || {});
 

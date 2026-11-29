@@ -1350,6 +1350,32 @@ if(!(window.BossModule && window.BossModule.battle && window.BossModule.battle.s
     const _vdef = (typeof VEHICLES !== 'undefined') ? VEHICLES[_vid] : null;
     const _vh = (_vdef && _vdef.hp) ? _vdef.hp : 500;
     const _c = window._combat;
+    /* ===== rev-mount-revive: 倒地中召喚 = 上車即急救 =====
+       arrive 是登車幀。自然復活路徑（15 _tick 的 dead 分支）只在 ex.mode==="dead" 時跑，
+       登車後 mode 轉 vehicle → 該分支不再執行；若不在此恢復，
+       下車時 Math.max(1, state.player.hp) 會把 0 血掩蓋成 1 血殭屍態。
+       放在 _toVehicle 之外：無戰鬥時登車同樣要恢復。掃蕩借用同一台車，不得動玩家。 */
+    if(phase === 'arrive' && !_inSweep){
+      const _plM = (typeof state !== 'undefined') ? state.player : null;
+      const _exM = window._explore;
+      const _downM = !!(_plM && (
+        (typeof _plM.hp === 'number' && _plM.hp <= 0) ||
+        (_plM.deadUntil && _plM.deadUntil > Date.now()) ||
+        (_exM && _exM.mode === 'dead')
+      ));
+      if(_downM){
+        if(typeof refreshPlayerStats === 'function') refreshPlayerStats();
+        _plM.hp = _plM.maxHp;
+        _plM.armor = _plM.maxArmor;
+        _plM.deadUntil = 0;
+        if(_exM){ _exM.deadUntil = 0; if(_exM.mode === 'dead') _exM.mode = 'walk'; }
+        if(typeof heroAnim !== 'undefined' && heroAnim){
+          heroAnim.name = 'walk'; heroAnim.frame = 0; heroAnim._deathStart = null;
+        }
+        if(typeof save === 'function') save();
+        if(typeof pushLog === 'function') pushLog('<span class="pl">玩家</span> 登車急救，恢復戰鬥力', [], 'explore');
+      }
+    }
     const _leadWX = function(c){
       if(c && c.allies && c.allies[0] && typeof c.allies[0].worldX === 'number') return c.allies[0].worldX;
       return (window._explore && window._explore.worldX) ? window._explore.worldX : 0;

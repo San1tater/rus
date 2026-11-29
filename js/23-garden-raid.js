@@ -428,8 +428,16 @@ if(typeof px!=='number'||typeof py!=='number')return null;
 var sc=(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0)
 ?(window._gardenActorCharPx/386):scale;
 if(!(sc>0))return null;
-var an=(u.animName==='death')?'dead':(u.animName||'idle');
-var m=R.muzzle(u.weaponSlot,wpId,an,u.animFrame|0,!!u._facingLeft);
+/* rev-raid-muzzle-pose: 姿勢由戰鬥權威狀態推導，不讀 21c 的渲染快取。
+   u.animName / u.animFrame 只在 actor 繪製時寫入，開火瞬間仍是舊值。 */
+var an,fi=0,_pn=performance.now();
+if(u.alive===false){an='dead';fi=u.animFrame|0;}
+else if(typeof getUnitAnimState==='function'){
+var _as=getUnitAnimState(u,_pn);
+an=(_as.name==='death')?'dead':_as.name;
+fi=Math.floor(Math.max(0,_pn-_as.startTime)/(1000/R.fps(an)));}
+else{an=(u.animName==='death')?'dead':(u.animName||'idle');fi=u.animFrame|0;}
+var m=R.muzzle(u.weaponSlot,wpId,an,fi,!!u._facingLeft);
 if(!m)return null;
 return{x:px+sc*(m.x-200),y:py+sc*(m.y-515)};}
 
@@ -693,8 +701,13 @@ function _gardenRaidShowBattle(guards, enemies, region){
       }
     }
 
-    const CHAR_PX = Math.min(74, Math.max(40, Math.floor(wrapH * 0.18)));
+    /* rev-raid-char-scale: 與守衛共用 21c 的標稱身高，敵人不再自算一套尺度。
+       下游 SCALE / px-per-meter / MUZZLE_* / 火花 / 飄字 / 屍體全由此推導。 */
+    const CHAR_PX = window.GARDEN_CHAR_PX;
     const SCALE = CHAR_PX / 386;
+    /* rev-raid-world-scale: 世界→像素唯一換算（人高 1.7m）。
+       特效與世界座標一律走此源，不再各自用 wrapW 或重複算式。 */
+    const _RAID_PX_PER_M = CHAR_PX / 1.7;
     const MUZZLE_X_RIGHT = CHAR_PX * 0.60;
     const MUZZLE_X_LEFT = CHAR_PX * 0.60;
     const MUZZLE_Y_UP = CHAR_PX * 0.85;
@@ -743,7 +756,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         x: pr.left - wrapRect.left + pr.width / 2,
         y: pr.top - wrapRect.top + pr.height - 4,
         /* rev-fix-raid-worldx: 守衛 worldX 由塔螢幕位置換算 */
-        worldX: ((pr.left - wrapRect.left + pr.width / 2) - wrapW / 2) / (CHAR_PX / 1.7),
+        worldX: ((pr.left - wrapRect.left + pr.width / 2) - wrapW / 2) / (_RAID_PX_PER_M),
         hp: maxHp, maxHp: maxHp,
         armor: armor, maxArmor: armor, armorLevel: armorLevel,
         alive: true, isGuard: true,
@@ -907,16 +920,14 @@ function _gardenRaidShowBattle(guards, enemies, region){
         ox += Math.sin(t * Math.PI * 5) * 3;
       }
       ctx.save();
-      if(!u.isGuard && u.state === 'running_away'){
+      /* rev-raid-draw-enemy-only: drawUnit 只餵 enemyUnits，守衛由 21c actor 層繪製。
+         原 isGuard 分支不可達，已移除；running_away 翻轉只適用敵人。 */
+      if(u.state === 'running_away'){
         ctx.translate(u.x + ox, 0);
         ctx.scale(-1, 1);
         ctx.translate(-(u.x + ox), 0);
       }
-      if(u.isGuard){
-        _raidDrawHuman(ctx, u.x + ox, u.y, SCALE, u.equipped, u.equippedRarity, u.animName, u.animFrame, u.weaponSlot, false);
-      } else {
-        _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id);
-      }
+      _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id);
       ctx.restore();
     }
 
@@ -971,7 +982,16 @@ function drawBullet(b){
   /* rev-unify: 走統一武器核心 —— 預判 + 3D 散佈 + 近邊緣 Y-Z 平面判定。
      與探索 / Boss / 載具同一條鏈；部位由引擎幾何判定後傳回 onBulletHit。
      守衛（我方）不推曳光，維持「我方只有槍口焰/煙」的設計。 */
-  const _PX_PER_M = CHAR_PX / 1.7;
+  const _PX_PER_M = _RAID_PX_PER_M;
+  /* rev-raid-muzzle-pose: 先寫入開火動畫狀態，再算槍口 —— 與玩家鏈同序。
+     原本寫在函式尾，槍口取樣時 _fireAnim* 尚未就绪，讀到的是開火前姿勢。 */
+  const wAnim = (fromU.weaponSlot === "secondary") ? "fire_secondary" : "fire_primary";
+  const _animDef = (typeof GAME_ANIMS !== "undefined" && GAME_ANIMS[wAnim]) ? GAME_ANIMS[wAnim] : null;
+  const _animDur = _animDef ? Math.round(_animDef.frameCount / _animDef.fps * 1000) : 250;
+  fromU._fireAnimName = wAnim;
+  fromU._fireAnimStart = performance.now();
+  fromU._fireAnimUntil = performance.now() + _animDur;
+
   let _mzPos = null;
   if(fromU.isGuard && typeof _getRaidMuzzleWorld === "function"){
     _mzPos = _getRaidMuzzleWorld(fromU, SCALE);
@@ -1046,12 +1066,6 @@ function drawBullet(b){
     if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid");
   }
 
-  const wAnim = (fromU.weaponSlot === "secondary") ? "fire_secondary" : "fire_primary";
-  const _animDef = (typeof GAME_ANIMS !== "undefined" && GAME_ANIMS[wAnim]) ? GAME_ANIMS[wAnim] : null;
-  const _animDur = _animDef ? Math.round(_animDef.frameCount / _animDef.fps * 1000) : 250;
-  fromU._fireAnimName = wAnim;
-  fromU._fireAnimStart = performance.now();
-  fromU._fireAnimUntil = performance.now() + _animDur;
 }
 
     /* rev-fix-raid-rpg-fire: 後院版 RPG，走 applyDamage + 濺射 */
@@ -1190,7 +1204,7 @@ raidOwner.tracers.length = 0;
           b.x = b.tx; b.y = b.ty;
           /* rev-fix-raid-rpg-fx: 后院 RPG 命中点生成独立特效（用 isRPG 判据） */
           if(b.isRPG && typeof window._spawnRPGImpactFx === 'function'){
-            var _rR = wrapW * 0.18;
+            var _rR = 1.2 * _RAID_PX_PER_M;
             window._spawnRPGImpactFx(raidOwner, b.tx, b.ty, _rR);
           }
           onBulletHit(b);
@@ -1209,7 +1223,7 @@ raidOwner.tracers.length = 0;
               const _kt = _startT + _span * (_k / _steps);
               const _bx = b.sx + (b.tx - b.sx) * _kt;
               const _by = b.sy + (b.ty - b.sy) * _kt;
-              raidRpgSmoke.push({ x: _bx, y: _by, age: 0, size: 0.015 + Math.random() * 0.010 });
+              raidRpgSmoke.push({ x: _bx, y: _by, age: 0, size: 0.12 + Math.random() * 0.06 });
             }
           }
         }
@@ -1346,7 +1360,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
         if(p.broken) continue;
         candidates.push(i);
       }
-      const _PXPM = CHAR_PX / 1.7;
+      const _PXPM = _RAID_PX_PER_M;
       let _ci = 0;
       for(const e of alive){
         e.state = 'walk_to_field';
@@ -1386,7 +1400,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
         }
         return;
       }
-      const _PXPM = CHAR_PX / 1.7;
+      const _PXPM = _RAID_PX_PER_M;
       const _walkSpeedM = 1.4;
       for(const e of liveEnemies){
         if(e.state === 'walk_to_field'){
@@ -1659,7 +1673,7 @@ function renderLoop(){
   tickCombat(nowP, dt);
   var nowD = Date.now();
   ctx.clearRect(0, 0, wrapW, wrapH);
-  var _PX_PER_METER = CHAR_PX / 1.7;
+  var _PX_PER_METER = _RAID_PX_PER_M;
   if(battleState === 'combat'){
     for(var ui = 0; ui < enemyUnits.length; ui++){
       var u = enemyUnits[ui];
@@ -1714,7 +1728,7 @@ var _fps = _deathAnim ? _deathAnim.fps : 12, _frameCount = _deathAnim ? _deathAn
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for(var si = 0; si < _smoke.length; si++){
       var s = _smoke[si]; var sa = 1 - s.age / 1.2; if(sa <= 0) continue;
-      var sr = s.size * wrapW * (1 + s.age * 1.5);
+      var sr = s.size * _RAID_PX_PER_M * (1 + s.age * 1.5);
       ctx.globalAlpha = sa * 0.15;
       var sg = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, sr);
       sg.addColorStop(0, 'rgba(230,230,235,0.9)'); sg.addColorStop(0.6, 'rgba(200,200,210,0.2)'); sg.addColorStop(1, 'rgba(180,180,190,0)');

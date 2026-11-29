@@ -745,6 +745,14 @@ if(typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee && !GAME_ANIMS.g
 }
 
 
+/* ===== rev-garden-char-scale: 後院角色標稱身高唯一真相源 =====
+   守衛（21c actor 層）與敵人（23 raid 覆蓋層）同為 1.7m 人形、共用同一 rig，
+   必須共用同一標稱身高，否則同一場景出現兩種尺度。
+   模組載入即匯出：23 與 _getRaidMuzzleWorld 直接取用，不依賴首幀渲染。 */
+const GARDEN_CHAR_PX = 56;
+window.GARDEN_CHAR_PX = GARDEN_CHAR_PX;
+window._gardenActorCharPx = GARDEN_CHAR_PX;
+
 function _gardenGetActorCanvas(){
   const p = document.getElementById('garden-page');
   if(!p) return null;
@@ -785,9 +793,7 @@ const ctx = canvas.getContext('2d');
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 ctx.clearRect(0, 0, w, h);
 if(typeof _raidDrawHuman !== 'function') return;
-const CHAR_PX = 56;
-window._gardenActorCharPx = CHAR_PX;
-const SCALE = CHAR_PX / 386;
+const SCALE = GARDEN_CHAR_PX / 386;
 const plots = _gardenGetPlots();
 const SPEED = 55;
 const _deadAnim = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.dead) ? GAME_ANIMS.dead : { frameCount:8, fps:8 };
@@ -880,7 +886,14 @@ if(_cu){ _cu.animName = animName; _cu.animFrame = _f3; }
 ctx.save();
 const equipped = {};
 const equippedRarity = {};
-if(a.type === 'guard' && a.assignedPlots && a.assignedPlots.length){
+/* rev-raid-eq-src: 掃蕩期間裝備讀戰鬥單位快照，與 23 的槍口 / 開火同源。
+   非戰鬥時才讀 live 塔配置。避免途中改裝造成精靈換槍但射擊仍用舊槍。 */
+const _eqCu = (a.type === 'guard' && _cu && _cu.equipped) ? _cu : null;
+if(_eqCu){
+for(const s of ['head','top','primary','secondary']){
+if(_eqCu.equipped[s]){ equipped[s] = _eqCu.equipped[s]; equippedRarity[s] = (_eqCu.equippedRarity && _eqCu.equippedRarity[s]) || '一般'; }
+}
+} else if(a.type === 'guard' && a.assignedPlots && a.assignedPlots.length){
 const plot = plots[a.assignedPlots[0]];
 if(plot && plot.type === 'tower' && plot.towerConfig && plot.towerConfig.eq){
 const cfg = plot.towerConfig;
@@ -889,7 +902,7 @@ if(cfg.eq[s]){ equipped[s] = cfg.eq[s]; equippedRarity[s] = (cfg.eqRarity && cfg
 }
 }
 }
-const wpSlot = equipped.primary ? 'primary' : (equipped.secondary ? 'secondary' : null);
+const wpSlot = _eqCu ? (_eqCu.weaponSlot || null) : (equipped.primary ? 'primary' : (equipped.secondary ? 'secondary' : null));
 let _hasBucket = false;
 if(a.type === 'farmer' && a._srv && typeof _isAssignedToCompost === 'function'){
 _hasBucket = _isAssignedToCompost(a._srv);
@@ -910,7 +923,7 @@ if(_cu) _cu._facingLeft = _facingLeft;
 if(_cu && _cu.alive && window._raidLiveActive){
 const _bw = 34, _bh = 4;
 const _bx = a.x - _bw / 2;
-const _by = a.y - 56 * 1.26 - 26;
+const _by = a.y - GARDEN_CHAR_PX * 1.26 - 26;
 ctx.fillStyle = 'rgba(0,0,0,.75)';
 ctx.fillRect(_bx - 1, _by - 1, _bw + 2, _bh + 2);
 ctx.fillStyle = '#1a1010';
@@ -925,7 +938,7 @@ ctx.font = 'bold 9px -apple-system, sans-serif';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'bottom';
 const _tw = ctx.measureText(_lbl).width;
-const _by2 = _isDown ? (a.y - 22) : (a.y - CHAR_PX - 14);
+const _by2 = _isDown ? (a.y - 22) : (a.y - GARDEN_CHAR_PX - 14);
 ctx.fillStyle = 'rgba(0,0,0,0.72)';
 ctx.fillRect(a.x - _tw/2 - 3, _by2 - 11, _tw + 6, 12);
 ctx.fillStyle = '#fff';
@@ -942,7 +955,7 @@ ctx.textBaseline = 'bottom';
 ctx.shadowColor = '#000';
 ctx.shadowBlur = 3;
 ctx.fillStyle = '#e8a33d';
-ctx.fillText(a.state === 'surrender' ? '🙌' : '💤', a.x + CHAR_PX * 0.40, a.y - CHAR_PX * 1.15);
+ctx.fillText(a.state === 'surrender' ? '🙌' : '💤', a.x + GARDEN_CHAR_PX * 0.40, a.y - GARDEN_CHAR_PX * 1.15);
 ctx.restore();
 }
 }

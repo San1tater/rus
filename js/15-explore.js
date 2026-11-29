@@ -1985,7 +1985,7 @@ window.renderExplore = function(){
     const ex = window._explore;
     const _needStart = (!ex.active) || (ex.region !== region);
     if(_needStart || !z1.querySelector('.scene')){
-      z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div><div class="zone-badge">' + (state.preferences.actionMode === 'attack' ? '⚔ 攻擊前進' : '🥷 潛行蒐集') + '</div></div>';
+      z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div><div class="zone-badge"></div></div>';
     }
     if(_needStart){
       try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
@@ -1993,7 +1993,6 @@ window.renderExplore = function(){
       ex._bgDirty = true;
       if(!ex.passengersFollowing) ex.passengersFollowing = [];
     }
-    try { _renderBg(); } catch(e){}
     requestAnimationFrame(function(){
       if(typeof renderExploreHeroCanvas === 'function') renderExploreHeroCanvas();
       _updateBgTransform();
@@ -2007,6 +2006,35 @@ window.renderExplore = function(){
       if(typeof renderExploreHeroCanvas === 'function') renderExploreHeroCanvas();
     });
   }
+  /* rev-zone-badge-sync: badge 內容唯一寫入點 —— 兩份模板只建空殼，
+     每次 renderExplore 無條件同步（含不重建場景的通過）。
+     setActionMode 經 renderCurrentTab → renderExplore 亦走此處。 */
+  const _zb = z1.querySelector('.zone-badge');
+  if(_zb){
+    const _zt = (state.preferences.actionMode === 'attack') ? '⚔ 攻擊前進' : '🥷 潛行蒐集';
+    if(_zb.textContent !== _zt) _zb.textContent = _zt;
+  }
+  /* ===== rev-scene-bg-restore: 場景骨架還原唯一點 =====
+     兩條分支都建骨架，但 remount 分支原本不呼叫 _renderBg，
+     背景與節點名會空到下次跨節點（22 m/s 下約 1.4~7s）。
+     此處統一還原，正常分支的重複呼叫已移除；呼叫形式與原呼叫相同。 */
+  try { _renderBg(); } catch(e){ console.warn("[scene bg restore]", e); }
+  /* ===== rev-corpse-reattach: 孤兒屍體重新掛載 =====
+     z1.innerHTML 重建會連帶銷毀 corpse-layer 與其下所有 wrap，
+     ex.corpses 仍持有孤兒節點；_updateCorpsesLayout 只改 left，從不重掛，
+     屍體永久消失但拾取照樣成立（走 worldX）。此處把孤兒掛回圖層。 */
+  try {
+    const _exC = window._explore;
+    if(_exC && Array.isArray(_exC.corpses) && _exC.corpses.length && typeof _getCorpseLayer === 'function'){
+      const _clR = _getCorpseLayer();
+      if(_clR){
+        for(let _ciR = 0; _ciR < _exC.corpses.length; _ciR++){
+          const _wR = _exC.corpses[_ciR] && _exC.corpses[_ciR].wrap;
+          if(_wR && !_wR.isConnected) _clR.appendChild(_wR);
+        }
+      }
+    }
+  } catch(e){ console.warn("[corpse reattach]", e); }
   const z2 = document.getElementById('zone2');
   if(z2 && typeof renderEquipZone === 'function') renderEquipZone(z2);
   const z3 = document.getElementById('zone3');

@@ -564,20 +564,17 @@ function _logActionable(l){
   if(!l) return false;
   if(l.type === 'offline') return !!(l.items && l.items.length);
   if(l.type === 'btr') return true;
-  if(l.type === 'vehicle_destroyed') return true;
   return false;
 }
 function _logOpenDetail(l){
   if(!l) return;
   if(l.type === 'offline'){ if(typeof openOfflineDetail === 'function') openOfflineDetail(l); }
   else if(l.type === 'btr'){ if(typeof window._openBTRSupportDetail === 'function') window._openBTRSupportDetail(l); }
-  else if(l.type === 'vehicle_destroyed'){ if(typeof window._openVehicleDestroyedDetail === 'function') window._openVehicleDestroyedDetail(l); }
 }
 function _logTitle(l){
   if(!l) return '';
   if(l.type === 'offline') return '點擊檢視獲得物資';
   if(l.type === 'btr') return '點擊檢視支援報告';
-  if(l.type === 'vehicle_destroyed') return '點擊檢視擊毀報告';
   return '';
 }
 /* ===== rev-log-unify:end ===== */function openLogHistory(){

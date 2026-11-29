@@ -1251,7 +1251,7 @@ window._vVehiclePenChain = function(veh, R0, eff){
   return window._penChain(boxes, cx-twx, cy, cz, dx, dy, dz, segLen, R0, eff, occupantOf);
 };
 /* 後果表：HP 歸零之後發生什麼。每項回傳 { internal, dmg, destroyed, decisive }。 */
-function _vApplyComponentHit(vid, veh, d, hit){
+function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   var wx = (veh && typeof veh.worldX === 'number') ? veh.worldX : 0;
   var dmg = Math.max(0, Math.round(hit.dmg || 0));
   var out = { component:hit.comp, internal:hit.internal, seat:hit.seat || null,
@@ -1324,7 +1324,7 @@ function _vApplyComponentHit(vid, veh, d, hit){
     d.ammoRackDamage = Math.min(600, (d.ammoRackDamage || 0) + dmg);
     _vHitFloat(wx, '彈藥架 -' + dmg, 'crit');
     if(d.ammoRackDamage >= 600){
-      _detonate(vid, veh);
+      _detonate(vid, veh, hitPart);
       out.destroyed = true; out.decisive = true; out.detonated = true;
     }
     return out;
@@ -1451,7 +1451,7 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
         weaponId:_ch.weaponId, dmg:Math.round(_ch.dmg*(critSpec.mult || 1)),
         path:_ch.path, chord:_ch.chord, armorLost:_ch.armorLost };
     }
-    var r = _vApplyComponentHit(vid, veh, d, _ch);
+    var r = _vApplyComponentHit(vid, veh, d, _ch, partKey);
     /* 只記有效事件：障礙物只消耗穿深，不是傷害事件 */
     if(r.dmg > 0 || r.destroyed){
       applied.push(r);
@@ -1463,7 +1463,7 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
   }
   /* 全員喪失戰鬥能力 → 殉爆。整條鏈結算後判一次，不逐部件判。 */
   if(!d.destroyed && d.members.driver <= 0 && d.members.gunner <= 0 && d.members.commander <= 0 && d.members.player <= 0){
-    _detonate(vid, veh);
+    _detonate(vid, veh, partKey);
     detonated = true;
   }
   /* lastHit 記決定性那一擊（全損／癱瘓／陣亡），無則取最大傷害者。 */
@@ -1485,7 +1485,7 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
 window._vEnsureDamage = _vEnsureDamage;
 window._vGetArmor = _vGetArmor;
 
-function _detonate(vid, veh){
+function _detonate(vid, veh, hitPart){
   const d = _vEnsureDamage(vid);
   d.destroyed = true;
   d.disabled = true;
@@ -1497,6 +1497,10 @@ function _detonate(vid, veh){
   d.members.player = 0;
   /* [v236] 标记殉爆，供 onResolve 判断不覆盖失败 */
   if(window._combat) window._combat._detonated = true;
+  /* rev-detonate-part: 標註穿透部位。hitPart 由呼叫端明確傳入 ——
+     d.lastHit 要到 _vHitVehicle 尾段才寫，此刻讀它會拿到上一發。 */
+  const _pLblD = (hitPart && VEHICLE_PART_LABEL[hitPart]) ? VEHICLE_PART_LABEL[hitPart] : '';
+  const _pSufD = _pLblD ? '（' + _pLblD + '）' : '';
 
   /* [v180 F7] 判斷玩家是否還在車上。
      下車後殘留子彈命中舊載具 → 觸發 _detonate → 不能殺已下車的玩家和載員。
@@ -1510,7 +1514,7 @@ function _detonate(vid, veh){
       for(const _wid180 in state.vehicleAmmo[vid]) state.vehicleAmmo[vid][_wid180].current = 0;
     }
     if(typeof pushLog === 'function'){
-      pushLog('<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>（玩家已下車，無人員傷亡）', [], 'explore');
+      pushLog('<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>' + _pSufD + '（玩家已下車，無人員傷亡）', [], 'explore');
     }
     return;
   }
@@ -1556,9 +1560,9 @@ if(_srvD){ _srvD.hp = 0; _srvD.injuredUntil = _now + 4 * 3600 * 1000; _srvD._inj
     const _la = d.lastAttacker;
     if(_la && _la.weapon){
       const _wClsDet = (typeof rarityClass === 'function') ? rarityClass(_la.rarity || '一般') : '';
-      pushLog((_la.nameHtml || _la.name) + ' 用 <span class="' + _wClsDet + '">' + _la.weapon + '</span> 引發<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>，<span class="lose">全員重傷</span>', [], 'explore');
+      pushLog((_la.nameHtml || _la.name) + ' 用 <span class="' + _wClsDet + '">' + _la.weapon + '</span> 引發<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>' + _pSufD + '，<span class="lose">全員重傷</span>', [], 'explore');
     } else {
-      pushLog('<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>，<span class="lose">全員重傷</span>', [], 'explore');
+      pushLog('<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>' + _pSufD + '，<span class="lose">全員重傷</span>', [], 'explore');
     }
   }
 
@@ -1584,7 +1588,7 @@ function _forceLeave(vid, veh, reason){
      且 resolve 後不清 reason → 後續卡死寫了「載具離場」卻不再觸發離場。
      改為：嚴重度優先保留 reason、計時器唯一、resolve 端清除。 */
   const _sev = function(r){
-    if(r === 'detonated' || r === 'hull_destroyed') return 3;
+    if(r === 'detonated') return 3;
     if(r === 'engine' || r === 'driver_dead' || r === 'tracks' || r === 'player_dead') return 2;
     return 1;
   };
@@ -1629,17 +1633,13 @@ c._forceLeaveAt = 0;
       if(typeof b._finishSupportAndLog === 'function'){ try { b._finishSupportAndLog(); } catch(e){} }
       try { b._cleanup(); } catch(e){}
       b.active = false;
-    } else if(reason === 'engine' || reason === 'driver_dead' || reason === 'tracks' || reason === 'hull_destroyed' || reason === 'player_dead'){
+    } else if(reason === 'engine' || reason === 'driver_dead' || reason === 'tracks' || reason === 'player_dead'){
       if(typeof b.enterWreckMode === 'function') b.enterWreckMode();
     } else {
       if(typeof b.enterFastLeave === 'function') b.enterFastLeave();
     }
   }
 
-  const _vid = (b && b.vehicleId) ? b.vehicleId : ((state.garage && state.garage.currentVehicle) || 'btr80');
-  if(reason === 'detonated' || reason === 'hull_destroyed'){
-    _writeVehicleDestroyedLog(reason, _vid);
-  }
 
   if(reason === 'detonated' || reason === 'player_dead'){
     const cb = c.onResolve;
@@ -1795,104 +1795,18 @@ window._resetExploreAfterCombat = function(){
   window._explore._pendingLootEvents = null;
 };
 
-function _writeVehicleDestroyedLog(reason, vid){
-  const _dmg = state.vehicleDamage && state.vehicleDamage[vid];
-  if(!_dmg) return;
-  /* rev-log-truth: 武器已有獨立 HP（不再寫 d.parts.gun），
-     損壞清單必須同時掃 d.weapons，否則炸毀三門炮仍顯示「損壞 0 處」。 */
-  const _brokenParts = [];
-  for(const _pk in _dmg.parts){ if(_dmg.parts[_pk] <= 0) _brokenParts.push(_pk); }
-  const _brokenWeapons = [];
-  if(_dmg.weapons){ for(const _wk in _dmg.weapons){ if(_dmg.weapons[_wk].hp <= 0) _brokenWeapons.push(_wk); } }
-  const _deadMembers = [];
-  for(const _mk in _dmg.members){ if(_dmg.members[_mk] <= 0) _deadMembers.push(_mk); }
-  var _rosterL = (typeof window._vehicleRosterMap === 'function') ? window._vehicleRosterMap() : [];
-  for(var _rl = 0; _rl < _rosterL.length; _rl++){
-    var _srvL = _rosterL[_rl].srv;
-    if(_srvL && (_srvL.hp <= 0 || (_srvL.injuredUntil && _srvL.injuredUntil > Date.now()))){
-      _deadMembers.push('passenger_' + (_rl + 1));
-    }
-  }
-  const _reasonText = reason === 'detonated' ? '彈藥架殉爆' : '車體擊毀';
-  const _summary = [];
-  const _nBroken = _brokenParts.length + _brokenWeapons.length;
-  if(_nBroken) _summary.push('損壞 ' + _nBroken + ' 處');
-  if(_deadMembers.length) _summary.push('陣亡 ' + _deadMembers.length + ' 人');
-  const _vdData = {
-    vehicleId: vid, reason: reason,
-    lastHit: _dmg.lastHit || null,
-    brokenParts: _brokenParts,
-    brokenWeapons: _brokenWeapons,
-    deadMembers: _deadMembers,
-    ammoRackDamage: _dmg.ammoRackDamage || 0,
-    repairUntil: _dmg.repairUntil || 0
-  };
-  if(typeof pushLog === 'function'){
-    pushLog('<span class="lose">' + _reasonText + '</span>' + (_summary.length ? ' · ' + _summary.join(' · ') : '') + '，<span class="log-link">點擊查看詳情</span>', [], 'vehicle_destroyed');
-    if(state.logs && state.logs.length) state.logs[state.logs.length - 1].vehicleDestroyed = _vdData;
-  }
-}function _openVehicleDestroyedDetail(log){
-  /* rev-log-truth: 部位表補頂面鍵；致命一擊顯示幾何給定的實際席位與武器，
-     不再一律「乘員」／「炮管」—— 那兩個籠統詞丟掉了新架構已經算出的資訊。 */
-  if(!log || !log.vehicleDestroyed) return;
-  const d = log.vehicleDestroyed;
-  const vid = d.vehicleId;
-  const vehName = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
-  const reasonMap = { detonated: '彈藥架殉爆', hull_destroyed: '車體擊毀' };
-  const reason = reasonMap[d.reason] || d.reason;
-  const PART_NAME = {
-    tracks: '履帶/輪組', roofWeapon: '車頂武器',
-    hullUpperFront: '車體首上', hullLowerFront: '車體首下',
-    hullSide: '車體側面', hullRear: '車體後部',
-    hullRoof: '車體頂部', turretRoof: '炮塔頂部', arenaRadar: 'Arena 雷達',
-    turretFront: '炮塔正面', turretSide: '炮塔側面', turretRear: '炮塔後部',
-    hullFront: '車體正面', side: '側面', rear: '後面'
-  };
-  const COMP_NAME = { roofWeapon: '車頂武器', ammoRack: '彈藥架', crew: '乘員', engine: '引擎', tracks: '履帶/輪組', gun: '武器', turret: '炮塔', arenaRadar: 'Arena 雷達' };
-  const SEAT_NAME = { driver: '駕駛', gunner: '炮手', commander: '車長', player: '玩家' };
-  function weaponName(w){
-    if(!w) return null;
-    if(typeof window._vehicleWeaponDisplayName === 'function') return window._vehicleWeaponDisplayName(w, vid);
-    return (typeof VEHICLE_WEAPON_NAMES !== 'undefined' && VEHICLE_WEAPON_NAMES[w]) || w;
-  }
-  let body = '';
-  body += '<div class="detail-title">💥 ' + vehName + ' · ' + reason + '</div>';
-  body += '<div class="divider"></div>';
-  if(d.lastHit){
-    const partName = PART_NAME[d.lastHit.part] || d.lastHit.part;
-    let target = COMP_NAME[d.lastHit.internal] || d.lastHit.internal;
-    if(d.lastHit.seat){
-      target = SEAT_NAME[d.lastHit.seat] || (d.lastHit.seat === 'passenger' ? '載員' : d.lastHit.seat);
-    } else if(d.lastHit.weaponId){
-      target = weaponName(d.lastHit.weaponId) || target;
-    }
-    body += '<div class="logline" style="padding:6px 0">致命一擊：<span style="color:#e8a33d">' + partName + '</span> → <span style="color:#e05252">' + target + '</span>，造成 <span style="color:#e8a33d;font-weight:bold">' + Math.round(d.lastHit.dmg) + '</span> 傷害</div>';
-  }
-  const _broken = [];
-  if(d.brokenParts){ for(var i=0;i<d.brokenParts.length;i++){ _broken.push(COMP_NAME[d.brokenParts[i]] || d.brokenParts[i]); } }
-  if(d.brokenWeapons){ for(var j=0;j<d.brokenWeapons.length;j++){ _broken.push(weaponName(d.brokenWeapons[j])); } }
-  if(_broken.length){
-    body += '<div class="logline" style="padding:6px 0;color:#e05252">損壞部件：' + _broken.join(' · ') + '</div>';
-  }
-  if(d.deadMembers && d.deadMembers.length){
-    body += '<div class="logline" style="padding:6px 0;color:#e05252">陣亡成員：' + d.deadMembers.map(function(m){
-      if(m.indexOf('passenger_') === 0) return '載員 #' + m.slice(10);
-      return SEAT_NAME[m] || m;
-    }).join(' · ') + '</div>';
-  }
-  if(d.ammoRackDamage > 0){
-    body += '<div class="logline" style="padding:6px 0;color:#7a6f60">彈藥架累計傷害：<span style="color:#e8a33d">' + Math.round(d.ammoRackDamage) + '</span> / 600</div>';
-  }
-  if(d.repairUntil > 0){
-    let remainH = Math.round((d.repairUntil - Date.now()) / 3600000 * 10) / 10;
-    if(remainH < 0) remainH = 0;
-    body += '<div class="logline" style="padding:6px 0;color:#7a6f60">維修時長：<span style="color:#e8a33d">' + remainH + ' 小時</span></div>';
-  }
-  const ft = document.createElement('div');
-  ft.className = 'modal-ft';
-  ft.innerHTML = '';
-  openModal({ title: '擊毀報告', body: body, footer: ft });
-}window._openVehicleDestroyedDetail = _openVehicleDestroyedDetail;
+/* ===== rev-part-label: 裝甲部位顯示名唯一表 =====
+   首上／首下為車體獨有術語，不加前綴；車側／車尾／車頂／車頭以「車」與炮塔區分；
+   炮塔正面／側面／後部／頂保留前綴（與車體同位面需區分）。
+   報告與殉爆日誌共用此表，不各自複製。 */
+const VEHICLE_PART_LABEL = {
+  tracks: '履帶/輪組', roofWeapon: '車頂武器',
+  hullUpperFront: '首上', hullLowerFront: '首下',
+  hullSide: '車側', hullRear: '車尾',
+  hullRoof: '車頂', turretRoof: '炮塔頂', arenaRadar: 'Arena 雷達',
+  turretFront: '炮塔正面', turretSide: '炮塔側面', turretRear: '炮塔後部',
+  hullFront: '車頭', side: '側面', rear: '後面'
+};
 
 window._refillVehicleAmmo = function(vid){
   if(!state.vehicleAmmo || !state.vehicleAmmo[vid]) return;
