@@ -296,6 +296,10 @@ window._rpgTrailDeposit = function(owner, b, t0, t1, P, plowTgt){
     var wy = b.startY + dy * t;
     owner.rpgSmoke.push({
       _wx: wx, _wy: wy + (Math.random() - 0.5) * 0.06,
+      /* rev-trail-base-y: 沉積線兩端若帶螢幕腳底，逐粒子插值保存。
+         探索不帶 → undefined → 渲染端沿用單一地平線。 */
+      _by: (typeof b.baseFromY === 'number' && typeof b.baseToY === 'number')
+        ? (b.baseFromY + (b.baseToY - b.baseFromY) * t) : undefined,
       age: 0, life: P.life * (0.7 + Math.random() * 0.6), /* rev-smoke-life-jitter: 壽命離散，斷裂同生同死的剛體柱 */
       r0: P.r0 * (0.85 + Math.random() * 0.3),
       grow: P.grow * (0.8 + Math.random() * 0.5),
@@ -429,6 +433,11 @@ window._drawMissileIcon = function(ctx, id, px, py, ang, lenPx, alpha, noseAncho
 window._renderTrailSmoke = function(ctx,c,W,H){
   if(!c||!c.rpgSmoke||!c.rpgSmoke.length)return;
   var ppm=(c.sm&&c.sm.bgPixelsPerMeter)?c.sm.bgPixelsPerMeter:(H*0.58/1.7);
+  /* rev-trail-scene-proj: 投影與腳底錨由場景提供，渲染公式只有一份。
+     探索＝相機相對 x ＋ 單一地平線；後院＝固定中心 x ＋ 每列腳底。
+     未提供者沿用原行為，探索路徑零變更。 */
+  var _pjT=(c.sm&&typeof c.sm.projectPx==='function')?c.sm.projectPx:window._fxProjectPx;
+  var _fyT=(c.sm&&typeof c.sm.footPx==='function')?c.sm.footPx:null;
   ctx.save();ctx.globalCompositeOperation='source-over';
   for(var i=0;i<c.rpgSmoke.length;i++){
     var s=c.rpgSmoke[i];
@@ -440,8 +449,8 @@ window._renderTrailSmoke = function(ctx,c,W,H){
 /* rev-smoke-density: 質量守恆 —— 膨脹時投影光學厚度按 (r0/r)² 稀釋，
    否則半徑長大而濃度不變，煙柱永不變淡。 */
 if(typeof s.r0==='number'&&rM>s.r0){var _dR=s.r0/rM;sa*=_dR*_dR;}
-    var sy=(typeof s._wy==='number')?(H*0.95-s._wy*ppm):(s.y*H);
-    var sx=(typeof s._wx==='number')?window._fxProjectPx(s,W):(s.x*W);
+    var sy=(typeof s._wy==='number')?((_fyT?_fyT(s,H):H*0.95)-s._wy*ppm):(s.y*H);
+    var sx=(typeof s._wx==='number')?_pjT(s,W):(s.x*W);
     var pv=(typeof s._pvPx==='number')?s._pvPx:null;s._pvPx=sx;
     if(!isFinite(sx)||sx<-W*0.5||sx>W*1.5)continue;
     var tdx=(pv!=null)?(sx-pv):0, trx=sr+Math.abs(tdx)*0.5;

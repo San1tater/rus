@@ -1132,19 +1132,21 @@ function _vIsHeatAmmo(ammoId){
 }
 
 function _vCalcPassengerArmor(p){
-  let a = 0;
-  if(p && p.equipData){
-    if(p.equipData.head){
-      const hid = (typeof p.equipData.head === 'object') ? p.equipData.head.id : p.equipData.head;
-      const hr = (typeof p.equipData.head === 'object') ? (p.equipData.head.rarity || '一般') : (p.helmetRarity || '一般');
-      if(hid && typeof equipArmorValue === 'function') a += equipArmorValue(hid, hr) || 0;
-    }
-    if(p.equipData.top){
-      const tid = (typeof p.equipData.top === 'object') ? p.equipData.top.id : p.equipData.top;
-      const tr = (typeof p.equipData.top === 'object') ? (p.equipData.top.rarity || '一般') : (p.bodyRarity || '一般');
-      if(tid && typeof equipArmorValue === 'function') a += equipArmorValue(tid, tr) || 0;
-    }
-  }
+  /* ===== rev-passenger-armor-src: 載員個人護甲欄位修正 =====
+     車站物件只有 helmet/body（無 equipData），原實作只讀 equipData → 恆 0。
+     正規化兩種記錄形狀：equipData（戰鬥 ally）優先，否則讀車站 flat 欄位。
+     caller（_vehicleRosterMap）已決定 live/snap，此處只管讀對欄位；單位語意不變。 */
+  if(!p) return 0;
+  var ed = p.equipData || null;
+  var head = (ed && ed.head) || p.helmet || null;
+  var top = (ed && ed.top) || p.body || null;
+  var hid = (head && typeof head === 'object') ? head.id : head;
+  var tid = (top && typeof top === 'object') ? top.id : top;
+  var headR = (head && typeof head === 'object') ? (head.rarity || '一般') : (p.helmetRarity || '一般');
+  var topR = (top && typeof top === 'object') ? (top.rarity || '一般') : (p.bodyRarity || '一般');
+  var a = 0;
+  if(hid && typeof equipArmorValue === 'function') a += equipArmorValue(hid, headR) || 0;
+  if(tid && typeof equipArmorValue === 'function') a += equipArmorValue(tid, topR) || 0;
   return a;
 }
 

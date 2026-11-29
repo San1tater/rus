@@ -1186,6 +1186,50 @@ crit: { rate: (typeof calcCritRate === 'function') ? calcCritRate(_rar, _aRar) :
   });
   if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, 1.2, true, 'raid');
 }
+/* ===== rev-raid-rpg-miss-burst: 射失落地破片（與探索對齊）=====
+   原 raid 射失只推 MISS 文字、零傷害；探索 _rpgGroundBurst 有破片實傷。
+   此處复用 raid 既有 _raidRpgSplash（直擊已在用同一條），落點高度指定 0，
+   不新增平行結算。落點世界 x 由螢幕 px 反算：px = wrapW/2 + worldX × px-per-meter。 */
+function _raidRpgGroundBurst(b){
+  if(!b || !b.fromU) return;
+  var _eM = b.fromU;
+  var _ldM = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(_eM) : null;
+  var _aM = (_ldM && _ldM.a) || _eM.rpgAmmoId || null;
+  if(!_aM || typeof AMMO === 'undefined' || !AMMO[_aM]) return;
+  var _aDefM = AMMO[_aM];
+  var _rarM = b.rarity || _eM.rpgRarity || _eM.rarity || '一般';
+  var _aRarM = _aDefM.rarity || '一般';
+  var _wxM = (b.tx - wrapW * 0.5) / _RAID_PX_PER_M;
+  var _nearM = [];
+  for(var _giM = 0; _giM < guardUnits.length; _giM++){
+    var _gM = guardUnits[_giM];
+    if(!_gM || !_gM.alive) continue;
+    _nearM.push({ target:_gM, worldX:(typeof _gM.worldX === 'number' ? _gM.worldX : 0) });
+  }
+  if(!_nearM.length) return;
+  if(typeof window._raidRpgSplash !== 'function') return;
+  window._raidRpgSplash({ worldX:_wxM }, _wxM, _nearM, 0, CHAR_PX, {
+    maxR: 8, ammoId: _aM, hitY: 0,
+    crit: { rate:(typeof calcCritRate === 'function' ? calcCritRate(_rarM,_aRarM) : 0.1),
+            mult:(typeof calcCritMult === 'function' ? calcCritMult(_rarM,_aRarM) : 1.5) },
+    armorProviderFn: function(g){
+      return function(part){
+        if(part === 'head' || part === 'face'){ var _hM = g.equipped && g.equipped.head; return _hM ? armorMMForSlot(_hM, part) : 0; }
+        if(part === 'top'){ var _tM = g.equipped && g.equipped.top; return _tM ? armorMMForSlot(_tM, 'top') : 0; }
+        return 0;
+      };
+    },
+    onHit: function(g, hpLost, armorLost){
+      var _shownM = hpLost > 0 ? hpLost : armorLost;
+      if(_shownM > 0) damageTexts.push({ x:g.x, y:g.y - CHAR_PX - 18, text:'-' + _shownM, crit:false, isEnemy:true, startTime:Date.now() });
+      if(g.hp <= 0){
+        g.alive = false;
+        g._deathStart = performance.now();
+        if(g.srv){ g.srv.hp = 0; g.srv.injuredUntil = Date.now() + 4 * 3600 * 1000; g.srv._injuredDown = true; }
+      }
+    }
+  });
+}
 function updateBullets(dt){
 /* rev-unify: 槍彈在統一武器核心，這裡每幀推進；RPG 仍走下方 bullets 陣列 */
 if(typeof window._tickWeaponBullets === "function" && typeof window._raidWpProxy === "function"){
@@ -1208,6 +1252,7 @@ raidOwner.tracers.length = 0;
             var _rR = 1.2 * _RAID_PX_PER_M;
             window._spawnRPGImpactFx(raidOwner, b.tx, b.ty, _rR);
           }
+          if(b.isRPG && !b.hit) _raidRpgGroundBurst(b);
           onBulletHit(b);
           bullets.splice(i, 1);
           continue;
@@ -1263,7 +1308,10 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
       }
       /* rev-fix-attack-unify: 調用 _resolveSingleAttack 統一結算 */
       let atkInfo;
-      if(b.fromU.isGuard){
+      /* rev-atk-override: 呼叫端可顯式給定結算參數。RPG 的彈頭／穿深與發射者
+         步槍彈藥不同，不能讀 fromU.ammoId。未提供者行為不變。 */
+      if(b._atk){ atkInfo = b._atk; }
+      else if(b.fromU.isGuard){
         atkInfo = {
           ammoId: b.fromU.ammoId,
           ammoRarity: b.fromU.ammoRarity,
@@ -1824,7 +1872,7 @@ window._raidRpgSplash = function(target, wx, nearby, dmg, charPx, opts){
   window._hitCtx = {
     target: target, part: null,
     x: (typeof target.worldX === "number") ? target.worldX : wx,
-    y: 20 / ppm, z: 0, isDirect: true
+    y: ((typeof opts.hitY === "number") ? opts.hitY : 20) / ppm, z: ((typeof opts.impactZ === "number") ? opts.impactZ : 0), isDirect: true
   };
   try { return _applySplashDamage(target, wx, nearby, dmg, opts); }
   finally { window._hitCtx = prev; }

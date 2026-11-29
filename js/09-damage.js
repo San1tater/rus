@@ -415,6 +415,20 @@ window._predictTargetPoint = function(tgtWorldX, tgtVx, flightSec){
    高速彈此項可忽略，慢彈對快目標才顯著（RPG 打行進載具）。 */
 window._weaponFire = function(cfg){
 if(!cfg || !cfg.owner || !cfg.target) return null;
+/* ===== rev-incoming-inline: 來襲彈道正規化（原包裝層併入本體）=====
+   1. slot==='rpg' → isRPG：火箭本體＋尾煙＋命中爆炸，不畫成曳光線。
+   2. 目標為載具且未指定 aimY → 判定盒幾何中心 H/2（世界米）。
+      視覺落點由 _hitCtx.y → _vehicleHitScreenPos 決定，與瞄準點解耦。
+   原靠 monkey-patch 注入，核心行為分散兩處；此處為唯一來源。 */
+if(cfg.weaponId && typeof WEAPONS !== 'undefined' && WEAPONS[cfg.weaponId] && WEAPONS[cfg.weaponId].slot === 'rpg' && !cfg.isRPG) cfg.isRPG = true;
+if(cfg.target && cfg.target.isVehicle && typeof cfg.aimY !== 'number'){
+var _bxA = (typeof window._getTargetBox === 'function') ? window._getTargetBox(cfg.target) : null;
+if(_bxA && _bxA.H > 0){ cfg.aimY = _bxA.H / 2; }
+else {
+var ay = (typeof window._vehicleAimWorldY === 'function') ? window._vehicleAimWorldY() : null;
+if(ay != null) cfg.aimY = ay;
+}
+}
 var _t = cfg.target;
 var _twx = (typeof cfg.targetWorldX==='number') ? cfg.targetWorldX : (_t.worldX||0);
 var _tvx = (typeof cfg.targetVx==='number') ? cfg.targetVx : (_t._vx||0);
@@ -461,6 +475,10 @@ isGrenade: !!cfg.isGrenade,
 startX: cfg.startX||0,
 startY: (typeof cfg.startY==='number') ? cfg.startY : 1.5,
 startZ: (typeof cfg.startZ==='number') ? cfg.startZ : 0,
+/* rev-wf-base-y: 沉積線兩端的螢幕腳底（可選）。世界座標系無單一地平線的場景
+   （後院每列不同）由此提供，供尾煙粒子保存自己的腳底錨。 */
+baseFromY: (typeof cfg.baseFromY==='number') ? cfg.baseFromY : undefined,
+baseToY: (typeof cfg.baseToY==='number') ? cfg.baseToY : undefined,
 impactX: _predictX,
 impactY: _ty + _aimYLocal + _scat.sy,
 impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : 0) + _scat.sz,
@@ -726,16 +744,16 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
         if(_aps && typeof _aps.t === 'number'){
           _tEnd = Math.min(_progress, _aps.t);
           var _ayA = (typeof _aps.wy === 'number') ? _aps.wy : (b.startY + (b.impactY - b.startY) * _aps.t);
-          _lineB = { startX:b.startX, startY:b.startY, impactX:_aps.wx, impactY:_ayA };
+          _lineB = { startX:b.startX, startY:b.startY, impactX:_aps.wx, impactY:_ayA, baseFromY:b.baseFromY, baseToY:b.baseToY };
         } else if(_rayHit){
           _tEnd = Math.min(_progress, _rayHit.t);
           var _prevCtx = window._hitCtx;
           window._hitCtx = { target:_rayTgt, part:null, x:_rayHit.x, y:_rayHit.y, z:_rayHit.z, face:_rayHit.face, isDirect:true, bullet:b };
           var _vhE = (typeof window._getTargetHitVisualWorld === 'function') ? window._getTargetHitVisualWorld(_rayTgt) : null;
           window._hitCtx = _prevCtx;
-          _lineB = { startX:b.startX, startY:b.startY, impactX:(_vhE ? _vhE.wx : _rayHit.x), impactY:(_vhE ? _vhE.wy : _rayHit.y) };
+          _lineB = { startX:b.startX, startY:b.startY, impactX:(_vhE ? _vhE.wx : _rayHit.x), impactY:(_vhE ? _vhE.wy : _rayHit.y), baseFromY:b.baseFromY, baseToY:b.baseToY };
         } else if(b.guidanceMode === 'none'){
-          _lineB = { startX:b.startX, startY:b.startY, impactX:b.impactX, impactY:0 };
+          _lineB = { startX:b.startX, startY:b.startY, impactX:b.impactX, impactY:0, baseFromY:b.baseFromY, baseToY:b.baseToY };
         }
         var _PD = (_mvD.smoke === 'tracer') ? window._RPG27 : window.MISSILE_TRAIL;
 /* rev-smoke-caliber: 羽流尺度按實際口徑 —— visual 條目有 r0 就覆寫尺度三項，
@@ -951,36 +969,6 @@ out.hpLost += hl; out.armorLost += al;
 return out;
 };
 
-/* ===== rev-incoming-rig:start =====
-   來襲彈道修補（不改 _enemyFire / _enemyFireRPG 本體）：
-   1. weaponId='rpg' 強制 isRPG=true → 火箭本體 + 尾煙 + 命中爆炸，不再畫成曳光線。
-   2. 目標為載具且未指定 aimY → 注入實繪車體中心（世界米），
-      槍彈曳光 / 火箭飛行線 / 命中特效全部落在車體上。 */
-(function(){
-'use strict';
-if(window.__incomingRig) return;
-window.__incomingRig = true;
-var _wf = window._weaponFire;
-window._weaponFire = function(cfg){
-  if(cfg){
-    /* rev-rpg-slot-detect: 由資料模型判定，不再認字面 'rpg'（WEAPONS 已無此鍵）。 */
-    if(cfg.weaponId && typeof WEAPONS !== 'undefined' && WEAPONS[cfg.weaponId] && WEAPONS[cfg.weaponId].slot === 'rpg' && !cfg.isRPG) cfg.isRPG = true;
-    if(cfg.target && cfg.target.isVehicle && typeof cfg.aimY !== 'number'){
-      /* rev-aim-box-center: 物理瞄準點 = 判定盒幾何中心 H/2。
-         舊版 _vehicleAimWorldY() 走角色 ppm（與載具 ppm 差 18%）+ sinkOffset，
-         瞄點偏低約 0.3m。視覺落點由 _hitCtx.y → _vehicleHitScreenPos 決定，與瞄準點解耦。 */
-      var _bxA = (typeof window._getTargetBox === 'function') ? window._getTargetBox(cfg.target) : null;
-      if(_bxA && _bxA.H > 0){ cfg.aimY = _bxA.H / 2; }
-      else {
-        var ay = (typeof window._vehicleAimWorldY === 'function') ? window._vehicleAimWorldY() : null;
-        if(ay != null) cfg.aimY = ay;
-      }
-    }
-  }
-  return _wf.apply(this, arguments);
-};
-})();
-/* ===== rev-incoming-rig:end ===== */
 
 /* ===== rev-pen-chain:start ===== */
 /* 統一穿透遍歷 —— 人與載具同一條式子，不按目標類型分支。
