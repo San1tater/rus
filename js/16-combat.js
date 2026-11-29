@@ -1507,7 +1507,9 @@ if(!R||!c)return{x:1.05,y:0.55};
 var sm=c.sm||{screenRightWorld:2},rel=(e.worldX-p.worldX)+(isRPG?0.5:0);
 var sx=(EXPLORE_HERO_X_RATIO+(rel/(sm.screenRightWorld||2))*(1-EXPLORE_HERO_X_RATIO))*W;
 if(rel<=0)sx=0.02*W;
-var aw=(isRPG&&e.hasRPG)?{id:'rpg',slot:'primary'}:_pmActiveWeapon(e);
+/* rev-rpg-real-id: rig 只定義 rpg18/22/26/27/7v2，無泛用 'rpg' —— 取真實型號。 */
+var _rpgL=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
+var aw=(isRPG&&e.hasRPG&&_rpgL&&_rpgL.w)?{id:_rpgL.w,slot:'primary'}:_pmActiveWeapon(e);
 if(!aw)return{x:sx/W,y:0.55};
 var now=performance.now();
 var as=(typeof getUnitAnimState==='function')?getUnitAnimState(e,now):{name:'idle',startTime:now};
@@ -2433,8 +2435,9 @@ function _enemyFireRPG(e, p, now){
   if(typeof window._weaponFire === 'function'){
     /* rev-rpg-tier: 發射器與彈頭分離 —— id／穿深／彈速／口徑查彈藥表；
    發射器稀有度決定暴率，彈頭稀有度決定暴傷與基礎傷害（走 _calcAttackDamage）。 */
-const _wIdR2 = e.rpgWeaponId || 'rpg27';
-const _aIdR2 = e.rpgAmmoId || 'pg27';
+const _rpgL2 = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(e) : null;
+const _wIdR2 = (_rpgL2 && _rpgL2.w) || 'rpg18';
+const _aIdR2 = (_rpgL2 && _rpgL2.a) || 'pg18';
 const _aDefR2 = (typeof AMMO !== 'undefined' && AMMO[_aIdR2]) ? AMMO[_aIdR2] : null;
 const rarR2 = e.rpgRarity || e.rarity || '一般';
 const aRarR2 = _aDefR2 ? (_aDefR2.rarity || '一般') : rarR2;
@@ -3254,7 +3257,9 @@ const rel = e.worldX - px;
     const animStart = _as.startTime;
     const frame = (typeof computeAnimFrame === 'function') ? computeAnimFrame(animName, animStart, _renderNow) : 0;
 
-    const _aw=(e.hasRPG&&e.rpgAmmo>0)?{id:'rpg',slot:'primary'}:_pmActiveWeapon(e);
+    /* rev-rpg-real-id: 精靈同樣取真實型號，否則畫 icons/weapons/rpg.png（不存在）。 */
+const _rpgLW=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
+const _aw=(e.hasRPG&&e.rpgAmmo>0&&_rpgLW&&_rpgLW.w)?{id:_rpgLW.w,slot:'primary'}:_pmActiveWeapon(e);
  const pwId=_aw?_aw.id:null;
  const pwSlot=_aw?_aw.slot:null;
  const eq={head:e.helmet||null,top:e.body||null};
@@ -3626,7 +3631,8 @@ if(typeof window._applyWorldAnchor === 'function') window._applyWorldAnchor(c, s
 }
 } catch(err){}
 var eName = (typeof ENEMIES !== 'undefined' && e && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : (e ? e.eid : '???');
-var _wIdG = (e && e.rpgWeaponId) ? e.rpgWeaponId : 'rpg27';
+var _rpgLG = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(e) : null;
+var _wIdG = (_rpgLG && _rpgLG.w) || 'rpg18';
 var _wNameG = (typeof WEAPONS !== 'undefined' && WEAPONS[_wIdG] && WEAPONS[_wIdG].name) ? WEAPONS[_wIdG].name : 'RPG';
 var _crit = {
   rate: (typeof calcCritRate === 'function') ? calcCritRate(rarR, aRar) : 0.1,

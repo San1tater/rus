@@ -1126,7 +1126,7 @@ const _HEAT_AMMO_SET = new Set([
   '9m14', '9m113', '9m112', '9m119m', '9m117m1'
 ,
 /* rev-rpg-tier: 五級火箭彈頭皆 HEAT */
-'pg18', 'pg22', 'pg26', 'pg7vl']);
+'pg18', 'pg22', 'pg26', 'pg7v1']);
 function _vIsHeatAmmo(ammoId){
   return _HEAT_AMMO_SET.has(ammoId);
 }

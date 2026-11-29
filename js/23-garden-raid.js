@@ -1075,7 +1075,8 @@ function drawBullet(b){
      此處把視覺段收攏回函式內，行為與參數完全原樣。 */
   if(!e || !target) return;
   /* rev-rpg-tier: 與探索同一條 —— 發射器／彈頭分離，穿深查彈藥表 */
-const _aId = e.rpgAmmoId || 'pg27';
+const _rpgLR = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(e) : null;
+const _aId = (_rpgLR && _rpgLR.a) || 'pg18';
 const _aDef = (typeof AMMO !== 'undefined' && AMMO[_aId]) ? AMMO[_aId] : null;
 const _rar = e.rpgRarity || e.rarity || '一般';
 const _aRar = _aDef ? (_aDef.rarity || '一般') : _rar;
@@ -1088,7 +1089,7 @@ const _penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM :
   var _rpgDistR = Math.max(0.5, Math.abs((typeof target.worldX === 'number' ? target.worldX : 0) - (typeof e.worldX === 'number' ? e.worldX : 0)));
   var _rpgScR = (typeof window._calcWeaponScatter3D === 'function' && _rpgBoxR)
   ? window._calcWeaponScatter3D(150, Math.round((e.hitBase || 0.6) * 100), 1, 0, _rpgBoxR, 1,
-  { weaponId: (e.rpgWeaponId || 'rpg27'), platform: 'handheld', dist: _rpgDistR })
+  { weaponId: ((_rpgLR && _rpgLR.w) || 'rpg18'), platform: 'handheld', dist: _rpgDistR })
   : null;
   var _rpgHitR = (_rpgBoxR && _rpgScR && typeof window._raySegFrontFace === 'function')
   ? window._raySegFrontFace((typeof e.worldX === 'number' ? e.worldX : 0), 1.3, 0,

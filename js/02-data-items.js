@@ -152,7 +152,7 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
 'pg18':  {name:'PG-18 破甲彈',   cal:'rpg64',  dmg:100, penMM:300, rarity:'破舊', caliberMM:64,   speed:114, enemyOnly:true },
 'pg22':  {name:'PG-22 破甲彈',   cal:'rpg72',  dmg:100, penMM:400, rarity:'一般', caliberMM:72.5, speed:133, enemyOnly:true },
 'pg26':  {name:'PG-26 破甲彈',   cal:'rpg72b', dmg:100, penMM:440, rarity:'庫存', caliberMM:72.5, speed:144, enemyOnly:true },
-'pg7vl': {name:'PG-7VL 破甲彈',  cal:'rpg93',  dmg:100, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
+'pg7v1': {name:'PG-7V1 破甲彈',  cal:'rpg93',  dmg:100, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
 'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:100, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
 }
 
@@ -162,7 +162,7 @@ const RPG_TIERS = {
 '破舊': { w:'rpg18',  a:'pg18'  },
 '一般': { w:'rpg22',  a:'pg22'  },
 '庫存': { w:'rpg26',  a:'pg26'  },
-'精品': { w:'rpg7v2', a:'pg7vl' },
+'精品': { w:'rpg7v2', a:'pg7v1' },
 '傳奇': { w:'rpg27',  a:'pg27'  },
 '具名': { w:'rpg27',  a:'pg27'  }
 };
@@ -371,7 +371,6 @@ window.getItemIconPath = function(id){
     var f = (typeof AMMO_ICON_BY_CAL !== 'undefined') ? AMMO_ICON_BY_CAL[AMMO[id].cal] : null;
     if(f) return 'icons/ammo/' + f;
   }
-  if(id === 'rpg') return 'icons/weapons/rpg.png';
   if(typeof WEAPONS !== 'undefined' && WEAPONS[id]) return 'icons/weapons/' + id + '.png';
   if(typeof ARMOR !== 'undefined' && ARMOR[id]) return 'icons/armor/' + id + '.png';
   if(typeof CONSUMABLES !== 'undefined' && CONSUMABLES[id]) return 'icons/consumables/' + id + '.png';
@@ -706,7 +705,7 @@ function armorMMForSlot(id, slot){
     if(WEAPONS[_sid]){ WEAPONS[_sid].aimY = 0.35; WEAPONS[_sid].burstFactor = 0; }
   }
   /* 單發精確武器：無連發累積 */
-  var _single = ['svd','sv98','rpg'];
+  var _single = ['svd','sv98'];
   for(var _i1 = 0; _i1 < _single.length; _i1++){
     if(WEAPONS[_single[_i1]]) WEAPONS[_single[_i1]].burstFactor = 0;
   }

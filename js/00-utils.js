@@ -317,6 +317,19 @@ window._rpgTrailDeposit = function(owner, b, t0, t1, P, plowTgt){
 window._fxViewW = function(cv){ return (cv && (cv.clientWidth || cv.width)) || 400; };
 window._fxViewH = function(cv){ return (cv && (cv.clientHeight || cv.height)) || 500; };
 
+/* ===== rev-rpg-loadout-src: 敵人 RPG 型號唯一解析出口 =====
+   優先讀敵人身上的 rpgWeaponId / rpgAmmoId（生成端 03 已寫入）。
+   舊存檔敵人只有 hasRPG / rpgAmmo，缺欄位時查 RPG_TIERS[e.rarity] —— 與生成端同一張表。
+   最後退回最低階（破舊），不退回傳奇：原 || 'rpg27' 會讓所有舊敵人白拿傳奇筒。 */
+window._enemyRpgLoadout = function(e){
+  var T = (typeof RPG_TIERS !== 'undefined') ? RPG_TIERS : null;
+  var t = (T && e && e.rarity) ? T[e.rarity] : null;
+  var lo = T ? T['破舊'] : null;
+  var w = (e && e.rpgWeaponId) || (t && t.w) || (lo && lo.w) || null;
+  var a = (e && e.rpgAmmoId) || (t && t.a) || (lo && lo.a) || null;
+  return { w: w, a: a };
+};
+
 /* ===== rev-canvas-dpr: 畫布背板密度唯一出口 =====
    getCanvasDpr(cap)：cap>0 取 min(cap, dpr)，省略則回傳裝置原值。
    dpr<1（瀏覽器縮放）一律歸 1，避免背板小於 CSS 造成模糊。
@@ -348,7 +361,7 @@ window.MISSILE_VISUAL = /* rev-smoke-caliber: 羽流尺度按實際口徑 ——
 'pg18':  { icon:null,   len:0.60, smoke:'tracer', r0:0.064, grow:0.0366, spacing:0.1024 },
 'pg22':  { icon:null,   len:0.66, smoke:'tracer', r0:0.0725, grow:0.0414, spacing:0.116 },
 'pg26':  { icon:null,   len:0.72, smoke:'tracer', r0:0.0725, grow:0.0414, spacing:0.116 },
-'pg7vl': { icon:null,   len:0.89, smoke:'tracer', r0:0.093, grow:0.0531, spacing:0.12 },
+'pg7v1': { icon:null,   len:0.89, smoke:'tracer', r0:0.093, grow:0.0531, spacing:0.12 },
 'pg27':  { icon:'pg27', len:0.90, smoke:'tracer', r0:0.105, grow:0.06, spacing:0.12 },
 };
 /* 火箭排焰煙（續燃/排氣）與曳光煙（RPG-27）分參數；間距統一 */

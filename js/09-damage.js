@@ -963,7 +963,8 @@ window.__incomingRig = true;
 var _wf = window._weaponFire;
 window._weaponFire = function(cfg){
   if(cfg){
-    if(cfg.weaponId === 'rpg' && !cfg.isRPG) cfg.isRPG = true;
+    /* rev-rpg-slot-detect: 由資料模型判定，不再認字面 'rpg'（WEAPONS 已無此鍵）。 */
+    if(cfg.weaponId && typeof WEAPONS !== 'undefined' && WEAPONS[cfg.weaponId] && WEAPONS[cfg.weaponId].slot === 'rpg' && !cfg.isRPG) cfg.isRPG = true;
     if(cfg.target && cfg.target.isVehicle && typeof cfg.aimY !== 'number'){
       /* rev-aim-box-center: 物理瞄準點 = 判定盒幾何中心 H/2。
          舊版 _vehicleAimWorldY() 走角色 ppm（與載具 ppm 差 18%）+ sinkOffset，
@@ -1328,7 +1329,7 @@ const AMMO_FRAG = {
   'pg18':     { frags:100,  eff:150, pen:8  },
   'pg22':     { frags:120,  eff:170, pen:8  },
   'pg26':     { frags:120,  eff:170, pen:8  },
-  'pg7vl':    { frags:150,  eff:200, pen:10 },
+  'pg7v1':    { frags:150,  eff:200, pen:10 },
   'pg27':     { frags:200,  eff:260, pen:10 }
 };
 window.AMMO_FRAG = AMMO_FRAG;

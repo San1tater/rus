@@ -188,6 +188,29 @@ function load(){
       }
     }catch(_eMig){ console.warn("[grenade-one migrate]", _eMig); }
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
+    /* ===== rev-pg7v1-rename: 彈藥 id 更正 pg7vl → pg7v1 =====
+       實際型號與磁碟圖檔皆為 pg7v1（數字 1），代碼原誤用字母 l。
+       代碼已全域改名；舊存檔的 rpgAmmoId / 持有位 key / 日誌文字仍帶舊 id，
+       不更正則 AMMO 查表落空 → 穿深退回 600 fallback。
+       本塊內的舊 id 字串為刻意保留，改名 pass 會跳過本塊。 */
+    try {
+      var _pgSeen = [];
+      var _pgFix = function(o, d){
+        if(!o || typeof o !== 'object' || d > 8 || _pgSeen.indexOf(o) >= 0) return;
+        _pgSeen.push(o);
+        var _ks = Object.keys(o);
+        for(var _i = 0; _i < _ks.length; _i++){
+          var _k = _ks[_i], _v = o[_k];
+          if(typeof _v === 'string'){
+            if(_v.indexOf('pg7vl') >= 0) o[_k] = _v.split('pg7vl').join('pg7v1');
+            if(o[_k].indexOf('PG-7VL') >= 0) o[_k] = o[_k].split('PG-7VL').join('PG-7V1');
+          } else if(_v && typeof _v === 'object') _pgFix(_v, d + 1);
+          if(_k === 'pg7vl'){ if(!('pg7v1' in o)) o['pg7v1'] = o[_k]; delete o[_k]; }
+          else if(_k.indexOf('pg7vl@') === 0){ var _nk = 'pg7v1' + _k.slice(5); if(!(_nk in o)) o[_nk] = o[_k]; delete o[_k]; }
+        }
+      };
+      _pgFix(state, 0);
+    } catch(_ePg){ console.warn("[pg7v1 rename]", _ePg); }
     /* ===== rev-vd-report-removed: 擊毀報告已拆除 =====
        舊日誌仍帶「點擊查看詳情」後綴與 vehicleDestroyed 資料，但開啟器已不存在，
        留著就是謊言。清掉後綴與欄位，保留摘要文字（陣亡人數仍有用）。 */
