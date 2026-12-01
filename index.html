@@ -102,28 +102,27 @@ button:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-p
 <script src="js/bmp3m_annotation.js?v=Aemjmli"></script>
 <script src="js/bmp3a_annotation.js?v=Acv6y5e"></script>
   <script>
-  /* 建立 VEHICLE_ANNOTATIONS 索引 */
-  (function(){
-    var A = window.VEHICLE_ANNOTATIONS = window.VEHICLE_ANNOTATIONS || {};
-    if(typeof VEHICLE_ANNOTATION_BTR80 !== 'undefined') A.btr80 = VEHICLE_ANNOTATION_BTR80;
-    if(typeof VEHICLE_ANNOTATION_BTR80A !== 'undefined') A.btr80a = VEHICLE_ANNOTATION_BTR80A;
-    if(typeof VEHICLE_ANNOTATION_BTR82 !== 'undefined') A.btr82 = VEHICLE_ANNOTATION_BTR82;
-    if(typeof VEHICLE_ANNOTATION_BTR82A !== 'undefined') A.btr82a = VEHICLE_ANNOTATION_BTR82A;
-    if(typeof VEHICLE_ANNOTATION_BTR90 !== 'undefined') A.btr90 = VEHICLE_ANNOTATION_BTR90;
-    if(typeof VEHICLE_ANNOTATION_T80 !== 'undefined') A.t80 = VEHICLE_ANNOTATION_T80;
-    if(typeof VEHICLE_ANNOTATION_T80B !== 'undefined') A.t80b = VEHICLE_ANNOTATION_T80B;
-    if(typeof VEHICLE_ANNOTATION_T80BV !== 'undefined') A.t80bv = VEHICLE_ANNOTATION_T80BV;
-    if(typeof VEHICLE_ANNOTATION_T80U !== 'undefined') A.t80u = VEHICLE_ANNOTATION_T80U;
-    if(typeof VEHICLE_ANNOTATION_T80UK !== 'undefined') A.t80uk = VEHICLE_ANNOTATION_T80UK;
-    if(typeof VEHICLE_ANNOTATION_T80UM !== 'undefined') A.t80um = VEHICLE_ANNOTATION_T80UM;
-    if(typeof VEHICLE_ANNOTATION_BMP1 !== 'undefined') A.bmp1 = VEHICLE_ANNOTATION_BMP1;
-    if(typeof VEHICLE_ANNOTATION_BMP1M !== 'undefined') A.bmp1m = VEHICLE_ANNOTATION_BMP1M;
-    if(typeof VEHICLE_ANNOTATION_BMP2 !== 'undefined') A.bmp2 = VEHICLE_ANNOTATION_BMP2;
-    if(typeof VEHICLE_ANNOTATION_BMP3 !== 'undefined') A.bmp3 = VEHICLE_ANNOTATION_BMP3;
-    if(typeof VEHICLE_ANNOTATION_BMD4 !== 'undefined') A.bmd4 = VEHICLE_ANNOTATION_BMD4;
-if(typeof VEHICLE_ANNOTATION_BMP3M !== 'undefined') A.bmp3m = VEHICLE_ANNOTATION_BMP3M;
-if(typeof VEHICLE_ANNOTATION_BMP3A !== 'undefined') A.bmp3a = VEHICLE_ANNOTATION_BMP3A;
-  })();
+  /* 建立 VEHICLE_ANNOTATIONS 索引；順序與上方標註腳本一致。 */
+  window.VEHICLE_ANNOTATIONS = {
+    btr80: VEHICLE_ANNOTATION_BTR80,
+    btr80a: VEHICLE_ANNOTATION_BTR80A,
+    btr82: VEHICLE_ANNOTATION_BTR82,
+    btr82a: VEHICLE_ANNOTATION_BTR82A,
+    btr90: VEHICLE_ANNOTATION_BTR90,
+    t80: VEHICLE_ANNOTATION_T80,
+    t80b: VEHICLE_ANNOTATION_T80B,
+    t80bv: VEHICLE_ANNOTATION_T80BV,
+    t80u: VEHICLE_ANNOTATION_T80U,
+    t80uk: VEHICLE_ANNOTATION_T80UK,
+    t80um: VEHICLE_ANNOTATION_T80UM,
+    bmp1: VEHICLE_ANNOTATION_BMP1,
+    bmp1m: VEHICLE_ANNOTATION_BMP1M,
+    bmp2: VEHICLE_ANNOTATION_BMP2,
+    bmp3: VEHICLE_ANNOTATION_BMP3,
+    bmd4: VEHICLE_ANNOTATION_BMD4,
+    bmp3m: VEHICLE_ANNOTATION_BMP3M,
+    bmp3a: VEHICLE_ANNOTATION_BMP3A
+  };
   </script>
   <script src="js/13-render-vehicle.js?v=Fks1snj"></script>
   <script src="js/14-ui-common.js?v=Fmcepb4"></script>
