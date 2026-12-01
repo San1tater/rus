@@ -2,33 +2,38 @@
 
 'use strict';
 
-const GAME_LAYERS=(function(){var B=window.__PUPPET_BAKE__,bx=B.box,f0=B.anim.R.idle.f[0].L,o=[];
+function buildGameLayers(){var B=window.__PUPPET_BAKE__,bx=B.box,f0=B.anim.R.idle.f[0].L,o=[];
 for(var i=0;i<B.ids.length;i++){var id=B.ids[i],d=f0[i];
 var z=B.order.R.indexOf(id);if(z<0)z=i;
 o.push({id:id,name:id,z:z,color:B.col[id],
 pivot:{x:d[3]?d[5]/d[3]:0,y:d[4]?d[6]/d[4]:0.5},
 x:(d[0]-bx[0])/bx[2],y:(d[1]-bx[1])/bx[3],w:d[3]/bx[2],h:d[4]/bx[3],rot:d[2]});}
-return o;})();
+return o;}
+const GAME_LAYERS=buildGameLayers();
 
-const GAME_ANIMS=(function(){var B=window.__PUPPET_BAKE__,o={},k,i,j;
+function buildGameAnimations(){var B=window.__PUPPET_BAKE__,o={},k,i,j;
 for(k in B.anim.R){var a=B.anim.R[k],ks={};
 for(i=0;i<B.ids.length;i++){var arr=[];for(j=0;j<a.fc;j++)arr.push({rot:0,dx:0,dy:0});ks[B.ids[i]]=arr;}
 o[k]={frameCount:a.fc,fps:a.fps,loop:a.loop,showEq:a.show,keys:ks};}
-o.death=o.dead;return o;})();
+o.death=o.dead;return o;}
+const GAME_ANIMS=buildGameAnimations();
 
 /* rev-fix-heal-melee: 治療動畫 = attack_melee 循環版 */
 
-const WEAPON_LAYOUT=(function(){var B=window.__PUPPET_BAKE__,o={},k;
+function buildWeaponLayout(){var B=window.__PUPPET_BAKE__,o={},k;
 for(k in B.attach){var a=B.attach[k];o[k]={scale:a.scale,rotation:a.rotation,trim:a.trim};}
-return o;})();
+return o;}
+const WEAPON_LAYOUT=buildWeaponLayout();
 
-const HEAD_ARMOR_LAYOUT=(function(){var B=window.__PUPPET_BAKE__,o={},k;
+function buildHeadArmorLayout(){var B=window.__PUPPET_BAKE__,o={},k;
 for(k in B.armor){var a=B.armor[k];
 o[k]={layer:a.layer,behind:false,scale:a.scale,ox:a.ox,oy:a.oy,rotation:a.rotation};}
-return o;})();
+return o;}
+const HEAD_ARMOR_LAYOUT=buildHeadArmorLayout();
 
-const WEAPON_MUZZLE=(function(){var B=window.__PUPPET_BAKE__,o={},k;
-for(k in B.muzzle)o[k]={x:B.muzzle[k].x,y:B.muzzle[k].y};return o;})();
+function buildWeaponMuzzles(){var B=window.__PUPPET_BAKE__,o={},k;
+for(k in B.muzzle)o[k]={x:B.muzzle[k].x,y:B.muzzle[k].y};return o;}
+const WEAPON_MUZZLE=buildWeaponMuzzles();
 
 /* rev-fix-mod-source: 改裝圖命名（WEAPON_LAYOUT / WEAPON_MUZZLE）為唯一真相源
  * 掃描 <baseId>_<mag>_<scope>_<grip> 形式的 key，僅提取 mag 段：
@@ -463,10 +468,6 @@ function renderBattleHeroCanvas(){
   drawBlockHero(ctx, w, h, battleHeroAnim.name, battleHeroAnim.frame, overrideSlot,
     CHAR_HEIGHT_FACTOR, 0.5 + offsetX, battleHeroAnim.legOverride || null, _handHealId, undefined, undefined, _handThrowId);
   if(clipH < 1.0) ctx.restore();
-}
-
-function renderZone2Silhouette(){
-  /* no-op：drawSilhouette 從未實作，zone2-silhouette canvas 不存在 */
 }
 
 

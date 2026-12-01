@@ -1177,6 +1177,28 @@ const BTRSupport = {
   _easeInOut(p){ return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; },
 
   _update(t, now){
+    if(this.phase === 'sweepOut'){
+      const dt = Math.min(0.05, (now - (this._sweepOutLast || now)) / 1000);
+      this._sweepOutLast = now;
+      const speed = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
+      const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
+      const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
+      this.shakeX = Math.sin(now / 40) * 1.5;
+      this.shakeY = Math.cos(now / 55) * 1.2;
+      this.doorOpen = 0;
+      this.playerClipH = 0;
+      this.playerXOffset = 0;
+      this.x += (speed * dt * ppm) / Math.max(1, this.width);
+      if(this.x * this.width > this.width + 24){
+        this._finished = true;
+        this.active = false;
+        this.phase = null;
+        this._snap = null;
+        this._ammoSnap = null;
+        try{ this._cleanup(); }catch(e){}
+      }
+      return;
+    }
     if(this.phase === 'wreckPause'){
       const _elapsed = now - this.wreckPauseStart;
       if(_elapsed < 500){
@@ -1455,6 +1477,12 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
   },
 
   _fireMuzzle(m, now){
+    const currentBattle = (typeof battle !== 'undefined') ? battle : null;
+    if(currentBattle && currentBattle.sweep && this.phase !== 'support'){
+      m.nextFireAt = now + 250;
+      m._preselectedTarget = null;
+      return;
+    }
     /* rev-fix-weapon-usable: 炮塔卡死 / 武器 HP 歸零時該炮不能開火 */
     const _vid0 = window._activeVehicleId();
     if(typeof window._isVehicleWeaponUsable === 'function' && !window._isVehicleWeaponUsable(m.weaponId, _vid0)){
@@ -1772,6 +1800,25 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   },
 
   _render(now){
+    if(this.phase === 'sweepOut'){
+      const explore = window._explore;
+      const previousPhase = this.phase;
+      const previousSpeed = explore ? explore._currentSpeed : 0;
+      this.phase = 'support';
+      if(explore) explore._currentSpeed = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
+      try{ return this._renderFrame(now); }
+      finally{ this.phase = previousPhase; if(explore) explore._currentSpeed = previousSpeed; }
+    }
+    return this._renderFrame(now);
+  },
+
+  _renderFrame(now){
+    /* 圖片晚到時，在權威渲染入口重算一次邊界；準備完成後不再重複量測。 */
+    try{
+      if(this.active && !this._boundsReady && this.width > 0){
+        window._vehApplyBounds(this, this.width, this.height);
+      }
+    }catch(e){}
     const _spd = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : ((window._explore && window._explore._currentSpeed) || 0);
     const _vid = window._activeVehicleId();
     let _maxSpd = 80 / 3.6;
@@ -2253,28 +2300,24 @@ window._openBTRSupportDetail = function(log){
   const bd = openModal({ title: '支援報告', body: body, footer: ft });
 
   const headers = bd.querySelectorAll('.cat-header[data-btr-cat]');
-  for(let i = 0; i < headers.length; i++){
-    (function(h){
-      h.onclick = function(){
-        const key = h.getAttribute('data-btr-cat');
-        window._collapseStates['btr.' + key] = !window._collapseStates['btr.' + key];
-        closeModal();
-        window._openBTRSupportDetail(log);
-      };
-    })(headers[i]);
+  for(const header of headers){
+    header.onclick = function(){
+      const key = header.getAttribute('data-btr-cat');
+      window._collapseStates['btr.' + key] = !window._collapseStates['btr.' + key];
+      closeModal();
+      window._openBTRSupportDetail(log);
+    };
   }
 
   const rows = bd.querySelectorAll('.item-row[data-iid]');
-  for(let i = 0; i < rows.length; i++){
-    (function(r){
-      r.onclick = function(){
-        const iid = r.getAttribute('data-iid');
-        const irar = r.getAttribute('data-irar');
-        if(typeof openItemDetail === 'function'){
-          openItemDetail(iid, irar, function(){ window._openBTRSupportDetail(log); });
-        }
-      };
-    })(rows[i]);
+  for(const row of rows){
+    row.onclick = function(){
+      const iid = row.getAttribute('data-iid');
+      const irar = row.getAttribute('data-irar');
+      if(typeof openItemDetail === 'function'){
+        openItemDetail(iid, irar, function(){ window._openBTRSupportDetail(log); });
+      }
+    };
   }
 };
 
@@ -2489,11 +2532,6 @@ if(!document.getElementById('detonateStyle')){
    車高縮放唯一真相源：玩家裸人偶 1.7m = 455.74 原圖單位，
    繪製縮放 = H × CHAR_HEIGHT_FACTOR / 386 → px/m = H × 0.58 × (455.74/386) / 1.7。
    載具圖片含車頂武器，整圖內容高（量測）對應 VEHICLE_REAL_HEIGHTS 的實車高。 */
-(function(){
-'use strict';
-if(window.__vehScaleRig) return;
-window.__vehScaleRig = true;
-
 window._vehApplyBounds = function(btr, w, h){
   var ann = (typeof VEHICLE_ANNOTATIONS !== 'undefined') ? VEHICLE_ANNOTATIONS[btr.vehicleId] : null;
   if(!ann || !(w > 0) || !(h > 0)) return false;
@@ -2569,15 +2607,4 @@ window._vehicleAimWorldY = function(){
   return Math.max(0.15, (0.95 - m.centerN) * phm / chf);
 };
 
-/* 圖片晚到 → 下一幀重量測一次（_boundsReady 鎖定後不再重算） */
-var _origRender = BTRSupport._render;
-BTRSupport._render = function(now){
-  try{
-    if(this.active && !this._boundsReady && this.width > 0){
-      window._vehApplyBounds(this, this.width, this.height);
-    }
-  }catch(e){}
-  return _origRender.apply(this, arguments);
-};
-})();
 /* ===== rev-veh-scale-rig:end ===== */

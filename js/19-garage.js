@@ -722,8 +722,7 @@ function _renderGarageDockList(){
   }
 
   const cards = listEl.querySelectorAll('.garage-dock-card');
-  for(let i = 0; i < cards.length; i++){
-    (function(card){
+  Array.from(cards).forEach(function(card, i){
       card.onclick = function(){
         const vid = card.dataset.vid;
         const owned = g.ownedVehicles.indexOf(vid) >= 0;
@@ -740,8 +739,7 @@ function _renderGarageDockList(){
           _garageShowTechDetail(vid);
         }
       };
-    })(cards[i]);
-  }
+    });
   listEl.onscroll = function(){ window._garageScrollLeft = listEl.scrollLeft; };
 }
 
@@ -775,8 +773,7 @@ function _garageBind(){
   if(_re) _re.onclick = function(){ _garageOpenTechTree(); };
 
   const tabs = p.querySelectorAll('.garage-tab');
-  for(let i = 0; i < tabs.length; i++){
-    (function(t){
+  Array.from(tabs).forEach(function(t, i){
       t.onclick = function(){
         if(t.dataset.tab === 'station'){
           if(typeof openStationPage === 'function') openStationPage();
@@ -789,8 +786,7 @@ function _garageBind(){
         window._garageScrollLeft = 0;
         _renderGarageDockList();
       };
-    })(tabs[i]);
-  }
+    });
 
   _renderGarageDockList();
 }
@@ -943,14 +939,12 @@ function _garageOpenTechTree(){
   }
 
   const btns = bd.querySelectorAll('[data-tech-node]');
-  for(let bi = 0; bi < btns.length; bi++){
-    (function(btn){
+  Array.from(btns).forEach(function(btn, bi){
       btn.onclick = function(){
         const vid = btn.getAttribute('data-tech-node');
         _garageShowTechDetail(vid);
       };
-    })(btns[bi]);
-  }
+    });
 }
 
 function _garageStartResearch(vid){

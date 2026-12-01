@@ -763,12 +763,16 @@ const BOSS_ANIMS = {
   }
 };
 
-(function(){
-  var A = BOSS_ANIMS.core_omega;
-  if(A){ var t = A.idle; A.idle = A.walk; A.walk = t; }
-})();
+{
+  const animations = BOSS_ANIMS.core_omega;
+  if(animations){
+    const idle = animations.idle;
+    animations.idle = animations.walk;
+    animations.walk = idle;
+  }
+}
 
-(function(){
+function buildOmegaLaserAnimations(){
   var A = BOSS_ANIMS.core_omega;
   if(!A || !A.attack_swipe) return;
   var base = A.attack_swipe;
@@ -813,9 +817,10 @@ const BOSS_ANIMS = {
     }
   }
   A.laser_charge = charge;
-})();
+}
+buildOmegaLaserAnimations();
 
-(function(){
+function shareBossVariantData(){
   var pairs = [
     ['factory_king_ii','factory_king'],
     ['lab_queen_ii','lab_queen'],
@@ -831,7 +836,8 @@ const BOSS_ANIMS = {
     if(BOSS_WEAKPOINTS[base]) BOSS_WEAKPOINTS[ii] = BOSS_WEAKPOINTS[base];
     if(BOSS_PHASES[base]) BOSS_PHASES[ii] = BOSS_PHASES[base];
   }
-})();
+}
+shareBossVariantData();
 
 if(BOSS_LAYERS.swamp_hydra) BOSS_LAYERS.swamp_hydra._hydraFollow = true;
 
@@ -839,7 +845,7 @@ if(BOSS_LAYERS.swamp_hydra) BOSS_LAYERS.swamp_hydra._hydraFollow = true;
 /* rev-animatk2: 五 Boss 攻擊動畫重建 + 鍵名正規化。
    冪等：skill_smash / leap / hydra swipe 用存在守衛；鉗子 rekey 用執行期旗標；
    factory / lab swipe 為確定性覆寫。II 變體共享同一物件引用，自動生效。 */
-(function(){
+function normalizeBossAttackAnimations(){
 'use strict';
 if(typeof BOSS_ANIMS==='undefined'||typeof BOSS_LAYERS==='undefined')return;
 /* 鍵名空白正規化："hammer-h " 之類的死鍵 trim 到 layer id */
@@ -968,5 +974,6 @@ if(SH&&SH.idle&&!SH.attack_swipe){
   setK(hs,'head_3','dy',[34.12,33,32,30,24,22,29,34.12]);
   SH.attack_swipe=hs;
 }
-})();
+}
+normalizeBossAttackAnimations();
 /* ===== rev-animatk2:end ===== */

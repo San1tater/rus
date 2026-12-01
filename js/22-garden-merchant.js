@@ -533,15 +533,13 @@ function _gardenMerchantShowPlans(lineKey){
   }
   const bd = openModal({ title: '訂閱計劃', body: body });
   const rows = bd.querySelectorAll('.mrc-plan-row[data-lv]');
-  for(let i = 0; i < rows.length; i++){
-    (function(el){
+  Array.from(rows).forEach(function(el, i){
       el.onclick = function(){
         const lv = parseInt(el.getAttribute('data-lv'), 10);
         closeModal();
         _gardenMerchantShowConfirm(lineKey, lv);
       };
-    })(rows[i]);
-  }
+    });
 }
 
 function _gardenMerchantShowConfirm(lineKey, targetLv){
@@ -671,8 +669,7 @@ function renderTradeDetail(){
   html += '<button class="mrc-td-buy" data-tid="' + item.id + '"' + (canAfford ? '' : ' disabled') + '>' + (canAfford ? '確認交易' : '食物不足') + '</button>';
   el.innerHTML = html;
   const qb = el.querySelectorAll('.mrc-td-qty-btn');
-  for(let i = 0; i < qb.length; i++){
-    (function(btn){
+  Array.from(qb).forEach(function(btn, i){
       btn.onclick = function(){
         const dec = btn.getAttribute('data-qty') === 'dec';
         let q = window._tradeQty || 1;
@@ -680,8 +677,7 @@ function renderTradeDetail(){
         window._tradeQty = q;
         renderTradeDetail();
       };
-    })(qb[i]);
-  }
+    });
   const bb = el.querySelector('.mrc-td-buy');
   if(bb && canAfford){ bb.onclick = function(){ buyTradeItem(item.id, qty); }; }
 }
@@ -785,8 +781,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
   ft.innerHTML = ftHtml;
   const _bd = openModal({ title: '購買結果', body: body, footer: ft });
   const _rows = _bd.querySelectorAll('.item-row[data-iid]');
-  for(let _ri = 0; _ri < _rows.length; _ri++){
-    (function(_row){
+  Array.from(_rows).forEach(function(_row, _ri){
       _row.onclick = function(){
         const _iid = _row.getAttribute('data-iid');
         const _irar = _row.getAttribute('data-irar');
@@ -794,11 +789,9 @@ function _openTradeResultDialog(gotItems, title, extraActions){
           openItemDetail(_iid, _irar, function(){ _openTradeResultDialog(gotItems, title, extraActions); });
         }
       };
-    })(_rows[_ri]);
-  }
+    });
   const btns = ft.querySelectorAll('button[data-act-label]');
-  for(let i = 0; i < btns.length; i++){
-    (function(btn){
+  Array.from(btns).forEach(function(btn, i){
       btn.onclick = function(){
         const label = btn.getAttribute('data-act-label');
         if(label === 'close'){ closeModal(); return; }
@@ -811,8 +804,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
           closeModal();
         }
       };
-    })(btns[i]);
-  }
+    });
 }
 
 function _refreshMerchantView(){
@@ -909,22 +901,17 @@ function renderGardenMerchant(box){
   html += '</div></div>';
   box.innerHTML = html;
   const sub = box.querySelectorAll('.mrc-subtab');
-  for(let i = 0; i < sub.length; i++){
-    (function(el){
+  Array.from(sub).forEach(function(el, i){
       el.onclick = function(){ window._merchantMainTab = el.getAttribute('data-mtab'); renderGardenMerchant(box); };
-    })(sub[i]);
-  }
+    });
   if(curTab === 'lines'){
     const btns = box.querySelectorAll('.mrc-sub-btn');
-    for(let i = 0; i < btns.length; i++){
-      (function(el){
+    Array.from(btns).forEach(function(el, i){
         el.onclick = function(){ const lk = el.getAttribute('data-line'); if(lk) _gardenMerchantShowPlans(lk); };
-      })(btns[i]);
-    }
+      });
   } else {
     const cells = box.querySelectorAll('.mrc-trade-cell');
-    for(let i = 0; i < cells.length; i++){
-      (function(el){
+    Array.from(cells).forEach(function(el, i){
         el.onclick = function(){
           const tid = el.getAttribute('data-tid');
           if(!tid) return;
@@ -937,8 +924,7 @@ function renderGardenMerchant(box){
           for(let j = 0; j < _all.length; j++){ _all[j].classList.toggle('on', _all[j].getAttribute('data-tid') === tid); }
           renderTradeDetail();
         };
-      })(cells[i]);
-    }
+      });
     renderTradeDetail();
   }
   if(box){

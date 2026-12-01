@@ -79,14 +79,12 @@ function _openApplySpecificSoilDialog(idx){
   }
   const bd = openModal({ title: '選擇土地類型', body: body });
   const rows = bd.querySelectorAll('.item-row[data-tid]');
-  for(let i = 0; i < rows.length; i++){
-    (function(row){
+  Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
         _applySpecialSoil(row.getAttribute('data-tid'));
         closeModal();
       };
-    })(rows[i]);
-  }
+    });
 }
 
 /* ===== 花園頁面骨架 ===== */
@@ -168,8 +166,7 @@ function _ensureGardenPage(){
   });
 
   const tabEls = p.querySelectorAll('.gp-tab');
-  for(let i = 0; i < tabEls.length; i++){
-    (function(el){
+  Array.from(tabEls).forEach(function(el, i){
       el.onclick = function(){
         const tid = el.getAttribute('data-tab');
         if(!tid) return;
@@ -177,48 +174,11 @@ function _ensureGardenPage(){
         renderGardenTabs();
         renderGardenContent();
       };
-    })(tabEls[i]);
-  }
+    });
   window.addEventListener('resize', function(){
     if(p.classList.contains('on')) _fitGardenGrid();
   });
-  (function(){
-    if(p._mainTabSwipeBound) return;
-    p._mainTabSwipeBound = true;
-    const TABS = ['explore', 'combat', 'garden', 'base'];
-    let sx = 0, sy = 0, st = 0, active = false;
-    p.addEventListener('touchstart', function(e){
-      if(e.touches.length !== 1){ active = false; return; }
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
-      st = Date.now();
-      active = true;
-    }, {passive: true, capture: true});
-    p.addEventListener('touchcancel', function(){ active = false; }, {capture: true});
-    p.addEventListener('touchend', function(e){
-      if(!active) return;
-      active = false;
-      if(!e.changedTouches || e.changedTouches.length !== 1) return;
-      const dx = e.changedTouches[0].clientX - sx;
-      const dy = e.changedTouches[0].clientY - sy;
-      const dt = Date.now() - st;
-      if(dt > 800) return;
-      if(Math.abs(dx) < 60) return;
-      if(Math.abs(dy) > Math.abs(dx) * 0.6) return;
-      if(typeof BossModule !== 'undefined' && BossModule.isActive()) return;
-      if(typeof currentTab !== 'string') return;
-      if(window._sweepLock) return;
-if(window._sweepLock) return; /* rev-sweeplock-garden */
-const curIdx = TABS.indexOf(currentTab);
-      if(curIdx < 0) return;
-      const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
-      if(nextIdx < 0 || nextIdx >= TABS.length) return;
-      e.stopPropagation();
-      e.preventDefault();
-      const target = document.querySelector('.tab[data-tab="' + TABS[nextIdx] + '"]');
-      if(target) target.click();
-    }, {passive: false, capture: true});
-  })();
+  bindGardenMainTabSwipe(p);
   return p;
 }
 
@@ -430,11 +390,9 @@ function renderGardenGrid(){
   }
   grid.innerHTML = html;
   const tiles = grid.querySelectorAll('.gp-plot');
-  for(let i = 0; i < tiles.length; i++){
-    (function(el){
+  Array.from(tiles).forEach(function(el, i){
       el.onclick = function(){ onGardenPlotClick(parseInt(el.getAttribute('data-idx'), 10)); };
-    })(tiles[i]);
-  }
+    });
   if(typeof _fitGardenGrid === "function") requestAnimationFrame(_fitGardenGrid);
 }
 
@@ -493,8 +451,7 @@ function openGardenPlotPicker(idx, returnFn){
   const _pickerOnClose = (typeof returnFn === 'function') ? returnFn : closeModal;
   const bd = openModal({ title: plotCoordName(idx) + ' · 建造', body: body, onClose: _pickerOnClose });
   const rows = bd.querySelectorAll('.item-row[data-type]');
-  for(let i = 0; i < rows.length; i++){
-    (function(row){
+  Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
         const type = row.getAttribute('data-type');
         if(!GARDEN_PLOT_TYPES[type]) return;
@@ -508,8 +465,7 @@ function openGardenPlotPicker(idx, returnFn){
         closeModal();
         renderGardenGrid();
       };
-    })(rows[i]);
-  }
+    });
 }
 
 
@@ -602,13 +558,11 @@ body:body,
 onClose:function(){ closeModal(); if(typeof returnFn === 'function') returnFn(); }
 });
 const rows = bd.querySelectorAll('.item-row[data-sid]');
-for(let i = 0; i < rows.length; i++){
-(function(row){
+Array.from(rows).forEach(function(row, i){
 row.onclick = function(){
 gardenPlantSeed(idx, row.getAttribute('data-sid'), row.getAttribute('data-srar'));
 };
-})(rows[i]);
-}
+});
 }
 
 
@@ -860,13 +814,11 @@ function renderGardenStorage(box){
       if(_w){ _w.scrollTop = prevCrops; _w.onscroll = function(){ window._gsScrollCrops = _w.scrollTop; }; }
     }
     const cells = box.querySelectorAll('.gs-cell[data-id]');
-    for(let i = 0; i < cells.length; i++){
-      (function(el){
+    Array.from(cells).forEach(function(el, i){
         el.onclick = function(){
           openGardenStorageDetail(el.getAttribute('data-id'), el.getAttribute('data-rar'));
         };
-      })(cells[i]);
-    }
+      });
   }
   let _tries = 0;
   function _retry(){
@@ -1081,3 +1033,40 @@ function _clearPlotAssignments(idx){
 }
 
 /* ===== 日誌面板 ===== */
+function bindGardenMainTabSwipe(p){
+    if(p._mainTabSwipeBound) return;
+    p._mainTabSwipeBound = true;
+    const TABS = ['explore', 'combat', 'garden', 'base'];
+    let sx = 0, sy = 0, st = 0, active = false;
+    p.addEventListener('touchstart', function(e){
+      if(e.touches.length !== 1){ active = false; return; }
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      st = Date.now();
+      active = true;
+    }, {passive: true, capture: true});
+    p.addEventListener('touchcancel', function(){ active = false; }, {capture: true});
+    p.addEventListener('touchend', function(e){
+      if(!active) return;
+      active = false;
+      if(!e.changedTouches || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      const dt = Date.now() - st;
+      if(dt > 800) return;
+      if(Math.abs(dx) < 60) return;
+      if(Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      if(typeof BossModule !== 'undefined' && BossModule.isActive()) return;
+      if(typeof currentTab !== 'string') return;
+      if(window._sweepLock) return;
+if(window._sweepLock) return; /* rev-sweeplock-garden */
+const curIdx = TABS.indexOf(currentTab);
+      if(curIdx < 0) return;
+      const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+      if(nextIdx < 0 || nextIdx >= TABS.length) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const target = document.querySelector('.tab[data-tab="' + TABS[nextIdx] + '"]');
+      if(target) target.click();
+    }, {passive: false, capture: true});
+}

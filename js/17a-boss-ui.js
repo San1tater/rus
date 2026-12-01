@@ -274,7 +274,6 @@ function _executeSweep(bid, count){
   if(count < 1 || sw.max < count) return;
   var b = BOSSES[bid];
   if(!b) return;
-  if(typeof window._sweepInstall === 'function') window._sweepInstall();
   state.seals[b.seal] = Math.max(0, parseInt(state.seals[b.seal] || 0, 10) - count);
   if(typeof _consumeLiquorByValue === 'function') _consumeLiquorByValue(sw.perLiquor * count);
   if(typeof _consumeAmmoByValue === 'function') _consumeAmmoByValue(sw.perAmmo * count);
@@ -534,7 +533,6 @@ window._finishSweepBattle = function(b){
   /* rev-sweep-rig: 死亡動畫播完 → 不放人，車保持原速向右衝出屏幕，出緣才結算。 */
   if(!b || b._sweepFinalizing) return;
   b._sweepFinalizing = true;
-  if(typeof window._sweepInstall === 'function') window._sweepInstall();
   b.sweepOut = true;
   var btr = window.BTRSupport;
   if(btr && btr.active && typeof btr.enterSweepOut === 'function'){
@@ -606,8 +604,7 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
   ft.innerHTML = '';
   const bd = openModal({ title: '掃蕩結算', body: body, footer: ft });
   const rows = bd.querySelectorAll('.item-row[data-iid]');
-  for(let ri = 0; ri < rows.length; ri++){
-    (function(r){
+  Array.from(rows).forEach(function(r, ri){
       r.onclick = function(){
         const iid = r.getAttribute('data-iid');
         const irar = r.getAttribute('data-irar');
@@ -615,8 +612,7 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
           openItemDetail(iid, irar, function(){ _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTarget); });
         }
       };
-    })(rows[ri]);
-  }
+    });
   if(typeof renderCombat === 'function') renderCombat();
 }
 
@@ -1498,8 +1494,9 @@ battle.bullets.push({ sx: mz.x, sy: mz.y, tx: target.x, ty: target.y, t: 0, play
 const hits = isMelee ? getMeleeHits(def.rpm) : 1;
 for(let i = 0; i < hits; i++){
   /* rev-animatk: 近戰對幀 —— 接觸幀 5（front_arm 最前），hits 分散 [4,5,6]，每下重檢 */
-  (function(_i){
-    var _run = function(){
+  {
+    const _i = i;
+    const _run = function(){
       if(!battle || !battle.active || battle.settling) return;
       if(isMelee){
         if(battle.weaponSlot !== 'melee') return;
@@ -1539,11 +1536,11 @@ if(battle.bossHp <= 0){ endBattle(true); return true; }
 
     };
     if(isMelee){
-      var _amA = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee) ? GAME_ANIMS.attack_melee : null;
-      var _fdN = _amA ? 1000/_amA.fps : 71.4;
+      const _amA = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee) ? GAME_ANIMS.attack_melee : null;
+      const _fdN = _amA ? 1000/_amA.fps : 71.4;
       setTimeout(_run, Math.round([4,5,6][Math.min(_i,2)] * _fdN));
     } else { _run(); }
-  })(i);
+  }
 }
 addProf(battle.weaponSlot, 0.01);
 if(def.type) addProf(def.type, 0.01);
@@ -1983,11 +1980,9 @@ function startBossBattle(bid, opts){
 
 
 /* [v280] Boss 战 FX 系统（复用 16-combat.js） */
-(function(){
-  if(window._bossFXReuseInstalled) return;
-  window._bossFXReuseInstalled = true;
 
-  function _bossRenderBullets(now){
+
+  function _renderBossBulletFrame(now){
   /* rev-float-unify: 手雷 = 探索 _render 同款真實拋物線；
      傷害飄字改用探索 _float 完全相同的 canvas 繪製參數。 */
   if(!battle || !battle.active) return;
@@ -2065,23 +2060,23 @@ function startBossBattle(bid, opts){
    * spawnHitFx 只負責畫傷害數字；火花如需獨立顯示，應在結算點（applyBossDamage / tryHitPlayer）單獨觸發。 */
 
   /* 独立 rAF（Boss 战没有统一 tick 帧循环处理 bullets 绘制） */
-  window._bossRenderBullets = _bossRenderBullets;
-  var _lastTime = performance.now();
-  var _raf = function(){
-    requestAnimationFrame(_raf);
+  window._bossRenderBullets = _renderBossBulletFrame;
+  let _bossFxLastTime = performance.now();
+  function _bossBulletFxLoop(){
+    requestAnimationFrame(_bossBulletFxLoop);
     if(!battle || !battle.active){
       var cvs = document.getElementById('boss-bullets-canvas');
       if(cvs && cvs.parentNode) cvs.parentNode.removeChild(cvs);
       return;
     }
     var now = performance.now();
-    var dt = Math.min(0.05, (now - _lastTime) / 1000);
-    _lastTime = now;
+    var dt = Math.min(0.05, (now - _bossFxLastTime) / 1000);
+    _bossFxLastTime = now;
     if(typeof _tickBattleFX === 'function') _tickBattleFX(battle, dt);
-    _bossRenderBullets(now);
-  };
-  requestAnimationFrame(_raf);
-})();
+    _renderBossBulletFrame(now);
+  }
+  requestAnimationFrame(_bossBulletFxLoop);
+
 
 
 
@@ -2576,341 +2571,61 @@ window._bossDetectableR = function(bid){
 };
 /* ===== rev-detect:end ===== */
 
-/* ===== rev-sweep-rig:start =====
-   掃蕩載具行為全部用執行期 override 安裝 —— 13-render-vehicle.js / 17b-boss-combat.js
-   一行不改。安裝時機 = 第一次發起掃蕩（此時所有腳本已載入）。 */
-(function(){
-  'use strict';
-  function BTR(){ return window.BTRSupport; }
-  function BT(){ return (typeof battle !== 'undefined') ? battle : null; }
-  function vSpeed(vid){
-    return (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(vid) / 3.6 : 22;
+/* 掃蕩日誌、放棄與單場收尾；戰鬥和載具分支已在各自原始函數中。 */
+window._sweepLog = function(html){
+  var box = document.getElementById('sweep-status');
+  if(!box) return;
+  var line = document.createElement('div');
+  line.className = 'logline';
+  var date = new Date();
+  var time = ('0'+date.getHours()).slice(-2)+':'+('0'+date.getMinutes()).slice(-2)+':'+('0'+date.getSeconds()).slice(-2);
+  line.innerHTML = '<span class="tm">'+time+'</span> ' + html;
+  box.appendChild(line);
+  while(box.children.length > 80) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+};
+
+window._abandonSweep = function(reason){
+  if(!window._sweepLock) return false;
+  var current = (typeof battle !== 'undefined') ? battle : null;
+  var bid = current ? current.bossId : null;
+  var total = (current && current.sweep) ? current.sweep.total : 0;
+  try{
+    var btr = window.BTRSupport;
+    if(btr){ btr._snap = null; btr._ammoSnap = null; if(btr.active) btr.stop(); btr.phase = null; }
+  }catch(e){}
+  try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
+  try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
+  try{ if(current && typeof window._clearWeaponBullets === 'function') window._clearWeaponBullets(current); }catch(e){}
+  if(current){ current.active = false; current.sweep = null; current.settling = false; }
+  battle = null;
+  if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
+  window._sweepLock = false;
+  var bossName = (bid && typeof BOSSES !== 'undefined' && BOSSES[bid]) ? BOSSES[bid].name : (bid || '');
+  if(typeof pushLog === 'function'){
+    pushLog('<span class="pl">玩家</span> <span class="lose">放棄掃蕩</span> <b>' + bossName + '</b>' + (total ? ' ×' + total : '') + '（已消耗資源不退還，無獎勵）', [], 'combat');
   }
+  if(typeof save === 'function') save();
+  return true;
+};
 
-  /* Boss proxy 的 hp / armor 原本只有 getter；載具撞擊時 _tickAI 寫 e.hp = 0
-     會在 strict mode 拋 TypeError。補上 setter。 */
-  window._sweepBindTarget = function(){
-    var b = BT();
-    if(!b || !b.bossTarget) return;
-    try{
-      Object.defineProperty(b.bossTarget, 'hp', {
-        configurable: true,
-        get: function(){ var x = BT(); return x ? x.bossHp : 0; },
-        set: function(v){ var x = BT(); if(x) x.bossHp = Math.max(0, v); }
-      });
-      Object.defineProperty(b.bossTarget, 'armor', {
-        configurable: true,
-        get: function(){ var x = BT(); return x ? x.bossArmor : 0; },
-        set: function(v){ var x = BT(); if(x) x.bossArmor = Math.max(0, v); }
-      });
-    }catch(e){ console.warn('[sweep bind]', e); }
-  };
-
-  function rig(){
-    var B = BTR();
-    if(!B || B.__sweepRig) return;
-    B.__sweepRig = true;
-
-    /* (1) 開火閘門：掃蕩只在 support 開火，與探索完全一致。
-           任何提前開火的 hook 在此被中和。 */
-    var _fire = B._fireMuzzle;
-    if(typeof _fire === 'function'){
-      B._fireMuzzle = function(m, now){
-        var b = BT();
-        if(b && b.sweep && this.phase !== 'support'){
-          m.nextFireAt = now + 250;
-          m._preselectedTarget = null;
-          return;
-        }
-        return _fire.apply(this, arguments);
-      };
-    }
-
-    /* (2) sweepOut 相位：不放人、原速向右、出緣收尾 */
-    var _upd = B._update;
-    if(typeof _upd === 'function'){
-      B._update = function(t, now){
-        if(this.phase !== 'sweepOut') return _upd.apply(this, arguments);
-        var dt = Math.min(0.05, (now - (this._sweepOutLast || now)) / 1000);
-        this._sweepOutLast = now;
-        var V = vSpeed(this.vehicleId);
-        var sm = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
-        var ppm = (sm && sm.bgPixelsPerMeter > 0) ? sm.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
-        this.shakeX = Math.sin(now / 40) * 1.5;
-        this.shakeY = Math.cos(now / 55) * 1.2;
-        this.doorOpen = 0;
-        this.playerClipH = 0;
-        this.playerXOffset = 0;
-        this.x += (V * dt * ppm) / Math.max(1, this.width);
-        if(this.x * this.width > this.width + 24){
-          this._finished = true;
-          this.active = false;
-          this.phase = null;
-          /* 掃蕩已預扣資源，不讓 _cleanup 把車戰彈藥快照寫回 */
-          this._snap = null;
-          this._ammoSnap = null;
-          try{ this._cleanup(); }catch(e){}
-        }
-        return;
-      };
-    }
-
-    /* (3) sweepOut 期間讓 _render 用全速輪速 / 履帶（暫借 support 分支，同步還原） */
-    var _rnd = B._render;
-    if(typeof _rnd === 'function'){
-      B._render = function(now){
-        if(this.phase !== 'sweepOut') return _rnd.apply(this, arguments);
-        var ex = window._explore;
-        var _p = this.phase;
-        var _s = ex ? ex._currentSpeed : 0;
-        this.phase = 'support';
-        if(ex) ex._currentSpeed = vSpeed(this.vehicleId);
-        try{ return _rnd.call(this, now); }
-        finally{ this.phase = _p; if(ex) ex._currentSpeed = _s; }
-      };
-    }
-
-    B.enterSweepOut = function(){
-      if(this.phase === 'sweepOut') return;
-      this.phase = 'sweepOut';
-      this._sweepOutLast = performance.now();
-      this.doorOpen = 0;
-      this.playerClipH = 0;
-      this.playerXOffset = 0;
-      if(this.muzzles){
-        for(var i = 0; i < this.muzzles.length; i++) this.muzzles[i].nextFireAt = Infinity;
-      }
-    };
-  }
-
-  /* (4) 單場收尾：車已出屏 → 清場景 → 回呼 _executeSweep 結算 N 份 */
-  window._completeSweepBattle = function(b){
-    if(!b || b._sweepDone) return;
-    b._sweepDone = true;
-    var cb = b.sweep && b.sweep.onDone;
-    b.active = false;
-    b.settling = false;
-    b.sweepOut = false;
-    try{ var B = BTR(); if(B && B.active) B.stop(); }catch(e){}
-    try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
-    try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
-    battle = null;
-    if(typeof cb === 'function') cb();
-  };
-
-  /* (5) endBattle / finishBattleSettle 的掃蕩分支：不發獎、不彈結算，
-         死亡動畫 → sweepOut → 報告。17b 一行不改。 */
-  window._sweepInstall = function(){
-    rig();
-    if(window.__sweepBattleHooks) return;
-    window.__sweepBattleHooks = true;
-    var _end = window.endBattle;
-    if(typeof _end === 'function'){
-      window.endBattle = function(victory){
-        var b = BT();
-        if(b && b.sweep){
-          if(b.settling) return;
-          b.settling = true;
-          b.resultData = { victory: victory };
-          var an = (typeof BOSS_ANIMS !== 'undefined') ? BOSS_ANIMS[b.bossId] : null;
-          var da = an && an.death;
-          if(victory && da){
-            battleBossAnim.name = 'death';
-            battleBossAnim.frame = 0;
-            battleBossAnim.lastUpdate = performance.now();
-            battleBossAnim.forcedEnd = 0;
-            b._settleScheduled = false;
-          } else if(typeof window._finishSweepBattle === 'function'){
-            window._finishSweepBattle(b);
-          }
-          return;
-        }
-        return _end.apply(this, arguments);
-      };
-    }
-    var _fs = window.finishBattleSettle;
-    if(typeof _fs === 'function'){
-      window.finishBattleSettle = function(){
-        var b = BT();
-        if(b && b.sweep){
-          if(typeof window._finishSweepBattle === 'function') window._finishSweepBattle(b);
-          return;
-        }
-        return _fs.apply(this, arguments);
-      };
-    }
-  };
-})();
-/* ===== rev-sweep-rig:end ===== */
-
-/* ===== rev-sweep-ux:start =====
-   掃蕩收尾 / 放棄 / 日誌 helper。13 / 17b / 16 一行不改 —— 執行期 override，首次掃蕩時安裝。 */
-(function(){
-  'use strict';
-  if(window.__sweepUxRig) return;
-  window.__sweepUxRig = true;
-  function BT(){ return (typeof battle !== 'undefined') ? battle : null; }
-
-  window._sweepLog = function(html){
-    var box = document.getElementById('sweep-status');
-    if(!box) return;
-    var d = document.createElement('div');
-    d.className = 'logline';
-    var t = new Date();
-    var ts = ('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
-    d.innerHTML = '<span class="tm">'+ts+'</span> ' + html;
-    box.appendChild(d);
-    while(box.children.length > 80) box.removeChild(box.firstChild);
-    box.scrollTop = box.scrollHeight;
-  };
-
-  window._abandonSweep = function(reason){
-    if(!window._sweepLock) return false;
-    var b = BT();
-    var bid = b ? b.bossId : null;
-    var total = (b && b.sweep) ? b.sweep.total : 0;
-    try{
-      var btr = window.BTRSupport;
-      if(btr){ btr._snap = null; btr._ammoSnap = null; if(btr.active) btr.stop(); btr.phase = null; }
-    }catch(e){}
-    try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
-    try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
-    try{ if(b && typeof window._clearWeaponBullets === 'function') window._clearWeaponBullets(b); }catch(e){}
-    if(b){ b.active = false; b.sweep = null; b.settling = false; }
-    battle = null;
-    if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
-    window._sweepLock = false;
-    var bn = (bid && typeof BOSSES !== 'undefined' && BOSSES[bid]) ? BOSSES[bid].name : (bid || '');
-    if(typeof pushLog === 'function'){
-      pushLog('<span class="pl">玩家</span> <span class="lose">放棄掃蕩</span> <b>' + bn + '</b>' + (total ? ' ×' + total : '') + '（已消耗資源不退還，無獎勵）', [], 'combat');
-    }
-    if(typeof save === 'function') save();
-    return true;
-  };
-
-  window._sweepInstall = function(){
-    if(window.__sweepUxInstalled) return;
-    window.__sweepUxInstalled = true;
-
-    var _end = window.endBattle;
-    if(typeof _end === 'function'){
-      window.endBattle = function(victory){
-        var b = BT();
-        if(b && b.sweep){
-          if(b.settling) return;
-          b.settling = true;
-          b.resultData = { victory: victory };
-          if(victory){
-            if(!b._killLogged){ b._killLogged = true; if(typeof window._sweepLog === 'function') window._sweepLog('<span class="win">Boss 擊殺！</span>'); }
-            var an = (typeof BOSS_ANIMS !== 'undefined') ? BOSS_ANIMS[b.bossId] : null;
-            var da = an && an.death;
-            if(da && typeof battleBossAnim !== 'undefined'){
-              battleBossAnim.name = 'death'; battleBossAnim.frame = 0;
-              battleBossAnim.lastUpdate = performance.now(); battleBossAnim.forcedEnd = 0;
-            }
-            b._settleScheduled = false;
-          } else if(typeof window._finishSweepBattle === 'function'){
-            window._finishSweepBattle(b);
-          }
-          return;
-        }
-        return _end.apply(this, arguments);
-      };
-    }
-    var _fs = window.finishBattleSettle;
-    if(typeof _fs === 'function'){
-      window.finishBattleSettle = function(){
-        var b = BT();
-        if(b && b.sweep){ if(typeof window._finishSweepBattle === 'function') window._finishSweepBattle(b); return; }
-        return _fs.apply(this, arguments);
-      };
-    }
-    /* Boss 不走敵人擊殺流程（無掉落日誌 / 無經驗 / 無屍體） */
-    var _ok = window._onBTRKillTarget;
-    if(typeof _ok === 'function'){
-      window._onBTRKillTarget = function(target){
-        var b = BT();
-        if(b && b.sweep && target === b.bossTarget) return;
-        return _ok.apply(this, arguments);
-      };
-    }
-    /* 掃蕩期間禁止探索事件敵人混入載具戰 */
-    var _swe = window._syncWorldEnemies;
-    if(typeof _swe === 'function'){
-      window._syncWorldEnemies = function(){
-        if(window._combat && window._combat._sweep) return;
-        return _swe.apply(this, arguments);
-      };
-    }
-
-    var B = window.BTRSupport;
-    if(B && !B.__sweepUx){
-      B.__sweepUx = true;
-      var _fire = B._fireMuzzle;
-      if(typeof _fire === 'function'){
-        B._fireMuzzle = function(m, now){
-          var b = BT();
-          if(b && b.sweep && this.phase !== 'support'){
-            m.nextFireAt = now + 250; m._preselectedTarget = null; return;
-          }
-          return _fire.apply(this, arguments);
-        };
-      }
-      var _upd = B._update;
-      if(typeof _upd === 'function'){
-        B._update = function(t, now){
-          if(this.phase !== 'sweepOut') return _upd.apply(this, arguments);
-          var dt = Math.min(0.05, (now - (this._sweepOutLast || now)) / 1000);
-          this._sweepOutLast = now;
-          var V = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
-          var sm = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
-          var ppm = (sm && sm.bgPixelsPerMeter > 0) ? sm.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
-          this.shakeX = Math.sin(now / 40) * 1.5;
-          this.shakeY = Math.cos(now / 55) * 1.2;
-          this.doorOpen = 0; this.playerClipH = 0; this.playerXOffset = 0;
-          this.x += (V * dt * ppm) / Math.max(1, this.width);
-          if(this.x * this.width > this.width + 24){
-            this._finished = true; this.active = false; this.phase = null;
-            this._snap = null; this._ammoSnap = null;
-            try{ this._cleanup(); }catch(e){}
-          }
-        };
-      }
-      var _rnd = B._render;
-      if(typeof _rnd === 'function'){
-        B._render = function(now){
-          if(this.phase !== 'sweepOut') return _rnd.apply(this, arguments);
-          var ex = window._explore, _p = this.phase, _s = ex ? ex._currentSpeed : 0;
-          this.phase = 'support';
-          if(ex) ex._currentSpeed = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
-          try{ return _rnd.call(this, now); }
-          finally{ this.phase = _p; if(ex) ex._currentSpeed = _s; }
-        };
-      }
-      B.enterSweepOut = function(){
-        if(this.phase === 'sweepOut') return;
-        this.phase = 'sweepOut';
-        this._sweepOutLast = performance.now();
-        this.doorOpen = 0; this.playerClipH = 0; this.playerXOffset = 0;
-        if(this.muzzles){ for(var i = 0; i < this.muzzles.length; i++) this.muzzles[i].nextFireAt = Infinity; }
-      };
-    }
-
-    window._completeSweepBattle = function(b){
-      if(!b || b._sweepDone) return;
-      b._sweepDone = true;
-      var cb = b.sweep && b.sweep.onDone;
-      var total = (b.sweep && b.sweep.total) || 1;
-      b.active = false; b.settling = false; b.sweepOut = false;
-      try{ var B2 = window.BTRSupport; if(B2){ B2._snap = null; B2._ammoSnap = null; if(B2.active) B2.stop(); B2.phase = null; } }catch(e){}
-      try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
-      try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
-      battle = null;
-      if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
-      window._sweepLock = false;
-      if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b style="color:#4caf50">×' + total + '</b> 份獎勵');
-      if(typeof cb === 'function') cb();
-    };
-  };
-})();
-/* ===== rev-sweep-ux:end ===== */
+window._completeSweepBattle = function(b){
+  if(!b || b._sweepDone) return;
+  b._sweepDone = true;
+  var callback = b.sweep && b.sweep.onDone;
+  var total = (b.sweep && b.sweep.total) || 1;
+  b.active = false;
+  b.settling = false;
+  b.sweepOut = false;
+  try{
+    var btr = window.BTRSupport;
+    if(btr){ btr._snap = null; btr._ammoSnap = null; if(btr.active) btr.stop(); btr.phase = null; }
+  }catch(e){}
+  try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
+  try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
+  battle = null;
+  if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
+  window._sweepLock = false;
+  if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b style="color:#4caf50">×' + total + '</b> 份獎勵');
+  if(typeof callback === 'function') callback();
+};

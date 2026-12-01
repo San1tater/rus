@@ -53,216 +53,12 @@ function pushPlayerLeft(newBossWX){
 }
 
 /* ============== AI 主循環 ============== */
-function updateBossAI(dt, now){
-  const b = battle;
-  if(!b || b.settling) return;
-  const P = window._bossAIParams(b.bossId);
-  const ai = _bossAI(b);
-  const dist = Math.abs(b.bossWorldX - b.playerWorldX);
-  /* 術語鎖：Boss 發現玩家 = dist <= R_player。無遲滯、無倍率。 */
-  const pR = (typeof b.engagedRange === "number" && b.engagedRange > 0) ? b.engagedRange : 80;
 
-  /* Omega 四臂全斷 -> 癱瘓 */
-  if(isBossType(b.bossId, "omega") && b.arms){
-    const anyAlive = OMEGA_ARM_IDS.some(function(id){ return b.arms[id] && b.arms[id].alive; });
-    if(!anyAlive){ ai.vel = 0; b.bossAnimRate = 1; _bossSetAnim("idle"); return; }
-  }
-
-  /* 脫離：玩家離開可被發現半徑即解除，走回錨點（不影響發現判定） */
-  if(b.engaged && dist > pR && !b.bossDash && !b.bossCast){
-    b.engaged = false;
-    b.bossRetreat = null;
-    ai.state = "home"; ai.stateAt = now;
-  }
-
-  if(!b.engaged){
-    if(dist <= pR && b.playerWorldX >= BOSS_SAFE_ZONE_M){
-      b.engaged = true;
-      ai.state = "alert"; ai.stateAt = now; ai.vel = 0;
-      if(typeof playBossOneshot === "function") playBossOneshot("skill_charge", P.alertMs);
-    } else if(ai.state === "home"){
-      _bossDrive(b, ai, P, ai.homeX, P.home, dt, false);
-      if(Math.abs(b.bossWorldX - ai.homeX) < 0.3){
-        ai.vel = 0; b.bossAnimRate = 1; _bossSetAnim("idle"); ai.state = "idle";
-      }
-      return;
-    } else {
-      ai.vel = 0; b.bossAnimRate = 1; _bossSetAnim("idle");
-      return;
-    }
-  }
-
-  if(typeof updateBossPhase === "function") updateBossPhase();
-  if(!b.skillCds){
-    b.skillCds = {};
-    const sk0 = (typeof getBossSkillList === "function") ? getBossSkillList(b.bossId) : (BOSS_SKILLS[b.bossId] || []);
-    for(const sk of sk0) b.skillCds[sk.id] = now + 1500;
-  }
-
-  /* 突進 / 施法 子系統優先 */
-  if(b.bossDash){ updateBossDash(dt, now); return; }
-  if(b.bossCast){
-    const cast = b.bossCast;
-    const el = now - cast.startTime;
-    if(!cast.applied && el >= cast.skill.hitDelay){ cast.applied = true; applyBossSkillDamage(cast.skill); }
-    _bossBrake(b, ai, P, dt);
-    if(el >= cast.skill.totalTime){ b.bossCast = null; ai.state = "chase"; ai.stateAt = now; }
-    return;
-  }
-
-  /* 受擊拉開：加速離開，步態同步 */
-  if(b.bossRetreat){
-    _bossDrive(b, ai, P, b.bossRetreat.targetWorldX, P.retreat, dt, false);
-    if(b.bossWorldX >= b.bossRetreat.targetWorldX - 0.25){
-      b.bossRetreat = null; ai.state = "chase"; ai.stateAt = now;
-    }
-    return;
-  }
-
-  /* 察覺起手 */
-  if(ai.state === "alert"){
-    ai.vel = 0; b.bossAnimRate = 1;
-    if(now - ai.stateAt >= P.alertMs){ ai.state = "chase"; ai.stateAt = now; }
-    return;
-  }
-  ai.state = "chase";
-
-  /* 技能：phase / omega 守衛 / cd / 射程（沿用原資料表與原邏輯） */
-  const skills = (typeof getBossSkillList === "function") ? getBossSkillList(b.bossId) : (BOSS_SKILLS[b.bossId] || []);
-  let effPhase = b.phaseIdx;
-  if(isBossType(b.bossId, "omega")){
-    let guard = 0;
-    while(guard++ < 4){
-      const usable = skills.some(function(sk){
-        const ph = (sk.unlockPhase === undefined) ? true : (effPhase >= sk.unlockPhase);
-        return ph && !isOmegaSkillDisabled(sk);
-      });
-      if(usable) break;
-      effPhase++;
-    }
-  }
-  for(const sk of skills){
-    const ph = (sk.unlockPhase === undefined) ? true : (effPhase >= sk.unlockPhase);
-    if(!ph) continue;
-    if(isOmegaSkillDisabled(sk)) continue;
-    if(now < (b.skillCds[sk.id] || 0)) continue;
-    const rM = (sk.range || 0) * BOSS_NORM_TO_M;
-    const minM = (sk.minRange || 0) * BOSS_NORM_TO_M;
-    if(sk.type === "dash"){
-      if(dist < minM || dist > rM) continue;
-      startBossDash(sk, now);
-      b.skillCds[sk.id] = now + sk.cd * 1000;
-      return;
-    }
-    if(dist > rM) continue;
-    b.bossCast = { skill: sk, startTime: now, applied: false };
-    b.skillCds[sk.id] = now + sk.cd * 1000;
-    if(typeof playBossOneshot === "function") playBossOneshot(sk.anim);
-    if(typeof showBossTelegraph === "function") showBossTelegraph(sk);
-    return;
-  }
-
-  /* 近戰：先減速站定再出手 / 追趕：雙速 + 加速度，不推擠玩家 */
-  if(dist <= P.atkRange){
-    _bossBrake(b, ai, P, dt);
-    if(ai.vel === 0 && now - (b.lastMeleeAt || 0) > P.meleeCd){
-      b.lastMeleeAt = now;
-      doBossMeleeSwipe();
-    }
-  } else {
-    const speed = (dist > P.atkRange * 3) ? P.chase : P.stalk;
-    _bossDrive(b, ai, P, b.playerWorldX + BOSS_MIN_GAP_M, speed, dt, false);
-  }
-}
 
 /* ============== 突進 ============== */
-function startBossDash(sk, now){
-  const b = battle;
-  if(!b) return;
-  const _dashDistM = (sk.dashDistance || 0.35) * BOSS_NORM_TO_M;
-  const _speedM = (sk.dashSpeed || 0.55) * BOSS_NORM_TO_M;
-  const dir = (b.playerWorldX < b.bossWorldX) ? -1 : 1;
-  let targetWX = b.bossWorldX + dir * _dashDistM;
-  if(dir < 0){
-    targetWX = Math.max(targetWX, b.playerWorldX + BOSS_MIN_GAP_M);
-  }
-  b.bossDash = {
-    skill: sk,
-    state: 'warn',
-    startTime: now,
-    warnMs: sk.telegraph || 800,
-    dir: dir,
-    targetWorldX: targetWX,
-    speedM: _speedM,
-    lastHit: 0,
-    contactDmg: sk.contactDmg || 15,
-    hitTickMs: sk.hitTickMs || 250,
-    exhaustMs: sk.exhaustMs || 1500
-  };
-  const fb = document.getElementById('fighter-boss');
-  if(fb && !fb.querySelector('.boss-warning')){
-    const w = document.createElement('div');
-    w.className = 'boss-warning';
-    w.textContent = '❗';
-    fb.appendChild(w);
-  }
-}
 
-function updateBossDash(dt, now){
-  const b = battle;
-  const d = b.bossDash;
-  if(!d) return;
-  const P = window._bossAIParams(b.bossId);
-  const ai = _bossAI(b);
-  const el = now - d.startTime;
 
-  if(d.state === "warn"){
-    _bossBrake(b, ai, P, dt);
-    if(el >= d.warnMs){
-      d.state = "dash"; d.startTime = now;
-      const w = document.querySelector(".boss-warning"); if(w) w.remove();
-      _bossSetAnim("walk");
-    }
-    return;
-  }
 
-  if(d.state === "dash"){
-    /* 突進接觸才推擠玩家（撞擊），與追趕不同 */
-    const want = d.dir * d.speedM;
-    const maxDv = P.accel * 2.5 * dt;
-    ai.vel += Math.max(-maxDv, Math.min(maxDv, want - ai.vel));
-    const nx = b.bossWorldX + ai.vel * dt;
-    if(d.dir < 0){
-      const minX = b.playerWorldX + BOSS_MIN_GAP_M;
-      if(nx < minX){
-        b.playerWorldX = Math.max(0, nx - BOSS_MIN_GAP_M);
-        if(now - (d.lastHit || 0) > d.hitTickMs){
-          d.lastHit = now;
-          const sc = (b.bossDmg || 25) / 25;
-          tryHitPlayer(d.contactDmg * sc * (b.bossDmgMult || 1), b.bossPenMM || 0);
-        }
-      }
-    }
-    b.bossWorldX = nx;
-    b.bossAnimRate = Math.max(0.6, Math.min(2.6, Math.abs(ai.vel) / Math.max(0.6, P.stalk || 1)));
-    _bossSetAnim("walk");
-    const reached = (d.dir > 0 && b.bossWorldX >= d.targetWorldX) ||
-                    (d.dir < 0 && b.bossWorldX <= d.targetWorldX) ||
-                    Math.abs(b.bossWorldX - d.targetWorldX) < 0.5;
-    if(reached){
-      b.bossWorldX = d.targetWorldX;
-      d.state = "exhaust"; d.startTime = now;
-      b.lastMeleeAt = now;
-      doBossMeleeSwipe();
-    }
-    return;
-  }
-
-  if(d.state === "exhaust"){
-    _bossBrake(b, ai, P, dt);
-    if(el >= d.exhaustMs){ b.bossDash = null; ai.state = "chase"; ai.stateAt = now; }
-  }
-}
 
 /* ============== 玩家受傷 ============== */
 function tryHitPlayer(dmg, pen){
@@ -308,15 +104,7 @@ function tryHitPlayer(dmg, pen){
 }
 
 /* ============== 近戰掃擊 ============== */
-function doBossMeleeSwipe(){
-  if(!battle || !battle.active) return;
-  const b = battle;
-  if(isBossType(b.bossId, 'omega') && typeof isOmegaArmBroken === 'function' && isOmegaArmBroken('ring_l')) return;
-  const dist = Math.abs(b.bossWorldX - b.playerWorldX);
-  if(dist > BOSS_SWIPE_RANGE_M) return;
-  if(typeof playBossOneshot === 'function') playBossOneshot('attack_swipe');
-  b._meleeDamageAt = performance.now() + 250;
-}
+
 
 /* ============== 技能傷害 ============== */
 function applyBossSkillDamage(sk){
@@ -340,6 +128,16 @@ function applyBossSkillDamage(sk){
 /* ============== 玩家打 Boss ============== */
 
 function applyBossDamage(dmg, isCrit, penMM, isThrowable, skipHitFx, forceNonWeak, part){
+const hurtBattle = battle;
+const hurtBefore = hurtBattle ? (hurtBattle.bossHp + hurtBattle.bossArmor + (hurtBattle.shieldHp || 0)) : 0;
+function finishDamage(result){
+  if(hurtBattle && typeof window._bossHurtFlash === 'function'){
+    const hurtAfter = hurtBattle.bossHp + hurtBattle.bossArmor + (hurtBattle.shieldHp || 0);
+    const shown = hurtBefore - hurtAfter;
+    if(shown > 0) window._bossHurtFlash(shown, !!isCrit);
+  }
+  return result;
+}
 if(!battle) return null;
 battle.engaged = true;
 const _aimPos = (typeof getAimTargetPos === 'function') ? getAimTargetPos() : { x: battle.bx, y: 0.6 };
@@ -348,7 +146,7 @@ let _p = (typeof part === 'string' && part) ? part : null;
 if(!_p && window._hitCtx && typeof window._hitCtx.part === 'string') _p = window._hitCtx.part;
 const _hasPart = !!_p;
 if(isBossType(battle.bossId, 'hydra') && battle.heads){
-return applyHydraDamage(dmg, isCrit, penMM, isThrowable, _p);
+return finishDamage(applyHydraDamage(dmg, isCrit, penMM, isThrowable, _p));
 }
 if(battle.shieldMaxHp > 0 && !battle.shieldBroken && battle.shieldHp > 0){
 const _pen = penMM || 0;
@@ -360,7 +158,7 @@ if(!skipHitFx) spawnHitFx('boss', 0, '-' + _shieldDmg + (isCrit ? '!' : ''), 'ar
 const shEl = document.getElementById('boss-shield');
 if(shEl) shEl.style.width = Math.max(0, battle.shieldHp / battle.shieldMaxHp * 100) + '%';
 if(battle.shieldHp <= 0 && typeof breakBossShield === 'function') breakBossShield();
-return { hpLost: 0, armorLost: _shieldDmg, shield: true };
+return finishDamage({ hpLost: 0, armorLost: _shieldDmg, shield: true });
 }
 /* rev-bossbox: 弱點層 0 甲、body 照 Boss armorMM —— 等價探索「無甲部位」；
    isThrowable 不再無視護甲（統一模型的必然結果） */
@@ -380,7 +178,7 @@ const retreatDistM = Math.min(8, hpPct * 320);
 if(retreatDistM >= 0.4) battle.bossRetreat = { targetWorldX: battle.bossWorldX + retreatDistM };
 }
 if(battle.bossHp <= 0) endBattle(true);
-return { hpLost: res.hpLost, armorLost: res.armorLost, part: _p, weak: _isWeak };
+return finishDamage({ hpLost: res.hpLost, armorLost: res.armorLost, part: _p, weak: _isWeak });
 }
 
 
@@ -515,32 +313,21 @@ function endBattle(victory){
   if(battle.settling) return;
   const b = battle;
   b.settling = true;
-  /* rev-sweep-once: 掃蕩不發戰利品 / 不寫挑戰日誌 / 不彈結算 —— 由 _executeSweep 統一結算 N 份 */
   if(b.sweep){
-    state.player.hp = Math.max(1, Math.round(b.playerHp));
-    state.player.armor = Math.max(0, Math.round(b.playerArmor));
-    b.resultData = { bossDef: BOSSES[b.bossId], victory: victory, loot: [] };
-    var _anS = BOSS_ANIMS[b.bossId], _daS = _anS && _anS.death;
-    if(victory && _daS){
-      battleBossAnim.name = 'death';
-      battleBossAnim.frame = 0;
-      battleBossAnim.lastUpdate = performance.now();
-      battleBossAnim.forcedEnd = 0;
-      b._settleScheduled = false;
-    } else if(typeof window._finishSweepBattle === 'function'){
-      window._finishSweepBattle(b);
-    }
-    return;
-  }
-  /* rev-sweep-bossfix2: 掃蕩不發戰利品 / 不寫挑戰日誌 / 不彈結算 —— 由 _executeSweep 統一結算 */
-  if(b.sweep){
-    b.resultData = { bossDef: BOSSES[b.bossId], victory: victory, loot: [] };
-    var _anS = BOSS_ANIMS[b.bossId], _daS = _anS && _anS.death;
-    if(victory && _daS){
-      battleBossAnim.name = 'death';
-      battleBossAnim.frame = 0;
-      battleBossAnim.lastUpdate = performance.now();
-      battleBossAnim.forcedEnd = 0;
+    b.resultData = { victory:victory };
+    if(victory){
+      if(!b._killLogged){
+        b._killLogged = true;
+        if(typeof window._sweepLog === 'function') window._sweepLog('<span class="win">Boss 擊殺！</span>');
+      }
+      var animations = BOSS_ANIMS[b.bossId];
+      var death = animations && animations.death;
+      if(death && typeof battleBossAnim !== 'undefined'){
+        battleBossAnim.name = 'death';
+        battleBossAnim.frame = 0;
+        battleBossAnim.lastUpdate = performance.now();
+        battleBossAnim.forcedEnd = 0;
+      }
       b._settleScheduled = false;
     } else if(typeof window._finishSweepBattle === 'function'){
       window._finishSweepBattle(b);
@@ -631,11 +418,13 @@ function endBattle(victory){
 }
 
 function finishBattleSettle(){
+  if(battle && battle.sweep){
+    if(typeof window._finishSweepBattle === 'function') window._finishSweepBattle(battle);
+    return;
+  }
   if(!battle || !battle.settling) return;
   const rd = battle.resultData;
   if(!rd) return;
-if(battle.sweep){ if(typeof window._finishSweepBattle === 'function') window._finishSweepBattle(battle); return; } /* rev-sweep-settle */
-if(battle.sweep){ if(typeof window._finishSweepBattle === 'function') window._finishSweepBattle(battle); return; } /* rev-sweep-bossfix2 */
   battle.active = false;
   showBattleResult(rd.bossDef, battle, rd.victory, rd.loot);
   if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases();
@@ -681,18 +470,7 @@ window.BossModule = BossModule;
 
 
 /* v20: isWeak 全局 getter —— 兜底 17b 里引用 isWeak 但没定义的地方 */
-(function(){
-  if(window.__isWeakGetterInstalled__) return;
-  window.__isWeakGetterInstalled__ = true;
-  try{
-    Object.defineProperty(window, 'isWeak', {
-      get: function(){
-        return (typeof isWeakPointHit === 'function') ? isWeakPointHit() : false;
-      },
-      configurable: true
-    });
-  }catch(e){ console.warn('[isWeak getter] install failed', e); }
-})();
+
 
 /* ===== rev-bossai2:start ===== */
 /* ============================================================
@@ -736,62 +514,8 @@ window._bossAIParams = function(bid){
     atkRange: isHydra ? BOSS_RANGE_M_HYDRA : (isII ? BOSS_RANGE_M_II : BOSS_RANGE_M)
   };
 };
-function _bossAI(b){
-  if(!b.ai) b.ai = { state:"idle", vel:0, homeX:b.bossWorldX, stateAt:0 };
-  return b.ai;
-}
-/* 動畫切換：同名不重置幀（避免抖動）；oneshot 播放中不打斷 */
-function _bossSetAnim(name){
-  if(typeof battleBossAnim === "undefined") return;
-  if(battleBossAnim.name === name) return;
-  if(BATTLE_BOSS_ONESHOT.indexOf(battleBossAnim.name) !== -1 && battleBossAnim.forcedEnd > performance.now()) return;
-  battleBossAnim.name = name;
-  battleBossAnim.frame = 0;
-  battleBossAnim.lastUpdate = performance.now();
-  if(name !== "walk") battleBossAnim.forcedEnd = 0;
-}
-function _bossAnimRate(b, ai, P){
-  var sp = Math.abs(ai.vel);
-  if(sp <= 0.15){ b.bossAnimRate = 1; return 0; }
-  b.bossAnimRate = Math.max(0.45, Math.min(2.4, sp / Math.max(0.6, P.stalk || P.chase || 1)));
-  return sp;
-}
-/* 加速度趨近目標速度 + 位移 + 步態同步。追趕不推擠玩家（停在 MIN_GAP 外） */
-function _bossDrive(b, ai, P, targetX, speed, dt, pushPlayer){
-  var dx = targetX - b.bossWorldX;
-  var dir = (Math.abs(dx) < 0.05) ? 0 : (dx > 0 ? 1 : -1);
-  var want = dir * speed;
-  var maxDv = P.accel * dt;
-  ai.vel += Math.max(-maxDv, Math.min(maxDv, want - ai.vel));
-  if(dir === 0 && Math.abs(ai.vel) < 0.08) ai.vel = 0;
-  var nx = b.bossWorldX + ai.vel * dt;
-  var minX = b.playerWorldX + BOSS_MIN_GAP_M;
-  if(nx < minX){
-    if(pushPlayer && ai.vel < 0){ b.playerWorldX = Math.max(0, nx - BOSS_MIN_GAP_M); }
-    else { nx = minX; if(ai.vel < 0) ai.vel = 0; }
-  }
-  b.bossWorldX = nx;
-  if(_bossAnimRate(b, ai, P) > 0) _bossSetAnim("walk"); else _bossSetAnim("idle");
-}
-/* 減速站定（施法 / 出手前），避免滑行攻擊 */
-function _bossBrake(b, ai, P, dt){
-  var maxDv = P.accel * dt;
-  ai.vel += Math.max(-maxDv, Math.min(maxDv, -ai.vel));
-  if(Math.abs(ai.vel) < 0.08) ai.vel = 0;
-  var nx = b.bossWorldX + ai.vel * dt;
-  var minX = b.playerWorldX + BOSS_MIN_GAP_M;
-  if(nx < minX){ nx = minX; if(ai.vel < 0) ai.vel = 0; }
-  b.bossWorldX = nx;
-  if(_bossAnimRate(b, ai, P) > 0) _bossSetAnim("walk"); else _bossSetAnim("idle");
-}
-/* ===== rev-bossai2:end ===== */
-;
-/* ===== rev-animatk3:start ===== */
-/* 17b 收尾：幀事件 AI / 武器幾何近戰 / 突進四段 / hurt 反饋。
-   採「IIFE + 結尾指派」而非函式外科手術 —— 不掃描大括號、不正則匹配函式邊界，
-   杜絕 v2 的截斷型語法破壞；且對原檔的宣告風格（function 或 window.x=）都免疫。 */
-(function(){
-'use strict';
+
+/* Boss 幀事件 AI、武器幾何近戰與突進四段。 */
 
 var MIN_GAP  = (typeof BOSS_MIN_GAP_M === 'number') ? BOSS_MIN_GAP_M : 2.5;
 var SAFE_Z   = (typeof BOSS_SAFE_ZONE_M === 'number') ? BOSS_SAFE_ZONE_M : 5;
@@ -801,32 +525,32 @@ var RM_I     = (typeof BOSS_RANGE_M === 'number') ? BOSS_RANGE_M : 4.5;
 var RM_II    = (typeof BOSS_RANGE_M_II === 'number') ? BOSS_RANGE_M_II : 5.5;
 var RM_HYD   = (typeof BOSS_RANGE_M_HYDRA === 'number') ? BOSS_RANGE_M_HYDRA : 7.0;
 
-function isHydra(bid){ return (typeof isBossType === 'function') && isBossType(bid, 'hydra'); }
-function isOmega(bid){ return (typeof isBossType === 'function') && isBossType(bid, 'omega'); }
+function _bossIsHydra(bid){ return (typeof isBossType === 'function') && isBossType(bid, 'hydra'); }
+function _bossIsOmega(bid){ return (typeof isBossType === 'function') && isBossType(bid, 'omega'); }
 
-function params(bid){
+function _bossFinalParams(bid){
   /* rev-sweep-bossfix2: 唯一真相源 = BOSS_AI_PARAMS（含 mobile:false 定點 Boss） */
   if(typeof window._bossAIParams === 'function') return window._bossAIParams(bid);
   return { mobile:true, chase:2.2, stalk:1.2, retreat:1.0, home:2.2, accel:6.0, alertMs:700, meleeCd:1500, atkRange:RM_I };
 }
 
-function aiOf(b){
+function _bossAIState(b){
   if(!b._a3ai) b._a3ai = { state:'idle', stateAt:0, vel:0, homeX:b.bossWorldX };
   if(typeof b._a3ai.homeX !== 'number') b._a3ai.homeX = b.bossWorldX;
   return b._a3ai;
 }
 
-function animsOf(b){
+function _bossAnimationsFor(b){
   return (typeof BOSS_ANIMS !== 'undefined' && b) ? BOSS_ANIMS[b.bossId] : null;
 }
 
 /* 收招保護：非循環動畫播到 cancelFrom 之前，不接受 walk/idle 接手 */
-function setAnim(name){
+function _bossSetAnim(name){
   if(typeof battleBossAnim === 'undefined') return;
   if(battleBossAnim.name === name) return;
   var b = (typeof battle !== 'undefined') ? battle : null;
   if(b && b._atkTL && b._atkTL.active) return;
-  var A = animsOf(b);
+  var A = _bossAnimationsFor(b);
   var cur = A && A[battleBossAnim.name];
   if(cur && cur.loop === false){
     var cf = (typeof battleBossAnim._cancelFrom === 'number') ? battleBossAnim._cancelFrom : cur.frameCount;
@@ -840,11 +564,11 @@ function setAnim(name){
 }
 
 function rate(b, P){
-  b.bossAnimRate = Math.max(0.4, Math.min(2.6, Math.abs(aiOf(b).vel) / Math.max(0.6, P.stalk)));
+  b.bossAnimRate = Math.max(0.4, Math.min(2.6, Math.abs(_bossAIState(b).vel) / Math.max(0.6, P.stalk)));
 }
 
-function drive(b, ai, P, targetX, speed, dt){
-  if(P.mobile === false){ ai.vel = 0; b.bossAnimRate = 1; setAnim('idle'); return; }
+function _bossDrive(b, ai, P, targetX, speed, dt){
+  if(P.mobile === false){ ai.vel = 0; b.bossAnimRate = 1; _bossSetAnim('idle'); return; }
   var dx = targetX - b.bossWorldX;
   var want = (Math.abs(dx) < 0.06) ? 0 : (dx > 0 ? speed : -speed);
   var maxDv = P.accel * dt;
@@ -854,22 +578,22 @@ function drive(b, ai, P, targetX, speed, dt){
   if(nx < minX){ nx = minX; if(ai.vel < 0) ai.vel = 0; }
   b.bossWorldX = nx;
   rate(b, P);
-  setAnim(Math.abs(ai.vel) > 0.15 ? 'walk' : 'idle');
+  _bossSetAnim(Math.abs(ai.vel) > 0.15 ? 'walk' : 'idle');
 }
 
-function brake(b, ai, P, dt){
-  if(P.mobile === false){ ai.vel = 0; b.bossAnimRate = 1; setAnim('idle'); return; }
+function _bossBrake(b, ai, P, dt){
+  if(P.mobile === false){ ai.vel = 0; b.bossAnimRate = 1; _bossSetAnim('idle'); return; }
   var maxDv = P.accel * dt;
   ai.vel += Math.max(-maxDv, Math.min(maxDv, 0 - ai.vel));
   if(Math.abs(ai.vel) < 0.02) ai.vel = 0;
   if(ai.vel !== 0){ b.bossWorldX = Math.max(b.playerWorldX + MIN_GAP, b.bossWorldX + ai.vel * dt); }
   rate(b, P);
-  setAnim('idle');
+  _bossSetAnim('idle');
 }
 
 function reachOf(b){
   var r = (typeof window._bossAttackReachM === 'function') ? window._bossAttackReachM(b.bossId, 'attack_swipe') : null;
-  return (r != null && r > 0.5) ? r : params(b.bossId).atkRange;
+  return (r != null && r > 0.5) ? r : _bossFinalParams(b.bossId).atkRange;
 }
 
 function hitFrameOf(b, a){
@@ -885,11 +609,11 @@ function resolveMelee(tl, b){
 }
 
 /* ── 近戰：武器掃掠 reach + 短促突步（可被走位甩開 → MISS） ── */
-function melee(){
+function doBossMeleeSwipe(){
   if(typeof battle === 'undefined' || !battle || !battle.active) return;
   var b = battle;
-  if(isOmega(b.bossId) && typeof isOmegaArmBroken === 'function' && isOmegaArmBroken('ring_l')) return;
-  var A = animsOf(b);
+  if(_bossIsOmega(b.bossId) && typeof isOmegaArmBroken === 'function' && isOmegaArmBroken('ring_l')) return;
+  var A = _bossAnimationsFor(b);
   var a = A && A.attack_swipe;
   if(!a || typeof window._bossAttackStart !== 'function') return;
   var hitF = hitFrameOf(b, a);
@@ -899,7 +623,7 @@ function melee(){
   var lunge = null;
   if(dist > gap){
     var bud = Math.min(1.4, dist - gap);
-    if(bud > 0.02 && params(b.bossId).mobile !== false) lunge = { targetX: b.playerWorldX + gap, speed: 3.4, budget: bud, spent: 0 };
+    if(bud > 0.02 && _bossFinalParams(b.bossId).mobile !== false) lunge = { targetX: b.playerWorldX + gap, speed: 3.4, budget: bud, spent: 0 };
   }
   window._bossAttackStart({
     anim: 'attack_swipe', kind: 'melee', lunge: lunge,
@@ -909,19 +633,19 @@ function melee(){
 }
 
 /* ── AI 主循環 ── */
-function ai(dt, now){
+function updateBossAI(dt, now){
   if(typeof battle === 'undefined' || !battle) return;
   var b = battle;
   if(b.settling) return;
 if(b.sweep) return; /* rev-sweep-bossfix2 */
-  var P = params(b.bossId);
-  var S = aiOf(b);
+  var P = _bossFinalParams(b.bossId);
+  var S = _bossAIState(b);
 
-  if(isOmega(b.bossId) && b.arms && typeof OMEGA_ARM_IDS !== 'undefined'){
+  if(_bossIsOmega(b.bossId) && b.arms && typeof OMEGA_ARM_IDS !== 'undefined'){
     var anyAlive = OMEGA_ARM_IDS.some(function(id){ return b.arms[id] && b.arms[id].alive; });
     if(!anyAlive){
       if(b._atkTL){ b._atkTL.active = false; b._atkTL = null; }
-      S.vel = 0; b.bossAnimRate = 1; setAnim('idle');
+      S.vel = 0; b.bossAnimRate = 1; _bossSetAnim('idle');
       return;
     }
   }
@@ -930,7 +654,7 @@ if(b.sweep) return; /* rev-sweep-bossfix2 */
   var dist = Math.abs(b.bossWorldX - b.playerWorldX);
   var pR = (typeof b.engagedRange === 'number' && b.engagedRange > 0) ? b.engagedRange : DETECT_R;
 
-  if(b.bossDash){ dashTick(dt, now); return; }
+  if(b.bossDash){ updateBossDash(dt, now); return; }
   if(b._atkTL && b._atkTL.active) return;   /* 時間軸擁有動畫與位移 */
   if(b.bossCast) b.bossCast = null;         /* 清舊計時器殘留 */
 
@@ -942,11 +666,11 @@ if(b.sweep) return; /* rev-sweep-bossfix2 */
       b.engaged = true; S.state = 'alert'; S.stateAt = now; S.vel = 0;
       if(typeof playBossOneshot === 'function') playBossOneshot('skill_charge', P.alertMs);
     } else if(S.state === 'home'){
-      drive(b, S, P, S.homeX, P.home, dt);
-      if(Math.abs(b.bossWorldX - S.homeX) < 0.3){ S.vel = 0; b.bossAnimRate = 1; setAnim('idle'); S.state = 'idle'; }
+      _bossDrive(b, S, P, S.homeX, P.home, dt);
+      if(Math.abs(b.bossWorldX - S.homeX) < 0.3){ S.vel = 0; b.bossAnimRate = 1; _bossSetAnim('idle'); S.state = 'idle'; }
       return;
     } else {
-      S.vel = 0; b.bossAnimRate = 1; setAnim('idle'); return;
+      S.vel = 0; b.bossAnimRate = 1; _bossSetAnim('idle'); return;
     }
   }
 
@@ -959,7 +683,7 @@ if(b.sweep) return; /* rev-sweep-bossfix2 */
   }
 
   if(b.bossRetreat){
-    drive(b, S, P, b.bossRetreat.targetWorldX, P.retreat, dt);
+    _bossDrive(b, S, P, b.bossRetreat.targetWorldX, P.retreat, dt);
     if(b.bossWorldX >= b.bossRetreat.targetWorldX - 0.25){ b.bossRetreat = null; S.state = 'chase'; S.stateAt = now; }
     return;
   }
@@ -968,16 +692,16 @@ if(b.sweep) return; /* rev-sweep-bossfix2 */
     if(now - S.stateAt >= P.alertMs){ S.state = 'chase'; S.stateAt = now; }
     return;
   }
-  if(typeof battleBossAnim !== 'undefined' && battleBossAnim.name === 'hurt'){ brake(b, S, P, dt); return; }
+  if(typeof battleBossAnim !== 'undefined' && battleBossAnim.name === 'hurt'){ _bossBrake(b, S, P, dt); return; }
   if(now < (b._skillRecoverUntil || 0)){
-    drive(b, S, P, b.playerWorldX + MIN_GAP, P.retreat, dt);
+    _bossDrive(b, S, P, b.playerWorldX + MIN_GAP, P.retreat, dt);
     return;
   }
 
   S.state = 'chase';
   var skills = (typeof getBossSkillList === 'function') ? getBossSkillList(b.bossId) : (BOSS_SKILLS[b.bossId] || []);
   var eff = b.phaseIdx;
-  if(isOmega(b.bossId)){
+  if(_bossIsOmega(b.bossId)){
     var guard = 0;
     while(guard++ < 4){
       var usable = skills.some(function(sk){
@@ -999,12 +723,12 @@ if(b.sweep) return; /* rev-sweep-bossfix2 */
     var minM = (sk.minRange || 0) * NORM_M;
     if(sk.type === 'dash'){
       if(dist < minM || dist > rM) continue;
-      dashStart(sk, now);
+      startBossDash(sk, now);
       b.skillCds[sk.id] = now + sk.cd * 1000;
       return;
     }
     if(dist > rM) continue;
-    var A2 = animsOf(b);
+    var A2 = _bossAnimationsFor(b);
     if(!A2 || !A2[sk.anim] || typeof window._bossAttackStart !== 'function') continue;
     b.bossCast = { skill: sk, startTime: now };
     b.skillCds[sk.id] = now + sk.cd * 1000;
@@ -1026,18 +750,18 @@ if(b.sweep) return; /* rev-sweep-bossfix2 */
 
   var atkR = reachOf(b) + 0.3 + 1.1;
   if(dist <= atkR){
-    brake(b, S, P, dt);
+    _bossBrake(b, S, P, dt);
     if(Math.abs(S.vel) < 0.2 && now - (b.lastMeleeAt || 0) > P.meleeCd){
       b.lastMeleeAt = now;
-      melee();
+      doBossMeleeSwipe();
     }
   } else {
-    drive(b, S, P, b.playerWorldX + MIN_GAP, (dist > atkR * 3) ? P.chase : P.stalk, dt);
+    _bossDrive(b, S, P, b.playerWorldX + MIN_GAP, (dist > atkR * 3) ? P.chase : P.stalk, dt);
   }
 }
 
 /* ── 突進四段：warn(charge) → dash(leap) → 落地即接觸 → exhaust(移動收招) ── */
-function dashStart(sk, now){
+function startBossDash(sk, now){
   if(typeof battle === 'undefined' || !battle) return;
   var b = battle;
   var distM = (sk.dashDistance || 0.35) * NORM_M;
@@ -1053,7 +777,7 @@ function dashStart(sk, now){
     exhaustMs: sk.exhaustMs || 1500,
     flightProgress: 0, startX: b.bossWorldX, exhaustAt: 0
   };
-  var A = animsOf(b);
+  var A = _bossAnimationsFor(b);
   if(A && A.skill_charge && typeof window._bossAttackStart === 'function'){
     window._bossAttackStart({ anim: 'skill_charge', kind: 'pose', windupMs: b.bossDash.warnMs });
   }
@@ -1066,19 +790,19 @@ function dashStart(sk, now){
   }
 }
 
-function dashTick(dt, now){
+function updateBossDash(dt, now){
   var b = (typeof battle !== 'undefined') ? battle : null;
   var d = b && b.bossDash;
   if(!d) return;
-  var P = params(b.bossId);
-  var S = aiOf(b);
+  var P = _bossFinalParams(b.bossId);
+  var S = _bossAIState(b);
 
   if(d.state === 'warn'){
     if(now - d.startTime >= d.warnMs){
       if(b._atkTL){ b._atkTL.active = false; b._atkTL = null; }
       d.state = 'dash'; d.startTime = now; d.flightProgress = 0; d.startX = b.bossWorldX;
       var w = document.querySelector('.boss-warning'); if(w) w.remove();
-      var A = animsOf(b);
+      var A = _bossAnimationsFor(b);
       if(A && A.leap){
         b._leapDrive = true;
         battleBossAnim.name = 'leap';
@@ -1122,7 +846,7 @@ function dashTick(dt, now){
       b._leapDrive = false;
       d.state = 'exhaust'; d.startTime = now; d.exhaustAt = now;
       b.lastMeleeAt = now;
-      var A2 = animsOf(b);
+      var A2 = _bossAnimationsFor(b);
       var a2 = A2 && A2.attack_swipe;
       if(a2 && typeof window._bossAttackStart === 'function'){
         var hitF = hitFrameOf(b, a2);
@@ -1132,7 +856,7 @@ function dashTick(dt, now){
         var lunge = null;
         if(dist > gap){
           var bud = Math.min(0.8, dist - gap);
-          if(bud > 0.02 && params(b.bossId).mobile !== false) lunge = { targetX: b.playerWorldX + gap, speed: 3.4, budget: bud, spent: 0 };
+          if(bud > 0.02 && _bossFinalParams(b.bossId).mobile !== false) lunge = { targetX: b.playerWorldX + gap, speed: 3.4, budget: bud, spent: 0 };
         }
         window._bossAttackStart({
           anim: 'attack_swipe', kind: 'dashLand',
@@ -1148,34 +872,11 @@ function dashTick(dt, now){
 
   if(d.state === 'exhaust'){
     if(b._atkTL && b._atkTL.active) return;
-    drive(b, S, P, b.playerWorldX + MIN_GAP, P.retreat, dt);
+    _bossDrive(b, S, P, b.playerWorldX + MIN_GAP, P.retreat, dt);
     if(now - d.exhaustAt >= d.exhaustMs){ b.bossDash = null; S.state = 'chase'; S.stateAt = now; }
   }
 }
 
-/* ── hurt 反饋：外包 applyBossDamage，用血量/護甲/盾實際差值觸發 ── */
-if(!window.__a3HurtWrapped && typeof applyBossDamage === 'function'){
-  window.__a3HurtWrapped = true;
-  var origABD = applyBossDamage;
-  window.applyBossDamage = function(){
-    var b = (typeof battle !== 'undefined') ? battle : null;
-    var before = b ? (b.bossHp + b.bossArmor + (b.shieldHp || 0)) : 0;
-    var out = origABD.apply(this, arguments);
-    if(b && typeof window._bossHurtFlash === 'function'){
-      var after = (b.bossHp + b.bossArmor + (b.shieldHp || 0));
-      var shown = before - after;
-      if(shown > 0) window._bossHurtFlash(shown, !!arguments[1]);
-    }
-    return out;
-  };
-}
 
-window._bossSetAnim   = setAnim;
-window.updateBossAI   = ai;
-window.doBossMeleeSwipe = melee;
-window.startBossDash  = dashStart;
-window.updateBossDash = dashTick;
-window._a3Params      = params;
-window.__revAnimatk3  = { at: Date.now(), target: '17b-boss-combat.js', mode: 'append-override' };
-})();
-/* ===== rev-animatk3:end ===== */
+window._a3Params = _bossFinalParams;
+

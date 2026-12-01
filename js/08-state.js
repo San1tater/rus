@@ -76,6 +76,8 @@ function defaultState(){
 }
 
 let state = defaultState();
+/* 保留現行裝備收斂時機：全新遊戲首次讀檔前暫停；已有存檔（含無效 JSON）則啟用。 */
+let _equipmentCanonicalizationActive = false;
 
 /* rev-fix-position: 从 15-explore.js 移入（state 层，REGIONS 加载于 04） */
 window.getActiveRegions = function(){
@@ -147,91 +149,24 @@ function _saveTrimLogs(){
 }
 
 function load(){
-  window.__eqLoading = true; /* rev-eq-load */
-  window.__stateLoading = true; /* rev-uniq-safe */
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if(!raw) return false;
-    const s = JSON.parse(raw);
-    const d = defaultState();
-    state = Object.assign(d, s);
+    _equipmentCanonicalizationActive = true;
+    const saved = JSON.parse(raw);
+    const defaults = defaultState();
+    state = Object.assign(defaults, saved);
 
-    state.player = Object.assign(d.player, s.player || {});
-    state.player.equipped = Object.assign(d.player.equipped, (s.player && s.player.equipped) || {});
+    state.player = Object.assign(defaults.player, saved.player || {});
+    state.player.equipped = Object.assign(defaults.player.equipped, (saved.player && saved.player.equipped) || {});
     state.player.throwableStock = parseInt(state.player.throwableStock || 0, 10);
-    /* rev-grenade-one: 遷移到「欄位持有 1 顆」模型（冪等）。
-       口袋多於 1 → 差額歸還倉庫；載員舊框無 held → 各補扣 1，不足標待補。 */
-    try{
-      var _ps = state.player.throwableStock || 0;
-      var _pid = state.player.equipped && state.player.equipped.throwable;
-      if(_pid && _ps > 1){
-        var _pr = (state.player.equippedRarity && state.player.equippedRarity.throwable) || '一般';
-        var _pk = _pid + "@" + _pr;
-        state.inventory[_pk] = (state.inventory[_pk] || 0) + (_ps - 1);
-        state.player.throwableStock = 1;
-      } else if(_ps > 1){ state.player.throwableStock = 1; }
-      var _psg = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
-      for(var _pi = 0; _pi < _psg.length; _pi++){
-        var _pp = _psg[_pi];
-        if(!_pp || !Array.isArray(_pp.grenades)) continue;
-        for(var _gj = 0; _gj < _pp.grenades.length; _gj++){
-          var _g = _pp.grenades[_gj];
-          if(!_g) continue;
-          if(typeof _g === 'string'){ _g = { id:_g, rarity:'一般' }; _pp.grenades[_gj] = _g; }
-          if(!_g.id){ _pp.grenades[_gj] = null; continue; }
-          if(!_g.rarity) _g.rarity = '一般';
-          if(typeof _g.held === "boolean") continue;
-          var _gk = _g.id + "@" + _g.rarity;
-          if((state.inventory[_gk] || 0) > 0){ state.inventory[_gk]--; if(state.inventory[_gk] <= 0) delete state.inventory[_gk]; _g.held = true; }
-          else { _g.held = false; }
-        }
-      }
-    }catch(_eMig){ console.warn("[grenade-one migrate]", _eMig); }
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
-    /* ===== rev-pg7v1-rename: 彈藥 id 更正 pg7vl → pg7v1 =====
-       實際型號與磁碟圖檔皆為 pg7v1（數字 1），代碼原誤用字母 l。
-       代碼已全域改名；舊存檔的 rpgAmmoId / 持有位 key / 日誌文字仍帶舊 id，
-       不更正則 AMMO 查表落空 → 穿深退回 600 fallback。
-       本塊內的舊 id 字串為刻意保留，改名 pass 會跳過本塊。 */
-    try {
-      var _pgSeen = [];
-      var _pgFix = function(o, d){
-        if(!o || typeof o !== 'object' || d > 8 || _pgSeen.indexOf(o) >= 0) return;
-        _pgSeen.push(o);
-        var _ks = Object.keys(o);
-        for(var _i = 0; _i < _ks.length; _i++){
-          var _k = _ks[_i], _v = o[_k];
-          if(typeof _v === 'string'){
-            if(_v.indexOf('pg7vl') >= 0) o[_k] = _v.split('pg7vl').join('pg7v1');
-            if(o[_k].indexOf('PG-7VL') >= 0) o[_k] = o[_k].split('PG-7VL').join('PG-7V1');
-          } else if(_v && typeof _v === 'object') _pgFix(_v, d + 1);
-          if(_k === 'pg7vl'){ if(!('pg7v1' in o)) o['pg7v1'] = o[_k]; delete o[_k]; }
-          else if(_k.indexOf('pg7vl@') === 0){ var _nk = 'pg7v1' + _k.slice(5); if(!(_nk in o)) o[_nk] = o[_k]; delete o[_k]; }
-        }
-      };
-      _pgFix(state, 0);
-    } catch(_ePg){ console.warn("[pg7v1 rename]", _ePg); }
-    /* ===== rev-vd-report-removed: 擊毀報告已拆除 =====
-       舊日誌仍帶「點擊查看詳情」後綴與 vehicleDestroyed 資料，但開啟器已不存在，
-       留著就是謊言。清掉後綴與欄位，保留摘要文字（陣亡人數仍有用）。 */
-    try {
-      if(Array.isArray(state.logs)){
-        for(var _liVd = 0; _liVd < state.logs.length; _liVd++){
-          var _lgVd = state.logs[_liVd];
-          if(!_lgVd || _lgVd.type !== 'vehicle_destroyed') continue;
-          if(typeof _lgVd.html === 'string'){
-            _lgVd.html = _lgVd.html.replace('，<span class="log-link">點擊查看詳情</span>', '');
-          }
-          if(_lgVd.vehicleDestroyed) delete _lgVd.vehicleDestroyed;
-        }
-      }
-    } catch(_eVd){ console.warn("[vd-report migrate]", _eVd); }
 
-    state.proficiency = Object.assign(d.proficiency, s.proficiency || {});
+    state.proficiency = Object.assign(defaults.proficiency, saved.proficiency || {});
 
-    state.preferences = Object.assign(d.preferences, s.preferences || {});
+    state.preferences = Object.assign(defaults.preferences, saved.preferences || {});
     state.preferences.regions = (state.preferences.regions || []).filter(function(r){ return !!REGIONS[r]; });
-    if(!Array.isArray(state.unlockedRegions)) state.unlockedRegions = d.unlockedRegions.slice();
+    if(!Array.isArray(state.unlockedRegions)) state.unlockedRegions = defaults.unlockedRegions.slice();
     state.unlockedRegions = state.unlockedRegions.filter(function(r){ return !!REGIONS[r]; });
     if(state.unlockedRegions.indexOf('廢棄工廠') === -1) state.unlockedRegions.push('廢棄工廠');
 
@@ -252,7 +187,7 @@ function load(){
       }
     }
 
-    state.base = Object.assign(d.base, s.base || {});
+    state.base = Object.assign(defaults.base, saved.base || {});
     if(!Array.isArray(state.base.slots)) state.base.slots = [];
     while(state.base.slots.length < 12) state.base.slots.push(null);
     if(state.base.slots.length > 12) state.base.slots.length = 12;
@@ -305,361 +240,26 @@ function load(){
     for(var sk in state.seals){ state.seals[sk] = Math.max(0, parseInt(state.seals[sk] || 0, 10)); }
     if(!state.stats) state.stats = {kills:0, deaths:0, bossKills:0};
 
-    /* rev-fix-named-id-normalize: 统一具名 id 为 baseId_mag_scope_grip 4 段 */
-    (function(){
-      function _normalize(id){
-        if(!id || typeof id !== 'string') return id;
-        /* a. 去掉 named_ 前缀（旧格式 named_xxx → xxx） */
-        if(id.indexOf('named_') === 0) id = id.substring(6);
-        var p = id.split('_');
-        /* b. 5 段且 parts[0] 是 baseId → 之前 _migrateNamed 破坏的，截成 4 段 */
-        if(p.length === 5 && typeof WEAPONS !== 'undefined' && WEAPONS[p[0]]){
-          return p[0] + '_' + p[1] + '_' + p[2] + '_' + p[3];
-        }
-        /* c. 其他不动 */
-        return id;
-      }
-      /* 迁移 inventory */
-      var _ni = {};
-      for(var _k in state.inventory){
-        var _p = _k.split('@');
-        if(_p.length !== 2){ delete state.inventory[_k]; continue; }
-        var _nk = _normalize(_p[0]) + '@' + _p[1];
-        _ni[_nk] = (_ni[_nk] || 0) + state.inventory[_k];
-      }
-      state.inventory = _ni;
-      /* 迁移 equipped */
-      for(var _s in state.player.equipped){
-        if(state.player.equipped[_s]) state.player.equipped[_s] = _normalize(state.player.equipped[_s]);
-      }
-      /* 迁移 ALL_ITEMS */
-      var _toDel = [];
-      for(var _iid in ALL_ITEMS){
-        var _nid = _normalize(_iid);
-        if(_nid !== _iid){ _toDel.push(_iid); if(!ALL_ITEMS[_nid]) ALL_ITEMS[_nid] = ALL_ITEMS[_iid]; }
-      }
-      for(var _di = 0; _di < _toDel.length; _di++) delete ALL_ITEMS[_toDel[_di]];
-    })();
+
     removeInvalidInventoryItems();
     consolidateInventoryDuplicates();
     _cleanupAmmoRarity();
     _cleanGardenStorageRarity();
+    /* 現行結構的必要還原：具名武器定義只存在於執行期，裝備持有位則共用引用。 */
+    _restoreEquipmentState();
+    _initUnlockedFrom();
 
-    for(var slot in state.player.equipped){
-      var id = state.player.equipped[slot];
-      if(id && !ALL_ITEMS[id] && !isNamedWeaponId(id)){
-        state.player.equipped[slot] = null;
-        delete state.player.equippedRarity[slot];
-      }
+    if(state.weaponCanonAt && typeof state.weaponCanonAt === 'object'){
+      for(const key in state.weaponCanonAt) _weaponCanonAt[key] = state.weaponCanonAt[key];
     }
-
-        var _regen = function(id){
-      if(!id || !isNamedWeaponId(id)) return;
-      var parts = id.split('_');
-      var _off = (parts.length === 5) ? 1 : 0;
-      if(parts.length < 4) return;
-      var baseId = parts[_off];
-      if(!WEAPONS[baseId]) return;
-      var mag = parts[_off + 1] === 'x' ? null : parseInt(parts[_off + 1], 10);
-      var scopeShort = parts[_off + 2] === 'x' ? null : parts[_off + 2];
-      var gripShort = parts[_off + 3] === 'x' ? null : parts[_off + 3];
-      /* 短码→长名 */
-      var _sMap = (typeof SCOPE_ID_SHORT !== 'undefined') ? SCOPE_ID_SHORT : { '1P87':'c','PSO-1':'l','PS320':'l','1P59':'l' };
-      var _sLongMap = {};
-      for(var _sk in _sMap){ if(!_sLongMap[_sMap[_sk]]) _sLongMap[_sMap[_sk]] = []; _sLongMap[_sMap[_sk]].push(_sk); }
-      var _gMap = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1':'g' };
-      var _gLongMap = {};
-      for(var _gk in _gMap){ _gLongMap[_gMap[_gk]] = _gk; }
-      var rules = WEAPON_MOD_RULES[baseId] || {};
-      var validScopes = rules.scopes || [];
-      var scopeLong = null;
-      if(scopeShort){
-        var cands = _sLongMap[scopeShort] || [];
-        for(var ci = 0; ci < cands.length; ci++){
-          if(validScopes.indexOf(cands[ci]) >= 0){ scopeLong = cands[ci]; break; }
-        }
-        if(!scopeLong && cands.length > 0) scopeLong = cands[0];
-      }
-      var gripLong = gripShort ? (_gLongMap[gripShort] || gripShort) : null;
-      getOrCreateNamedItem(baseId, mag, scopeLong, gripLong);
-    };
-    for(var ik in state.inventory) _regen(ik.split('@')[0]);
-    for(var sk2 in state.player.equipped) _regen(state.player.equipped[sk2]);
-
-    /* rev-fix-named-migrate-all */
-    (function(){
-      var _seen = {};
-      var _gs = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1': 'g' };
-      var _gl = {};
-      for(var _gk in _gs) _gl[_gs[_gk]] = _gk;
-      function _patch(nid){
-        if(_seen[nid]) return;
-        _seen[nid] = 1;
-        var _d = ALL_ITEMS[nid];
-        if(!_d || !_d.named) return;
-        if(typeof _d.combatRange !== 'number' || _d.combatRange <= 0){
-          var _br = (typeof WEAPON_COMBAT_RANGE !== 'undefined' && WEAPON_COMBAT_RANGE[_d.type]) || 15;
-          var _sm = _d.scope ? ((typeof SCOPE_RANGE_BONUS !== 'undefined' && SCOPE_RANGE_BONUS[_d.scope]) || 0) : 0;
-          _d.combatRange = Math.round(_br * (1 + _sm) * 100) / 100;
-        }
-        if(typeof _d.grip === 'undefined'){
-          var _p = nid.split('_');
-          _d.grip = (_p.length === 5 && _p[4] !== 'x') ? (_gl[_p[4]] || _p[4]) : null;
-        }
-        /* rev-mod-truth: scopeBonus 已廢（hr 不再平加配件），清除舊存檔殘留 */
-        if(typeof _d.scopeBonus !== 'undefined') delete _d.scopeBonus;
-        if(typeof _d.detectBonus !== 'undefined') delete _d.detectBonus;
-      }
-      for(var _k in state.inventory) _patch(_k.split('@')[0]);
-      for(var _s in state.player.equipped) if(state.player.equipped[_s]) _patch(state.player.equipped[_s]);
-    })();
-    /* rev-fix-named-name-dash: 重算具名武器显示名，保留 - */
-    (function(){
-      var _seen = {};
-      var _gs = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1': 'g' };
-      var _gl = {};
-      for(var _gk in _gs) _gl[_gs[_gk]] = _gk;
-      function _recalc(nid){
-        if(_seen[nid]) return;
-        _seen[nid] = 1;
-        var _d = ALL_ITEMS[nid];
-        if(!_d || !_d.named) return;
-        var _p = nid.split('_');
-        var _off = (_p.length === 5) ? 1 : 0;
-        if(_p.length < 4) return;
-        var _baseId = _p[_off];
-        if(!WEAPONS[_baseId]) return;
-        var _mag = _p[_off + 1] === 'x' ? null : parseInt(_p[_off + 1], 10);
-        /* 用 _d.scope / _d.grip（已由 _regen 修复为长名） */
-        _d.name = namedWeaponName(_baseId, _mag, _d.scope, _d.grip);
-      }
-      for(var _k in state.inventory) _recalc(_k.split('@')[0]);
-      for(var _s in state.player.equipped) if(state.player.equipped[_s]) _recalc(state.player.equipped[_s]);
-      for(var _nid in ALL_ITEMS){ if(isNamedWeaponId(_nid)) _recalc(_nid); }
-    })();
-    /* rev-fix-named-id-migrate: 老具名 id scope/grip 短码规范化 */
-    (function(){
-      var _sMap = (typeof SCOPE_ID_SHORT !== 'undefined') ? SCOPE_ID_SHORT : { '1P87': 'c', 'PSO-1': 'l', 'PS320': 'l', '1P59': 'l' };
-      var _gMap = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1': 'g' };
-      function _normId(oldId){
-        if(!oldId || !isNamedWeaponId(oldId)) return oldId;
-        var p = oldId.split('_');
-        if(p.length !== 5) return oldId;
-        var ns = _sMap[p[3]] || p[3];
-        var ng = _gMap[p[4]] || p[4];
-        if(ns === p[3] && ng === p[4]) return oldId;
-        return p[1] + '_' + p[2] + '_' + ns + '_' + ng;
-      }
-      function _ensureItem(oldId, newId){
-        if(ALL_ITEMS[newId]) return;
-        if(!ALL_ITEMS[oldId]) return;
-        ALL_ITEMS[newId] = Object.assign({}, ALL_ITEMS[oldId]);
-      }
-      var _inventoryMigrated = 0;
-      var _keys = Object.keys(state.inventory);
-      for(var _i = 0; _i < _keys.length; _i++){
-        var k = _keys[_i];
-        var parts = k.split('@');
-        if(parts.length !== 2) continue;
-        var oldId = parts[0];
-        var newId = _normId(oldId);
-        if(newId === oldId) continue;
-        var newKey = newId + '@' + parts[1];
-        _ensureItem(oldId, newId);
-        state.inventory[newKey] = (state.inventory[newKey] || 0) + state.inventory[k];
-        delete state.inventory[k];
-        _inventoryMigrated++;
-      }
-      var _equippedMigrated = 0;
-      for(var _slot in state.player.equipped){
-        var _eid = state.player.equipped[_slot];
-        if(!_eid) continue;
-        var _newEid = _normId(_eid);
-        if(_newEid === _eid) continue;
-        _ensureItem(_eid, _newEid);
-        state.player.equipped[_slot] = _newEid;
-        _equippedMigrated++;
-      }
-      if(_inventoryMigrated > 0 || _equippedMigrated > 0){
-        console.log('[rev-fix-named-id-migrate] 背包 ' + _inventoryMigrated + ' 件，装备 ' + _equippedMigrated + ' 件');
-      }
-    })();
-    /* rev-fix-named-scope-validity: 具名武器 scope 不合法时自动纠正（rpdn PS320 → PSO-1） */
-    (function(){
-      var _sMap = (typeof SCOPE_ID_SHORT !== 'undefined') ? SCOPE_ID_SHORT : { '1P87':'c','PSO-1':'l','PS320':'l','1P59':'l' };
-      var _seen = {};
-      function _fixScope(nid){
-        if(_seen[nid]) return;
-        _seen[nid] = 1;
-        var _d = ALL_ITEMS[nid];
-        if(!_d || !_d.named || !_d.scope) return;
-        var _baseId = _d.baseId;
-        if(!_baseId || !WEAPON_MOD_RULES[_baseId]) return;
-        var _rules = WEAPON_MOD_RULES[_baseId];
-        var _validScopes = _rules.scopes || [];
-        if(_validScopes.indexOf(_d.scope) >= 0) return;
-        /* scope 不合法，从 id 短码反查 */
-        var _p = nid.split('_');
-        var _off = (_p.length === 5) ? 1 : 0;
-        if(_p.length < 4) return;
-        var _short = _p[_off + 2];
-        if(_short === 'x') return;
-        var _oldScope = _d.scope;
-        var _newScope = null;
-        for(var _long in _sMap){
-          if(_sMap[_long] === _short && _validScopes.indexOf(_long) >= 0){ _newScope = _long; break; }
-        }
-        if(!_newScope) return;
-        _d.scope = _newScope;
-        /* 重算 combatRange */
-        var _baseRange = (typeof WEAPON_COMBAT_RANGE !== 'undefined' && WEAPON_COMBAT_RANGE[_d.type]) || 15;
-        var _rangeMult = (typeof SCOPE_RANGE_BONUS !== 'undefined' && SCOPE_RANGE_BONUS[_newScope]) || 0;
-        _d.combatRange = Math.round(_baseRange * (1 + _rangeMult) * 100) / 100;
-        console.log('[fix-named-scope]', nid, _oldScope, '→', _newScope);
-      }
-      for(var _k in state.inventory) _fixScope(_k.split('@')[0]);
-      for(var _s in state.player.equipped) if(state.player.equipped[_s]) _fixScope(state.player.equipped[_s]);
-      for(var _nid in ALL_ITEMS){ if(isNamedWeaponId(_nid)) _fixScope(_nid); }
-    })();
-    /* rev-fix-named-name-2: 具名武器 scope 从短码/非法值修正为长名，并重算 name */
-    (function(){
-      var _sShort = (typeof SCOPE_ID_SHORT !== 'undefined') ? SCOPE_ID_SHORT : { '1P87':'c','PSO-1':'l','PS320':'l','1P59':'l' };
-      var _sLong = {};
-      for(var _sk in _sShort){ if(!_sLong[_sShort[_sk]]) _sLong[_sShort[_sk]] = []; _sLong[_sShort[_sk]].push(_sk); }
-      var _gShort = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1':'g' };
-      var _gLong = {};
-      for(var _gk in _gShort){ _gLong[_gShort[_gk]] = _gk; }
-      var _seen = {};
-      function _resolveScope(baseId, shortOrLong){
-        if(!shortOrLong) return null;
-        var rules = WEAPON_MOD_RULES[baseId] || {};
-        var valid = rules.scopes || [];
-        /* 已经是合法长名 */
-        if(valid.indexOf(shortOrLong) >= 0) return shortOrLong;
-        /* 是短码 → 从 valid 里找映射到该短码的长名 */
-        var candidates = _sLong[shortOrLong] || [];
-        for(var i = 0; i < candidates.length; i++){
-          if(valid.indexOf(candidates[i]) >= 0) return candidates[i];
-        }
-        /* 都不合法，返回 null（视为无瞄具） */
-        return null;
-      }
-      function _fix(nid){
-        if(_seen[nid]) return;
-        _seen[nid] = 1;
-        var d = ALL_ITEMS[nid];
-        if(!d || !d.named) return;
-        var baseId = d.baseId;
-        if(!baseId || !WEAPONS[baseId]) return;
-        var p = nid.split('_');
-        var _off = (p.length === 5) ? 1 : 0;
-        if(p.length < 4) return;
-        var mag = p[_off + 1] === 'x' ? null : parseInt(p[_off + 1], 10);
-        var idScope = p[_off + 2] === 'x' ? null : p[_off + 2];
-        var idGrip = p[_off + 3] === 'x' ? null : (_gLong[p[_off + 3]] || p[_off + 3]);
-        /* 2. d.scope 如果非法，用 id 短码解析 */
-        var oldScope = d.scope;
-        var newScope = _resolveScope(baseId, d.scope);
-        if(!newScope && idScope){
-          newScope = _resolveScope(baseId, idScope);
-        }
-        if(newScope !== oldScope){
-          d.scope = newScope;
-          console.log('[fix-named-name-2]', nid, 'scope:', oldScope, '→', newScope);
-        }
-        /* 3. 修 grip */
-        if(typeof d.grip === 'undefined' || d.grip === null || d.grip === ''){
-          if(idGrip) d.grip = idGrip;
-        }
-        /* 4. 重算 name */
-        var newName = namedWeaponName(baseId, mag, d.scope, d.grip);
-        if(newName !== d.name){
-          console.log('[fix-named-name-2]', nid, 'name:', d.name, '→', newName);
-          d.name = newName;
-        }
-        /* 5. 重算 combatRange */
-        var baseRange = (typeof WEAPON_COMBAT_RANGE !== 'undefined' && WEAPON_COMBAT_RANGE[d.type]) || 15;
-        var rMult = (d.scope && typeof SCOPE_RANGE_BONUS !== 'undefined' && SCOPE_RANGE_BONUS[d.scope]) || 0;
-        d.combatRange = Math.round(baseRange * (1 + rMult) * 100) / 100;
-      }
-      for(var _k in state.inventory) _fix(_k.split('@')[0]);
-      for(var _s in state.player.equipped) if(state.player.equipped[_s]) _fix(state.player.equipped[_s]);
-      for(var _nid in ALL_ITEMS){ if(isNamedWeaponId(_nid)) _fix(_nid); }
-    })();
-    /* rev-fix-grip-long-name: d.grip 是短码(g)时反查为长名(RK-1)，并重算 name */
-    (function(){
-      var _gShort = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1':'g' };
-      var _gLongMap = {};
-      for(var _k in _gShort) _gLongMap[_gShort[_k]] = _k;
-      var _seen = {};
-      function _fix(nid){
-        if(_seen[nid]) return; _seen[nid] = 1;
-        var d = ALL_ITEMS[nid];
-        if(!d || !d.named) return;
-        if(!d.grip) return;
-        if(!_gLongMap[d.grip]) return;
-        var oldGrip = d.grip;
-        d.grip = _gLongMap[d.grip];
-        var p = nid.split('_');
-        var _off = (p.length === 5) ? 1 : 0;
-        var mag = (p[_off + 1] === 'x') ? null : parseInt(p[_off + 1], 10);
-        var newName = namedWeaponName(d.baseId, mag, d.scope, d.grip);
-        console.log('[fix-grip]', nid, 'grip:', oldGrip, '→', d.grip, 'name:', d.name, '→', newName);
-        d.name = newName;
-      }
-      for(var _kk in state.inventory) _fix(_kk.split('@')[0]);
-      for(var _s in state.player.equipped) if(state.player.equipped[_s]) _fix(state.player.equipped[_s]);
-      for(var _nid in ALL_ITEMS){ if(isNamedWeaponId(_nid)) _fix(_nid); }
-    })();
-    /* rev-remove-named-prefix-migrate: 去掉旧存档 named_ 前缀 */
-    (function(){
-      function _strip(id){ return (id && id.indexOf("named_") === 0) ? id.substring(6) : id; }
-      var _ni = {};
-      for(var _k in state.inventory){
-        var _p = _k.split("@");
-        var _nk = _strip(_p[0]) + "@" + _p[1];
-        _ni[_nk] = (_ni[_nk] || 0) + state.inventory[_k];
-      }
-      state.inventory = _ni;
-      for(var _s in state.player.equipped){
-        if(state.player.equipped[_s]) state.player.equipped[_s] = _strip(state.player.equipped[_s]);
-      }
-      for(var _iid in ALL_ITEMS){
-        if(_iid.indexOf("named_") === 0){
-          var _nid = _iid.substring(6);
-          ALL_ITEMS[_nid] = ALL_ITEMS[_iid];
-          delete ALL_ITEMS[_iid];
-        }
-      }
-    })();
-    window.__stateLoading = false; /* rev-uniq-safe */
-  window.__stateLoading = false; /* rev-load-clear */
-  _initUnlockedFrom();
-  /* rev-canon-persist: 還原「最後改裝」註冊表（跨 reload 生效） */
-  if(state.weaponCanonAt && typeof state.weaponCanonAt === 'object'){
-    for(var _ck in state.weaponCanonAt){ _weaponCanonAt[_ck] = state.weaponCanonAt[_ck]; }
-  }
-  /* rev-eq-loadorder: 先解除 __eqLoading 守衛，再跑遷移。
-     舊順序在守衛仍為 true 時呼叫 _eqMigrateAll → _unifyWeaponBase 全部空跑，
-     遷移從未在 load 生效。 */
-  window.__eqLoading = false;
-  try{ window._eqMigrateAll(); }catch(e){ console.warn('[eq migrate]', e); }
-  /* rev-weapon-single-migrate 已移除：它是引用模型之前的舊遷移，會把
-     「持有位已引用」的庫存 canonical（擁有權記錄）當重複副本刪除 —— 語義相反。
-     新模型：canonical 恆存在且為 1；玩家 / 載員 / 守衛是它的引用，兩者共存。 *//* rev-fix-sanitize-state: 通用存檔自檢 */
     _sanitizeState();
-
     return true;
   } catch(e){
-    window.__stateLoading = false; /* rev-uniq-safe */
-    window.__stateLoading = false; /* rev-load-flag-catch */
-    window.__eqLoading = false;
-    console.warn('[load] err:', e);
+    console.warn('[load] 現行存檔無法載入：', e);
     return false;
   }
 }
 
-// ===== 通用工具 =====
 function $(s, e){ return (e || document).querySelector(s); }
 function $$(s, e){ return Array.from((e || document).querySelectorAll(s)); }
 function el(t, c, h){ var e = document.createElement(t); if(c) e.className = c; if(h != null) e.innerHTML = h; return e; }
@@ -769,7 +369,7 @@ function _unifyWeaponBase(baseId){
        · 只分解「較低稀有度」與「同鍵多餘」
        · unlockedEquip 收斂到 canonical
        · 全程靜默；存檔載入期間不執行 */
-  if(_unifyBusy || !baseId || window.__eqLoading) return;
+  if(_unifyBusy || !baseId || !_equipmentCanonicalizationActive) return;
   _unifyBusy = true;
   try{
     var best = _weaponBest(baseId);
@@ -1055,47 +655,6 @@ function _sanitizeState(){
       }
     }
   }
-  /* rev-6b43-retire: 6B43 已從定義移除 —— 清掉存檔各處殘留（背包 / 玩家裝備 /
-     解鎖記錄 / 載員護甲 / 守衛塔）。只針對此 id：通用「定義不存在就刪」會誤刪
-     需要 _eqMigrateAll 重建的具名武器。冪等。 */
-  try{
-    var _rid = '6b43';
-    for(var _rk in state.inventory){
-      if(_rk.split('@')[0] === _rid){ removed.push('inventory:' + _rk); delete state.inventory[_rk]; }
-    }
-    if(state.player && state.player.equipped){
-      for(var _rs in state.player.equipped){
-        if(state.player.equipped[_rs] === _rid){
-          removed.push('player.equipped.' + _rs);
-          state.player.equipped[_rs] = null;
-          if(state.player.equippedRarity) delete state.player.equippedRarity[_rs];
-        }
-      }
-    }
-    if(state.unlockedEquip){
-      for(var _ru in state.unlockedEquip){
-        if(_ru.split('@')[0] === _rid){ removed.push('unlockedEquip:' + _ru); delete state.unlockedEquip[_ru]; }
-      }
-    }
-    var _rps = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
-    for(var _ri = 0; _ri < _rps.length; _ri++){
-      var _rp = _rps[_ri]; if(!_rp) continue;
-      if(_rp.body === _rid){ removed.push('passenger[' + _ri + '].body'); _rp.body = null; _rp.bodyRarity = ''; }
-      if(_rp.helmet === _rid){ removed.push('passenger[' + _ri + '].helmet'); _rp.helmet = null; _rp.helmetRarity = ''; }
-    }
-    var _rpl = (state.garden && Array.isArray(state.garden.plots)) ? state.garden.plots : [];
-    for(var _rj = 0; _rj < _rpl.length; _rj++){
-      var _rtc = _rpl[_rj] && _rpl[_rj].towerConfig;
-      if(!_rtc || !_rtc.eq) continue;
-      for(var _rt in _rtc.eq){
-        if(_rtc.eq[_rt] === _rid){
-          removed.push('tower[' + _rj + '].eq.' + _rt);
-          _rtc.eq[_rt] = null;
-          if(_rtc.eqRarity) delete _rtc.eqRarity[_rt];
-        }
-      }
-    }
-  }catch(_eRetire){ console.warn('[6b43 retire]', _eRetire); }
   if(removed.length > 0 || fixed.length > 0){
     console.warn('[sanitize] removed=' + removed.length + ' fixed=' + fixed.length);
     if(removed.length > 0) console.warn('[sanitize] removed:', removed.slice(0, 30));
@@ -1146,10 +705,6 @@ window._equipCandidates = function(slot){
   /* rev-eq-coexist: 三個選單（玩家 / 載員 / 守衛）的唯一候選來源。
      每型號一列，只顯示最高稀有度；來源 = 庫存（擁有權）∪ 所有持有位。
      絕不讀 unlockedEquip（那是全稀有度 log）。投擲物仍按庫存逐稀有度列出。 */
-  if(!window.__eqMigrated){
-    window.__eqMigrated = true;
-    try{ if(typeof window._eqMigrateAll === 'function') window._eqMigrateAll(); }catch(e){ console.warn('[eq migrate]', e); }
-  }
   var out = [];
   var _sort = function(a, b){
     var ra = sortByRarityDesc(a, b);
@@ -1191,9 +746,9 @@ window._equipCandidates = function(slot){
   }
   out.sort(_sort);
   return out;
-};;
-/* 一次性遷移：持有位引用但庫存缺記錄 → 補回；同型號收斂到最高稀有度 */
-window._eqMigrateAll = function(){
+};
+/* 從現行庫存與持有位還原執行期定義，並維持每個型號的唯一 canonical。 */
+function _restoreEquipmentState(){
   /* rev-eq-regen: 具名武器定義自愈。ALL_ITEMS 是執行期物件，reload 後靠
      load 的 _regen 從「庫存 + 玩家裝備」重建；舊遷移刪掉庫存擁有權記錄後，
      只被載員 / 守衛持有的具名武器永遠重建不出來 → itemDef=null → 視同被移除。
@@ -1243,7 +798,7 @@ window._eqMigrateAll = function(){
   var n = 0;
   for(var b3 in seen){ _unifyWeaponBase(b3); n++; }
   return n;
-};
+}
 function _isNamedWeaponComboValid(id){
   var _p2 = parseNamedId(id);
   if(!_p2) return false;

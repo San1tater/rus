@@ -929,15 +929,13 @@ const VEHICLE_ROOF_ARMOR = {
   t80uk:  { hull:20, turret:40 },
   t80um:  { hull:20, turret:40 }
 };
-(function(){
-  if(typeof VEHICLE_ARMOR_LAYOUT === 'undefined') return;
-  for(var vid in VEHICLE_ROOF_ARMOR){
-    var L = VEHICLE_ARMOR_LAYOUT[vid];
-    if(!L) continue;
-    var r = VEHICLE_ROOF_ARMOR[vid];
-    if(!L.hullRoof)   L.hullRoof   = { baseKE:r.hull,   baseHEAT:r.hull,   era:null };
-    if(!L.turretRoof) L.turretRoof = { baseKE:r.turret, baseHEAT:r.turret, era:null };
-  }
-})();
+for(const vid of Object.keys(VEHICLE_ROOF_ARMOR)){
+  const layout = VEHICLE_ARMOR_LAYOUT[vid];
+  if(!layout) continue;
+  const roof = VEHICLE_ROOF_ARMOR[vid];
+  if(!layout.hullRoof) layout.hullRoof = { baseKE:roof.hull, baseHEAT:roof.hull, era:null };
+  if(!layout.turretRoof) layout.turretRoof = { baseKE:roof.turret, baseHEAT:roof.turret, era:null };
+}
+
 window.VEHICLE_ROOF_ARMOR = VEHICLE_ROOF_ARMOR;
 /* ===== rev-roof-armor:end ===== */

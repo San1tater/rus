@@ -240,7 +240,7 @@ function rollEnemyLoot(en){
   return L;
 }
 
-(function(){
+function initializeHumanEnemyData(){
   'use strict';
 
   function _baseLayers(){
@@ -314,4 +314,5 @@ left_leg:[0,-4,-10,-16,-22,-26,-18,-10,-5,-3,-4,-4].map(function(r){return {rot:
   window.BEAST_LAYERS = window.BEAST_LAYERS || {};
   window.BEAST_ANIMS = window.BEAST_ANIMS || {};
 
-})();
+}
+initializeHumanEnemyData();

@@ -685,12 +685,15 @@ function armorMMForSlot(id, slot){
   return 0;
 }
 
-(function(){ var s=['aks74u','aks74un','ak105','ak104','pp19','sr3m','9a91']; for(var i=0;i<s.length;i++){ if(WEAPONS[s[i]]&&WEAPONS[s[i]].type==='突擊步槍') WEAPONS[s[i]]._shortRange=true; } })();
+const SHORT_RANGE_ASSAULT_WEAPONS = ['aks74u','aks74un','ak105','ak104','pp19','sr3m','9a91'];
+for(const id of SHORT_RANGE_ASSAULT_WEAPONS){
+  if(WEAPONS[id] && WEAPONS[id].type === '突擊步槍') WEAPONS[id]._shortRange = true;
+}
 
 /* rev-weapon-aim-burst: 統一瞄准點 Y 與連發累積係數
  * aimY = 目標局部 Y（腳底=0）瞄准位置，單位米
  * burstFactor = 連發第 N 發的偏移乘數增量（0 = 無累積） */
-(function(){
+function initializeWeaponAimAndBurst(){
   var _DEF_AIM = 0.85, _DEF_BURST = 0.08;
   for(var _wid in WEAPONS){
     var _w = WEAPONS[_wid];
@@ -728,7 +731,8 @@ function armorMMForSlot(id, slot){
   for(var _i4 = 0; _i4 < _throw.length; _i4++){
     if(WEAPONS[_throw[_i4]]){ WEAPONS[_throw[_i4]].aimY = 0; WEAPONS[_throw[_i4]].burstFactor = 0; }
   }
-})();
+}
+initializeWeaponAimAndBurst();
 
 
 /* ===== rev-aim-data:start ===== */

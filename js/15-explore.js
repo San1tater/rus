@@ -1096,19 +1096,7 @@ weapon: wO,
         _publicPool: _publicPool,
         /* rev-grenade-one: 傳 live 欄位引用（與 ammoPouch 同慣例）—— 消耗 held 才能寫回車站。
    舊版 .map() 产生複本，快照扣了車站沒扣 → 憑空多顆。 */
-grenades: (function(){
-  var _out = [];
-  if(!Array.isArray(p.grenades)) return _out;
-  for(var _j = 0; _j < p.grenades.length; _j++){
-    var _g = p.grenades[_j];
-    if(!_g) continue;
-    if(typeof _g === 'string'){ _g = { id:_g, rarity:'一般', held:false }; p.grenades[_j] = _g; }
-    if(!_g.id) continue;
-    if(typeof _g.held !== 'boolean') _g.held = false;
-    _out.push(_g);
-  }
-  return _out;
-})()
+grenades: passengerGrenadeRefs(p)
       });
     }
   }
@@ -1790,6 +1778,15 @@ function _radioTryConsume(){
   return true;
 }
 
+function _hasAnyHealingConsumable(){
+    for(const _mk in state.inventory){
+      const _mp = _mk.split('@');
+      if(!CONSUMABLES[_mp[0]] || !CONSUMABLES[_mp[0]].heal) continue;
+      if(state.inventory[_mk] > 0) return true;
+    }
+    return false;
+  }
+
 function _radioShowConfirm(){
   _radioEnsureInit();
   const st = _radioGetStatus();
@@ -1877,14 +1874,7 @@ function _radioShowConfirm(){
   const repairCost = { metal: 50, gears: 20, screws: 20 };
   const canRepair = repairing && (typeof _gardenMerchantCanPay === 'function' ? _gardenMerchantCanPay(repairCost) : false);
   const _hasInjured = (crewInjuredSrv.length + _injuredPass.length) > 0;
-  const _hasAnyMed = (function(){
-    for(const _mk in state.inventory){
-      const _mp = _mk.split('@');
-      if(!CONSUMABLES[_mp[0]] || !CONSUMABLES[_mp[0]].heal) continue;
-      if(state.inventory[_mk] > 0) return true;
-    }
-    return false;
-  })();
+  const _hasAnyMed = _hasAnyHealingConsumable();
   const _canHeal = _hasInjured && _hasAnyMed;
   body += '<div style="display:flex;gap:6px;margin:8px 0">';
   body += '<button class="btn" id="_p37_repair" ' + (canRepair ? '' : 'disabled') + ' style="flex:1;padding:8px;font-size:12px;background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">維修</button>';
@@ -1964,7 +1954,7 @@ function renderZone3Log(){
     line.innerHTML = '<span class="tm">' + fmtTime(l.t) + '</span> ' + l.html;
     if(act){
       line.title = (typeof _logTitle === 'function') ? _logTitle(l) : '';
-      line.onclick = (function(entry){ return function(){ if(typeof _logOpenDetail === 'function') _logOpenDetail(entry); }; })(l);
+      line.onclick = () => { if(typeof _logOpenDetail === 'function') _logOpenDetail(l); };
     }
     box.appendChild(line);
   }
@@ -2174,3 +2164,6 @@ if(typeof save === 'function') save();
 };
 /* 已移除 rev-follow-anim-rig */
 /* 已移除 rev-follow-invariant：每幀改回載員狀態的補丁層 */
+
+
+

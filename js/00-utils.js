@@ -7,6 +7,22 @@ function parseNamedId(id){
   return { baseId: p[0], mag: p[1] === "x" ? null : parseInt(p[1],10), scope: p[2] === "x" ? null : p[2], grip: p[3] === "x" ? null : p[3] };
 }
 function isNamedWeaponId(id){ return parseNamedId(id) !== null; }
+function passengerGrenadeRefs(passenger){
+  const out = [];
+  if(!passenger || !Array.isArray(passenger.grenades)) return out;
+  for(let i = 0; i < passenger.grenades.length; i++){
+    let grenade = passenger.grenades[i];
+    if(!grenade) continue;
+    if(typeof grenade === 'string'){
+      grenade = { id:grenade, rarity:'一般', held:false };
+      passenger.grenades[i] = grenade;
+    }
+    if(!grenade.id) continue;
+    if(typeof grenade.held !== 'boolean') grenade.held = false;
+    out.push(grenade);
+  }
+  return out;
+}
 /* rev-fix-slot-label: 全局 slot 名称映射（最早加载，确保所有文件可用） */
 window.slotLabel = function(s){
   if(!s) return '';
@@ -19,7 +35,7 @@ window.slotLabel = function(s){
  * 開火條件（唯一一條）：dist ≤ R_目標 且 dist ≤ 自身射程
  * 由 window.canEngage(range, target, dist) 統一判定。
  * ═══════════════════════════════════════════════════════════ */
-(function(){
+
 'use strict';
 window.escapeHtml = function(s){
   if (s == null) return '';
@@ -171,7 +187,7 @@ window._hexToRgba = function(hex, a){
   const b = parseInt(h.substring(4,6),16);
   return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
 };
-})();
+
 
 /* ===== rev-unify:start ===== */
 /* ============================================================

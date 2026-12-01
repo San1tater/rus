@@ -51,8 +51,7 @@ function openFoodPolicyPanel(){
   }
   const bd = openModal({ title: '定時餵食', body: body });
   const sels = bd.querySelectorAll('.food-policy-sel');
-  for(let i = 0; i < sels.length; i++){
-    (function(sel){
+  Array.from(sels).forEach(function(sel, i){
       sel.onchange = function(){
         const sid = sel.getAttribute('data-srv-id');
         const srv = (state.servants || []).find(function(s){ return s.id === sid; });
@@ -61,8 +60,7 @@ function openFoodPolicyPanel(){
         save();
         if(typeof _gardenUpdateFoodInfo === 'function') _gardenUpdateFoodInfo();
       };
-    })(sels[i]);
-  }
+    });
 }
 
 
@@ -136,13 +134,13 @@ function openManualFeed(presetPolicy){
     if(!_el){ clearInterval(_cdTimer); return; }
     _el.textContent = _fmtNextMealCountdown();
   }, 30000);
-  (function(){
+  {
     const _x = modalEl.querySelector('.x');
     if(_x){
       const _oldX = _x.onclick;
       _x.onclick = function(){ clearInterval(_cdTimer); if(typeof _oldX === 'function') _oldX(); };
     }
-  })();
+  }
   function _bind(){
     const sel = bd.querySelector('#feed-policy');
     if(sel){
@@ -418,8 +416,7 @@ function _gardenDistilleryTick(t){
 
   const bd = openModal({ title: '作物偏好', body: body, onClose: function(){ if(typeof onSelect === 'function') onSelect(); } });
   const rows = bd.querySelectorAll('.item-row[data-crop-id]');
-  for(let i = 0; i < rows.length; i++){
-    (function(row){
+  Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
         const _val = row.getAttribute('data-crop-id') || '';
         if(_val){
@@ -433,8 +430,7 @@ function _gardenDistilleryTick(t){
         closeModal();
         if(typeof onSelect === 'function') onSelect();
       };
-    })(rows[i]);
-  }
+    });
 }
 
 
@@ -833,16 +829,14 @@ const _del = bd.querySelector('#tower-del');
 if(_del) _del.onclick = function(){ _gardenTowerDemolish(idx); };
 _gardenPlotOwnersBind(bd);
 const cells = bd.querySelectorAll('[data-tw]');
-for(let i = 0; i < cells.length; i++){
-(function(el){
+Array.from(cells).forEach(function(el, i){
 if(el.classList.contains('fp26-locked')) return;
 const key = el.getAttribute('data-tw');
 el.onclick = function(){
 if(key === 'ammo'){ if(canAmmo) _gardenTowerPickAmmo(idx, wDef); return; }
 _gardenTowerPickEquip(idx, key);
 };
-})(cells[i]);
-}
+});
 }
 
 
@@ -879,8 +873,7 @@ function _gardenTowerPickEquip(idx, slot){
     };
   }
   const rows = bd.querySelectorAll('.item-row[data-eid]');
-  for(let i = 0; i < rows.length; i++){
-    (function(el){
+  Array.from(rows).forEach(function(el, i){
       el.onclick = function(){
         const eid = el.getAttribute('data-eid');
         const erar = el.getAttribute('data-erar');
@@ -891,8 +884,7 @@ function _gardenTowerPickEquip(idx, slot){
         if(slot === 'primary' || slot === 'secondary'){ cfg.ammoId = null; cfg.maxShots = 'inf'; }
         save(); closeModal(); _gardenTowerOpen(idx);
       };
-    })(rows[i]);
-  }
+    });
 }
 
 
@@ -914,8 +906,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   }
   const bd = openModal({ title: '選擇彈藥', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
   const rows = bd.querySelectorAll('.item-row[data-amid]');
-  for(let i = 0; i < rows.length; i++){
-    (function(el){
+  Array.from(rows).forEach(function(el, i){
       el.onclick = function(){
         const aid = el.getAttribute('data-amid');
         cfg.ammoId = aid || null;
@@ -923,8 +914,7 @@ function _gardenTowerPickAmmo(idx, wDef){
         closeModal();
         _gardenTowerOpen(idx);
       };
-    })(rows[i]);
-  }
+    });
 }
 
 

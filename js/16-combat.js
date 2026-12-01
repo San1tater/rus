@@ -318,6 +318,38 @@ window.MuzzleFX = {
   }
 };
 
+function _preloadCombatMagazine(cfg){
+    if(cfg.sweep || cfg.sceneType === 'vehicle') return;
+const _slots = ['primary', 'secondary'];
+    for(const _s of _slots){
+      const _id = state.player.equipped[_s];
+      const _d = _id ? itemDef(_id) : null;
+      if(!_d || !_d.cal) continue;
+      const _ammo = (typeof pickAmmoByPreferenceOrOrder === 'function') ? pickAmmoByPreferenceOrOrder(_d.cal, 'combat') : null;
+      if(!_ammo) continue;
+      const _take = Math.min(_d.mag || 30, _ammo.count);
+      if(_take <= 0) continue;
+      invRemove(_ammo.id, _ammo.rarity, _take);
+      window._combat._playerMag.weaponId = _id;
+      window._combat._playerMag.inMag = _take;
+      window._combat._playerMag.ammoRef = { id: _ammo.id, rarity: _ammo.rarity, def: AMMO[_ammo.id] };
+      window._combat._activeSlot = _s;
+      break;
+    }
+  }
+
+function _enemyTargetScreenX(c, p, _tgtScreenX){
+    const _p = c.allies[0];
+    if(p && p.isVehicle && typeof battle !== 'undefined' && battle && typeof battle.px === 'number'){
+      return battle.px;
+    }
+    if(_tgtScreenX != null) return _tgtScreenX;
+    const _pWX = _p ? _p.worldX : 0;
+    const _tWX = (p && typeof p.worldX === 'number') ? p.worldX : _pWX;
+    const _relWX = _tWX - _pWX;
+    return EXPLORE_HERO_X_RATIO + (_relWX / c.sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
+  }
+
 function _start(cfg){
   _cleanup();
   const z1 = document.getElementById('zone1');
@@ -361,26 +393,8 @@ sweep: !!cfg.sweep,
     _pendingReload: null
   };
 
-  /* rev-fix-preswap: 战斗开始时预装填（主优先，主无弹则副） */
-  (function(){
-    if(cfg.sweep || cfg.sceneType === 'vehicle') return;
-const _slots = ['primary', 'secondary'];
-    for(const _s of _slots){
-      const _id = state.player.equipped[_s];
-      const _d = _id ? itemDef(_id) : null;
-      if(!_d || !_d.cal) continue;
-      const _ammo = (typeof pickAmmoByPreferenceOrOrder === 'function') ? pickAmmoByPreferenceOrOrder(_d.cal, 'combat') : null;
-      if(!_ammo) continue;
-      const _take = Math.min(_d.mag || 30, _ammo.count);
-      if(_take <= 0) continue;
-      invRemove(_ammo.id, _ammo.rarity, _take);
-      window._combat._playerMag.weaponId = _id;
-      window._combat._playerMag.inMag = _take;
-      window._combat._playerMag.ammoRef = { id: _ammo.id, rarity: _ammo.rarity, def: AMMO[_ammo.id] };
-      window._combat._activeSlot = _s;
-      break;
-    }
-  })();
+  /* 戰鬥開始時預裝填（主武器優先，主無彈則副武器）。 */
+  _preloadCombatMagazine(cfg);
 
   for(let i = 0; i < window._combat.allies.length; i++){
     window._combat.allies[i]._nextFireAt = window._combat.playerFireReadyAt;
@@ -1217,7 +1231,7 @@ function _isDiscovered(en, evWorldX, isV, p, ex){
 function _syncWorldEnemies(now){
   const c = window._combat;
   const ex = window._explore;
-  if(!c || !ex || !c.active || c.resolved || c.sweep) return;
+  if(!c || !ex || !c.active || c.resolved || c.sweep || c._sweep) return;
   const _activeSet = new Set(c.enemies);
   const _p = c.allies[0];
   if(!_p) return;
@@ -2225,17 +2239,7 @@ if(w){
       if(_pfArrT[_piT].srv && _pfArrT[_piT].srv.id === p.srv.id){ _tgtScreenX = _pfArrT[_piT].screenX; break; }
     }
   }
-  const px = (() => {
-    const _p = c.allies[0];
-    if(p && p.isVehicle && typeof battle !== 'undefined' && battle && typeof battle.px === 'number'){
-      return battle.px;
-    }
-    if(_tgtScreenX != null) return _tgtScreenX;
-    const _pWX = _p ? _p.worldX : 0;
-    const _tWX = (p && typeof p.worldX === 'number') ? p.worldX : _pWX;
-    const _relWX = _tWX - _pWX;
-    return EXPLORE_HERO_X_RATIO + (_relWX / c.sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
-  })();
+  const px = _enemyTargetScreenX(c, p, _tgtScreenX);
 
   const _effModeE = _getFireChainMode(e);
   /* rev-hr-pure-enemy: 同 A 路徑（舊非口徑備援）。 */
@@ -2572,7 +2576,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
               return function(part){ return (typeof getPlayerArmorMMForPart === 'function') ? getPlayerArmorMMForPart(part) : 0; };
             }
             if(tgA.isPassenger && tgA.srv){
-              return (function(_aA){ return function(part){ return (typeof getPassengerArmorMMForPart === 'function') ? getPassengerArmorMMForPart(_aA, part) : 0; }; })(tgA);
+              return function(part){ return (typeof getPassengerArmorMMForPart === 'function') ? getPassengerArmorMMForPart(tgA, part) : 0; };
             }
             return null;
           },
@@ -3709,3 +3713,9 @@ if(!w||!w.id)return null;
 var sl=(e.primaryWeapon&&e.primaryWeapon.id===w.id)?'primary'
 :((e.secondaryWeapon&&e.secondaryWeapon.id===w.id)?'secondary':'melee');
 return{id:w.id,slot:sl};}
+
+
+
+
+
+

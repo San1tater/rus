@@ -257,22 +257,6 @@ function _stTalentBadges(srv){
   return h;
 }
 
-function _stConsumeLowestMed(){
-  const _rl = ['破舊', '一般', '庫存', '精品', '傳奇', '具名'];
-  for(let ri = 0; ri < _rl.length; ri++){
-    for(const k in state.inventory){
-      const p = k.split('@');
-      if(p[1] !== _rl[ri]) continue;
-      if(state.inventory[k] <= 0) continue;
-      const c = CONSUMABLES[p[0]];
-      if(!c || !c.heal) continue;
-      invRemove(p[0], p[1], 1);
-      return { id: p[0], rarity: p[1] };
-    }
-  }
-  return null;
-}
-
 function _stHealAreaHtml(hp, maxHp, hpPct, talentHtml){
   const _col = hp <= 0 ? '#e05252' : (hp < maxHp ? '#e8a33d' : '#4caf50');
   const _txtCol = hp <= 0 ? '#e05252' : '#fff';
@@ -549,44 +533,34 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   if(x) x.onclick = closeStationPage;
 
   const cc = page.querySelectorAll('[data-crew]');
-  for(let ci = 0; ci < cc.length; ci++){
-    (function(elEl){
+  Array.from(cc).forEach(function(elEl, ci){
       elEl.onclick = function(){
         const _role = elEl.getAttribute('data-crew');
         const _sid = s.crew[_role];
         if(_sid) _stCrewDetail(_role, _sid);
         else _stPickCrew(_role);
       };
-    })(cc[ci]);
-  }
+    });
 
   const pc = page.querySelectorAll('[data-passenger]');
-  for(let pci = 0; pci < pc.length; pci++){
-    (function(el){
+  Array.from(pc).forEach(function(el, pci){
       el.onclick = function(){ _stDetail(parseInt(el.getAttribute('data-passenger'), 10)); };
-    })(pc[pci]);
-  }
+    });
 
   const aps = page.querySelectorAll('[data-add-passenger]');
-  for(let _ai = 0; _ai < aps.length; _ai++){
-    (function(el){
+  Array.from(aps).forEach(function(el, _ai){
       el.onclick = function(){ _stPickPassenger(); };
-    })(aps[_ai]);
-  }
+    });
 
   const br = page.querySelectorAll('[data-belt-wid]');
-  for(let bi = 0; bi < br.length; bi++){
-    (function(el){
+  Array.from(br).forEach(function(el, bi){
       el.onclick = function(){ _stPickBelt(vid, el.getAttribute('data-belt-wid')); };
-    })(br[bi]);
-  }
+    });
 
   const mr = page.querySelectorAll('[data-main-wid]');
-  for(let mi = 0; mi < mr.length; mi++){
-    (function(el){
+  Array.from(mr).forEach(function(el, mi){
       el.onclick = function(){ _stOpenMainAmmoPicker(vid, el.getAttribute('data-main-wid'), function(){ _stRefresh(); }); };
-    })(mr[mi]);
-  }
+    });
 
   const hb = page.querySelector('#st-heal-btn');
   if(hb) hb.onclick = function(){ _stHealAllCrew(vid); };
@@ -727,8 +701,7 @@ function _stPickBelt(vid, wid){
   }
   const bd = openModal({ title: '彈鏈預設', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
   const els = bd.querySelectorAll('[data-preset]');
-  for(let i = 0; i < els.length; i++){
-    (function(el){
+  Array.from(els).forEach(function(el, i){
       el.onclick = function(){
         a.preset = el.getAttribute('data-preset');
         a._mixToggle = false;
@@ -736,8 +709,7 @@ function _stPickBelt(vid, wid){
         closeModal();
         _stRefresh();
       };
-    })(els[i]);
-  }
+    });
 }
 
 function _stOpenMainAmmoPicker(vid, wid, onClose){
@@ -786,8 +758,7 @@ function _stOpenMainAmmoPicker(vid, wid, onClose){
 
   const bd = openModal({ title: vid.toUpperCase() + ' · ' + wid.toUpperCase() + ' 主炮彈藥', body: _rb() });
   const sliders = bd.querySelectorAll('.st-main-slider');
-  for(let j = 0; j < sliders.length; j++){
-    (function(sl){
+  Array.from(sliders).forEach(function(sl, j){
       const id = sl.getAttribute('data-ammo-id');
       sl.oninput = function(){
         if(!a.presetBreakdown) a.presetBreakdown = JSON.parse(JSON.stringify(a.breakdown));
@@ -814,8 +785,7 @@ function _stOpenMainAmmoPicker(vid, wid, onClose){
         if(te) te.textContent = nt;
       };
       sl.onchange = function(){ save(); };
-    })(sliders[j]);
-  }
+    });
   const cb = bd.querySelector('#st-ammo-confirm');
   if(cb) cb.onclick = function(){
     if(a.presetBreakdown){
@@ -943,8 +913,7 @@ function _stPickCrew(role){
     }
   });
   const els = bd.querySelectorAll('.item-row');
-  for(let k = 0; k < els.length; k++){
-    (function(elEl){
+  Array.from(els).forEach(function(elEl, k){
       elEl.onclick = function(){
         if(elEl.getAttribute('data-clear')){ s.crew[role] = null; save(); closeModal(); _stRefresh(); return; }
         const sid = elEl.getAttribute('data-srv');
@@ -969,8 +938,7 @@ function _stPickCrew(role){
           _doAdd();
         }
       };
-    })(els[k]);
-  }
+    });
 }
 
 function _stPickPassenger(){
@@ -992,8 +960,7 @@ function _stPickPassenger(){
   }
   const bd = openModal({ title: '添加載員', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
   const els = bd.querySelectorAll('.item-row');
-  for(let k = 0; k < els.length; k++){
-    (function(el){
+  Array.from(els).forEach(function(el, k){
       el.onclick = function(){
         const sid = el.getAttribute('data-srv');
         const srv = (state.servants || []).find(function(x){ return x.id === sid; });
@@ -1020,8 +987,7 @@ function _stPickPassenger(){
           _doAdd();
         }
       };
-    })(els[k]);
-  }
+    });
 }
 
 function _stDetail(idx){
@@ -1134,13 +1100,9 @@ body += '</div>';
   };
 
   const se = bd.querySelectorAll('[data-slot]');
-  for(let si = 0; si < se.length; si++){
-    (function(el){ el.onclick = function(){ _stPickEquip(idx, el.getAttribute('data-slot')); }; })(se[si]);
-  }
+  Array.from(se).forEach(function(el, si){ el.onclick = function(){ _stPickEquip(idx, el.getAttribute('data-slot')); }; });
   const ge = bd.querySelectorAll('[data-grenade]');
-  for(let gi2 = 0; gi2 < ge.length; gi2++){
-    (function(el){ el.onclick = function(){ _stPickGrenade(idx, parseInt(el.getAttribute('data-grenade'), 10)); }; })(ge[gi2]);
-  }
+  Array.from(ge).forEach(function(el, gi2){ el.onclick = function(){ _stPickGrenade(idx, parseInt(el.getAttribute('data-grenade'), 10)); }; });
 }
 
 function _stSlotW(slot, p){
@@ -1255,8 +1217,7 @@ function _stPickEquip(idx, slot){
   const _title = '選擇 ' + (_ST_SLOT_LABELS[slot] || slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.item-row:not(.disabled)');
-  for(let ri = 0; ri < rows.length; ri++){
-    (function(el){
+  Array.from(rows).forEach(function(el, ri){
       el.onclick = function(){
         if(el.getAttribute('data-clear')){
           if(slot === 'primaryWeapon'){
@@ -1309,8 +1270,7 @@ function _stPickEquip(idx, slot){
         }
         save(); closeModal(); _stRefresh(); _stDetail(idx);
       };
-    })(rows[ri]);
-  }
+    });
 }
 
 function _stPickGrenade(idx, gi){
@@ -1373,8 +1333,7 @@ function _stPickGrenade(idx, gi){
   const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.item-row:not(.disabled)');
-  for(let ri = 0; ri < rows.length; ri++){
-    (function(el){
+  Array.from(rows).forEach(function(el, ri){
       el.onclick = function(){
         if(el.getAttribute('data-clear')){
           /* rev-grenade-one: 卸下归還手上那 1 顆 */
@@ -1398,8 +1357,7 @@ function _stPickGrenade(idx, gi){
         _stRefresh();
         _stDetail(idx);
       };
-    })(rows[ri]);
-  }
+    });
 }
 
 function openStationPage(){
@@ -1536,8 +1494,7 @@ function _stSwapPassenger(idx){
   }
   const bd = openModal({ title: '更換載員', body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const els = bd.querySelectorAll('.item-row');
-  for(let k = 0; k < els.length; k++){
-    (function(el){
+  Array.from(els).forEach(function(el, k){
       el.onclick = function(){
         const sid = el.getAttribute('data-srv');
         const srv = (state.servants || []).find(function(x){ return x.id === sid; });
@@ -1562,8 +1519,7 @@ function _stSwapPassenger(idx){
           _doSwap();
         }
       };
-    })(els[k]);
-  }
+    });
 }
 
 /* rev-fix-station-op-position: 从 21d 前移 */

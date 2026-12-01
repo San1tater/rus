@@ -44,8 +44,7 @@ function _gardenPickServantForPlot(idx, type){
   }
   const bd = openModal({ title: '指派' + tDef.name + '至 ' + plotCoordName(idx), body: body });
   const rows = bd.querySelectorAll('.item-row[data-sid]');
-  for(let i = 0; i < rows.length; i++){
-    (function(row){
+  Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
         const sid = row.getAttribute('data-sid');
         const srv = (state.servants || []).find(function(s){ return s.id === sid; });
@@ -121,8 +120,7 @@ function _gardenPickServantForPlot(idx, type){
           _proceedAssign();
         }
       };
-    })(rows[i]);
-  }
+    });
 }
 
 
@@ -179,12 +177,10 @@ function renderGardenServants(box){
       _w.onscroll = function(){ window._gsScrollServants = _w.scrollTop; };
     }
     const cells = box.querySelectorAll('.gs-cell[data-srv-id]');
-    for(let i = 0; i < cells.length; i++){
-      (function(el){
+    Array.from(cells).forEach(function(el, i){
         el.onclick = function(){
  openServantDetail(el.getAttribute('data-srv-id')); };
-      })(cells[i]);
-    }
+      });
   }
   let _tries = 0;
   function _retry(){
@@ -284,8 +280,7 @@ function openServantAssign(srvId, returnFn){
   });
   function bindCells(){
     const cells = bd.querySelectorAll('.srv-sa-cell');
-    for(let i = 0; i < cells.length; i++){
-      (function(el){
+    Array.from(cells).forEach(function(el, i){
         el.onclick = function(){
           if(el.getAttribute('data-disabled') === '1') return;
           const idx = parseInt(el.getAttribute('data-idx'), 10);
@@ -333,8 +328,7 @@ function openServantAssign(srvId, returnFn){
           }
           _doAddNormal();
         };
-      })(cells[i]);
-    }
+      });
   }
   function refresh(){
     bd.innerHTML = renderGridHtml();
@@ -667,8 +661,7 @@ return h;
 function _gardenPlotOwnersBind(bd){
 if(!bd || !bd.querySelectorAll) return;
 var wraps = bd.querySelectorAll('[data-gp-own]');
-for(var i = 0; i < wraps.length; i++){
-(function(w){
+Array.from(wraps).forEach(function(w, i){
 if(w.__gpBound) return;
 w.__gpBound = true;
 var idx = parseInt(w.getAttribute('data-gp-own'), 10);
@@ -711,8 +704,7 @@ closeModal();
 openServantDetail(sid, function(){ _gpReopenPlot(idx); });
 }
 });
-})(wraps[i]);
-}
+});
 }
 function _gpPlotPick(idx, type){
 var ps = (typeof _gardenGetPlots === 'function') ? _gardenGetPlots() : [];
@@ -740,8 +732,7 @@ h += '<div class="item-row" data-gp-pick="' + _gpEsc(s.id) + '">'
 }
 var bd = openModal({ title:'更換僕人 · ' + plotCoordName(idx), body:h, onClose:function(){ closeModal(); _gpReopenPlot(idx); } });
 var rows = bd.querySelectorAll('[data-gp-pick]');
-for(var k = 0; k < rows.length; k++){
-(function(el){
+Array.from(rows).forEach(function(el, k){
 el.onclick = function(){
 var sid = (el.getAttribute('data-gp-pick') || '').trim();
 var srv = null;
@@ -794,8 +785,7 @@ return;
 }
 afterStation();
 };
-})(rows[k]);
-}
+});
 }
 function openServantDetail(a, b){
 var list = (typeof state !== 'undefined' && state.servants) ? state.servants : [];
@@ -842,11 +832,9 @@ _gpRefresh(); back();
 });
 };
 var sels = bd.querySelectorAll('[data-gp-f]');
-for(var i = 0; i < sels.length; i++){
-(function(sel){
+Array.from(sels).forEach(function(sel, i){
 sel.onchange = function(){ srv[sel.getAttribute('data-gp-f')] = sel.value; _gpRefresh(); };
-})(sels[i]);
-}
+});
 }
 bindBody();
 ft.querySelector('#gp-sd-asg').onclick = function(){ closeModal(); openServantAssign(sid, ret); };

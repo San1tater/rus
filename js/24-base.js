@@ -44,9 +44,9 @@ function _bindPrefEvents(container){
     const ctx = getCtx(prefix);
     if(!ctx) continue;
     const pri = container.querySelector('#' + prefix + '-pri');
-    if(pri) pri.onchange = (function(c){ return function(){ c.priority = pri.value; save(); }; })(ctx);
+    if(pri) pri.onchange = () => { ctx.priority = pri.value; save(); };
     const fb = container.querySelector('#' + prefix + '-fb');
-    if(fb) fb.onchange = (function(c){ return function(){ c.fallback = fb.value; save(); }; })(ctx);
+    if(fb) fb.onchange = () => { ctx.fallback = fb.value; save(); };
   }
   container.addEventListener('change', function(e){
     const t = e.target;
@@ -118,11 +118,9 @@ function openControlCenter(){
   ft.innerHTML = '<button class="btn ghost" id="m-close-cc">關閉</button>';
   const bd = openModal({title:'控製中心', body:getControlCenterBody(), footer:ft});
   const _heads = bd.querySelectorAll('[data-cc-sec]');
-  for(let _i = 0; _i < _heads.length; _i++){
-    (function(h){
+  Array.from(_heads).forEach(function(h, _i){
       h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
-    })(_heads[_i]);
-  }
+    });
   _bindPrefEvents(bd);
   ft.querySelector('#m-close-cc').onclick = closeModal;
 }
@@ -319,11 +317,9 @@ function renderBaseStats(){
 function _rebindStatsClick(container){
   if(!container) return;
   const rows = container.querySelectorAll('.stat-row[data-stat-key]');
-  for(let i = 0; i < rows.length; i++){
-    (function(el){
+  Array.from(rows).forEach(function(el, i){
       el.onclick = function(){ openStatsDetail(el.getAttribute('data-stat-key')); };
-    })(rows[i]);
-  }
+    });
 }
 
 function openStatsDetail(key){
@@ -656,190 +652,6 @@ function onBuildCell(i){
       state.base.slots[i]={id:bid,lv:1};addProf('craft',1);refreshPlayerStats();save();closeModal();renderBase();
     };
   });
-}
-
-function renderModQueueHtml(workbenchLv){
-  if(!state.crafting||!state.crafting.length)return '';
-  const now=Date.now();
-  const genLv=getBuildingLv('generator');const sm=1 + genLv * 0.2;
-  const wbLv = Math.min(50, Math.max(1, getBuildingLv('workbench') || 1));
-  const wbBaseSec = 86400 * Math.pow(300/86400, (wbLv-1)/49);
-  let html='<div style="font-size:11px;color:#4caf50;font-weight:bold;margin:8px 0 6px">📋 改造隊列（'+state.crafting.filter(c=>c.type==='mod').length+'/'+workbenchLv+'）</div>';
-  for(const c of state.crafting){
-    if(c.type!=='mod')continue;
-    const info=c.modInfo;
-    const _totalSec = (typeof c.extra === 'number') ? (wbBaseSec * (1 + c.extra)) : c.time;
-    const total=_totalSec*1000/sm;
-    const elapsed=now-c.startTime;
-    const pct=Math.min(100,(elapsed/total)*100);
-    const remain=Math.max(0,Math.ceil((total-elapsed)/1000));
-    const newName=namedWeaponName(info.baseId,info.mag,info.scope,info.grip);
-    html+='<div class="craft-slot"><div style="flex:1"><div style="color:#e8a33d;font-weight:bold;font-size:11px">'+newName+'</div><div class="progress"><div class="fill" style="width:'+pct+'%"></div></div><div style="font-size:9px;color:#7a6f60;margin-top:2px">剩餘 '+remain+'s</div></div></div>';
-  }
-  html+='<div class="divider"></div>';
-  return html;
-}
-
-function openModding(workbenchLv){
-  const candidates=[];
-  /* rev-fix-openModding-busy: 旧路径也标记 busy */
-  const _busyBaseIds = {};
-  (state.crafting || []).forEach(function(c){
-    if(c.type === 'mod' && c.modInfo && c.modInfo.baseId){ _busyBaseIds[c.modInfo.baseId] = true; }
-  });
-  for(const slot of ['primary','secondary']){
-    const id=state.player.equipped[slot];
-    const rar=state.player.equippedRarity[slot];
-    if(!id||!rar) continue;
-    if(rar==='傳奇'||rar==='具名'){
-      const def=itemDef(id);
-      if(!def) continue;
-      const baseId = def.named ? def.baseId : id;
-      if(!WEAPONS[baseId]) continue;
-      const rules=WEAPON_MOD_RULES[baseId]||{mags:[],scopes:[]};
-      const magOpts = getMagOptionsForWeapon(baseId);
-      const scopeOpts = rules.scopes||[];
-      if(magOpts.length || scopeOpts.length){
-        candidates.push({id, rarity:rar, baseId, mag:def.mag, scope:def.scope||null, equippedSlot:slot, def, busy:!!_busyBaseIds[baseId]});
-      }
-    }
-  }
-  for(const k in state.inventory){
-    const [id,r]=k.split('@');
-    if(r!=='傳奇'&&r!=='具名') continue;
-    const def=itemDef(id);
-    if(!def) continue;
-    const baseId = def.named ? def.baseId : id;
-    if(!WEAPONS[baseId]) continue;
-    const rules=WEAPON_MOD_RULES[baseId]||{mags:[],scopes:[]};
-    const magOpts = getMagOptionsForWeapon(baseId);
-    const scopeOpts = rules.scopes||[];
-    if(magOpts.length || scopeOpts.length){
-      candidates.push({id, rarity:r, baseId, mag:def.mag, scope:def.scope||null, equippedSlot:null, def, count:state.inventory[k], busy:!!_busyBaseIds[baseId]});
-    }
-  }
-  candidates.sort((a,b)=>{
-    const ra = sortByRarityDesc(a, b);
-    if(ra !== 0) return ra;
-    const an = (a.def && a.def.name) || '';
-    const bn = (b.def && b.def.name) || '';
-    return an.localeCompare(bn, 'zh-Hant');
-  });
-  let body='<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">🔧 改造傳奇武器</div>';
-  body+='<div style="font-size:9px;color:#7a6f60;margin-bottom:8px">改造需要：對應武器熟練度滿級（Lv.'+MAX_PROF_LEVEL+'）</div>';
-  body+='<div id="mod-queue-area">'+renderModQueueHtml(workbenchLv)+'</div>';
-  if(!candidates.length){
-    body+='<div class="empty-hint">沒有可改造的傳奇武器</div>';
-    openModal({title:'工作台',body});
-    return;
-  }
-  for(const c of candidates){
-    const wdef=WEAPONS[c.baseId];
-    const rules=WEAPON_MOD_RULES[c.baseId]||{mags:[],scopes:[]};
-    const typeMaxed=isProfMaxed(wdef.type);
-    /* rev-fix-openModding-busy-render */
-    const isBusy=!!c.busy;
-    const eqLabel=c.equippedSlot?'（裝備中）':(isBusy?'（改造中）':'×'+(c.count||1));
-    const _dim = !typeMaxed || isBusy;
-  }
-  const bd=openModal({title:'工作台 · 改造',body});
-  if(window.modQueueTimer){clearInterval(window.modQueueTimer);window.modQueueTimer=null;}
-  window.modQueueTimer=setInterval(()=>{const qa=document.getElementById('mod-queue-area');if(!qa){if(window.modQueueTimer){clearInterval(window.modQueueTimer);window.modQueueTimer=null;}return;}qa.innerHTML=renderModQueueHtml(workbenchLv);},500);
-  $$('.item-row[data-idx]',bd).forEach(r=>{
-    r.onclick=()=>{
-      /* rev-fix-openModding-busy-click */
-      if(r.getAttribute('data-busy') === '1'){
-        if(typeof toast === 'function') toast('該型號武器正在改造中，完成後才能再次改造', 'err');
-        return;
-      }
-      const idx = parseInt(r.dataset.idx);
-      const c = candidates[idx];
-      const wdef=WEAPONS[c.baseId];
-      if(!isProfMaxed(wdef.type)){return;}
-      closeModal();
-      const initMag = (c.mag === wdef.mag) ? null : c.mag;
-      const initScope = c.scope || null;
-      openModdingOptions(c.baseId, c.rarity, c.equippedSlot, workbenchLv, {mag: initMag, scope: initScope}, c.id, c.rarity, () => openModding(workbenchLv));
-    };
-  });
-}
-
-function openModdingOptions(baseId, baseRarity, equippedSlot, workbenchLv, state_mod, originalId, originalRarity, onCancel){
-  const wdef=WEAPONS[baseId];
-  const rules=WEAPON_MOD_RULES[baseId]||{mags:[],scopes:[]};
-  if(!state_mod)state_mod={mag:null,scope:null};
-  const defaultMag = wdef.mag;
-  const magOptions = getMagOptionsForWeapon(baseId);
-  function renderModBody(){
-    let body='';
-    body+='<div style="font-size:12px;font-weight:bold;color:#e8a33d;margin-bottom:4px">'+wdef.name+' <span class="r-傳奇">(傳奇)</span></div>';
-    body+='<div style="font-size:10px;color:#7a6f60;margin-bottom:8px">基礎彈匣：'+defaultMag+'｜口徑：'+wdef.cal+'</div>';
-    if(magOptions.length){
-      body+='<div style="color:#e8a33d;font-weight:bold;font-size:11px;margin:8px 0 4px">彈匣擴展（可選）</div>';
-      body+='<div class="mod-opt '+(state_mod.mag===null?'on':'')+'" data-opt="mag" data-val=""><div class="nm">保持原彈匣（'+defaultMag+'）</div><div class="bonus">—</div></div>';
-      for(const m of magOptions){
-        if(m === defaultMag) continue;
-        const bonus = m - defaultMag;
-        body+='<div class="mod-opt '+(state_mod.mag===m?'on':'')+'" data-opt="mag" data-val="'+m+'"><div class="nm">'+m+' 發彈匣</div><div class="bonus">容量 +'+bonus+'</div></div>';
-      }
-    }
-    if(rules.scopes&&rules.scopes.length){
-      const _scopesRaw = rules.scopes.slice();
-      _scopesRaw.sort((a,b)=>{
-        const ia = (typeof window._scopeRangeBonus === "function") ? window._scopeRangeBonus(a) : 0; /* rev-scope-sort */
-        const ib = (typeof window._scopeRangeBonus === "function") ? window._scopeRangeBonus(b) : 0; /* rev-scope-sort */
-        if(ia !== ib) return ia - ib; /* rev-scope-sort */
-        return (SCOPE_NAME[a] || a).localeCompare(SCOPE_NAME[b] || b, 'zh-Hant');
-      });
-      const sortedScopes = _scopesRaw;
-      for(const s of sortedScopes){body+='<div class="mod-opt '+(state_mod.scope===s?'on':'')+'" data-opt="scope" data-val="'+s+'"><div class="nm">'+(SCOPE_NAME[s]||s)+'</div><div class="bonus">'+(typeof window._modEffectText==='function'?window._modEffectText(s,null):'')+'</div></div>';}
-    }
-    const mag=state_mod.mag;const scope=state_mod.scope;
-    if(mag||scope){
-      const newName=namedWeaponName(baseId,mag,scope);
-      const totalCost={};
-      if(mag){const c=calcModCost(baseId,mag,null);for(const k in c)totalCost[k]=(totalCost[k]||0)+c[k];}
-      if(scope){const c=calcModCost(baseId,null,scope);for(const k in c)totalCost[k]=(totalCost[k]||0)+c[k];}
-      /* rev-fix-mod-time-display: 与队列一致——除以发电机加速 sm */
-      const _rawTO=calcModTime(baseId,mag,scope);
-      const _genLvO=getBuildingLv('generator');const _smO=1+_genLvO*0.2;
-      const totalTime=_rawTO/_smO;
-      body+='<div class="divider"></div>';
-      body+='<div style="color:#a45ede;font-weight:bold;font-size:12px;margin:4px 0">'+newName+'</div>';
-      let ok=true;
-      for(const [k,v] of Object.entries(totalCost)){const have=materialEquivalent(k);const ok2=have>=v;if(!ok2)ok=false;body+='<div class="stat-line"><span class="k">'+MATERIALS[k].name+'</span><span class="v" style="color:'+(ok2?'#4caf50':'#e05252')+'">'+have+'/'+v+'</span></div>';}
-      {const _ft=totalTime>=3600?Math.round(totalTime/3600)+' 小時':(totalTime>=60?Math.round(totalTime/60)+' 分鐘':Math.round(totalTime)+' 秒');body+='<div class="stat-line"><span class="k">花費時間</span><span class="v">'+_ft+'</span></div>';}
-      return {body,ok,totalCost,totalTime};
-    }
-    return {body,ok:false,totalCost:{},totalTime:0};
-  }
-  const result=renderModBody();
-  const ft=el('div','modal-ft');
-  ft.innerHTML='<button class="btn primary" id="m-confirm" '+(result.ok?'':'disabled')+'>改造</button><button class="btn ghost" id="m-exit">退出</button>';
-  const bd=openModal({title:'改造 '+wdef.name,body:result.body,footer:ft,onClose:function(){ closeModal(); if(onCancel) onCancel(); }});
-  $$('.mod-opt',bd).forEach(o=>{
-    o.onclick=()=>{
-      const opt=o.dataset.opt;const val=o.dataset.val;
-      if(opt==='mag')state_mod.mag=val?parseInt(val,10):null;
-      if(opt==='scope')state_mod.scope=val||null;
-      closeModal();
-      openModdingOptions(baseId,baseRarity,equippedSlot,workbenchLv,state_mod,originalId,originalRarity,onCancel);
-    };
-  });
-  ft.querySelector('#m-exit').onclick=()=>{ closeModal(); if(onCancel) onCancel(); };
-  ft.querySelector('#m-confirm').onclick=()=>{
-    const r=renderModBody();
-    if(!r.ok){return;}
-    const maxQueue=workbenchLv||1;
-    if(!state.crafting)state.crafting=[];
-    if(state.crafting.length>=maxQueue){return;}
-    for(const [k,v] of Object.entries(r.totalCost))consumeMaterial(k,v);
-    var _source = equippedSlot ? { type: 'player', slot: equippedSlot } : { type: 'inventory' };
-    if(equippedSlot){ state.player.equipped[equippedSlot] = null; delete state.player.equippedRarity[equippedSlot]; }
-    else if(originalId){ invRemove(originalId, originalRarity || '傳奇', 1); }
-    state.crafting.push({type:'mod',modInfo:{baseId,baseRarity,mag:state_mod.mag,scope:state_mod.scope,source:_source,originalRarity,_consumedAtStart:true},time:r.totalTime,extra:(typeof calcModExtra==='function'?calcModExtra(baseId,state_mod.mag,state_mod.scope,null):0),startTime:Date.now()});
-    save();closeModal();
-  };
 }
 
 function rarityPolicyBlockHTML(prefix, title, ctx, showExclude){

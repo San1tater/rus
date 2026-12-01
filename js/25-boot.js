@@ -39,13 +39,7 @@ function renderCurrentTab(){
 /* ===== tab 切換 ===== */
 $$('.tab').forEach(t=>{
   t.onclick = () => {
-      if(window._sweepLock) return; /* rev-sweeplock-tab */
-if(window._sweepLock) return;
-    /* rev-sweep-ux: 掃蕩中切出 = 放棄；點當前戰鬥頁不動作 */
-if(window._sweepLock){
-  if(t.dataset.tab === 'combat') return;
-  if(typeof window._abandonSweep === 'function') window._abandonSweep('tab');
-}
+    if(window._sweepLock) return;
 if(BossModule.isActive()){
       if(!confirm('戰鬥尚未結束，確定要離開嗎？')) return;
       BossModule.battle.active = false;
@@ -71,9 +65,7 @@ if(BossModule.isActive()){
 });
 
 /* ===== 主 tab 滑動切換 ===== */
-(function(){
-  if(window._mainTabSwipeVer === 558) return;
-  window._mainTabSwipeVer = 558;
+function initializeMainTabSwipe(){
   const TABS = ['explore', 'combat', 'garden', 'base'];
   const host = document.body;
   let sx = 0, sy = 0, st = 0, active = false;
@@ -110,7 +102,6 @@ if(BossModule.isActive()){
     if(_gp && _gp.classList.contains('on')) return;
     if(typeof currentTab !== 'string') return;
     if(window._sweepLock) return;
-if(window._sweepLock) return; /* rev-sweeplock-swipe */
 const curIdx = TABS.indexOf(currentTab);
     if(curIdx < 0) return;
     const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
@@ -119,7 +110,8 @@ const curIdx = TABS.indexOf(currentTab);
     const target = document.querySelector('.tab[data-tab="' + TABS[nextIdx] + '"]');
     if(target) target.click();
   }, {passive: false});
-})();
+}
+initializeMainTabSwipe();
 
 /* ===== 每 30 秒建築 tick ===== */
 setInterval(function(){ buildingTick(); }, 30000);
@@ -229,7 +221,6 @@ window.addEventListener('resize', () => {
     renderBattleHeroCanvas();
     renderBossBattleCanvas();
   }
-  if(currentTab === 'explore' || currentTab === 'combat') renderZone2Silhouette();
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -289,51 +280,7 @@ function init(){
     }
   }, 500);
 }
-/* ===== rev-offline-seal-rig:start =====
-   離線 Boss 信物：_offlineExploreSettle 原只 roll 掉落，從未 roll sealRate。
-   按勝場逐場補 roll（與線上 _lootVictory 逐事件同機率），寫入 state.seals，
-   並把「獲得 X 信物 ×N」附加到離線摘要。安裝在 init() 之前 → 首次結算即生效。 */
-(function(){
-'use strict';
-if(window.__revOfflineSealRig) return;
-window.__revOfflineSealRig = true;
-var _origExplore = _offlineExploreSettle;
-_offlineExploreSettle = function(now, baseTime){
-  var res = _origExplore(now, baseTime);
-  try{
-    if(res && res.wins > 0 && typeof REGIONS !== 'undefined'){
-      var R = REGIONS[res.region];
-      if(R && R.seal && R.sealRate > 0){
-        var got = 0;
-        for(var i = 0; i < res.wins; i++){ if(Math.random() < R.sealRate) got++; }
-        if(got > 0){
-          if(!state.seals) state.seals = {};
-          state.seals[R.seal] = Math.max(0, parseInt(state.seals[R.seal] || 0, 10)) + got;
-          res.seals = got;
-          window.__revLastOfflineSeals = { name: (R.name || res.region), count: got };
-        }
-      }
-    }
-  }catch(e){ console.warn('[offline seal]', e); }
-  return res;
-};
-var _origSettle = offlineSettle;
-offlineSettle = function(){
-  window.__revLastOfflineSeals = null;
-  var r = _origSettle.apply(this, arguments);
-  try{
-    var info = window.__revLastOfflineSeals;
-    if(info && info.count > 0 && state.logs && state.logs.length){
-      var last = state.logs[state.logs.length - 1];
-      if(last && last.type === 'offline'){
-        last.html += ' <span class="win">獲得 ' + info.name + ' 信物 ×' + info.count + '</span>';
-      }
-    }
-  }catch(e){}
-  return r;
-};
-})();
-/* ===== rev-offline-seal-rig:end ===== */
+
 
 init();
 
@@ -407,22 +354,7 @@ window.WastelandGame = {
   get assetVersion(){ return ASSET_VERSION; }
 };
 
-/* ===== 離線探索結算 ===== */
-function _offlineExploreSettle(now, baseTime){
-  var region = state.activeRegion || ((typeof getActiveRegions === 'function') ? getActiveRegions()[0] : '廢棄工廠');
-  if(!region || !REGIONS[region]) return null;
-  var R = REGIONS[region];
-  var elapsedMs = Math.min(now - baseTime, 8 * 3600 * 1000);
-  if(elapsedMs < 60000) return null;
-  var walkSpeed = 1.4;
-  var totalDist = (elapsedMs / 1000) * walkSpeed;
-  var avgInterval = 24.5;
-  var totalEvents = Math.floor(totalDist / avgInterval);
-  var MAX_EVENTS = 300;
-  if(totalEvents > MAX_EVENTS) totalEvents = MAX_EVENTS;
-  if(totalEvents <= 0) return null;
-  var regionTier = region.endsWith('II') ? 2 : 1;
-  var _playerScore = (function(){
+function _offlinePlayerScore(){
     var score = 0;
     var eq = state.player.equipped;
     for(var slot in eq){
@@ -447,7 +379,45 @@ function _offlineExploreSettle(now, baseTime){
     }
     var lvMult = 1 + (state.player.level - 1) * 0.1;
     return Math.max(10, score * lvMult);
-  })();
+  }
+
+/* ===== 離線探索結算 ===== */
+function _offlineStaticScore(){
+    var _s = 0;
+    var _eq = state.player.equipped;
+    for(var _slot in _eq){
+      if(!_eq[_slot]) continue;
+      var _d = itemDef(_eq[_slot]);
+      if(!_d) continue;
+      var _r = state.player.equippedRarity[_slot] || '一般';
+      var _m = RARITY_MULT[_r] || 1;
+      if(_d.dmg != null) _s += _d.dmg * _m * 2;
+      if(_d.rpm) _s += _d.rpm * 0.05;
+      if(typeof equipArmorValue === 'function'){
+        if(_d.slot === 'head' || _d.slot === 'top' || _d.slot === 'pants' || _d.slot === 'shoes'){
+          _s += equipArmorValue(_eq[_slot], _r) * 1.2;
+        }
+      }
+    }
+    var _lvM = 1 + (state.player.level - 1) * 0.1;
+    return Math.max(10, _s * _lvM);
+  }
+
+function _offlineExploreSettle(now, baseTime){
+  var region = state.activeRegion || ((typeof getActiveRegions === 'function') ? getActiveRegions()[0] : '廢棄工廠');
+  if(!region || !REGIONS[region]) return null;
+  var R = REGIONS[region];
+  var elapsedMs = Math.min(now - baseTime, 8 * 3600 * 1000);
+  if(elapsedMs < 60000) return null;
+  var walkSpeed = 1.4;
+  var totalDist = (elapsedMs / 1000) * walkSpeed;
+  var avgInterval = 24.5;
+  var totalEvents = Math.floor(totalDist / avgInterval);
+  var MAX_EVENTS = 300;
+  if(totalEvents > MAX_EVENTS) totalEvents = MAX_EVENTS;
+  if(totalEvents <= 0) return null;
+  var regionTier = region.endsWith('II') ? 2 : 1;
+  var _playerScore = _offlinePlayerScore();
   var _enemyScore = function(inst){
     var _dmg = (inst.dmg != null) ? inst.dmg
              : (inst.primaryWeapon && inst.primaryWeapon.dmg != null) ? inst.primaryWeapon.dmg
@@ -472,26 +442,7 @@ var _sealsGot = {};
     }
   };
   /* rev-fix-offline-ammo: 靜態裝備分數（不含彈藥）+ 主武器口徑 */
-  var _staticScore = (function(){
-    var _s = 0;
-    var _eq = state.player.equipped;
-    for(var _slot in _eq){
-      if(!_eq[_slot]) continue;
-      var _d = itemDef(_eq[_slot]);
-      if(!_d) continue;
-      var _r = state.player.equippedRarity[_slot] || '一般';
-      var _m = RARITY_MULT[_r] || 1;
-      if(_d.dmg != null) _s += _d.dmg * _m * 2;
-      if(_d.rpm) _s += _d.rpm * 0.05;
-      if(typeof equipArmorValue === 'function'){
-        if(_d.slot === 'head' || _d.slot === 'top' || _d.slot === 'pants' || _d.slot === 'shoes'){
-          _s += equipArmorValue(_eq[_slot], _r) * 1.2;
-        }
-      }
-    }
-    var _lvM = 1 + (state.player.level - 1) * 0.1;
-    return Math.max(10, _s * _lvM);
-  })();
+  var _staticScore = _offlineStaticScore();
   var _mainCal = null;
   var _pw = state.player.equipped.primary;
   var _sw = state.player.equipped.secondary;
@@ -596,7 +547,7 @@ for(var ei2 = 0; ei2 < eventEnemies.length; ei2++){
   if(exp > 0 && typeof addExp === 'function'){
     try{ addExp(exp); }catch(e){}
   }
-  return {
+  var result = {
     region: region,
     elapsedMs: elapsedMs,
     totalDist: Math.round(totalDist),
@@ -610,6 +561,21 @@ for(var ei2 = 0; ei2 < eventEnemies.length; ei2++){
     servant: offlineServantGained,
 seals: _sealsGot
   };
+  /* 保留現行第二次信物判定及其隨機順序，只移除執行期函數覆蓋。 */
+  try{
+    if(result.wins > 0 && R.seal && R.sealRate > 0){
+      var extraGot = 0;
+      for(var extraIndex = 0; extraIndex < result.wins; extraIndex++){
+        if(Math.random() < R.sealRate) extraGot++;
+      }
+      if(extraGot > 0){
+        state.seals[R.seal] = Math.max(0, parseInt(state.seals[R.seal] || 0, 10)) + extraGot;
+        result.seals = extraGot;
+        result.extraSealInfo = { name:(R.name || result.region), count:extraGot };
+      }
+    }
+  }catch(e){ console.warn('[offline seal]', e); }
+  return result;
 }
 
 /* ===== 離線結算總調度 ===== */
@@ -666,6 +632,13 @@ _ep.push('<b class="win">' + _rNameS + ' 信物 ×' + exploreResult.seals[_skS] 
   state.logs.push({ t: now, html: '<b style="color:#4a90d9">[離線摘要]</b> ' + summary, items: exploreResult ? exploreResult.items : [], type: 'offline' });
   state.lastSeen = now;
   save();
+  if(exploreResult && exploreResult.extraSealInfo && state.logs.length){
+    var info = exploreResult.extraSealInfo;
+    var last = state.logs[state.logs.length - 1];
+    if(last && last.type === 'offline'){
+      last.html += ' <span class="win">獲得 ' + info.name + ' 信物 ×' + info.count + '</span>';
+    }
+  }
   return 0;
 }
 

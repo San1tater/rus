@@ -66,8 +66,8 @@ const ROUTES={
 };
 for(const _rk of ['廢棄工廠','廢棄實驗室','郊區公路','輻射沼澤','廢土核心']){if(ROUTES[_rk])ROUTES[_rk+'II']=ROUTES[_rk];}
 
-(function(){
-  const _SEED_DROPS = {
+
+const REGION_SEED_DROPS = {
     '廢棄工廠': ['seed_potato','seed_carrot'],
     '廢棄實驗室': ['seed_cabbage','seed_wheat'],
     '郊區公路': ['seed_potato','seed_beet','seed_wheat'],
@@ -79,11 +79,11 @@ for(const _rk of ['廢棄工廠','廢棄實驗室','郊區公路','輻射沼澤'
     '輻射沼澤II': ['seed_beet','seed_cabbage','seed_wheat'],
     '廢土核心II': ['seed_wheat','seed_beet','seed_cabbage']
   };
-  for(const _r in _SEED_DROPS){
+  for(const _r in REGION_SEED_DROPS){
     if(REGIONS[_r] && Array.isArray(REGIONS[_r].loot)){
-      for(const _s of _SEED_DROPS[_r]){
+      for(const _s of REGION_SEED_DROPS[_r]){
         REGIONS[_r].loot.push(_s);
       }
     }
   }
-})();
+

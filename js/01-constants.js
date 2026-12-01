@@ -37,17 +37,7 @@ const RPG_COMBAT_RANGE = 150;
 
 const ENEMY_DETECT_BASE = 225;
 const ENEMY_DETECT_OFFSET = 0;
-const ENEMY_DETECTABLE_R = (function(){
-  var out = {};
-  var rarities = ['破舊','一般','庫存','精品','傳奇'];
-  for(var i = 0; i < rarities.length; i++){
-    var r = rarities[i];
-    if(typeof RARITY_MULT[r] === 'number'){
-      out[r] = Math.round(ENEMY_DETECT_BASE / RARITY_MULT[r] + ENEMY_DETECT_OFFSET);
-    }
-  }
-  return out;
-})();
+const ENEMY_DETECTABLE_R = { '破舊':281, '一般':225, '庫存':150, '精品':90, '傳奇':45 };
 const PLAYER_DETECTABLE_R = { attack:80, stealth:40 };
 const ENEMY_HIT_BASE = 0.55;
 

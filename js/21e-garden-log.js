@@ -21,29 +21,24 @@ function _logItem(id, rarity, count, isFood){
 }
 
 function _bindGardenLogItems(bd, entry){
-  const _hds = bd.querySelectorAll('.cat-header[data-gcat]');
-  for(let _i = 0; _i < _hds.length; _i++){
-    (function(h){
-      h.onclick = function(){
-        const _kk = h.getAttribute('data-gcat');
-        window._collapseStates['gl.'+_kk] = !window._collapseStates['gl.'+_kk];
-        closeModal(); _openGardenLogDetail(entry);
-      };
-    })(_hds[_i]);
+  const headers = bd.querySelectorAll('.cat-header[data-gcat]');
+  for(const header of headers){
+    header.onclick = function(){
+      const key = header.getAttribute('data-gcat');
+      window._collapseStates['gl.'+key] = !window._collapseStates['gl.'+key];
+      closeModal(); _openGardenLogDetail(entry);
+    };
   }
-  const _rows = bd.querySelectorAll('.item-row[data-iid]');
-  for(let _i = 0; _i < _rows.length; _i++){
-    (function(row){
-      row.onclick = function(){
-        const iid = row.getAttribute('data-iid');
-        const irar = row.getAttribute('data-irar');
-        closeModal();
-        openItemDetail(iid, irar, function(){ _openGardenLogDetail(entry); });
-      };
-    })(_rows[_i]);
+  const rows = bd.querySelectorAll('.item-row[data-iid]');
+  for(const row of rows){
+    row.onclick = function(){
+      const iid = row.getAttribute('data-iid');
+      const irar = row.getAttribute('data-irar');
+      closeModal();
+      openItemDetail(iid, irar, function(){ _openGardenLogDetail(entry); });
+    };
   }
 }
-
 
 function _openGardenLogDetail(entry){
   if(!entry || !entry.detail) return;
@@ -184,68 +179,58 @@ function _openBattleLogDetail(entry){
 
 /* rev-fix-raid-realtime-log: 只更新右欄（戰鬥日誌），不重建左欄（生產日誌） */
 
+function _gardenLogTime(t){
+  if(!t) return '';
+  const d = new Date(t);
+  return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+}
+
+function _gardenBattleLogHtml(battleLog, includeStatusTime){
+  if(!battleLog.length) return '<div class="gs-empty" style="position:static;padding:20px 0">暫無戰鬥</div>';
+  let html = '';
+  for(let i = 0; i < battleLog.length; i++){
+    const entry = battleLog[i];
+    for(const kill of entry.kills || []){
+      const time = _gardenLogTime(kill.t);
+      html += '<div class="garden-log-line raid-log-kill" style="padding-left:0;border-left:none">'
+        + (time ? '<span class="gl-time">' + time + '</span> ' : '') + (kill.html || '') + '</div>';
+    }
+    for(const status of entry.status || []){
+      const time = includeStatusTime ? _gardenLogTime(status.t) : '';
+      html += '<div class="garden-log-line raid-log-status' + (status.cls ? ' ' + status.cls : '')
+        + '" style="padding-left:0;border-left:none">'
+        + (time ? '<span class="gl-time">' + time + '</span> ' : '') + (status.html || '') + '</div>';
+    }
+    if(entry.summary){
+      const sum = entry.summary;
+      const text = (entry.win ? '⚔️ 防禦成功' : '💀 後院失守') + ' · ' + (entry.region || '')
+        + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
+      html += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i
+        + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">' + text + '</div>';
+    }
+  }
+  return html;
+}
+
 function _gardenRefreshBattleLogNow(){
   try {
     if(typeof _gardenActiveTab === 'undefined' || _gardenActiveTab !== 'log') return;
-    const p = document.getElementById('garden-page');
-    if(!p || !p.classList.contains('on')) return;
-    const box = p.querySelector('#gp-content');
-    if(!box) return;
-    const rw = box.querySelector('.gs-wrap[data-col="battle"]');
-    if(!rw) return;
+    const page = document.getElementById('garden-page');
+    if(!page || !page.classList.contains('on')) return;
+    const box = page.querySelector('#gp-content');
+    const wrap = box && box.querySelector('.gs-wrap[data-col="battle"]');
+    if(!wrap) return;
     const battleLog = (state.garden && state.garden.battleLog) || [];
-    let right = '';
-    if(!battleLog.length){
-      right = '<div class="gs-empty" style="position:static;padding:20px 0">暫無戰鬥</div>';
-    } else {
-      for(let i = 0; i < battleLog.length; i++){
-        const e = battleLog[i];
-        if(e.kills !== undefined || e.status !== undefined || e.summary !== undefined){
-          if(e.kills && e.kills.length){
-            for(const k of e.kills){
-              /* rev-fix-raid-log-timestamp-v2: 加时间戳 */
-            const _ts3 = k.t ? (('0' + new Date(k.t).getHours()).slice(-2) + ':' + ('0' + new Date(k.t).getMinutes()).slice(-2)) : '';
-            right += '<div class="garden-log-line raid-log-kill" style="padding-left:0;border-left:none">' + (_ts3 ? '<span class="gl-time">' + _ts3 + '</span> ' : '') + (k.html || '') + '</div>';
-            }
-          }
-          if(e.status && e.status.length){
-            for(const s of e.status){
-              var _sCls = s.cls ? (' ' + s.cls) : '';
-              right += '<div class="garden-log-line raid-log-status' + _sCls + '" style="padding-left:0;border-left:none">' + (s.html || '') + '</div>';
-            }
-          }
-          if(e.summary){
-            const _sum = e.summary;
-            const _win = e.win;
-            const _txt = (_win?'⚔️ 防禦成功':'💀 後院失守') + ' · ' + (e.region||'') + ' · 擊殺 ' + (_sum.enemyCount||0) + ' · 彈藥 ' + (_sum.ammoUsed||0) + ' · 傷害 ' + (_sum.totalDmg||0);
-            right += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">' + _txt + '</div>';
-          }
-        } else {
-          const _win = e.win;
-          const _txt = (_win?'⚔️勝':'💀敗') + ' ' + (e.region||'') + ' · ' + e.rounds + '回 · 守' + e.guardAlive + '/' + e.guardTotal + ' · 敵' + e.enemyCount + ' · 彈' + e.ammoUsed + ' · 傷' + e.totalDmg;
-          right += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">' + _txt + '</div>';
-        }
-      }
-    }
-    rw.innerHTML = right;
-    rw.scrollTop = rw.scrollHeight;
+    wrap.innerHTML = _gardenBattleLogHtml(battleLog, false);
+    wrap.scrollTop = wrap.scrollHeight;
   } catch(e){}
 }
-
 
 function renderGardenLog(box){
   if(!box) return;
   const log = (state.garden && state.garden.log) || [];
   const battleLog = (state.garden && state.garden.battleLog) || [];
   /* rev-fix-raid-log-unify: 不再使用 liveActive / live */
-  function tsStr(t){
-    const d = new Date(t);
-    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-  }
-  function tsFull(t){
-    const d = new Date(t);
-    return ('0' + (d.getMonth()+1)).slice(-2) + '/' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-  }
   let left = '<div class="gs-wrap" data-col="prod">';
   if(!log.length){
     left += '<div class="gs-empty" style="position:static;padding:20px 0">暫無記錄</div>';
@@ -253,49 +238,12 @@ function renderGardenLog(box){
     for(let i = 0; i < log.length; i++){
       const e = log[i];
       const clickAttr = e.detail ? ' data-log-idx="' + i + '"' : '';
-      left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + tsStr(e.t) + '</span> ' + e.text + '</div>';
+      left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + _gardenLogTime(e.t) + '</span> ' + e.text + '</div>';
     }
   }
   left += '</div>';
   let right = '<div class="gs-wrap" data-col="battle">';
-  /* rev-fix-raid-battleLog: 文字形式渲染（kills + status + summary） */
-  if(!battleLog.length){
-    right += '<div class="gs-empty" style="position:static;padding:20px 0">暫無戰鬥</div>';
-  } else {
-    for(let i = 0; i < battleLog.length; i++){
-      const e = battleLog[i];
-      /* 新格式：kills + status + summary */
-      if(e.kills !== undefined || e.status !== undefined || e.summary !== undefined){
-        if(e.kills && e.kills.length){
-          for(const k of e.kills){
-            /* rev-fix-raid-log-timestamp: 加时间戳 */
-            /* rev-fix-tsstr-scope: tsStr 在 _gardenRefreshBattleLogNow 内未定义 → 内联 */
-            const _ts = k.t ? (('0' + new Date(k.t).getHours()).slice(-2) + ':' + ('0' + new Date(k.t).getMinutes()).slice(-2)) : '';
-            right += '<div class="garden-log-line raid-log-kill" style="padding-left:0;border-left:none">' + (_ts ? '<span class="gl-time">' + _ts + '</span> ' : '') + (k.html || '') + '</div>';
-          }
-        }
-        if(e.status && e.status.length){
-          for(const s of e.status){
-            var _sCls2 = s.cls ? (' ' + s.cls) : '';
-            /* rev-fix-raid-log-timestamp-v3: 加时间戳 */
-            const _ts4 = s.t ? (('0' + new Date(s.t).getHours()).slice(-2) + ':' + ('0' + new Date(s.t).getMinutes()).slice(-2)) : '';
-            right += '<div class="garden-log-line raid-log-status' + _sCls2 + '" style="padding-left:0;border-left:none">' + (_ts4 ? '<span class="gl-time">' + _ts4 + '</span> ' : '') + (s.html || '') + '</div>';
-          }
-        }
-        if(e.summary){
-          const _sum = e.summary;
-          const _win = e.win;
-          const _txt = (_win?'⚔️ 防禦成功':'💀 後院失守') + ' · ' + (e.region||'') + ' · 擊殺 ' + (_sum.enemyCount||0) + ' · 彈藥 ' + (_sum.ammoUsed||0) + ' · 傷害 ' + (_sum.totalDmg||0);
-          right += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">' + _txt + '</div>';
-        }
-      } else {
-        /* 舊格式：一行總結 */
-        const _win = e.win;
-        const _txt = (_win?'⚔️勝':'💀敗') + ' ' + (e.region||'') + ' · ' + e.rounds + '回 · 守' + e.guardAlive + '/' + e.guardTotal + ' · 敵' + e.enemyCount + ' · 彈' + e.ammoUsed + ' · 傷' + e.totalDmg;
-        right += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">' + _txt + '</div>';
-      }
-    }
-  }
+  right += _gardenBattleLogHtml(battleLog, true);
   right += '</div>';
   box.innerHTML = '<div class="gs-cols">' +
     '<div class="gs-col" style="padding:0 6px;border-left:none">' + left + '</div>' +

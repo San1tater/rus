@@ -3,6 +3,16 @@
 'use strict';
 
 /* rev-fix-station-snapshot: 支援中讀快照，外部修改（車站/車庫）不影響當前戰鬥 */
+function _currentVehicleGunner(){
+    const _liveSt = window._getLiveStation();
+    const cr = _liveSt && _liveSt.crew;
+    if(!cr || !cr.gunner) return null;
+    for(let i = 0; i < state.servants.length; i++){
+      if(state.servants[i].id === cr.gunner) return state.servants[i];
+    }
+    return null;
+  }
+
 window._getLiveStation = function(){
   const b = window.BTRSupport;
   if(b && b.active && b._snap) return b._snap;
@@ -572,15 +582,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget){
     // [v206] 目標死了依然要把砲彈打出去，讓它落到原定位置爆炸
   }
 
-  const g = (function(){
-    const _liveSt = window._getLiveStation();
-    const cr = _liveSt && _liveSt.crew;
-    if(!cr || !cr.gunner) return null;
-    for(let i = 0; i < state.servants.length; i++){
-      if(state.servants[i].id === cr.gunner) return state.servants[i];
-    }
-    return null;
-  })();
+  const g = _currentVehicleGunner();
   const _gLv = g ? (g.lv || 1) : 1;
   const _vehBase = (window.VEHICLE_BASE_HR && window.VEHICLE_BASE_HR[p.vehicleId]) || 50;
   let hr = _vehBase + (_gLv - 1) * 0.8;
@@ -760,18 +762,13 @@ window._settleVehicleEventIfCleared = function(enemy){
 };
 
 function _onBTRKillTarget(target, wid, c, usedAmmoId){
+  if(typeof battle !== 'undefined' && battle && battle.sweep && target === battle.bossTarget) return;
   /* rev-veh-direct: Boss 無 eid / rarity / 掉落 / 屍體 / 事件；死亡已由 applyBossDamage → endBattle 處理 */
   if(target && target.isBoss){
     if(typeof battle !== 'undefined' && battle && !battle.settling && battle.bossHp <= 0 && typeof endBattle === 'function') endBattle(true);
     return;
   }
   if(!c && window._combat) c = window._combat;
-  /* rev-veh-boss: Boss 不是敵人單位 —— 沒有 eid / rarity / 掉落 / 屍體 / 事件。
-     死亡已由 applyBossDamage → endBattle 處理，這裡只兜底，绝不跑敵人書務。 */
-  if(target && target.isBoss){
-    if(typeof battle !== 'undefined' && battle && !battle.settling && battle.bossHp <= 0 && typeof endBattle === 'function') endBattle(true);
-    return;
-  }
   var eName = (typeof ENEMIES !== 'undefined' && ENEMIES[target.eid]) ? ENEMIES[target.eid].name : target.eid;
   var _vidForName140 = (c && c.allies && c.allies[0] && c.allies[0].vehicleId)
     || (state.garage && state.garage.currentVehicle) || 'btr80';
@@ -1749,19 +1746,7 @@ for(let _fi2 = 0; _fi2 < _fw2.length; _fi2++){
           _publicPool: _publicPool2,
           /* rev-grenade-one: 傳 live 欄位引用（與 ammoPouch 同慣例）—— 消耗 held 才能寫回車站。
    舊版 .map() 产生複本，快照扣了車站沒扣 → 憑空多顆。 */
-grenades: (function(){
-  var _out = [];
-  if(!Array.isArray(_pp2.grenades)) return _out;
-  for(var _j = 0; _j < _pp2.grenades.length; _j++){
-    var _g = _pp2.grenades[_j];
-    if(!_g) continue;
-    if(typeof _g === 'string'){ _g = { id:_g, rarity:'一般', held:false }; _pp2.grenades[_j] = _g; }
-    if(!_g.id) continue;
-    if(typeof _g.held !== 'boolean') _g.held = false;
-    _out.push(_g);
-  }
-  return _out;
-})()
+grenades: passengerGrenadeRefs(_pp2)
         });
       }
     }
@@ -2107,12 +2092,11 @@ window._vApplyExplosionToVehicle = function(veh, P, opts){
 };
 /* rev-veh-dim-sync: 命中盒高度 = 渲染實車高（含車頂武器）。
    VEHICLE_REAL_HEIGHTS（13）為單一真相源，VEHICLE_DIM 不再自帶一套矮值。 */
-(function(){
-  if(typeof VEHICLE_DIM === 'undefined' || typeof VEHICLE_REAL_HEIGHTS === 'undefined') return;
-  for(var k in VEHICLE_DIM){
-    if(VEHICLE_REAL_HEIGHTS[k]) VEHICLE_DIM[k].height = VEHICLE_REAL_HEIGHTS[k];
+if(typeof VEHICLE_DIM !== 'undefined' && typeof VEHICLE_REAL_HEIGHTS !== 'undefined'){
+  for(const vid in VEHICLE_DIM){
+    if(VEHICLE_REAL_HEIGHTS[vid]) VEHICLE_DIM[vid].height = VEHICLE_REAL_HEIGHTS[vid];
   }
-})();
+}
 
 /* 下車：把載具戰交回步兵。與 arrive 的 _toVehicle 對稱，
    與車毀下車共用同一條轉換實作。'disembark' 不在癱瘓/殉爆名單內，
@@ -2123,4 +2107,7 @@ window._vehicleToFoot = function(){
   _resolveVehicleLeave('disembark');
   return true;
 };
+
+
+
 
