@@ -1072,9 +1072,7 @@ const BTRSupport = {
   },
 
   _setupCanvas(){
-  /* rev-veh-scale2: 自包含尺寸計算 —— 移除 _vehApplyBounds 依賴（rig 不存在時 targetH=0 的修復）。
-     縮放 = 實車高/1.7 × 人偶視覺高 ÷ 圖片內容高佔比；
-     doorX / centerPX / sinkOffset 沿用原公式，不加入任何「塞進畫面」邏輯。 */
+  /* 圖片晚到時由同一個幾何函數重算，不經後置覆蓋。 */
   const zone = document.getElementById('zone1');
   if(!zone) return;
   let c = document.getElementById('btr-support-canvas');
@@ -1094,58 +1092,8 @@ const BTRSupport = {
   this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   this.width = w; this.height = h; this.dpr = dpr;
   const ann = (typeof VEHICLE_ANNOTATIONS !== 'undefined') ? VEHICLE_ANNOTATIONS[this.vehicleId] : null;
-  if(!ann) return;
-  let _contentMinY = 0, _contentMaxY = 1, _contentH = 1;
   const _mi = (typeof _loadVehicleImg === 'function') ? _loadVehicleImg(this.vehicleId) : null;
-  const _imgReady = !!(_mi && _mi.complete && _mi.naturalWidth);
-  try{
-    if(_imgReady && typeof _measureImgContentBounds === 'function'){
-      const _b = _measureImgContentBounds(_mi);
-      if(_b){ _contentMinY = _b.minY; _contentMaxY = _b.maxY; _contentH = _b.maxY - _b.minY; }
-    }
-  }catch(_e){}
-  if(!isFinite(_contentH) || _contentH < 0.1){ _contentH = 1; _contentMinY = 0; _contentMaxY = 1; }
-  this._contentMinYRatio = _contentMinY;
-  this._contentBottomRatio = _contentMaxY;
-  this._contentH = _contentH;
-  this._boundsReady = _imgReady;
-  const _realH = (typeof VEHICLE_REAL_HEIGHTS !== 'undefined' && VEHICLE_REAL_HEIGHTS[this.vehicleId]) || 2.5;
-  const _chf = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
-  const _phm = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
-  this.targetH = (typeof window._vehScaleH === 'function')
-    ? window._vehScaleH(this.vehicleId, h, _contentH)
-    : ((_realH / _phm) * (h * _chf * (455.74 / 386)) / _contentH);
-  this.targetW = this.targetH * (ann.imageSize.w / ann.imageSize.h);
-  if(this.fx) this.fx.targetW = this.targetW;
-  /* door 位置：fusion 優先，回退 upper/lower/hatch（原公式） */
-  const playerCenterX = w * (typeof EXPLORE_HERO_X_RATIO === 'number' ? EXPLORE_HERO_X_RATIO : 0.25);
-  let _doorCenterRatio = 0.48;
-  if(ann.doors){
-    let _doorList = [];
-    if(ann.doors.fusion && ann.doors.fusion.length) _doorList = ann.doors.fusion;
-    else {
-      if(ann.doors.upper) _doorList = _doorList.concat(ann.doors.upper);
-      if(ann.doors.lower) _doorList = _doorList.concat(ann.doors.lower);
-      if(ann.doors.hatch) _doorList = _doorList.concat(ann.doors.hatch);
-    }
-    let _sumX = 0, _sumN = 0;
-    for(const _d of _doorList){
-      if(!_d.polygon) continue;
-      for(const _p of _d.polygon){ _sumX += _p.x; _sumN++; }
-    }
-    if(_sumN > 0) _doorCenterRatio = _sumX / _sumN;
-  }
-  this.doorOffsetRatio = _doorCenterRatio;
-  this.doorX = (playerCenterX - this.doorOffsetRatio * this.targetW) / w;
-  let maxMuzzleX = 0;
-  if(ann.muzzles){ for(const m of ann.muzzles){ if(m.x > maxMuzzleX) maxMuzzleX = m.x; } }
-  const targetMuzzleRatio = 0.9;
-  const maxAllowedLeft = w * targetMuzzleRatio - 12 - maxMuzzleX * this.targetW;
-  const leftPx = Math.min(w / 2 - this.targetW / 2, maxAllowedLeft);
-  this.centerPX = leftPx / w;
-  const groundY = h * 0.95;
-  const py0 = groundY - (this._contentBottomRatio || 1) * this.targetH;
-  this.sinkOffset = py0 < 4 ? (4 - py0) : 0;
+  _applyVehicleBounds(this, w, h, true);
   /* 圖片晚到：一次性 onload 重跑本函式（僅尺寸計算，所有公式不變） */
   try{
     if(_mi && !_mi.complete && !_mi.__vehScaleHook2){
@@ -2528,62 +2476,76 @@ if(!document.getElementById('detonateStyle')){
   document.head.appendChild(st);
 }
 
-/* ===== rev-veh-scale-rig:start =====
-   車高縮放唯一真相源：玩家裸人偶 1.7m = 455.74 原圖單位，
-   繪製縮放 = H × CHAR_HEIGHT_FACTOR / 386 → px/m = H × 0.58 × (455.74/386) / 1.7。
-   載具圖片含車頂武器，整圖內容高（量測）對應 VEHICLE_REAL_HEIGHTS 的實車高。 */
-window._vehApplyBounds = function(btr, w, h){
-  var ann = (typeof VEHICLE_ANNOTATIONS !== 'undefined') ? VEHICLE_ANNOTATIONS[btr.vehicleId] : null;
+/* 首次建立與晚載圖片共用同一套尺寸、車門、槍口邊界與下沉計算。
+   initialSetup 僅保留兩條既有路徑的 readiness 與特效寬度同步差異。 */
+function _applyVehicleBounds(btr, w, h, initialSetup){
+  const ann = (typeof VEHICLE_ANNOTATIONS !== 'undefined') ? VEHICLE_ANNOTATIONS[btr.vehicleId] : null;
   if(!ann || !(w > 0) || !(h > 0)) return false;
-  var minY = 0, maxY = 1, cH = 1, ready = false;
+
+  let minY = 0, maxY = 1, contentH = 1, imageReady = false, contentReady = false;
   try{
-    var img = _loadVehicleImg(btr.vehicleId);
-    if(img && img.complete && img.naturalWidth && typeof _measureImgContentBounds === 'function'){
-      var b = _measureImgContentBounds(img);
-      if(b){ minY = b.minY; maxY = b.maxY; cH = b.maxY - b.minY; ready = true; }
+    const img = _loadVehicleImg(btr.vehicleId);
+    imageReady = !!(img && img.complete && img.naturalWidth);
+    if(imageReady){
+      const bounds = _measureImgContentBounds(img);
+      if(bounds){
+        minY = bounds.minY;
+        maxY = bounds.maxY;
+        contentH = maxY - minY;
+        contentReady = true;
+      }
     }
   }catch(e){}
-  if(!isFinite(cH) || cH < 0.1){ cH = 1; minY = 0; maxY = 1; }
+  if(!isFinite(contentH) || contentH < 0.1){ contentH = 1; minY = 0; maxY = 1; }
+
   btr._contentMinYRatio = minY;
   btr._contentBottomRatio = maxY;
-  btr._contentH = cH;
-  btr._boundsReady = ready;
-  var realH = (typeof VEHICLE_REAL_HEIGHTS !== 'undefined' && VEHICLE_REAL_HEIGHTS[btr.vehicleId]) || 2.5;
-  var chf = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
-  var phm = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
-  var ppm = h * chf * (455.74 / 386) / phm;
-  btr._pxPerMeter = ppm;
-  btr.targetH = realH * ppm / cH;
+  btr._contentH = contentH;
+  btr._boundsReady = initialSetup ? imageReady : contentReady;
+
+  const realH = VEHICLE_REAL_HEIGHTS[btr.vehicleId] || 2.5;
+  const chf = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
+  const phm = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
+  const pxPerMeter = h * chf * (455.74 / 386) / phm;
+  btr.targetH = (typeof window._vehScaleH === 'function')
+    ? window._vehScaleH(btr.vehicleId, h, contentH)
+    : realH * pxPerMeter / contentH;
   btr.targetW = btr.targetH * (ann.imageSize.w / ann.imageSize.h);
-  var playerCenterX = w * ((typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25);
-  var doorRatio = 0.48;
+  if(initialSetup && btr.fx) btr.fx.targetW = btr.targetW;
+
+  const playerCenterX = w * ((typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25);
+  let doorRatio = 0.48;
   if(ann.doors){
-    var list = [];
-    if(ann.doors.fusion && ann.doors.fusion.length) list = ann.doors.fusion;
+    let doors = [];
+    if(ann.doors.fusion && ann.doors.fusion.length) doors = ann.doors.fusion;
     else{
-      if(ann.doors.upper) list = list.concat(ann.doors.upper);
-      if(ann.doors.lower) list = list.concat(ann.doors.lower);
-      if(ann.doors.hatch) list = list.concat(ann.doors.hatch);
+      if(ann.doors.upper) doors = doors.concat(ann.doors.upper);
+      if(ann.doors.lower) doors = doors.concat(ann.doors.lower);
+      if(ann.doors.hatch) doors = doors.concat(ann.doors.hatch);
     }
-    var sx = 0, n = 0;
-    for(var i = 0; i < list.length; i++){
-      var d = list[i];
-      if(!d.polygon) continue;
-      for(var j = 0; j < d.polygon.length; j++){ sx += d.polygon[j].x; n++; }
+    let sumX = 0, count = 0;
+    for(const door of doors){
+      if(!door.polygon) continue;
+      for(const point of door.polygon){ sumX += point.x; count++; }
     }
-    if(n > 0) doorRatio = sx / n;
+    if(count > 0) doorRatio = sumX / count;
   }
   btr.doorOffsetRatio = doorRatio;
   btr.doorX = (playerCenterX - doorRatio * btr.targetW) / w;
-  var maxMx = 0;
-  if(ann.muzzles){ for(var k = 0; k < ann.muzzles.length; k++){ if(ann.muzzles[k].x > maxMx) maxMx = ann.muzzles[k].x; } }
-  var maxLeft = w * 0.9 - 12 - maxMx * btr.targetW;
-  var leftPx = Math.min(w / 2 - btr.targetW / 2, maxLeft);
+
+  let maxMuzzleX = 0;
+  if(ann.muzzles){
+    for(const muzzle of ann.muzzles){ if(muzzle.x > maxMuzzleX) maxMuzzleX = muzzle.x; }
+  }
+  const maxAllowedLeft = w * 0.9 - 12 - maxMuzzleX * btr.targetW;
+  const leftPx = Math.min(w / 2 - btr.targetW / 2, maxAllowedLeft);
   btr.centerPX = leftPx / w;
-  var py0 = h * 0.95 - maxY * btr.targetH;
-  btr.sinkOffset = py0 < 4 ? (4 - py0) : 0;
-  return ready;
-};
+
+  const imageTop = h * 0.95 - maxY * btr.targetH;
+  btr.sinkOffset = imageTop < 4 ? 4 - imageTop : 0;
+  return btr._boundsReady;
+}
+window._vehApplyBounds = _applyVehicleBounds;
 
 /* 實繪車體幾何（歸一化螢幕 Y）：曳光 / 火箭 / 命中特效對齊用 */
 window._vehicleRenderMetrics = function(){
