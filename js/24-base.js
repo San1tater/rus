@@ -428,6 +428,7 @@ function _bindBaseSwipe(z2){
    基地主渲染
    ============================================================ */
 function renderBase(){
+  if(typeof preloadStaticAssets === 'function') preloadStaticAssets('base');
   const z1=$('#zone1'),z2=$('#zone2'),z3=$('#zone3');
   let html='<div class="build-grid">';
   for(let i=0;i<12;i++){
@@ -1331,6 +1332,7 @@ function _wkConfirmCraft(){
 }
 
 function openWorkbenchPage(){
+  if(typeof preloadStaticAssets === 'function') preloadStaticAssets('base');
   _wkEnsureStyles();
   var p = document.getElementById('workbench-page');
   if(!p){

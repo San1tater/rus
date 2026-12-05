@@ -188,6 +188,17 @@ function _sweepExpTarget(){
   return cur;
 }
 
+window._sweepDeploymentReady = function(vid){
+  const health = (typeof _stVehicleHealth === 'function') ? _stVehicleHealth(vid) : { pct: 100, repairing: false, destroyed: false };
+  const crew = (typeof _stCrewHealStatus === 'function') ? _stCrewHealStatus(vid) : { crewReady: true, injured: [], missingHp: 0, medValue: 0, canHeal: false, missingRoles: [] };
+  const repair = (typeof _stVehicleRepairCost === 'function') ? _stVehicleRepairCost(vid) : null;
+  const reasons = [];
+  if(health.repairing) reasons.push('載具維修中');
+  else if(health.destroyed || health.pct < 100) reasons.push('載具完好度 ' + health.pct + '%');
+  if(!crew.crewReady) reasons.push(crew.missingRoles && crew.missingRoles.length ? '車組未齊' : '車組有傷患');
+  return { ok: reasons.length === 0, reason: reasons.join(' · '), health: health, crew: crew, repair: repair };
+};
+
 function _rollSweepLoot(bid){
   const b = BOSSES[bid];
   if(!b || !b.drops) return [];
@@ -203,20 +214,21 @@ function _rollSweepLoot(bid){
   return result;
 }
 
-function _openSweepDialog(bid){
+function _openSweepDialog(bid, preserveCount){
   if(window._sweepLock) return;
   const sw = _sweepMaxCount(bid);
   if(sw.max <= 0) return;
   const b = BOSSES[bid];
 
   let h = '';
-  h += '<div class="detail-title">' + bossIcon(bid) + ' ' + b.name + ' <span style="font-size:12px;color:#7a6f60;font-weight:normal;margin-left:4px">Lv.' + sw.level + '</span></div>';
+  h += '<div class="detail-title">' + bossIcon(bid) + ' ' + b.name + '</div>';
   h += '<div class="divider"></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">';
   h += '<span style="font-size:11px;color:#e8a33d;font-weight:bold">掃蕩次數</span>';
   h += '<span style="font-size:16px;font-weight:bold;color:#fff"><span id="sweep-count-val" style="color:#e8a33d">1</span><span style="color:#5a5040;font-size:13px"> / ' + sw.max + '</span></span>';
   h += '</div>';
-  h += '<input type="range" id="sweep-count" min="1" max="' + sw.max + '" value="1" style="width:100%;accent-color:#e8a33d;margin:0 0 2px 0;">';
+  const initialCount = Math.max(1, Math.min(sw.max, parseInt(preserveCount, 10) || 1));
+  h += '<input type="range" id="sweep-count" min="1" max="' + sw.max + '" value="' + initialCount + '" style="width:100%;accent-color:#e8a33d;margin:0 0 2px 0;">';
   h += '<div class="divider"></div>';
   h += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">總計消耗</div>';
   h += '<div class="stat-line"><span class="k">Boss 信物</span><span class="v" id="sweep-total-seals"></span></div>';
@@ -251,7 +263,7 @@ function _openSweepDialog(bid){
     bd.querySelector('#sweep-total-loot').textContent = (c * 2) + ' 件';
     bd.querySelector('#sweep-count-val').textContent = c;
   };
-  _renderTotals(1);
+  _renderTotals(initialCount);
   const slider = bd.querySelector('#sweep-count');
   slider.oninput = function(){
     const c = parseInt(slider.value, 10) || 1;
@@ -262,7 +274,11 @@ function _openSweepDialog(bid){
   ft.querySelector('#sweep-go').onclick = function(){
     const c = parseInt(slider.value, 10) || 1;
     closeModal();
-    _executeSweep(bid, c);
+    window._radioShowConfirm({
+      sweep: true,
+      onConfirm: function(){ _executeSweep(bid, c); },
+      onClose: function(){ _openSweepDialog(bid, c); }
+    });
   };
 }
 
@@ -274,6 +290,9 @@ function _executeSweep(bid, count){
   if(count < 1 || sw.max < count) return;
   var b = BOSSES[bid];
   if(!b) return;
+  var currentGarage = (typeof _garageInitState === 'function') ? _garageInitState() : null;
+  var currentVid = currentGarage ? currentGarage.currentVehicle : 'btr80';
+  if(!window._sweepDeploymentReady(currentVid).ok) return;
   state.seals[b.seal] = Math.max(0, parseInt(state.seals[b.seal] || 0, 10) - count);
   if(typeof _consumeLiquorByValue === 'function') _consumeLiquorByValue(sw.perLiquor * count);
   if(typeof _consumeAmmoByValue === 'function') _consumeAmmoByValue(sw.perAmmo * count);
@@ -323,6 +342,12 @@ function _executeSweep(bid, count){
     }
   }
   try{ var b0 = window.BTRSupport; if(b0 && b0.active) b0.stop(); }catch(e){}
+  /* 掃蕩會取代整個共用 combat session；舊探索事件本身保留，但其 session 鎖不得跨 session 殘留。 */
+  const _exploreBeforeSweep = window._explore;
+  if(_exploreBeforeSweep){
+    _exploreBeforeSweep.combatEvent = null;
+    if(_exploreBeforeSweep.mode === 'combat') _exploreBeforeSweep.mode = 'walk';
+  }
   _setTab('combat');
   startBossBattle(bid, {
     sweep: true, vehicleId: vid, index: 1, total: count,
@@ -349,18 +374,14 @@ function _executeSweep(bid, count){
    畫面外不強求可見 —— 該出現的特效自然出現，其餘由距離氣泡指示。
    ════════════════════════════════════════════════════════════ */
 function _sweepBattleTick(now, dt){
-  /* rev-sweep-ux: 玩家層敘事日誌 + 引擎調試分層；support 才開火；擊殺即收尾不等支援結束。 */
+  /* 玩家層只呈現敘事日誌與戰況；support 才開火，擊殺即收尾。 */
   var b = battle;
   if(!b) return;
   var btr = window.BTRSupport;
   var ph = (btr && btr.active) ? btr.phase : null;
-  var V = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(b.sweep.vid) / 3.6 : 22;
-  var _wt = (typeof getTotalWeight === 'function') ? getTotalWeight() : 0;
-  var walk = (typeof window._walkSpeedMs === 'function') ? window._walkSpeedMs(_wt) : 1.4;
   var _exiting = !!b.sweepOut;
-  var ts = _exiting ? V : ((ph === 'center' || ph === 'support') ? V : walk);
-  b._worldSpeed += (ts - b._worldSpeed) * Math.min(1, dt * 8);
-  if(Math.abs(b._worldSpeed - ts) < 0.01) b._worldSpeed = ts;
+  /* 掃蕩只消費載具已積分的實際速度，不再另算目標速度或加速度。 */
+  if(btr && btr.active && typeof btr._vehicleSpeed === 'number') b._worldSpeed = btr._vehicleSpeed;
   b.playerWorldX += b._worldSpeed * dt;
   var c = window._combat;
   if(c && c.allies && c.allies[0]) c.allies[0].worldX = b.playerWorldX;
@@ -378,12 +399,8 @@ function _sweepBattleTick(now, dt){
   b.bx = b.px + (b.bossWorldX - b.playerWorldX) / (b.sm.screenRightWorld || 4.2) * (1 - b.px);
   b.bgPixelsPerMeter = b.sm.bgPixelsPerMeter || 88;
   if(c) c.sm = b.sm;
-  var _bg = document.querySelector('.battle-scene .battle-bg');
-  if(_bg){
-    _bg.style.backgroundPositionX = (-b.playerWorldX * b.bgPixelsPerMeter) + 'px';
-    _bg.style.backgroundSize = 'auto 100%';
-    _bg.style.backgroundRepeat = 'repeat-x';
-  }
+  /* 掃蕩與手動 Boss 戰共用同一 authored world；舊純色 battle-bg 不再參與滾動。 */
+  renderBossStrata(document.getElementById('zone1'), b, now);
   if(fxEl && _H > 0 && b.lastH !== _H){
     b.lastH = _H;
     b.playerCanvasH = _H;
@@ -402,7 +419,7 @@ function _sweepBattleTick(now, dt){
     var _bf = document.getElementById('fighter-boss'); if(_bf) _bf.style.display = 'none';
     var _hb = document.getElementById('head-bars'); if(_hb) _hb.style.display = 'none';
   } else if(!b.settling){
-    var _clip = (btr && btr.active) ? btr.playerClipH : 1;
+    var _clip = (btr && btr.active) ? btr.playerClipH : 0;
     var _want = (_clip > 0.01 && b._worldSpeed > 0.5) ? 'walk' : 'idle';
     if(battleHeroAnim.name !== _want){
       battleHeroAnim.name = _want;
@@ -447,7 +464,7 @@ function _sweepBattleTick(now, dt){
   var _cur = Math.max(0, b.bossHp + b.bossArmor + (b.shieldHp || 0));
   var _pct = Math.round(_cur / _tot * 100);
   var _phKey = _exiting ? 'sweepOut' : (ph || 'idle');
-  var _phTxt = { enter:'載具進場', arrive:'接人 · 車門開啟', sink:'玩家登車', center:'陣位調整', support:'全速支援 · 開火', sweepOut:'衝出屏幕', idle:'待命' }[_phKey] || _phKey;
+  var _phTxt = { enter:'載具出擊', arrive:'準備登車', sink:'登車完成', center:'前往目標', support:'交戰中', sweepOut:'掃蕩完成，正在返回', idle:'待命' }[_phKey] || _phKey;
   var _lp = document.getElementById('sweep-live-phase'); if(_lp) _lp.textContent = _phTxt;
   var _ln = document.getElementById('sweep-live-nums');
   if(_ln) _ln.textContent = '距離 ' + ((typeof window._fmtDistN === 'function') ? window._fmtDistN(_dist) : Math.round(_dist)) + ' m · ' + Math.round(b._worldSpeed * 3.6) + ' km/h · ×' + b.sweep.total;
@@ -456,12 +473,12 @@ function _sweepBattleTick(now, dt){
   if(b._lastPh !== _phKey){
     b._lastPh = _phKey;
     var _evt = {
-      enter:'載具進場，駛向玩家',
-      arrive:'車門開啟，準備接人',
+      enter:'載具出擊，前往接應玩家',
+      arrive:'車門開啟，準備登車',
       sink:'玩家登車完畢',
-      center:'載具調整陣位',
-      support:'<span class="run">全速支援開始</span>，車載武器開火',
-      sweepOut:'<span class="run">載具全速衝出屏幕</span>，準備結算'
+      center:'載具前往目標',
+      support:'開始交戰，車載武器開火',
+      sweepOut:'目標已清除，載具正在返回'
     }[_phKey];
     if(_evt && typeof window._sweepLog === 'function') window._sweepLog(_evt);
   }
@@ -481,19 +498,6 @@ function _sweepBattleTick(now, dt){
     if(typeof window._sweepLog === 'function') window._sweepLog('Boss <span class="win">護甲擊穿</span>');
   }
 
-  /* ── 引擎調試層（摺疊區，展開時才寫） ── */
-  var _dbg = document.getElementById('sweep-dbg');
-  if(_dbg && _dbg.style.display !== 'none' && (!b._dbgAt || now - b._dbgAt > 200)){
-    b._dbgAt = now;
-    _dbg.textContent =
-      'phase=' + _phKey + '  t=' + ((Date.now() - b.startTime) / 1000).toFixed(1) + 's\n'
-    + 'playerWX=' + b.playerWorldX.toFixed(2) + '  bossWX=' + b.bossWorldX.toFixed(2) + '  dist=' + _dist.toFixed(2) + '\n'
-    + 'worldSpd=' + b._worldSpeed.toFixed(2) + ' m/s  veh=' + V.toFixed(2) + ' m/s\n'
-    + 'bossHP=' + Math.round(b.bossHp) + '  armor=' + Math.round(b.bossArmor) + '  shield=' + Math.round(b.shieldHp || 0) + '\n'
-    + 'btr.x=' + (btr ? (btr.x || 0).toFixed(3) : '-') + '  clipH=' + (btr ? (btr.playerClipH || 0).toFixed(2) : '-') + '\n'
-    + 'combat.enemies=' + (c && c.enemies ? c.enemies.length : 0) + '  bullets=' + (c && c.bullets ? c.bullets.length : 0) + '\n'
-    + 'settling=' + (!!b.settling) + '  sweepOut=' + _exiting + '  lock=' + (!!window._sweepLock);
-  }
   try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
 
   /* ── 擊殺 / 撞擊 → 立刻收尾，不等支援結束 ── */
@@ -540,6 +544,13 @@ window._finishSweepBattle = function(b){
     return;
   }
   window._completeSweepBattle(b);
+};
+
+window._sweepReturnToExplore = function(){
+  closeModal();
+  currentTab = 'explore';
+  $$('.tab').forEach(function(x){ x.classList.toggle('active', x.dataset.tab === 'explore'); });
+  if(typeof renderCurrentTab === 'function') renderCurrentTab();
 };
 
 function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTarget){
@@ -602,7 +613,7 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
-  const bd = openModal({ title: '掃蕩結算', body: body, footer: ft });
+  const bd = openModal({ title: '掃蕩結算', body: body, footer: ft, onClose: window._sweepReturnToExplore });
   const rows = bd.querySelectorAll('.item-row[data-iid]');
   Array.from(rows).forEach(function(r, ri){
       r.onclick = function(){
@@ -853,7 +864,7 @@ function renderBattleScene(z1){
   const _curCurHp = b.bossHp + b.bossArmor;
   const dealtPct = Math.max(0, Math.min(100, (1 - _curCurHp / totalHp) * 100));
 
-  z1.innerHTML = '<div class="battle-scene"><div class="battle-bg" style="background-image:url(\'' + getBossBgPath(b.bossId) + '\')"></div><div class="fighter boss-f" id="fighter-boss" style="left:' + (b.bx * 100) + '%"><div class="hpbar-wrap' + ((b.shieldMaxHp > 0 && !b.shieldBroken) ? ' has-shield' : '') + '" id="boss-hpbar-wrap"><div class="nm">' + b.bossName + ((b.bossId.indexOf('_ii') >= 0 && b.bossName.indexOf('II') === -1) ? ' II' : '') + '</div>' + ((b.shieldMaxHp > 0 && !b.shieldBroken) ? '<div class="shield-bar-wrap" id="shield-bar-wrap"><div class="bar"><div class="fill" id="boss-shield" style="width:' + (b.shieldHp / b.shieldMaxHp * 100) + '%"></div></div></div>' : '') + '<div class="bar ap"><div class="fill" id="boss-ap" style="width:' + (b.bossArmor / b.bossMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="boss-hp" style="width:' + (b.bossHp / b.bossMaxHp * 100) + '%"></div></div></div><div class="sprite" id="boss-sprite">' + (BOSS_LAYERS[b.bossId] ? '<canvas id="boss-battle-canvas"></canvas>' : bossIcon(b.bossId)) + '</div></div><div class="fighter hero-f" id="fighter-hero" style="left:' + (b.px * 100) + '%"><div class="hpbar-wrap"><div class="nm">玩家</div><div class="bar ap"><div class="fill" id="hero-ap" style="width:' + (b.playerArmor / b.playerMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="hero-hp" style="width:' + (b.playerHp / b.playerMaxHp * 100) + '%"></div></div></div><div class="sprite" id="hero-sprite"><canvas id="hero-battle-canvas"></canvas></div></div><div class="head-bars" id="head-bars"></div><div id="battle-fx"></div></div>';
+  z1.innerHTML = '<div class="battle-scene"><div class="battle-bg"></div><div class="fighter boss-f" id="fighter-boss" style="left:' + (b.bx * 100) + '%"><div class="hpbar-wrap' + ((b.shieldMaxHp > 0 && !b.shieldBroken) ? ' has-shield' : '') + '" id="boss-hpbar-wrap"><div class="nm">' + b.bossName + ((b.bossId.indexOf('_ii') >= 0 && b.bossName.indexOf('II') === -1) ? ' II' : '') + '</div>' + ((b.shieldMaxHp > 0 && !b.shieldBroken) ? '<div class="shield-bar-wrap" id="shield-bar-wrap"><div class="bar"><div class="fill" id="boss-shield" style="width:' + (b.shieldHp / b.shieldMaxHp * 100) + '%"></div></div></div>' : '') + '<div class="bar ap"><div class="fill" id="boss-ap" style="width:' + (b.bossArmor / b.bossMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="boss-hp" style="width:' + (b.bossHp / b.bossMaxHp * 100) + '%"></div></div></div><div class="sprite" id="boss-sprite">' + (BOSS_LAYERS[b.bossId] ? '<canvas id="boss-battle-canvas"></canvas>' : bossIcon(b.bossId)) + '</div></div><div class="fighter hero-f" id="fighter-hero" style="left:' + (b.px * 100) + '%"><div class="hpbar-wrap"><div class="nm">玩家</div><div class="bar ap"><div class="fill" id="hero-ap" style="width:' + (b.playerArmor / b.playerMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="hero-hp" style="width:' + (b.playerHp / b.playerMaxHp * 100) + '%"></div></div></div><div class="sprite" id="hero-sprite"><canvas id="hero-battle-canvas"></canvas></div></div><div class="head-bars" id="head-bars"></div><div id="battle-fx"></div></div>';
 
   {
     const _z1w = z1.clientWidth || 400;
@@ -863,12 +874,7 @@ function renderBattleScene(z1){
     battle.px = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
     battle.bx = battle.px + (battle.bossWorldX - battle.playerWorldX) / (_sm0.screenRightWorld || 4.2) * (1 - battle.px);
     battle.bgPixelsPerMeter = _sm0.bgPixelsPerMeter || 88;
-    const _bgElInit = z1.querySelector('.battle-bg');
-    if(_bgElInit){
-      _bgElInit.style.backgroundPositionX = (-(battle.playerWorldX || 0) * battle.bgPixelsPerMeter) + 'px';
-      _bgElInit.style.backgroundSize = 'auto 100%';
-      _bgElInit.style.backgroundRepeat = 'repeat-x';
-    }
+    prepareBossStrata(z1, b.bossId);
   }
 
   updateFighterPos();
@@ -1628,7 +1634,7 @@ triggerReload();
 }
 }
 if(!battle.active) return;
-const dt = Math.min(0.05, (now - battle.lastTime) / 1000);
+const dt = Math.min(0.05, Math.max(0, (now - battle.lastTime) / 1000));
 battle.lastTime = now;
 if(battle.sweep){ _sweepBattleTick(now, dt); requestAnimationFrame(battleLoop); return; }
 /* 結算中：只播死亡動畫，等 finishBattleSettle */
@@ -1700,12 +1706,7 @@ battle.px = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 
 const _srw = battle.sm.screenRightWorld || 4.2;
 battle.bx = battle.px + (battle.bossWorldX - battle.playerWorldX) / _srw * (1 - battle.px);
 battle.bgPixelsPerMeter = battle.sm.bgPixelsPerMeter || 88;
-const _bgEl = document.querySelector('.battle-scene .battle-bg');
-if(_bgEl){
-_bgEl.style.backgroundPositionX = (-battle.playerWorldX * battle.bgPixelsPerMeter) + 'px';
-_bgEl.style.backgroundSize = 'auto 100%';
-_bgEl.style.backgroundRepeat = 'repeat-x';
-}
+renderBossStrata(document.getElementById('zone1'), battle, now);
 }
 /* rev-anim-single-clock: 幀唯一擁有者 = updateBattleHeroAnim（依當前動畫自身 fps）。
    舊版 _walkFrame 恆以 walk.fps(10) 推進，updateBattleHeroAnim 再依 run.fps(16) 推一次，
@@ -1823,6 +1824,11 @@ function startBossBattle(bid, opts){
   opts = opts || {};
   const b = BOSSES[bid];
   if(!b) return;
+  if(opts.sweep){
+    const g = (typeof _garageInitState === 'function') ? _garageInitState() : null;
+    const vid = opts.vehicleId || (g ? g.currentVehicle : 'btr80');
+    if(!window._sweepDeploymentReady(vid).ok) return false;
+  }
   if(!opts.sweep){
     const seals = Math.max(0, parseInt(state.seals[b.seal] || 0, 10));
     if(seals <= 0) return;
@@ -1916,7 +1922,6 @@ function startBossBattle(bid, opts){
     battle.ammoInMag = 0; battle.ammoRef = null;
     battle._lastPh = null; battle._hpMark = 0;
     battle._shieldWas = false; battle._armorZero = false; battle._killLogged = false;
-    battle._dbgAt = 0;
     const _vidS = battle.sweep.vid;
     const _vdefS = (typeof VEHICLES !== 'undefined' && VEHICLES[_vidS]) ? VEHICLES[_vidS] : null;
     const _vhS = (_vdefS && _vdefS.hp) ? _vdefS.hp : 500;
@@ -1925,30 +1930,23 @@ function startBossBattle(bid, opts){
     /* rev-sweep-ux: zone2 保持原狀（裝備格 + 屬性 + 電台），外層已 pointer-events:none 屏蔽操作 */
     const _z2 = document.getElementById('zone2');
     if(_z2 && typeof renderEquipZone === 'function') renderEquipZone(_z2);
-    /* rev-sweep-ux: zone3 = 玩家敘事層（佔滿）＋ 引擎調試層（摺疊、可展開） */
+    /* zone3 只保留玩家需要的掃蕩狀態與敘事，不暴露引擎調試控制。 */
     const _z3 = document.getElementById('zone3');
     if(_z3){
       _z3.innerHTML =
-        '<div class="z3-head"><div class="z3-title">🧹 掃蕩 ×' + battle.sweep.total + '</div><div class="z3-btn" id="sweep-dbg-btn">調試 ▸</div></div>'
+        '<div class="z3-head"><div class="z3-title">🧹 掃蕩 ×' + battle.sweep.total + '</div></div>'
       + '<div style="flex:0 0 auto;padding:6px 8px;border-bottom:1px solid #2a231c;background:#151210">'
       +   '<div id="sweep-live-phase" style="font-size:11px;color:#e8a33d;font-weight:bold">載具出擊</div>'
       +   '<div id="sweep-live-nums" style="font-size:10px;color:#a89a85;margin-top:2px;font-family:Menlo,Consolas,monospace">—</div>'
       +   '<div style="height:5px;background:#241d16;border:1px solid #2a231c;border-radius:3px;overflow:hidden;margin-top:5px"><div id="sweep-boss-bar" style="height:100%;width:100%;background:linear-gradient(90deg,#e05252,#ff7a4a)"></div></div>'
       +   '<div style="display:flex;justify-content:space-between;font-size:9px;color:#7a6f60;margin-top:2px"><span>Boss 剩餘</span><span id="sweep-boss-pct">100%</span></div>'
       + '</div>'
-      + '<div class="logbox" id="sweep-status" style="flex:1;min-height:0"></div>'
-      + '<div id="sweep-dbg" style="display:none;flex:0 0 auto;max-height:36%;overflow-y:auto;border-top:1px dashed #3a2f25;background:#0d0b09;padding:4px 8px;font:9px/1.6 Menlo,Consolas,monospace;color:#6a5f4d;white-space:pre"></div>';
-      const _db = _z3.querySelector('#sweep-dbg-btn');
-      if(_db) _db.onclick = function(){
-        const p = document.getElementById('sweep-dbg');
-        if(!p) return;
-        const on = p.style.display !== 'none';
-        p.style.display = on ? 'none' : 'block';
-        _db.textContent = on ? '調試 ▸' : '調試 ▾';
-        _db.style.color = on ? '' : '#39d7e6';
-      };
+      + '<div class="logbox" id="sweep-status" style="flex:1;min-height:0"></div>';
     }
     battle.lastH = 0;
+    if(typeof vcEnsureAmmo === 'function') vcEnsureAmmo(_vidS);
+    if(typeof window._refillVehicleAmmo === 'function') window._refillVehicleAmmo(_vidS);
+    if(typeof window._refillPassengerAmmo === 'function') window._refillPassengerAmmo(_vidS);
     if(typeof window._combatStart === 'function'){
       window._combatStart({
         sceneType: 'vehicle', firstSide: 'player', sweep: true,
@@ -2070,7 +2068,7 @@ function startBossBattle(bid, opts){
       return;
     }
     var now = performance.now();
-    var dt = Math.min(0.05, (now - _bossFxLastTime) / 1000);
+    var dt = Math.min(0.05, Math.max(0, (now - _bossFxLastTime) / 1000));
     _bossFxLastTime = now;
     if(typeof _tickBattleFX === 'function') _tickBattleFX(battle, dt);
     _renderBossBulletFrame(now);

@@ -90,13 +90,44 @@ window.getCharWeaponMuzzleLocal=function(weaponSlot,weaponId,animName,frameIdx,f
 return window.PuppetRig.muzzle(weaponSlot,weaponId,_pmAnim(animName),frameIdx|0,!!flipX);};
 
 const heroImgCache = new Map();
+const _heroImgCacheBytes = new Map();
+const HERO_IMAGE_CACHE_BUDGET = 64 * 1024 * 1024;
+let _heroImgCacheSize = 0;
+function _clearHeroImgCache(){
+  heroImgCache.clear();
+  _heroImgCacheBytes.clear();
+  _heroImgCacheSize = 0;
+}
+function _trimHeroImgCache(protectedKey){
+  while(_heroImgCacheSize > HERO_IMAGE_CACHE_BUDGET && heroImgCache.size > 1){
+    var keys = heroImgCache.keys();
+    var found = null;
+    for(var k of keys){ if(k !== protectedKey){ found = k; break; } }
+    if(found == null) break;
+    _heroImgCacheSize -= _heroImgCacheBytes.get(found) || 0;
+    _heroImgCacheBytes.delete(found);
+    heroImgCache.delete(found);
+  }
+}
 function getHeroImg(src){
   if(!src) return null;
   const v = (typeof assetSuffix === "function") ? assetSuffix(src) : "";
   const cacheKey = src + v;
-  if(heroImgCache.has(cacheKey)) return heroImgCache.get(cacheKey);
+  if(heroImgCache.has(cacheKey)){
+    const cached = heroImgCache.get(cacheKey);
+    heroImgCache.delete(cacheKey);
+    heroImgCache.set(cacheKey, cached);
+    return cached;
+  }
   const img = new Image();
   img._fallbackTried = false;
+  img.onload = function(){
+    _heroImgCacheSize -= _heroImgCacheBytes.get(cacheKey) || 0;
+    var bytes = (img.naturalWidth || 0) * (img.naturalHeight || 0) * 4;
+    _heroImgCacheBytes.set(cacheKey, bytes);
+    _heroImgCacheSize += bytes;
+    _trimHeroImgCache(cacheKey);
+  };
   img.onerror = function(){
     if(img._fallbackTried) return;
     img._fallbackTried = true;
@@ -113,81 +144,93 @@ function getHeroImg(src){
   return img;
 }
 
-/* [v246] 啟動時預加載所有靜態圖片，走 getHeroImg 共享 heroImgCache，一次加載永久緩存 */
-function preloadStaticAssets(){
+/* 位元組由 AssetStore 全量預存；這裡只按場景群組建立解碼中的 Image。 */
+function preloadStaticAssets(groups, collector){
   var _ok = 0;
+  var _groups = groups == null ? ['items','base','garden','boss','vehicle','servants'] : (Array.isArray(groups) ? groups : [groups]);
+  var _load = typeof collector === 'function' ? collector : getHeroImg;
+  function _on(group){ return _groups.indexOf(group) >= 0; }
   try {
     // 武器
+    if(_on('items')){
     if(typeof WEAPONS !== 'undefined'){
       for(var k in WEAPONS){
         if(WEAPONS[k] && WEAPONS[k].slot && !WEAPONS[k].enemyOnly){ /* rev-enemy-only: 敵方專用武器無圖，不預載 */
-          getHeroImg(window.getItemIconPath(k)); _ok++;
+          _load(window.getItemIconPath(k)); _ok++;
         }
       }
     }
     // 防具
     if(typeof ARMOR !== 'undefined'){
       for(var k in ARMOR){
-        getHeroImg(window.getItemIconPath(k)); _ok++;
+        _load(window.getItemIconPath(k)); _ok++;
       }
     }
     // 消耗品
     if(typeof CONSUMABLES !== 'undefined'){
       for(var k in CONSUMABLES){
-        getHeroImg(window.getItemIconPath(k)); _ok++;
+        _load(window.getItemIconPath(k)); _ok++;
       }
     }
     // 彈藥（按口徑映射）
     if(typeof AMMO_ICON_BY_CAL !== 'undefined'){
       for(var cal in AMMO_ICON_BY_CAL){
-        getHeroImg('icons/ammo/' + AMMO_ICON_BY_CAL[cal]); _ok++;
+        _load('icons/ammo/' + AMMO_ICON_BY_CAL[cal]); _ok++;
       }
     }
     // [rev-img-path] 已装备的改装武器
     if(typeof state !== 'undefined' && state.player && state.player.equipped){
       ['primary','secondary','melee'].forEach(function(slot){
         var _id = state.player.equipped[slot];
-        if(_id && isNamedWeaponId(_id)) getHeroImg(window.getItemIconPath(_id));
+        if(_id && isNamedWeaponId(_id)) _load(window.getItemIconPath(_id));
       });
     }
     if(typeof state !== 'undefined' && state.stashedWeapons){
       for(var _sk in state.stashedWeapons){
         var _sw = state.stashedWeapons[_sk];
-        if(_sw && _sw.id && typeof isNamedWeaponId === 'function' && isNamedWeaponId(_sw.id)) getHeroImg(window.getItemIconPath(_sw.id));
+        if(_sw && _sw.id && typeof isNamedWeaponId === 'function' && isNamedWeaponId(_sw.id)) _load(window.getItemIconPath(_sw.id));
       }
+    }
     }
     // 建築
+    if(_on('base')){
+    _load('icons/workbench/workbench_bg.png'); _ok++;
     if(typeof BUILDINGS !== 'undefined'){
-      getHeroImg('icons/buildings/control.png'); _ok++;
+      _load('icons/buildings/control.png'); _ok++;
       for(var k in BUILDINGS){
-        getHeroImg('icons/buildings/' + k + '.png'); _ok++;
+        _load('icons/buildings/' + k + '.png'); _ok++;
       }
     }
-    // 種子
+    }
+    // 種子與後院
+    if(_on('garden')){
     if(typeof SEEDS !== 'undefined'){
       for(var k in SEEDS){
         var _img = SEEDS[k].img || k;
-        getHeroImg('icons/garden/seeds/' + _img + '.png'); _ok++;
+        _load('icons/garden/seeds/' + _img + '.png'); _ok++;
       }
     }
     // 作物（成熟 / 幼苗 / 腐爛）
     if(typeof CROPS !== 'undefined'){
       for(var k in CROPS){
         var _img = CROPS[k].img || k;
-        getHeroImg('icons/garden/crops/' + _img + '.png'); _ok++;
-        getHeroImg('icons/garden/sprouts/sprout_' + _img + '.png'); _ok++;
-        getHeroImg('icons/garden/mature/mature_' + _img + '.png'); _ok++;
-        getHeroImg('icons/garden/rotten/rotten_' + _img + '.png'); _ok++;
+        _load('icons/garden/crops/' + _img + '.png'); _ok++;
+        _load('icons/garden/sprouts/sprout_' + _img + '.png'); _ok++;
+        _load('icons/garden/mature/mature_' + _img + '.png'); _ok++;
+        _load('icons/garden/rotten/rotten_' + _img + '.png'); _ok++;
       }
     }
     // 花園地塊背景 + 特殊物品
     var _gardenIcons = ['soil','tower_bg','shed_bg','compost_bg','fridge_bg','distillery_bg','black_soil','red_soil','liquor'];
     for(var i = 0; i < _gardenIcons.length; i++){
-      getHeroImg('icons/garden/' + _gardenIcons[i] + '.png'); _ok++;
+      _load('icons/garden/' + _gardenIcons[i] + '.png'); _ok++;
     }
-    getHeroImg('icons/garden/plot_default.png'); _ok++;
-    getHeroImg('icons/garden/garden_bg.png'); _ok++;
+    _load('icons/garden/plot_default.png'); _ok++;
+    _load('icons/garden/garden_bg.png'); _ok++;
+    _load('icons/garden/ammo_pack.png'); _ok++;
+    }
     // 敵人武器池（關鍵——修屍體沒武器的根本）
+    if(_on('items')){
     if(typeof ENEMY_WEAPON_POOLS !== 'undefined'){
       var _seen = {};
       for(var eid in ENEMY_WEAPON_POOLS){
@@ -200,37 +243,43 @@ function preloadStaticAssets(){
             var wid = arr[ai];
             if(_seen[wid]) continue;
             _seen[wid] = 1;
-            getHeroImg(window.getItemIconPath(wid)); _ok++;
+            _load(window.getItemIconPath(wid)); _ok++;
           }
         }
       }
     }
+    }
     // Boss 圖標
+    if(_on('boss')){
     if(typeof BOSSES !== 'undefined'){
       for(var bid in BOSSES){
         var _base = bid.replace(/_ii$/, '');
-        getHeroImg('icons/bosses/' + _base + '.png'); _ok++;
+        _load('icons/bosses/' + _base + '.png'); _ok++;
       }
+    }
     }
     // 載具
+    if(_on('vehicle')){
     if(typeof VEHICLES !== 'undefined'){
       for(var vid in VEHICLES){
-        getHeroImg('icons/vehicles/' + vid + '.png'); _ok++;
+        _load('icons/vehicles/' + vid + '.png'); _ok++;
       }
     }
-    getHeroImg('icons/vehicles/card_bg.png'); _ok++;
+    _load('icons/vehicles/card_bg.png'); _ok++;
+    if(typeof MISSILE_VISUAL !== 'undefined'){
+      for(var mid in MISSILE_VISUAL){
+        var _roundIcon = MISSILE_VISUAL[mid] && MISSILE_VISUAL[mid].icon;
+        if(_roundIcon){ _load('icons/vehicle-ammo/rounds/' + _roundIcon + '.png'); _ok++; }
+      }
+    }
+    }
     // 僕人
+    if(_on('servants')){
     if(typeof SERVANT_TYPES !== 'undefined'){
       for(var st in SERVANT_TYPES){
-        getHeroImg('icons/servants/' + st + '.png'); _ok++;
+        _load('icons/servants/' + st + '.png'); _ok++;
       }
     }
-    // Boss 背景
-    if(typeof BOSSES !== 'undefined'){
-      for(var bid2 in BOSSES){
-        var _base2 = bid2.replace(/_ii$/, '');
-        getHeroImg('images/bg/boss/boss_' + _base2 + '.png'); _ok++;
-      }
     }
   } catch(e){ console.warn('[preloadStatic]', e); }
   return _ok;
@@ -428,8 +477,18 @@ function renderExploreHeroCanvas(){
 
 function renderBattleHeroCanvas(){
   /* rev-hands: 治療 / 投擲不畫武器；上車依 playerClipH 裁切，完全登車則連 HUD 整塊隱藏 */
-  if(typeof battle === 'undefined' || !battle) return;
   const canvas = document.getElementById('hero-battle-canvas');
+  if(typeof battle === 'undefined' || !battle){
+    /* 結算後不得留下最後一幀玩家像素。 */
+    if(canvas){
+      const oldCtx = canvas.getContext('2d');
+      oldCtx.setTransform(1, 0, 0, 1, 0, 0);
+      oldCtx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    const oldHp = document.querySelector('.hero-f .hpbar-wrap');
+    if(oldHp) oldHp.style.display = 'none';
+    return;
+  }
   if(!canvas) return;
   /* rev-hero-canvas-dpr: 背板對齊裝置像素，邏輯座標不變（drawBlockHero 仍收 w/h）。
      clientWidth 取整與 CSS 實寬有亞像素差，1:1 背板會再被縮放一次 → 邊緣糊。 */
@@ -444,7 +503,10 @@ function renderBattleHeroCanvas(){
   const btr = window.BTRSupport;
   const _onBoard = !!(btr && btr.active);
   const _isWreck = !!(_onBoard && (btr.phase === 'wreck' || btr.phase === 'wreckPause'));
-  const clipH = _onBoard ? btr.playerClipH : 1.0;
+  /* 掃蕩越界後，載具會先停止渲染，Boss 要到下一幀才結算；
+     這段期間仍是車內收尾，不是下車，禁止回退成完整玩家。 */
+  const _bossSweep = window._isBossSweep && window._isBossSweep();
+  const clipH = _onBoard ? btr.playerClipH : (_bossSweep ? 0 : 1.0);
   const _hpw = document.querySelector('.hero-f .hpbar-wrap');
   if(_hpw) _hpw.style.display = (clipH <= 0.01) ? 'none' : '';
   if(clipH <= 0.001) return;

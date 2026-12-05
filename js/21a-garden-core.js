@@ -919,6 +919,7 @@ function openGardenStorageDetail(id, rarity){
 
 
 function openGarden(){
+  if(typeof preloadStaticAssets === 'function') preloadStaticAssets('garden');
   _ensureGardenPage();
   const p = document.getElementById('garden-page');
   if(!p) return;

@@ -570,7 +570,7 @@ function _drawVehicleContent(ctx, id, cw, ch, animTime, opts){
 
   if(hasTrackLoop && hasTrackScroll){
     ctx.drawImage(_drawSrc, 0, 0, cw, ch);
-    const vel = opts.trackVel || 60;
+    const vel = opts.trackVel == null ? 60 : opts.trackVel;
     _drawTrackBand(ctx, _drawSrc, ann, cw, ch, animTime, vel);
   } else {
     ctx.drawImage(_drawSrc, 0, 0, cw, ch);
@@ -583,7 +583,9 @@ function _drawVehicleContent(ctx, id, cw, ch, animTime, opts){
       const r = wheel.r * cw;
       const clip = _getWheelClip(_drawSrc, ann, wheel, cw, ch);
       if(clip){
-        const rot = (wheel.rotSpeed || 1) * animTime * (opts.wheelSpeed || 3);
+        const lengthM = window.SceneModel.vehicleLengthMeters(id);
+        const radiusM = (opts.wheelRadiusM || wheel.r * lengthM);
+        const rot = (wheel.rotSpeed || 1) * animTime / radiusM;
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(rot);
@@ -798,6 +800,9 @@ window._isPlayerMounted = function(){
   if(!b || !b.active) return false;
   var p = b.phase;
   if(b._disembarked) return false;
+  if(window._isBossSweep && window._isBossSweep()){
+    return p === 'arrive' || p === 'sink' || p === 'center' || p === 'support' || p === 'lift' || p === 'exit' || p === 'wreckPause' || p === 'wreck' || p === 'sweepOut';
+  }
   return p === 'arrive' || p === 'sink' || p === 'center' || p === 'support' || p === 'lift';
 };
 /* rev-active-vid: 現役載具 id 唯一出口。支援中一律用 start() 鎖定的車，
@@ -870,8 +875,8 @@ var sxPx = leftPx + _rx * b.targetW;
 return { nx: sxPx / b.width, ny: syPx / b.height };
 };
 const BTR_TIMELINE = {
-  enterDur: 2.5, arriveDur: 1.8, sinkDur: 1.5, centerDur: 1.0,
-  supportDur: 30, liftDur: 1.5, exitDur: 2.0, leaveDur: 3.5
+  arriveDur: 1.8,
+  supportDur: 30, exitDur: 2.0
 };
 const PHASE_ORDER = ['enter', 'arrive', 'sink', 'center', 'support', 'lift', 'exit', 'leave'];
 
@@ -901,6 +906,7 @@ const MUZZLE_PROFILES = {
 const BTRSupport = {
   active: false, vehicleId: 'btr80', startTime: 0,
   phase: 'enter', phaseT: 0, x: -1.5, yOffset: 0,
+  _vehicleSpeed: 0, _xSpeed: 0, _zSpeed: 0, _driveActualSpeed: 0,
   doorX: -0.735, centerPX: -0.525, doorOffsetRatio: 0.48,
   targetH: 0, targetW: 0, sinkOffset: 0, canvas: null, ctx: null,
   width: 0, height: 0, dpr: 1, raf: null,
@@ -1021,13 +1027,33 @@ const BTRSupport = {
 
     this.active = true;
     this.startTime = performance.now();
+    this.x = -1.5;
+    const bossAtStart = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle : null;
+    const initialSpeed = (bossAtStart && bossAtStart.sweep) ? bossAtStart._worldSpeed : (window._explore && window._explore._currentSpeed);
+    this._vehicleSpeed = Math.max(0, initialSpeed || 0);
+    this._xSpeed = 0;
+    this._zSpeed = 0;
+    this._driveActualSpeed = 0;
+    this._dynamicsLastAt = null;
+    this._phaseStartedAt = this.startTime;
+    /* 行走裝置由實際位移累積相位；靜止接人、登車及停車不消耗動畫時間。 */
+    this._driveAnimTime = 0;
+    this.vehicleWorldX = null;
+    this._driveLastAt = null;
+    this._driveLastX = this.x;
+    this._driveMotionRatio = 0;
+    this._engagementTarget = null;
+    this._engagementRange = 0;
+    this._engagedBraking = false;
+    this._driveLastYOffset = 0;
+    this._lastTick = null;
     this.phase = 'enter';
     this.phaseT = 0;
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
     this.recoilStates = {}; this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
-    this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false;
+    this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false; this._disembarkReadyAt = null;
     /* rev-gl-atgm-fix: 按 wid 记录首发射，避免并列机枪 pkt 抢先消耗 */
     this._cannonFirstShotDone = {};
  this._disembarked = false;
@@ -1071,6 +1097,14 @@ const BTRSupport = {
     window._btrSyncTargets = {};
   },
 
+  _syncActorLayer(){
+    const c = this.canvas || document.getElementById('btr-support-canvas');
+    if(!c) return;
+    /* 車體與玩家、載員、屍體共用實際屏幕底邊排序；z 位移會連續改變遮擋。 */
+    const z = String(window.SceneModel.vehicleLayer(this));
+    if(c.style.zIndex !== z) c.style.zIndex = z;
+  },
+
   _setupCanvas(){
   /* 圖片晚到時由同一個幾何函數重算，不經後置覆蓋。 */
   const zone = document.getElementById('zone1');
@@ -1082,6 +1116,7 @@ const BTRSupport = {
     zone.appendChild(c);
   }
   this.canvas = c;
+  this._syncActorLayer();
   const dpr = window.getCanvasDpr(2);
   const w = zone.clientWidth, h = zone.clientHeight;
   c.width = Math.floor(w * dpr);
@@ -1122,134 +1157,158 @@ const BTRSupport = {
     }
   },
 
-  _easeInOut(p){ return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; },
+  _setPhase(phase, now){
+    if(this.phase === phase) return;
+    this._onPhaseEnter(phase);
+    this.phase = phase;
+    this.phaseT = 0;
+    this._phaseStartedAt = now == null ? performance.now() : now;
+    if(phase === 'wreck'){
+      this.wreckStartTime = this._phaseStartedAt;
+      this._wreckStartClipAt = this._phaseStartedAt;
+      this._lastWreckTick = this._phaseStartedAt;
+    }
+  },
+
+  _driveDelta(now){
+    const previous = this._dynamicsLastAt;
+    this._dynamicsLastAt = now;
+    const dt = previous == null ? 0 : Math.min(.1, Math.max(0, (now - previous) / 1000));
+    this._driveDt = dt;
+    return dt;
+  },
+
+  _vehicleRoadSpeed(){
+    return (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
+  },
+
+  _advanceDrive(now){
+    const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
+    const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * .58 / 1.7);
+    const inSweep = window._isBossSweep && window._isBossSweep();
+    const frame = window.SceneModel.driveStep({
+      phase: this.phase,
+      phaseT: this.phaseT,
+      x: this.x,
+      yOffset: this.yOffset,
+      vehicleSpeed: this._vehicleSpeed,
+      xSpeed: this._xSpeed,
+      zSpeed: this._zSpeed
+    }, {
+      dt: this._driveDt,
+      roadSpeed: this._vehicleRoadSpeed(),
+      walkSpeed: (typeof _getPlayerWalkSpeed === 'function') ? _getPlayerWalkSpeed() : 1.4,
+      engagementFactor: this._engagementSpeedFactor(),
+      inSweep: inSweep,
+      dynamics: window.SceneModel.vehicleDynamics((typeof VEHICLES !== 'undefined') ? VEHICLES[this.vehicleId] : null),
+      ppm: ppm,
+      width: this.width,
+      doorX: this.doorX,
+      centerPX: this.centerPX,
+      sinkOffset: this.sinkOffset,
+      arriveDur: BTR_TIMELINE.arriveDur,
+      supportDur: BTR_TIMELINE.supportDur,
+      exitDur: BTR_TIMELINE.exitDur
+    });
+    this.phase = frame.state.phase;
+    this.phaseT = frame.state.phaseT;
+    this.x = frame.state.x;
+    this.yOffset = frame.state.yOffset;
+    this._vehicleSpeed = frame.state.vehicleSpeed;
+    this._xSpeed = frame.state.xSpeed;
+    this._zSpeed = frame.state.zSpeed;
+    const boss = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle : null;
+    if(boss && boss.sweep) boss._worldSpeed = this._vehicleSpeed;
+    else if(window._explore && this.phase !== 'wreck') window._explore._currentSpeed = this._vehicleSpeed;
+    return frame;
+  },
 
   _update(t, now){
-    if(this.phase === 'sweepOut'){
-      const dt = Math.min(0.05, (now - (this._sweepOutLast || now)) / 1000);
-      this._sweepOutLast = now;
-      const speed = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
-      const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
-      const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
-      this.shakeX = Math.sin(now / 40) * 1.5;
-      this.shakeY = Math.cos(now / 55) * 1.2;
-      this.doorOpen = 0;
-      this.playerClipH = 0;
-      this.playerXOffset = 0;
-      this.x += (speed * dt * ppm) / Math.max(1, this.width);
-      if(this.x * this.width > this.width + 24){
+    const dt = this._driveDelta(now);
+    if(this.phase === 'wreck'){
+      this._updateWreck(t, now);
+      return;
+    }
+    const phase = this.phase;
+    const inSweep = window._isBossSweep && window._isBossSweep();
+    /* 射擊判定先於本幀驅動，接敵狀態直接影響同一份物理狀態。 */
+    if(inSweep && (phase === 'arrive' || phase === 'sink' || phase === 'center')) this._fireReadyMuzzles(now);
+    if(phase === 'support') this._updateSupport(this.phaseT + dt, now);
+    else if(phase === 'lift' && !inSweep) this._fireReadyMuzzles(now);
+
+    const frame = this._advanceDrive(now);
+    if(frame.finished){
+      if(phase === 'sweepOut'){
         this._finished = true;
         this.active = false;
         this.phase = null;
         this._snap = null;
         this._ammoSnap = null;
         try{ this._cleanup(); }catch(e){}
-      }
-      return;
-    }
-    if(this.phase === 'wreckPause'){
-      const _elapsed = now - this.wreckPauseStart;
-      if(_elapsed < 500){
-        const _yT = _elapsed / 500;
-        this.yOffset = (this._wreckStartYOffset || 0) * (1 - _yT);
-      } else {
-        this.yOffset = 0;
-      }
-      if(_elapsed >= 500 && !this._disembarked){
-        this.playerClipH = Math.min(1, (_elapsed - 500) / 300);
-      }
-      if(_elapsed >= 800){
-        if(typeof _disembark === 'function'){ try { _disembark(); } catch(e){ console.warn('[wreck disembark]', e); } }
-      }
-      if(_elapsed >= this.wreckPauseDuration){
-        this.phase = 'wreck';
-        this.wreckStartTime = performance.now();
-        this._wreckStartClipAt = performance.now();
-        this._lastWreckTick = performance.now();
-        if(window._explore){ window._explore._currentSpeed = _getPlayerWalkSpeed(); }
-      }
-      return;
-    }
-    if(this.active && window._isPlayerMounted() && !(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep) && window._explore && window._explore._lootingUntil > 0){
-      window._explore._lootingUntil = 0;
-      window._explore._corpseLootTriggered = false;
-      if(window._explore._pendingLootEvents) window._explore._pendingLootEvents = null;
-    }
-    if(this.phase === 'wreck'){
-      this._updateWreck(t, now);
-      return;
-    }
-    let acc = 0, curPhase = null, phaseT = 0;
-    for(const p of PHASE_ORDER){
-      if(t < acc + BTR_TIMELINE[p + 'Dur']){ curPhase = p; phaseT = t - acc; break; }
-      acc += BTR_TIMELINE[p + 'Dur'];
-    }
-    if(!curPhase){ curPhase = 'leave'; phaseT = t - (acc - BTR_TIMELINE.leaveDur); }
-    if(curPhase !== this.phase){ this._onPhaseEnter(curPhase); }
-    this.phase = curPhase;
-    this.phaseT = phaseT;
-    /* rev-sweep-fire: 掃蕩目標已發現，接人（arrive）之後即可開火，不必等到 support */
-    if(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep){
-      if(curPhase === 'arrive' || curPhase === 'sink' || curPhase === 'center') this._fireReadyMuzzles(now);
-    }
-    if(curPhase === 'enter'){
-      const p = phaseT / BTR_TIMELINE.enterDur;
-      this.x = -1.5 + this._easeInOut(Math.min(1, p)) * (this.doorX - (-1.5));
-      this.doorOpen = 0;
-      this.yOffset = 0;
-      this.playerClipH = 1.0;
-      this.playerXOffset = 0;
-    } else if(curPhase === 'arrive'){
-      this.x = this.doorX;
-      const p = Math.min(1, phaseT / BTR_TIMELINE.arriveDur);
-      if(p < 0.25) this.doorOpen = p / 0.25;
-      else if(p < 0.75) this.doorOpen = 1;
-      else this.doorOpen = 1 - (p - 0.75) / 0.25;
-      if(p < 0.15) this.playerClipH = 1.0;
-      else if(p < 0.65) this.playerClipH = 1 - (p - 0.15) / 0.5;
-      else this.playerClipH = 0;
-      this.playerXOffset = 0.03 * Math.min(1, p / 0.4);
-    } else if(curPhase === 'sink'){
-      this.x = this.doorX;
-      this.doorOpen = 0;
-      const p = Math.min(1, phaseT / BTR_TIMELINE.sinkDur);
-      this.yOffset = this._easeInOut(p) * this.sinkOffset;
-    } else if(curPhase === 'center'){
-      const p = Math.min(1, phaseT / BTR_TIMELINE.centerDur);
-      this.x = this.doorX + this._easeInOut(p) * (this.centerPX - this.doorX);
-      this.doorOpen = 0;
-      this.yOffset = this.sinkOffset;
-    } else if(curPhase === 'support'){
-      this.x = this.centerPX;
-      this.doorOpen = 0;
-      this.yOffset = this.sinkOffset;
-      this._updateSupport(phaseT, now);
-    } else if(curPhase === 'lift'){
-if(!(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep)) this._fireReadyMuzzles(now); /* 撤離中仍由載具還擊 */
-      const p = Math.min(1, phaseT / BTR_TIMELINE.liftDur);
-      this.x = this.centerPX + this._easeInOut(p) * (this.doorX - this.centerPX);
-      this.yOffset = (1 - this._easeInOut(p)) * this.sinkOffset;
-      this.doorOpen = 0;
-    } else if(curPhase === 'exit'){
-      this.x = this.doorX;
-      const p = Math.min(1, phaseT / BTR_TIMELINE.exitDur);
-      if(p < 0.25) this.doorOpen = p / 0.25;
-      else if(p < 0.75) this.doorOpen = 1;
-      else this.doorOpen = 1 - (p - 0.75) / 0.25;
-      if(p < 0.15) this.playerClipH = 0;
-      else if(p < 0.65) this.playerClipH = (p - 0.15) / 0.5;
-      else this.playerClipH = 1.0;
-      this.playerXOffset = 0.03 * Math.max(0, 1 - p / 0.6);
-    } else if(curPhase === 'leave'){
-      const p = Math.min(1, phaseT / BTR_TIMELINE.leaveDur);
-      this.x = this.doorX + p * (1.5 - this.doorX);
-      this.doorOpen = 0;
-      if(p >= 1 && !this._finished){
+      } else if(!this._finished){
         this._finished = true;
         try { this._finishSupportAndLog(); } catch(e){}
         finally { this._cleanup(); this.active = false; }
       }
+      return;
     }
+
+    if(phase === 'wreckPause'){
+      this.doorOpen = 0;
+      if(inSweep){
+        this.playerClipH = 0;
+        this.playerXOffset = 0;
+      } else {
+        const atDisembarkPlane = Math.abs(frame.state.yOffset) <= .01 && Math.abs(frame.state.zSpeed) <= .01;
+        if(atDisembarkPlane){
+          if(this._disembarkReadyAt == null) this._disembarkReadyAt = now;
+          const p = Math.min(1, (now - this._disembarkReadyAt) / 300);
+          if(!this._disembarked) this.playerClipH = p;
+          if(p >= 1 && typeof _disembark === 'function'){
+            try { _disembark(); } catch(e){ console.warn('[wreck disembark]', e); }
+          }
+        } else {
+          this._disembarkReadyAt = null;
+          if(!this._disembarked) this.playerClipH = 0;
+        }
+      }
+      if(frame.nextPhase) this._setPhase(frame.nextPhase, now);
+      return;
+    }
+
+    if(this.active && window._isPlayerMounted() && !inSweep && window._explore && window._explore._lootingUntil > 0){
+      window._explore._lootingUntil = 0;
+      window._explore._corpseLootTriggered = false;
+      if(window._explore._pendingLootEvents) window._explore._pendingLootEvents = null;
+    }
+
+    /* 門與玩家動畫只讀相位時間；x／z／速度已在 driveStep 中完成，不在此重寫。 */
+    if(phase === 'enter'){
+      this.doorOpen = 0;
+      this.playerClipH = 1;
+      this.playerXOffset = 0;
+    } else if(phase === 'arrive'){
+      const p = Math.min(1, this.phaseT / BTR_TIMELINE.arriveDur);
+      if(p < .25) this.doorOpen = p / .25;
+      else if(p < .75) this.doorOpen = 1;
+      else this.doorOpen = 1 - (p - .75) / .25;
+      if(p < .15) this.playerClipH = 1;
+      else if(p < .65) this.playerClipH = 1 - (p - .15) / .5;
+      else this.playerClipH = 0;
+      this.playerXOffset = 0;
+    } else if(phase === 'sink' || phase === 'center' || phase === 'support' || phase === 'lift' || phase === 'leave'){
+      this.doorOpen = 0;
+    } else if(phase === 'exit'){
+      const p = Math.min(1, this.phaseT / BTR_TIMELINE.exitDur);
+      if(p < .25) this.doorOpen = p / .25;
+      else if(p < .75) this.doorOpen = 1;
+      else this.doorOpen = 1 - (p - .75) / .25;
+      if(p < .15) this.playerClipH = 0;
+      else if(p < .65) this.playerClipH = (p - .15) / .5;
+      else this.playerClipH = 1;
+      this.playerXOffset = .03 * Math.max(0, 1 - p / .6);
+    }
+    if(frame.nextPhase) this._setPhase(frame.nextPhase, now);
   },
 
   enterWreckMode(){
@@ -1257,8 +1316,11 @@ if(!(window.BossModule && window.BossModule.battle && window.BossModule.battle.s
     this.playerXOffset = 0;
     if(this.phase === 'wreck' || this.phase === 'wreckPause') return;
     this.phase = 'wreckPause';
-    this.wreckPauseStart = performance.now();
+    this.phaseT = 0;
+    this._phaseStartedAt = performance.now();
+    this.wreckPauseStart = this._phaseStartedAt;
     this.wreckPauseDuration = 2000;
+    this._disembarkReadyAt = null;
     this._wreckStartYOffset = this.yOffset || 0;
     if(!this._disembarked) this.playerClipH = 0;
     this.shakeX = 0;
@@ -1266,15 +1328,13 @@ if(!(window.BossModule && window.BossModule.battle && window.BossModule.battle.s
     for(let i = 0; i < this.muzzles.length; i++){
       this.muzzles[i].nextFireAt = Infinity;
     }
-    if(window._explore){ window._explore._currentSpeed = 0; }
   },
 
   enterFastLeave(){
+    /* 掃蕩不進入一般撤離下車相位，結束只能由 Boss 的 sweepOut 驅動。 */
+    if(window._isBossSweep && window._isBossSweep()) return;
     if(this.phase === 'wreck' || this.phase === 'wreckPause' || this.phase === 'lift' || this.phase === 'exit' || this.phase === 'leave') return;
-    const acc = BTR_TIMELINE.enterDur + BTR_TIMELINE.arriveDur + BTR_TIMELINE.sinkDur + BTR_TIMELINE.centerDur + BTR_TIMELINE.supportDur;
-    this.startTime = performance.now() - acc * 1000;
-    this.phase = 'support';
-    this.phaseT = 0;
+    this._setPhase('lift', performance.now());
     for(let i = 0; i < this.muzzles.length; i++){
       this.muzzles[i].nextFireAt = Infinity;
     }
@@ -1283,7 +1343,7 @@ if(!(window.BossModule && window.BossModule.battle && window.BossModule.battle.s
   _updateWreck(t, now){
     /* [v229] 玩家下車淡入已在 wreckPause 階段完成，wreck 階段不再重算 playerClipH */
     this.playerClipH = 1;
-    const _dt = Math.min(0.05, (now - (this._lastWreckTick || now)) / 1000);
+    const _dt = Math.min(0.05, Math.max(0, (now - (this._lastWreckTick || now)) / 1000));
     this._lastWreckTick = now;
     const _ex = window._explore;
     if(_ex && this.width > 0){
@@ -1391,12 +1451,39 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     this.shakeY = Math.cos(now / 55) * 1.2;
     this._fireReadyMuzzles(now);
   },
-  /* rev-sweep-fire: 開火段唯一實作 —— 探索 support 與掃蕩 arrive/sink/center 共用 */
+  _muzzleRangeM(m){
+    if(typeof window._vehicleWeaponRangeM === 'function') return window._vehicleWeaponRangeM(m.weaponId);
+    return (typeof VEHICLE_RANGE_M !== 'undefined' && VEHICLE_RANGE_M[m.weaponId]) || 300;
+  },
+  _updateEngagementTarget(){
+    const p = window._combat && window._combat.allies[0];
+    const previous = this._engagementTarget;
+    let fallback = null, fallbackRange = 0, retained = null, retainedRange = 0;
+    if(p){
+      for(const m of this.muzzles){
+        const range = this._muzzleRangeM(m);
+        const candidate = (typeof window._pickBTRTarget === 'function') ? window._pickBTRTarget(m.weaponId, m._syncGroup) : null;
+        if(!candidate || candidate.hp <= 0 || !window.canEngage(range, candidate, Math.abs(candidate.worldX - p.worldX))) continue;
+        if(candidate === previous){ retained = candidate; retainedRange = range; }
+        if(!fallback){ fallback = candidate; fallbackRange = range; }
+      }
+    }
+    const selected = retained || fallback;
+    this._engagementTarget = selected;
+    this._engagementRange = selected ? (retained ? retainedRange : fallbackRange) : 0;
+    this._engagedBraking = !!selected;
+    return selected;
+  },
+  /* 接敵制動每幀更新，與裝填是否完成無關；只有實際開火才讀 ready。 */
   _fireReadyMuzzles(now){
+    const _p = window._combat && window._combat.allies[0];
+    const speed = this._driveLastAt != null
+      ? Math.abs(this._driveActualSpeed || 0)
+      : ((typeof window._currentWorldSpeed === 'function') ? Math.abs(window._currentWorldSpeed()) : Math.abs(this._vehicleSpeed || 0));
+    if(this._updateEngagementTarget() && speed > .35) return;
     const _ready = [];
     for(const m of this.muzzles){ if(now >= m.nextFireAt) _ready.push(m); }
     if(!_ready.length) return;
-    const _p = window._combat && window._combat.allies[0];
     let _mainTarget = null;
     for(const m of _ready){
       if(m._syncGroup === 'main'){
@@ -1407,12 +1494,12 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(const m of _ready){
       if(m._syncGroup === 'main'){
         if(_mainTarget && m._preselectedTarget !== _mainTarget && _p){
-          const _rM = (typeof VEHICLE_RANGE_M !== 'undefined' && VEHICLE_RANGE_M[m.weaponId]) || 300;
+          const _rM = this._muzzleRangeM(m);
           if(window.canEngage(_rM, _mainTarget, Math.abs(_mainTarget.worldX - _p.worldX))) m._preselectedTarget = _mainTarget;
         }
       } else {
         if(_mainTarget && _p){
-          const _r = (typeof VEHICLE_RANGE_M !== 'undefined' && VEHICLE_RANGE_M[m.weaponId]) || 300;
+          const _r = this._muzzleRangeM(m);
           if(window.canEngage(_r, _mainTarget, Math.abs(_mainTarget.worldX - _p.worldX))){
             m._preselectedTarget = _mainTarget;
             continue;
@@ -1656,13 +1743,14 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     m.smokeDur = isMG ? 200 : rcDur;
   },
 
+  _engagementSpeedFactor(){
+    return this._engagedBraking ? 0 : 1;
+  },
+
   _getBTRWorldSpeed(){
-    if(this.phase === 'sweepOut') return 130;
-    if(this.phase === 'support') return 100;
-    if(this.phase === 'enter' || this.phase === 'leave') return 130;
-    if(this.phase === 'center' || this.phase === 'lift') return 60;
-    if(this.phase === 'arrive' || this.phase === 'exit') return 20;
-    return 0;
+    const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
+    const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * .58 / 1.7);
+    return Math.abs(this._driveActualSpeed || 0) * ppm;
   },
 
   _updateRecoilSmoke(now){
@@ -1748,19 +1836,11 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   },
 
   _render(now){
-    if(this.phase === 'sweepOut'){
-      const explore = window._explore;
-      const previousPhase = this.phase;
-      const previousSpeed = explore ? explore._currentSpeed : 0;
-      this.phase = 'support';
-      if(explore) explore._currentSpeed = (typeof window._vehicleSpeedKmh === 'function') ? window._vehicleSpeedKmh(this.vehicleId) / 3.6 : 22;
-      try{ return this._renderFrame(now); }
-      finally{ this.phase = previousPhase; if(explore) explore._currentSpeed = previousSpeed; }
-    }
     return this._renderFrame(now);
   },
 
   _renderFrame(now){
+    this._syncActorLayer();
     /* 圖片晚到時，在權威渲染入口重算一次邊界；準備完成後不再重複量測。 */
     try{
       if(this.active && !this._boundsReady && this.width > 0){
@@ -1771,12 +1851,31 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     const _vid = window._activeVehicleId();
     let _maxSpd = 80 / 3.6;
     if(typeof VEHICLES !== 'undefined' && VEHICLES[_vid] && VEHICLES[_vid].speedRoad) _maxSpd = VEHICLES[_vid].speedRoad / 3.6;
-    const _ratio = _maxSpd > 0 ? Math.min(1, _spd / _maxSpd) : 0;
-    const _sTV = this.trackVel, _sWS = this.wheelSpeed, _sSX = this.shakeX, _sSY = this.shakeY;
-    this.trackVel = _sTV * _ratio;
-    this.wheelSpeed = _sWS * _ratio;
-    this.shakeX = _sSX * _ratio;
-    this.shakeY = _sSY * _ratio;
+    const driveElapsed = this._driveLastAt == null ? 0 : Math.max(0, (now - this._driveLastAt) / 1000);
+    const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
+    const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
+    const cameraSpeed = _spd;
+    const heroRatio = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : .25;
+    const cameraWorldX = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle.playerWorldX : ((window._explore && window._explore.worldX) || 0);
+    if(this.vehicleWorldX == null) this.vehicleWorldX = cameraWorldX + (this.x - heroRatio) * this.width / Math.max(ppm, .0001);
+    const previousYOffset = this._driveLastYOffset == null ? this.yOffset : this._driveLastYOffset;
+    const motion = window.SceneModel.motionStep({
+      elapsed: driveElapsed, screenX: this.x,
+      previousScreenX: this._driveLastX == null ? this.x : this._driveLastX,
+      width: this.width, ppm: ppm, cameraSpeed: cameraSpeed, maxSpeed: _maxSpd,
+      depthDelta: (this.yOffset - previousYOffset) / Math.max(.0001, ppm)
+    });
+    this.vehicleWorldX += motion.worldDelta;
+    const motionRatio = motion.ratio;
+    this._driveActualSpeed = motion.travelVelocity;
+    this._driveAnimTime = (this._driveAnimTime || 0) + motion.travelDelta;
+    this._driveMotionRatio = motionRatio;
+    this._driveLastAt = now;
+    this._driveLastX = this.x;
+    this._driveLastYOffset = this.yOffset;
+    const _sSX = this.shakeX, _sSY = this.shakeY;
+    this.shakeX = _sSX * motionRatio;
+    this.shakeY = _sSY * motionRatio;
     try {
       const ctx = this.ctx;
       if(!ctx) return;
@@ -1806,7 +1905,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
         }
       }
 
-      const dt = Math.min(0.05, (now - (this._lastTick || now)) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - (this._lastTick || now)) / 1000));
       this._lastTick = now;
       this._updateMissiles(now, dt);
       const worldSpeed = this._getBTRWorldSpeed();
@@ -1815,25 +1914,11 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
       let _renderOpts;
       if(this.phase === 'wreck'){
-        _renderOpts = { trackVel: 0, wheelSpeed: 0, doorOpen: 0, recoils: {} };
+        _renderOpts = { trackVel: 0, doorOpen: 0, recoils: {} };
       } else {
-        let _p25ratio = 0;
-        if(this.phase === 'support'){
-          const _supSpd = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : ((window._explore && window._explore._currentSpeed) || 0); /* rev-supspeed-unify */
-          _p25ratio = Math.min(1, Math.max(0, _supSpd / (80 / 3.6)));
-        } else if(this.phase === 'enter' || this.phase === 'leave'){
-          _p25ratio = 1;
-        } else if(this.phase === 'center' || this.phase === 'lift'){
-          _p25ratio = 0.5;
-        } else if(this.phase === 'arrive' || this.phase === 'exit'){
-          _p25ratio = 0.15;
-        } else if(this.phase === 'sink'){
-          _p25ratio = 0.05;
-        } else {
-          _p25ratio = 0;
-        }
-        if(this.phase === 'sweepOut') _p25ratio = 1; /* rev-sweep-out-render */
-     _renderOpts = { trackVel: 300 * _p25ratio, wheelSpeed: 20 * _p25ratio, doorOpen: (this.doorOpen || 0) * 180, recoils: recoilsPx };
+        /* 履帶以每公尺圖像寬度滾動，輪子以實際半徑旋轉；animTime 已是累積位移公尺。 */
+        const lengthM = window.SceneModel.vehicleLengthMeters(this.vehicleId);
+        _renderOpts = { trackVel: this.targetW / lengthM, doorOpen: (this.doorOpen || 0) * 180, recoils: recoilsPx };
       }
 
       if(this.erasedMissilePolys && this.erasedMissilePolys.length > 0){
@@ -1874,7 +1959,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
       this.fx.drawTracers(ctx, now, 'below');
 
-      (window.VehicleRenderer && window.VehicleRenderer.render || renderVehicle)(ctx, this.vehicleId, px, py, this.targetW, this.targetH, (now - this.startTime) / 1000, _renderOpts);
+      (window.VehicleRenderer && window.VehicleRenderer.render || renderVehicle)(ctx, this.vehicleId, px, py, this.targetW, this.targetH, this._driveAnimTime || 0, _renderOpts);
 
       if(this.fx && this.fx.smoke){
         const _smokeAbove = this.fx.smoke.filter(p => p._layerOrder !== 'below');
@@ -1920,16 +2005,14 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       this.fx.drawTracers(ctx, now, 'above');
 
       if(!this.dustParticles) this.dustParticles = [];
-      const wheelSpd = (this.phase === 'support') ? 20 : 6;
-      const intensity = (wheelSpd === 20) ? 1.0 : 0.6;
-      if(intensity > 0 && Math.random() < intensity){
+      const wheelSpd = Math.abs(motion.travelVelocity);
+      const intensity = Math.min(1, this._driveMotionRatio || 0);
+      if(intensity > 0.01 && Math.random() < intensity){
         const _dustSrc = window.computeVehicleDustSource(ann);
         if(_dustSrc) window.spawnDust(this.dustParticles, px, py, _dustSrc, this.targetW, this.targetH, wheelSpd);
       }
       window.updateAndDrawDust(ctx, this.dustParticles, dt);
     } finally {
-      this.trackVel = _sTV;
-      this.wheelSpeed = _sWS;
       this.shakeX = _sSX;
       this.shakeY = _sSY;
     }
@@ -2015,6 +2098,9 @@ _suspend(){
       vehicleId: this.vehicleId, startTime: this.startTime,
       phase: this.phase, phaseT: this.phaseT,
       x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen,
+      _vehicleSpeed: this._vehicleSpeed, _xSpeed: this._xSpeed, _zSpeed: this._zSpeed,
+      _driveAnimTime: this._driveAnimTime, vehicleWorldX: this.vehicleWorldX,
+      _engagementTarget: this._engagementTarget, _engagementRange: this._engagementRange, _engagedBraking: this._engagedBraking,
       playerClipH: this.playerClipH, playerXOffset: this.playerXOffset,
       shakeX: this.shakeX, shakeY: this.shakeY,
       muzzles: this.muzzles, fireFx: this.fireFx, dustParticles: this.dustParticles,
@@ -2050,6 +2136,12 @@ _suspend(){
     this.startTime = s.startTime + gap;
     this.phase = s.phase; this.phaseT = s.phaseT;
     this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen;
+    this._vehicleSpeed = s._vehicleSpeed || 0; this._xSpeed = s._xSpeed || 0; this._zSpeed = s._zSpeed || 0;
+    this._driveAnimTime = s._driveAnimTime || 0; this.vehicleWorldX = s.vehicleWorldX;
+    this._engagementTarget = s._engagementTarget || null; this._engagementRange = s._engagementRange || 0;
+    this._engagedBraking = !!s._engagedBraking;
+    this._dynamicsLastAt = null; this._driveLastAt = null; this._driveLastX = this.x; this._driveLastYOffset = this.yOffset;
+    this._driveActualSpeed = 0;
     this.playerClipH = s.playerClipH; this.playerXOffset = s.playerXOffset;
     this.shakeX = s.shakeX; this.shakeY = s.shakeY;
     this.muzzles = s.muzzles || []; this.fireFx = s.fireFx || [];
@@ -2097,7 +2189,8 @@ _suspend(){
   enterSweepOut(){
     if(this.phase === 'sweepOut') return;
     this.phase = 'sweepOut';
-    this._sweepOutLast = performance.now();
+    this.phaseT = 0;
+    this._phaseStartedAt = performance.now();
     this.doorOpen = 0;
     this.playerClipH = 0;
     this.playerXOffset = 0;

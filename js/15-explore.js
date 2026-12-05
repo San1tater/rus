@@ -45,30 +45,38 @@ function _genMap(region, pi){
   const _outK = /公路|車隊|加油站|收費站|隧道口|集結|小路|農舍|涵洞|山脊|鐵道|信號塔|貨運|灘頭|枯樹林|泥沼|廢船|祭壇|沼心|腐水|孢子|沉沒|外圍|哨塔|高架|通風井|管道區|反應爐|核心|熔爐|卸貨|裝卸|車間|鍋爐|儲油|油罐/;
   const _inK = /室|門|廳|房|庫|間|井|槽|廊|梯|通道|管道|隧道|檢修|排水|維修|動力|主控|樣本|更衣|消毒|觀察|儲藏|冷凍|動物|電梯|接待/;
   const _base = region.replace(/II$/,'');
+  const authored = (window.STRATA && window.STRATA.ready()) ? window.STRATA.mapFor(region, pi) : null;
   for(let i = 0; i < path.nodes.length; i++){
     const name = path.nodes[i];
+    const authoredNode = authored && authored.nodes[i];
     let indoor = !!_indoorR[_base];
     if(_outK.test(name)) indoor = false;
     if(_inK.test(name)) indoor = true;
-    const len = indoor ? (30 + Math.random() * 20) : (100 + Math.random() * 50);
+    const len = authoredNode ? authoredNode.len : (indoor ? (30 + Math.random() * 20) : (100 + Math.random() * 50));
     const sx = cur, ex = cur + len;
     const evs = [];
-    const evCount = Math.max(1, Math.round(len / 24.5));
+    const evCount = authoredNode ? authoredNode.events.length : Math.max(1, Math.round(len / 24.5));
     const margin = 3;
     const span = Math.max(1, len - margin * 2);
     const base = span / evCount;
     for(let k = 0; k < evCount; k++){
-      let pos = sx + margin + base * (k + 0.5);
-      let jit = (Math.random() - 0.5) * base * 0.6;
-      const lim = Math.abs(base * 0.3);
-      if(jit > lim) jit = lim;
-      else if(jit < -lim) jit = -lim;
-      pos = Math.max(sx + 2, Math.min(ex - 2, pos + jit));
-      const r = Math.random();
-      let t = 'empty';
-      if(r < 0.6) t = 'combat';
-      else if(r < 0.85) t = 'search';
+      const authoredEvent = authoredNode && authoredNode.events[k];
+      let pos, t;
+      if(authoredEvent){
+        pos = authoredEvent.worldX;
+        t = authoredEvent.type;
+      } else {
+        pos = sx + margin + base * (k + 0.5);
+        const jit = Math.max(-Math.abs(base * 0.3), Math.min(Math.abs(base * 0.3), (Math.random() - 0.5) * base * 0.6));
+        pos = Math.max(sx + 2, Math.min(ex - 2, pos + jit));
+        const r = Math.random();
+        t = r < 0.6 ? 'combat' : (r < 0.85 ? 'search' : 'empty');
+      }
       const e = { worldX: pos, type: t, cleared: false, content: null, region: region };
+      if(authoredEvent){
+        e.id = authoredEvent.id;
+        if(authoredEvent.cover) e.cover = Object.assign({}, authoredEvent.cover);
+      }
       if(t === 'combat'){
         const tier = region.endsWith('II') ? 2 : 1;
         const n = (window._enemyCountForRegion ? window._enemyCountForRegion(region) : (1 + Math.floor(Math.random() * 3)));
@@ -94,16 +102,18 @@ function _genMap(region, pi){
     nodes.push({ idx: i, name: name, region: region, routeIdx: pi, startX: sx, endX: ex, events: evs });
     cur = ex;
   }
-  return { nodes: nodes, totalLen: cur };
+  return { nodes: nodes, totalLen: cur, mapRevision: authored ? authored.revision : null };
 }
 
 function _ensureES(region, ri){
   if(!state.explore) state.explore = {};
   const k = region + '#' + ri;
   let ex = state.explore[k];
+  const revision = (window.STRATA && window.STRATA.ready() && window.STRATA.map()) ? window.STRATA.map().revision : null;
+  if(ex && revision && ex.mapRevision !== revision) ex = null;
   if(!ex || !ex.nodes || !ex.nodes.length){
     const m = _genMap(region, ri);
-    ex = { nodes: m.nodes, totalLen: m.totalLen, worldX: 0, routeIdx: ri };
+    ex = { nodes: m.nodes, totalLen: m.totalLen, worldX: 0, routeIdx: ri, mapRevision: m.mapRevision };
     state.explore[k] = ex;
   }
   /* 舊存檔的事件沒有 region → _lootVictory / _settleVehicleEventIfCleared 讀不到，信物永不掉落。回填。 */
@@ -149,21 +159,13 @@ window._calcSpeedDisplay = function(){
   return window._walkSpeedMs(w);
 };
 
-function _getVSpd(vid){
-  return window._vehicleSpeedKmh(vid) / 3.6;
-}
+/* 載具道路速度由 BTRSupport 統一換算並積分。 */
 
 function _computeTS(now){
-  /* 步行一律讀加權速度 —— 負重 debuff 對所有非載具推進相位生效 */
+  /* 載具只發佈實際速度；探索不再建立第二條目標速度或加速度曲線。 */
   const b = window.BTRSupport;
-  const walk = _getPlayerWalkSpeed();
-  if(!b || !b.active) return walk;
-  const ph = b.phase;
-  const vid = window._activeVehicleId();
-  const vs = _getVSpd(vid);
-  if(ph === 'center') return vs;
-  if(ph === 'support') return vs;
-  return walk;
+  if(b && b.active && b.phase !== 'wreck' && typeof b._vehicleSpeed === 'number') return b._vehicleSpeed;
+  return _getPlayerWalkSpeed();
 }
 
 function _curNodeIdx(){
@@ -228,14 +230,21 @@ function _renderBg(){
   /* rev-fix-map-region: 用節點自己的 region / routeIdx，處理拼接節點 */
   const _region = node.region || ex.region;
   const _ri = (node.routeIdx !== undefined) ? node.routeIdx : (ex.routeIdx || 0);
-  const _pathNodes = (ROUTES[_region] && ROUTES[_region][_ri]) ? ROUTES[_region][_ri].nodes : null;
-  const _maxIdx = _pathNodes ? (_pathNodes.length - 1) : node.idx;
-  const _safeIdx = Math.min(Math.max(0, node.idx), _maxIdx);
-  const key = REGION_KEYS[_region.replace(/II$/,'')] + '_r' + _ri + '_n' + _safeIdx;
-  const _p = "images/bg/explore/" + key + ".png";
-  const url = "url('" + _p + (typeof assetSuffix === 'function' ? assetSuffix(_p) : '') + "')";
-  const ls = document.querySelectorAll('#zone1 .bg-layer');
-  for(let i = 0; i < ls.length; i++) ls[i].style.backgroundImage = url;
+  if(window.STRATA && window.STRATA.ready()){
+    const zone = document.getElementById('zone1');
+    window.STRATA.mount(zone);
+    window.STRATA.setRoute(_region, _ri);
+    window.STRATA.frameNode(zone, node, ex.worldX, _region, _ri);
+  } else {
+    const _pathNodes = (ROUTES[_region] && ROUTES[_region][_ri]) ? ROUTES[_region][_ri].nodes : null;
+    const _maxIdx = _pathNodes ? (_pathNodes.length - 1) : node.idx;
+    const _safeIdx = Math.min(Math.max(0, node.idx), _maxIdx);
+    const key = REGION_KEYS[_region.replace(/II$/,'')] + '_r' + _ri + '_n' + _safeIdx;
+    const _p = "images/bg/explore/" + key + ".png";
+    const url = "url('" + _p + (typeof assetSuffix === 'function' ? assetSuffix(_p) : '') + "')";
+    const ls = document.querySelectorAll('#zone1 .bg-layer');
+    for(let i = 0; i < ls.length; i++) ls[i].style.backgroundImage = url;
+  }
   const t = document.querySelector('#zone1 .zone-title');
   if(t) t.textContent = '🧭 ' + _region.replace(/II$/,' II') + ' · ' + node.name;
   ex._bgDirty = false;
@@ -244,9 +253,15 @@ function _renderBg(){
 function _updateBgTransform(){
   const z1 = document.getElementById('zone1');
   if(!z1) return;
+  const ex = window._explore;
+  if(window.STRATA && window.STRATA.ready()){
+    const node = ex.nodes[_curNodeIdx()];
+    window.STRATA.frameNode(z1, node, ex.worldX, ex.region, ex.routeIdx || 0);
+    if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, ex.worldX);
+    return;
+  }
   const track = z1.querySelector('.bg-track');
   if(!track) return;
-  const ex = window._explore;
   const sm = computeScreenMetrics(z1.clientWidth, z1.clientHeight);
   const ppm = sm.bgPixelsPerMeter;
   const cw = z1.clientWidth;
@@ -256,6 +271,10 @@ function _updateBgTransform(){
 
 const _bgPreloadCache = new Set();
 function preloadExploreBackgrounds(){
+  if(window.STRATA && window.STRATA.ready()){
+    window.STRATA.preloadAll();
+    return window.STRATA.meta() ? Object.keys(window.STRATA.meta()).length : 0;
+  }
   let queued = 0;
   for(const region in REGIONS){
     const key = REGION_KEYS[region.replace(/II$/,'')];
@@ -337,7 +356,7 @@ function _updatePT(){
   }
 }
 
-function _disembark(){/*PM-GATE*/var _bG=window.BTRSupport;if(_bG&&_bG._disembarked)return;if(_bG)_bG._disembarked=true;
+function _disembark(){/*PM-GATE*/if(window._isBossSweep&&window._isBossSweep())return;var _bG=window.BTRSupport;if(_bG&&_bG._disembarked)return;if(_bG)_bG._disembarked=true;
   const ex = window._explore;
 if(window.BTRSupport) window.BTRSupport._disembarked = true;
   if(!ex.passengersFollowing) ex.passengersFollowing = [];
@@ -749,10 +768,7 @@ const _nowRp = Date.now();
 }
 
 /* ============== 屍體 ============== */
-/* rev-fix-corpse-layer: 尸体独立成层，z-index 14，直接挂 #zone1。
- * 原实现在 #explore-fx（z-index 7）内，尸体虽然自身 z-index 13，
- * 但整个 fx stacking context 只有 7，低于 #combat-overlay-top（12），
- * 战斗结束时会被残留子弹/曳光/载员气泡盖住。 */
+/* 屍體直接掛在 #zone1：屍體在載具與玩家後方，僅實體前景在更上層。 */
 function _getCorpseLayer(){
   const z1 = document.getElementById('zone1');
   if(!z1) return null;
@@ -760,14 +776,14 @@ function _getCorpseLayer(){
   if(!layer){
     layer = document.createElement('div');
     layer.id = 'explore-corpses-layer';
-    /* rev-fix-corpse-zindex-top: 尸体层 z-index 20，高于所有活载员（7）与玩家（5） */
-    layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:20;overflow:hidden;';
-    z1.appendChild(layer);
+    layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:' + window.SceneModel.actorZ.corpse + ';overflow:hidden;';
   }
+  layer.style.zIndex = String(window.SceneModel.actorZ.corpse);
+  if(!layer.parentNode) z1.appendChild(layer);
   return layer;
 }
 window._getCorpseLayer = _getCorpseLayer;
-/* rev-fix-passenger-layer: 活载员独立层，z-index 7，位于 explore-fx (7) 之上（DOM 后 append） */
+/* 活載員獨立層：在玩家之上、屍體之下，層級由 SceneModel 統一決定。 */
 function _getPassengerLayer(){
   const z1 = document.getElementById('zone1');
   if(!z1) return null;
@@ -775,7 +791,7 @@ function _getPassengerLayer(){
   if(!layer){
     layer = document.createElement('div');
     layer.id = 'explore-passengers-layer';
-    layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden;';
+    layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:' + window.SceneModel.actorZ.passenger + ';overflow:hidden;';
     z1.appendChild(layer);
   }
   return layer;
@@ -1232,11 +1248,12 @@ function _tickAlliesPositions(now){
   if(!c || !ex) return;
   const p = c.allies[0];
   if(!p) return;
-  const dt = Math.min(0.1, (now - (c._lastAlliesTick || now)) / 1000);
+  const dt = Math.min(0.1, Math.max(0, (now - (c._lastAlliesTick || now)) / 1000));
   c._lastAlliesTick = now;
   for(let i = 1; i < c.allies.length; i++){
     const a = c.allies[i];
     if(a.hp <= 0){ a._lastWorldX = a.worldX; continue; }
+    if(window.CoverSystem && window.CoverSystem.isBound(a)){ a._lastWorldX = a.worldX; continue; }
     if(a._retreating){ a._lastWorldX = a.worldX; continue; }
     if(!a.weapon || !a.weapon.def){ a._lastWorldX = a.worldX; continue; }
     /* rev-fix-ah-retreat: 弹药手，场上无幸存载员使用其弹药 → 主动撤退 */
@@ -1265,6 +1282,11 @@ function _tickAlliesPositions(now){
        - 敌人在后方超射程 → 不追（视为没发现，走 following 逻辑）
        - following：载员略超前玩家（_dxF181d < 0）→ 不后退，保持原位 */
     let _handled = false;
+    if(window.CoverSystem && window.CoverSystem.shouldAdvance(a) && _nearest){
+      a._mode = 'advancing';
+      a.worldX += 1.4 * dt;
+      _handled = true;
+    }
     /* rev-fix-allies-busy-stationary: 换弹 / 射击动画期间，载员相对世界静止。
        动画结束（_reloadEnd / _fireAnimUntil 过期）后，再进入 advancing / chasing / waiting / following。
        注意：_mode 仍设 'firing'，让 _autoFireFoot 的载员分支继续处理射击（_firePassenger 内部
@@ -1286,12 +1308,25 @@ function _tickAlliesPositions(now){
       } else {
         _r = (typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(a.weapon.def) : 15;
       }
-      if(_nearestDist <= _r){
+      let _fireTarget = null;
+      if(window.CoverSystem){
+        const _detectable = c.enemies.filter(function(enemy){
+          if(enemy.hp <= 0) return false;
+          const distance = Math.abs(enemy.worldX - a.worldX);
+          const enemyRange = (typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[enemy.rarity]) ? ENEMY_DETECTABLE_R[enemy.rarity] : 225;
+          return distance <= enemyRange;
+        });
+        _fireTarget = window.CoverSystem.chooseTarget(a, _detectable, _r, !!(a.grenades && a.grenades.length));
+      } else if(_nearestDist <= _r) {
+        _fireTarget = _nearest;
+      }
+      if(_fireTarget){
         a._mode = 'firing';
         _handled = true;
       } else if(_nearest.worldX > a.worldX){
         a._mode = 'advancing';
-        const step = Math.min(1.4 * dt, _nearestDist - _r);
+        const advanceRange = window.CoverSystem ? window.CoverSystem.coverRange(a, _r, _nearest) : _r;
+        const step = Math.max(0, Math.min(1.4 * dt, _nearestDist - advanceRange));
         a.worldX += step;
         _handled = true;
       }
@@ -1357,7 +1392,7 @@ var _pH = _cH.allies[0];
 var _rH = (typeof PLAYER_DETECTABLE_R !== 'undefined') ? (PLAYER_DETECTABLE_R[state.preferences.actionMode] || 80) : 80;
 for(var _eiH = 0; _eiH < _cH.enemies.length; _eiH++){
 var _enH = _cH.enemies[_eiH];
-if(_enH && _enH.hp > 0 && Math.abs(_enH.worldX - _pH.worldX) <= _rH){ _engageH = true; break; }
+if(_enH && _enH.hp > 0 && Math.abs(_enH.worldX - _pH.worldX) <= _rH && !(window.CoverSystem && window.CoverSystem.isInCover(_pH))){ _engageH = true; break; }
 }
 }
 if(_hurtH || _engageH){
@@ -1457,7 +1492,7 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
       for(let _ei = 0; _ei < _c.enemies.length; _ei++){
         const _en = _c.enemies[_ei];
         if(_en.hp <= 0) continue;
-        if(Math.abs(_en.worldX - _p.worldX) <= _playerRH){ _inEngageH = true; break; }
+        if(Math.abs(_en.worldX - _p.worldX) <= _playerRH && !(window.CoverSystem && window.CoverSystem.isInCover(_p))){ _inEngageH = true; break; }
       }
     }
   }
@@ -1476,21 +1511,23 @@ return;
 }
 }
 
-  const dt = Math.min(0.1, (now - (ex.lastTick || now)) / 1000);
+  const dt = Math.min(0.1, Math.max(0, (now - (ex.lastTick || now)) / 1000));
   ex.lastTick = now;
 
   const _inVehCombat = !!(window._combat && window._combat.active && window._combat.sceneType === 'vehicle');
   let ts = _getPlayerWalkSpeed();
-  if(b && b.active && (b.phase === 'support' || b.phase === 'center')){
-    ts = _computeTS(now);
-  } else if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
+  if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
   else if(window._combat && window._combat.active && window._combat.sceneType === 'foot'){
     const _cc = window._combat;
     if(_cc._hurtUntil && now < _cc._hurtUntil) ts = 0;
-    else ts = (typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ? 0 : _getPlayerWalkSpeed();
+    else {
+      const _walkSpeed = _getPlayerWalkSpeed();
+      const _coverSpeed = window.CoverSystem ? window.CoverSystem.playerSpeed(_cc, _cc.allies[0], _walkSpeed) : null;
+      if(_coverSpeed !== null && _coverSpeed !== undefined) ts = _coverSpeed;
+      else ts = (typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ? 0 : _walkSpeed;
+    }
   }
-  else if(b && b.active) ts = _computeTS(now);
-
+  /* 車速由載具相位機統一發佈。 */
   /* [v178 R3] 缺陷B：載具戰期間 ex.combatEvent 被鎖住，也要允許拼新地圖，
      否則載具 22m/s 跑幾十秒就把整張地圖甩到身後 → 後半段無敵人 */
   const _vehCombatActive178 = !!(window._combatActive && window._combat
@@ -1508,7 +1545,9 @@ return;
           _m.nodes[ni].startX += _off;
           _m.nodes[ni].endX += _off;
           for(let ei = 0; ei < _m.nodes[ni].events.length; ei++){
-            _m.nodes[ni].events[ei].worldX += _off;
+            const _shiftedEvent = _m.nodes[ni].events[ei];
+            _shiftedEvent.worldX += _off;
+            if(_shiftedEvent.cover) _shiftedEvent.cover.worldX += _off;
           }
         }
         ex.nodes = ex.nodes.concat(_m.nodes);
@@ -1517,12 +1556,9 @@ return;
     }
   }
 
-  const _isWreckPause = !!(window.BTRSupport && window.BTRSupport.active && window.BTRSupport.phase === 'wreckPause');
-  const k = Math.min(1, dt * 8);
-  if(_isWreckPause){ ex._currentSpeed = 0; }
-  else if(ts === 0){ ex._currentSpeed = 0; }
-  else { ex._currentSpeed += (ts - ex._currentSpeed) * k; }
-  if(!_isWreckPause && Math.abs(ex._currentSpeed - ts) < 0.01) ex._currentSpeed = ts;
+  const _btrOwnsSpeed = !!(b && b.active && b.phase !== 'wreck');
+  if(_btrOwnsSpeed){ ex._currentSpeed = _computeTS(now); }
+  else { ex._currentSpeed = window.SceneModel.speedStep(ex._currentSpeed, ts, dt, window.SceneModel.vehicleDynamics(VEHICLES[window._activeVehicleId()])); }
 
   const _delta = ex._currentSpeed * dt;
   ex.worldX += _delta;
@@ -1553,7 +1589,7 @@ else if(_a.worldX < _aTgt){ _a.worldX = _aTgt; } /* rev-no-backstep-h38: 只前�
   if(!window._combat || !window._combat.active){
     const _pfNC = ex.passengersFollowing || [];
     if(_pfNC.length){
-      const _dtNC = Math.min(0.1, (now - (ex._lastNoCombatTick || now)) / 1000);
+      const _dtNC = Math.min(0.1, Math.max(0, (now - (ex._lastNoCombatTick || now)) / 1000));
       ex._lastNoCombatTick = now;
       for(let _piNC = 0; _piNC < _pfNC.length; _piNC++){
         const _itNC = _pfNC[_piNC];
@@ -1787,16 +1823,21 @@ function _hasAnyHealingConsumable(){
     return false;
   }
 
-function _radioShowConfirm(){
-  _radioEnsureInit();
-  const st = _radioGetStatus();
-  if(st.state === 'cooldown') return;
-  if(st.state === 'empty') return;
+function _radioShowConfirm(opts){
+  opts = opts || {};
+  const sweep = opts.sweep === true;
+  if(!sweep){
+    _radioEnsureInit();
+    const st = _radioGetStatus();
+    if(st.state === 'cooldown') return;
+    if(st.state === 'empty') return;
+  }
 
   const g = (typeof _garageInitState === 'function') ? _garageInitState() : null;
   const vid = g ? g.currentVehicle : 'btr80';
   const cost = (typeof vcEstimateCallCost === 'function') ? vcEstimateCallCost(vid) : { full: 0, have: 0, diff: 0 };
   const avail = (typeof vcAmmoEquivTotal === 'function') ? vcAmmoEquivTotal() : 0;
+  const deployment = sweep && typeof window._sweepDeploymentReady === 'function' ? window._sweepDeploymentReady(vid) : null;
   const dmg = (state.vehicleDamage && state.vehicleDamage[vid]) || null;
   const repairing = dmg && dmg.repairUntil > Date.now();
 
@@ -1837,7 +1878,7 @@ function _radioShowConfirm(){
     }
   }
 
-  const canSummon = !repairing && crewIssues.length === 0 && avail + 0.01 >= cost.diff;
+  const canSummon = !repairing && crewIssues.length === 0 && (sweep ? (deployment && deployment.ok) : avail + 0.01 >= cost.diff);
 
   const _fmt = function(n){
     if(n == null || isNaN(n)) return '0';
@@ -1848,10 +1889,12 @@ function _radioShowConfirm(){
   };
 
   let body = '';
-  body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">彈藥消耗</div>';
-  body += '<div style="display:flex;justify-content:space-between;font-size:11px;color:#a89a85;padding:2px 0"><span>需要</span><span>' + _fmt(cost.diff) + ' 等值</span></div>';
-  body += '<div style="display:flex;justify-content:space-between;font-size:11px;color:#a89a85;padding:2px 0"><span>可用</span><span style="color:' + (avail >= cost.diff ? '#4caf50' : '#e05252') + '">' + _fmt(avail) + ' 等值</span></div>';
-  body += '<div class="divider"></div>';
+  if(!sweep){
+    body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">彈藥消耗</div>';
+    body += '<div style="display:flex;justify-content:space-between;font-size:11px;color:#a89a85;padding:2px 0"><span>需要</span><span>' + _fmt(cost.diff) + ' 等值</span></div>';
+    body += '<div style="display:flex;justify-content:space-between;font-size:11px;color:#a89a85;padding:2px 0"><span>可用</span><span style="color:' + (avail >= cost.diff ? '#4caf50' : '#e05252') + '">' + _fmt(avail) + ' 等值</span></div>';
+    body += '<div class="divider"></div>';
+  }
   body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:4px">車組</div>';
   for(let ci = 0; ci < crewRoles.length; ci++){
     const cr = crewRoles[ci];
@@ -1869,10 +1912,15 @@ function _radioShowConfirm(){
   }
   if(crewIssues.length > 0) body += '<div style="font-size:11px;color:#e05252;padding:6px 0">車組不完整，無法召喚</div>';
   if(repairing) body += '<div style="font-size:11px;color:#e05252;padding:0 0 6px">載具維修中，無法召喚</div>';
-  if(avail < cost.diff) body += '<div style="font-size:11px;color:#e05252;padding:0 0 6px">彈藥不足，無法召喚</div>';
+  if(sweep && deployment && !repairing && (deployment.health.destroyed || deployment.health.pct < 100)) body += '<div style="font-size:11px;color:#e05252;padding:0 0 6px">載具受損，無法召喚</div>';
+  if(!sweep && avail < cost.diff) body += '<div style="font-size:11px;color:#e05252;padding:0 0 6px">彈藥不足，無法召喚</div>';
 
-  const repairCost = { metal: 50, gears: 20, screws: 20 };
-  const canRepair = repairing && (typeof _gardenMerchantCanPay === 'function' ? _gardenMerchantCanPay(repairCost) : false);
+  const sweepRepair = sweep && typeof _stVehicleRepairCost === 'function' ? _stVehicleRepairCost(vid) : null;
+  const repairCost = sweepRepair ? sweepRepair.cost : { metal: 50, gears: 20, screws: 20 };
+  const needsRepair = sweepRepair
+    ? sweepRepair.health.repairing || sweepRepair.health.destroyed || sweepRepair.health.pct < 100
+    : repairing;
+  const canRepair = needsRepair && (typeof _gardenMerchantCanPay === 'function' ? _gardenMerchantCanPay(repairCost) : false);
   const _hasInjured = (crewInjuredSrv.length + _injuredPass.length) > 0;
   const _hasAnyMed = _hasAnyHealingConsumable();
   const _canHeal = _hasInjured && _hasAnyMed;
@@ -1885,10 +1933,15 @@ function _radioShowConfirm(){
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="_radio_confirm" ' + (canSummon ? '' : 'disabled') + '>召喚</button>';
-  const bd = openModal({ title: '召喚載具', body: body, footer: ft });
+  const bd = openModal({ title: '召喚載具', body: body, footer: ft, onClose: opts.onClose });
   const confirmBtn = ft.querySelector('#_radio_confirm');
   if(confirmBtn) confirmBtn.onclick = function(){
     if(!canSummon) return;
+    if(sweep){
+      closeModal();
+      if(typeof opts.onConfirm === 'function') opts.onConfirm();
+      return;
+    }
     if(typeof _radioTryConsume !== 'function') return;
     if(!_radioTryConsume()) return;
     closeModal();
@@ -1922,7 +1975,7 @@ function _radioShowConfirm(){
     }
     save();
     closeModal();
-    window._radioShowConfirm();
+    window._radioShowConfirm(opts);
   };
   const _p37healBtn = bd.querySelector('#_p37_heal');
   if(_p37healBtn) _p37healBtn.onclick = function(){
@@ -1936,7 +1989,7 @@ function _radioShowConfirm(){
     }
     save();
     closeModal();
-    window._radioShowConfirm();
+    window._radioShowConfirm(opts);
   };
 }
 
@@ -1964,6 +2017,7 @@ function renderZone3Log(){
 window.renderExplore = function(){
   const z1 = document.getElementById('zone1');
   if(!z1) return;
+  z1.style.setProperty('--scene-ground-line', ((1 - window.SceneModel.groundLine) * 100) + '%');
   const b = window.BTRSupport;
   if(!b || !b.active){
     const rgs = (typeof getActiveRegions === 'function') ? getActiveRegions() : ['廢棄工廠'];

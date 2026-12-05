@@ -320,9 +320,14 @@ function resolveIconId(id){
   return id;
 }
 
-/* [v250] 按檔案版本：查 _ASSET_VERSIONS[path]；無參返回空（走瀏覽器 10 分鐘快取） */
+/* 內容雜湊是已納管 PNG 的唯一版本；舊 map 僅保留給尚未進清單的外部資源。 */
 function assetSuffix(path){
   if(!path) return "";
+  if(window.AssetStore){
+    window.AssetStore.observe(path);
+    var contentSuffix = window.AssetStore.suffix(path);
+    if(contentSuffix) return contentSuffix;
+  }
   var v = (window._ASSET_VERSIONS && window._ASSET_VERSIONS[path]) || "";
   return v ? ("?v=" + v) : "";
 }
@@ -460,58 +465,14 @@ function fmtItemSpan(id, r, c){
   return '<span class="' + rc + ' itm" data-iid="' + id + '" data-irar="' + r + '">' + nm + '*' + c + '</span>';
 }
 
-async function _probeGitHubTree(){
-  try {
-    var owner = GH_OWNER, repo = GH_REPO;
-    if(!owner || !repo){
-      var host = location.hostname;
-      if(host.endsWith(".github.io")){
-        owner = host.slice(0, -10);
-        var segs = location.pathname.split("/").filter(function(s){ return s; });
-        repo = segs[0] || (owner + ".github.io");
-      } else { return null; }
-    }
-    var res = await fetch("https://api.github.com/repos/" + owner + "/" + repo + "/git/trees/main?recursive=1", {
-      headers: { "Accept": "application/vnd.github+json" },
-      cache: "no-store"
-    });
-    if(!res.ok) return null;
-    var data = await res.json();
-    if(!data || !Array.isArray(data.tree)) return null;
-    var map = {};
-    for(var i = 0; i < data.tree.length; i++){
-      var it = data.tree[i];
-      if(it && it.type === "blob" && it.path && it.sha){
-        map[it.path] = it.sha.substring(0, 8);
-      }
-    }
-    return map;
-  } catch(e){ return null; }
-}
 async function probeAssetVersion(force){
-  if(location.protocol === "file:") return false;
-  var now = Date.now();
-  if(!force){
-    var lastCheck = parseInt(localStorage.getItem("wasteland_gh_lastcheck") || "0", 10);
-    if(now - lastCheck < 5 * 60 * 1000) return false;
-  }
-  var newMap = await _probeGitHubTree();
-  if(!newMap) return false;
-  localStorage.setItem("wasteland_gh_lastcheck", String(now));
-  var oldMap = window._ASSET_VERSIONS || {};
-  var newKeys = Object.keys(newMap);
-  var oldKeys = Object.keys(oldMap);
-  var changed = newKeys.length !== oldKeys.length;
-  if(!changed){
-    for(var i = 0; i < newKeys.length; i++){
-      var k = newKeys[i];
-      if(oldMap[k] !== newMap[k]){ changed = true; break; }
-    }
-  }
+  if(location.protocol === "file:" || !window.AssetStore) return false;
+  var result = await (window.AssetStore.fullReady || window.AssetStore.ready);
+  if(!result || !result.ok) return false;
+  var changed = !!(result.previousVersion && result.previousVersion !== result.version);
   if(!changed) return false;
-  window._ASSET_VERSIONS = newMap;
-  try { localStorage.setItem(ASSET_MAP_KEY, JSON.stringify(newMap)); } catch(e){}
-  if(typeof heroImgCache !== "undefined") heroImgCache.clear();
+  if(typeof _clearHeroImgCache === "function") _clearHeroImgCache();
+  else if(typeof heroImgCache !== "undefined") heroImgCache.clear();
   if(typeof _imgCache !== "undefined"){ try { _imgCache.clear(); } catch(e){} }
   return true;
 }

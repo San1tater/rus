@@ -163,9 +163,18 @@ window._getLiveVehicleAmmo = window._getLiveVehicleAmmo || function(vid){
   return state.vehicleAmmo && state.vehicleAmmo[vid];
 };
 
-/* 世界推進速度唯一出口：探索讀 _explore，掃蕩讀 battle._worldSpeed。
-   載具渲染 / wreck 位移 / 掃蕩推進全部走這條，不再各自讀一份。 */
+/* Boss 掃蕩上車後不得下車；所有相位與戰鬥模組共用同一個模式判定。 */
+window._isBossSweep = function(){
+  return !!(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep);
+};
+
+/* 世界推進速度唯一出口：載具活動時讀它的實際動力學速度；
+   探索與掃蕩只把同一份速度用於各自座標積分。車毀且玩家已下車後才回到步行速度。 */
 window._currentWorldSpeed = function(){
+  var support = window.BTRSupport;
+  if(support && support.active && support.phase !== 'wreck' && typeof support._vehicleSpeed === 'number'){
+    return support._vehicleSpeed;
+  }
   var b = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle : null;
   if(b && b.active && b.sweep && typeof b._worldSpeed === 'number') return b._worldSpeed;
   return (window._explore && window._explore._currentSpeed) || 0;

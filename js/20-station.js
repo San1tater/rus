@@ -357,6 +357,50 @@ function _stVehicleHealth(vid){
   return { hp: Math.round(sum), max: maxParts, pct: Math.round(sum / maxParts * 100), repairing: false, destroyed: false };
 }
 
+function _stVehicleRepairCost(vid){
+  const health = _stVehicleHealth(vid), dmgPct = Math.max(1, 100 - health.pct);
+  const cost = {
+    metal: Math.max(5, Math.round(50 * dmgPct / 100)),
+    gears: Math.max(2, Math.round(20 * dmgPct / 100)),
+    screws: Math.max(2, Math.round(20 * dmgPct / 100))
+  };
+  const metal = materialEquivalent('metal'), gears = materialEquivalent('gears'), screws = materialEquivalent('screws');
+  return { health: health, cost: cost, metal: metal, gears: gears, screws: screws,
+    canRepair: metal >= cost.metal && gears >= cost.gears && screws >= cost.screws };
+}
+
+function _stCrewHealStatus(vid){
+  const st = _stInit(), now = Date.now(), injured = [], names = [], missingRoles = [];
+  let missingHp = 0, maxHpTotal = 0;
+  for(const role of _ST_CREW_ROLES){
+    const sid = st.crew[role];
+    if(!sid){ missingRoles.push(_ST_CREW_LABELS[role]); continue; }
+    const srv = state.servants.find(function(s){ return s.id === sid; });
+    if(!srv){ missingRoles.push(_ST_CREW_LABELS[role]); continue; }
+    if((srv.injuredUntil && srv.injuredUntil > now) || srv.hp <= 0){
+      injured.push(srv); names.push('車組·' + _ST_CREW_LABELS[role] + ' ' + servantLabel(srv));
+      const maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
+      missingHp += Math.max(0, maxHp - (typeof srv.hp === 'number' ? srv.hp : maxHp)); maxHpTotal += maxHp;
+    }
+  }
+  for(const p of st.passengers){
+    if(!p || !p.srvId) continue;
+    const srv = state.servants.find(function(s){ return s.id === p.srvId; });
+    if(!srv || !((srv.injuredUntil && srv.injuredUntil > now) || srv.hp <= 0)) continue;
+    injured.push(srv); names.push('載員 ' + servantLabel(srv));
+    const maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
+    missingHp += Math.max(0, maxHp - (typeof srv.hp === 'number' ? srv.hp : maxHp)); maxHpTotal += maxHp;
+  }
+  const avgMaxHp = injured.length ? maxHpTotal / injured.length : 100;
+  const medValue = _stTotalMedValue(avgMaxHp);
+  return { injured: injured, names: names, missingHp: missingHp, medValue: medValue,
+    canHeal: injured.length > 0 && medValue >= missingHp,
+    crewReady: missingRoles.length === 0 && injured.filter(function(srv){
+      return _ST_CREW_ROLES.some(function(role){ return st.crew[role] === srv.id; });
+    }).length === 0,
+    missingRoles: missingRoles };
+}
+
 function _stRender(page){
   const s = _stInit();
   _stPrune(s);
@@ -572,46 +616,13 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   if(gb) gb.onclick = function(){ closeStationPage(); if(typeof openGaragePage === 'function') openGaragePage(); };
 }
 
-function _stHealAllCrew(vid){
-  const st = _stInit();
-  const _now = Date.now();
-  const _allInjured = [];
-  const _injuredNames = [];
-  for(const role of _ST_CREW_ROLES){
-    const sid = st.crew[role];
-    if(!sid) continue;
-    const srv = state.servants.find(function(s){ return s.id === sid; });
-    if(!srv) continue;
-    if((srv.injuredUntil && srv.injuredUntil > _now) || srv.hp <= 0){
-      _allInjured.push(srv);
-      _injuredNames.push('車組·' + _ST_CREW_LABELS[role] + ' ' + servantLabel(srv));
-    }
-  }
-  for(const p of st.passengers){
-    if(!p || !p.srvId) continue;
-    const srv = state.servants.find(function(s){ return s.id === p.srvId; });
-    if(!srv) continue;
-    if((srv.injuredUntil && srv.injuredUntil > _now) || srv.hp <= 0){
-      _allInjured.push(srv);
-      _injuredNames.push('載員 ' + servantLabel(srv));
-    }
-  }
+function _stHealAllCrew(vid, onComplete, onReturn){
+  const status = _stCrewHealStatus(vid), _allInjured = status.injured, _injuredNames = status.names;
   if(!_allInjured.length){
     if(typeof notify === 'function') notify('沒有需要治療的成員', 'warn');
     return;
   }
-  /* rev-fix-heal-all-by-value: 按總缺失 HP 和庫存醫療值判斷 */
-  let _totalMissingHp = 0;
-  let _totalMaxHp = 0;
-  for(const srv of _allInjured){
-    const _maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
-    const _curHp = (typeof srv.hp === 'number') ? srv.hp : _maxHp;
-    _totalMissingHp += Math.max(0, _maxHp - _curHp);
-    _totalMaxHp += _maxHp;
-  }
-  const _avgMaxHp = _allInjured.length > 0 ? (_totalMaxHp / _allInjured.length) : 100;
-  const _totalMedValue = _stTotalMedValue(_avgMaxHp);
-  const _canHeal = _totalMedValue >= _totalMissingHp;
+  const _totalMissingHp = status.missingHp, _totalMedValue = status.medValue, _canHeal = status.canHeal;
   let body = '<div class="detail-sub">需要治療 ' + _allInjured.length + ' 名成員</div>';
   body += '<div class="stat-line"><span class="k">總缺失 HP</span><span class="v">' + Math.round(_totalMissingHp) + '</span></div>';
   body += '<div class="stat-line"><span class="k">庫存醫療值</span><span class="v" style="color:' + (_canHeal ? '#4caf50' : '#e05252') + '">' + Math.round(_totalMedValue) + '</span></div>';
@@ -623,7 +634,7 @@ function _stHealAllCrew(vid){
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="st-heal-all-ok" ' + (_canHeal ? '' : 'disabled') + '>確認治療</button>';
-  const bd = openModal({ title: '一鍵治療', body: body, footer: ft });
+  const bd = openModal({ title: '一鍵治療', body: body, footer: ft, onClose: function(){ if(typeof onReturn === 'function') onReturn(); else closeModal(); } });
   const ok = ft.querySelector('#st-heal-all-ok');
   if(ok) ok.onclick = function(){
     let _healed = 0;
@@ -634,22 +645,13 @@ function _stHealAllCrew(vid){
     save();
     closeModal();
     if(typeof notify === 'function') notify('治療 ' + _healed + ' 名成員');
-    _stRefresh();
+    if(typeof onComplete === 'function') onComplete(); else _stRefresh();
   };
 }
 
-function _stOpenRepairDialog(vid){
-  const _vh = _stVehicleHealth(vid);
-  const dmgPct = Math.max(1, 100 - _vh.pct);
-  const _c = {
-    metal: Math.max(5, Math.round(50 * dmgPct / 100)),
-    gears: Math.max(2, Math.round(20 * dmgPct / 100)),
-    screws: Math.max(2, Math.round(20 * dmgPct / 100))
-  };
-  const metal = materialEquivalent('metal');
-  const gears = materialEquivalent('gears');
-  const screws = materialEquivalent('screws');
-  const canRepair = metal >= _c.metal && gears >= _c.gears && screws >= _c.screws;
+function _stOpenRepairDialog(vid, onComplete, onReturn){
+  const repair = _stVehicleRepairCost(vid), _vh = repair.health, _c = repair.cost;
+  const metal = repair.metal, gears = repair.gears, screws = repair.screws, canRepair = repair.canRepair;
 
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">完好度 ' + _vh.pct + '%，需消耗材料</div>';
   body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>金屬廢料</span><span style="color:' + (metal >= _c.metal ? '#4caf50' : '#e05252') + '">' + Math.floor(metal) + '/' + _c.metal + '</span></div>';
@@ -658,7 +660,7 @@ function _stOpenRepairDialog(vid){
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="st-repair-ok"' + (canRepair ? '' : ' disabled') + '>維修</button>';
-  openModal({ title: '維修', body: body, footer: ft });
+  openModal({ title: '維修', body: body, footer: ft, onClose: function(){ if(typeof onReturn === 'function') onReturn(); else closeModal(); } });
   const ok = ft.querySelector('#st-repair-ok');
   if(ok) ok.onclick = function(){
     if(!canRepair) return;
@@ -678,7 +680,7 @@ function _stOpenRepairDialog(vid){
     }
     save();
     closeModal();
-    _stRefresh();
+    if(typeof onComplete === 'function') onComplete(); else _stRefresh();
   };
 }
 
@@ -1361,6 +1363,7 @@ function _stPickGrenade(idx, gi){
 }
 
 function openStationPage(){
+  if(typeof preloadStaticAssets === 'function') preloadStaticAssets(['vehicle','servants']);
   _stEnsureStyles();
   _stInit();
 

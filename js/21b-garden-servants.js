@@ -125,7 +125,8 @@ function _gardenPickServantForPlot(idx, type){
 
 
 function _isServantWorking(s){
-  return !!(s && s.assignedPlots && s.assignedPlots.length > 0);
+  if(!s) return false;
+  return !!((s.assignedPlots && s.assignedPlots.length > 0) || _isServantInStation(s.id));
 }
 
 

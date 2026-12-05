@@ -114,6 +114,8 @@ armorLevel = armorOpts || 0;
 }
 if(rawDmg == null || isNaN(rawDmg) || !isFinite(rawDmg)) rawDmg = 0;
 if(penetration == null || isNaN(penetration) || !isFinite(penetration)) penetration = 0;
+const _directCtx = window._hitCtx || null;
+if(_directCtx && _directCtx.bullet && typeof _directCtx.bullet._coverPenRemaining === 'number') penetration = _directCtx.bullet._coverPenRemaining;
 if(isNaN(armorLevel) || !isFinite(armorLevel)) armorLevel = 0;
 const result = { armorLost:0, hpLost:0, finalDmg:0, overkill:false, part:null };
 const pool = Math.max(0, Math.round(target.armor || 0));
@@ -142,7 +144,11 @@ target.armor = Math.max(0, pool - lost);
 result.armorLost = lost;
 if(target.armor <= 0) result.overkill = true;
 }
-if(R <= 0){ result.finalDmg = result.armorLost; return result; }
+if(R <= 0){
+  result.finalDmg = result.armorLost;
+  if(_directCtx && _directCtx.target === target && window.CoverSystem) window.CoverSystem.noteHit(target, result);
+  return result;
+}
 const key = _bodyPartKey(partForCalc, ctx, target);
 const chord = BODY_CHORD_MM[key] || REF_CHORD_MM;
 const vuln = BODY_VULN[key] || 1;
@@ -151,6 +157,7 @@ const hpDmg = Math.round(rawDmg * (path / REF_CHORD_MM) * vuln);
 target.hp = Math.max(0, Math.round((target.hp || 0) - hpDmg));
 result.hpLost = hpDmg;
 result.finalDmg = hpDmg;
+if(_directCtx && _directCtx.target === target && window.CoverSystem) window.CoverSystem.noteHit(target, result);
 return result;
 }
 /* ===== rev-tissue-chain:end ===== */
@@ -694,6 +701,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
       try { b.onHit(_tracerX, _tracerY, tgt, _part, { x:hit.x, y:hit.y, z:hit.z, face:hit.face }); }
       catch(e){ console.warn('[wpHit]', e); }
     }
+    if(window.CoverSystem) window.CoverSystem.applyDeferred(b);
     window._hitCtx = null;
   }
   for(var i = _bullets.length - 1; i >= 0; i--){
@@ -722,6 +730,16 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
         var twx = (typeof tgt.worldX === 'number') ? tgt.worldX : 0;
         var hit = _raySegFrontFace(b.startX, b.startY, _sz, b.impactX, b.impactY, _ez, twx, box, tgt);
         if(hit && (!_rayHit || hit.t < _rayHit.t)){ _rayHit = hit; _rayTgt = tgt; _rayBox = box; }
+      }
+    }
+    if(window.CoverSystem){
+      var _coverHit = window.CoverSystem.findBulletHit(owner, b, _rayHit ? _rayHit.t : 1);
+      if(_coverHit && _progress >= _coverHit.t){
+        var _coverResult = window.CoverSystem.hitBullet(_coverHit, b);
+        if(_coverResult.stopped){
+          window.CoverSystem.stopBulletAtCover(b, _coverHit, _coverResult);
+          continue;
+        }
       }
     }
     var _aps = null;
@@ -788,6 +806,7 @@ b._trailT = _tEnd;
     }
     if(_best){ _settle(b, _rayTgt, _rayBox, _best); _bullets.splice(i, 1); continue; }
     if(_progress >= 1){
+      if(window.CoverSystem) window.CoverSystem.applyDeferred(b);
       b._resolved = true;
       window._hitCtx = { target:b.target, part:null, x:b.impactX, y:b.impactY, z:_ez, isDirect:false, bullet:b };
       if(typeof b.onMiss === 'function'){
@@ -815,6 +834,7 @@ b._trailT = _tEnd;
       var _tAct = Math.min(_tEdge, _tGround2);
       _groundX = _sxM + _dxM2 * _tAct;
       _groundY = Math.max(0, _syM + _dyM2 * _tAct);
+      var _groundZ = _sz + (_ez - _sz) * _tAct;
       if(b.isEnemyBullet && !b.isRPG){
         var _ccM = (owner && owner.tracers) ? owner : window._combat;
         if(_ccM && _ccM.sm && _ccM.tracers){
@@ -824,8 +844,10 @@ b._trailT = _tEnd;
           var _srcXm = (b.muzzleN && typeof b.muzzleN.x === 'number') ? b.muzzleN.x : EXPLORE_HERO_X_RATIO + ((b.startX || 0) - _pWXm) / _ccM.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
           var _srcYm = (b.muzzleN && typeof b.muzzleN.y === 'number') ? b.muzzleN.y : 0.95 - (b.startY || 1.3) * (_chfm / _phmm);
           var _tipXm = EXPLORE_HERO_X_RATIO + (_groundX - _pWXm) / _ccM.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
-          var _tipYm = 0.95 - _groundY * (_chfm / _phmm);
-          _ccM.tracers.push({ sx:_srcXm, sy:_srcYm, tx:_tipXm, ty:_tipYm, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:false, _target:null });
+          var _groundPpm = (_ccM.sm && _ccM.sm.bgPixelsPerMeter) || 1;
+          var _groundH = (typeof window._fxViewH === 'function' ? window._fxViewH(_ccM.playerCanvas) : 500) || 500;
+          var _tipYm = window.SceneModel.groundScreenY(_groundZ, .95, _groundPpm / _groundH);
+          _ccM.tracers.push({ sx:_srcXm, sy:_srcYm, tx:_tipXm, ty:_tipYm, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:false, _target:null, depth:_groundZ });
         }
       }
       _bullets.splice(i, 1);
@@ -899,6 +921,10 @@ window._applyExplosionToBox = function(tgt, P, opts){
 if(!tgt || !P || !opts) return null;
 var box = window._getTargetBox(tgt);
 if(!box) return null;
+if(window.CoverSystem && !P._coverProcessed){
+  P._coverProcessed = true;
+  window.CoverSystem.explosionAt(window._combat, P, opts.chargeKg || 0);
+}
 /* rev-frag-rays: 破片模式 —— 每片一次穿透事件（自帶完整破片穿深），
    不是「一發爆炸拆成 N 帶、每帶各拿完整穿深」。帶模式保留給未轉換的呼叫端。 */
 if(opts.fragments > 0 && opts.fragEff > 0) return window._applyFragmentsToTarget(tgt, P, opts, box);
@@ -906,6 +932,7 @@ if(tgt.isBoss && typeof window._bossExplode === 'function') return window._bossE
 var maxR = (typeof opts.maxR === 'number' && opts.maxR > 0) ? opts.maxR : 8;
 var total = (typeof opts.totalDmg === 'number' && opts.totalDmg > 0) ? opts.totalDmg : 0;
 if(total <= 0) return null;
+if(window.CoverSystem) total *= window.CoverSystem.blastScale(tgt, P);
 var twx = (typeof tgt.worldX === 'number') ? tgt.worldX : 0;
 var x1 = twx - box.L / 2, x2 = twx + box.L / 2;
 var v0 = box.yFoot, v1 = box.yFoot + box.H, hz = box.D / 2;

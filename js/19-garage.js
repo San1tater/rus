@@ -212,6 +212,7 @@ function _openGarageInfoModal(idx, opts){
 
 /* ============== 頁面 ============== */
 function openGaragePage(){
+  if(typeof preloadStaticAssets === 'function') preloadStaticAssets('vehicle');
   let p = document.getElementById('garage-page');
   if(!p){
     p = document.createElement('div');

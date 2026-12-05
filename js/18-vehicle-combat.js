@@ -320,6 +320,12 @@ function _p28PickDensest(tg, p){
   return best;
 }
 
+window._vehicleWeaponRangeM = function(wid){
+  let range = (typeof VEHICLE_RANGE_M !== 'undefined' && VEHICLE_RANGE_M[wid]) ? VEHICLE_RANGE_M[wid] : 300;
+  if(typeof hasCrewTalent === 'function' && hasCrewTalent('commander', 'commander_sense')) range *= 1.15;
+  return range;
+};
+
 window._pickBTRTarget = function(wid, syncGroup){
   const c = window._combat;
   if(!c || !c.active || c.resolved || c.sceneType !== 'vehicle') return null;
@@ -333,8 +339,7 @@ window._pickBTRTarget = function(wid, syncGroup){
   }
   if(!alive.length) return null;
 
-  let r = (typeof VEHICLE_RANGE_M !== 'undefined' && VEHICLE_RANGE_M[wid]) ? VEHICLE_RANGE_M[wid] : 300;
-  if(typeof hasCrewTalent === 'function' && hasCrewTalent('commander', 'commander_sense')) r *= 1.15;
+  const r = window._vehicleWeaponRangeM(wid);
 
   const tg = [];
   for(let a = 0; a < alive.length; a++){
@@ -645,7 +650,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget){
       _guideMs = VEHICLE_ATGM_AMMO[_usedAmmoId].guidanceUpdateMs || 250;
     }
     const _spMainW = _getVehicleSplashParams(wid, _usedAmmoId, _mixIsHE, _preset30, _isAinet);
-    const _weaponRangeW = (typeof VEHICLE_RANGE_M !== 'undefined' && VEHICLE_RANGE_M[wid]) ? VEHICLE_RANGE_M[wid] : 300;
+    const _weaponRangeW = window._vehicleWeaponRangeM(wid);
     var _mzStartX = p.worldX, _mzStartY = 1.5;
 try{
 var _bM = window.BTRSupport;
@@ -1629,9 +1634,13 @@ c._forceLeaveAt = 0;
 
   if(b && b.active){
     if(reason === 'detonated'){
-      if(typeof b._finishSupportAndLog === 'function'){ try { b._finishSupportAndLog(); } catch(e){} }
-      try { b._cleanup(); } catch(e){}
-      b.active = false;
+      if(window._isBossSweep && window._isBossSweep()){
+        b.enterWreckMode();
+      } else {
+        if(typeof b._finishSupportAndLog === 'function'){ try { b._finishSupportAndLog(); } catch(e){} }
+        try { b._cleanup(); } catch(e){}
+        b.active = false;
+      }
     } else if(reason === 'engine' || reason === 'driver_dead' || reason === 'tracks' || reason === 'player_dead'){
       if(typeof b.enterWreckMode === 'function') b.enterWreckMode();
     } else {
@@ -1655,6 +1664,9 @@ c._forceLeaveAt = 0;
     if(typeof cb === 'function') cb(false);
     return;
   }
+
+  /* 掃蕩不得把載具戰轉回步兵；車毀與強制離場只影響車輛，不改變玩家載具身分。 */
+  if(window._isBossSweep && window._isBossSweep()) return;
 
   if(c.active && c.sceneType === 'vehicle'){
     c.sceneType = 'foot';
@@ -2102,6 +2114,7 @@ if(typeof VEHICLE_DIM !== 'undefined' && typeof VEHICLE_REAL_HEIGHTS !== 'undefi
    與車毀下車共用同一條轉換實作。'disembark' 不在癱瘓/殉爆名單內，
    enterFastLeave 對 lift/exit/leave 本就早退 → 不改相位，只做戰鬥轉換。 */
 window._vehicleToFoot = function(){
+  if(window._isBossSweep && window._isBossSweep()) return false;
   var c = window._combat;
   if(!c || !c.active || c.sceneType !== 'vehicle') return false;
   _resolveVehicleLeave('disembark');

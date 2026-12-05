@@ -13,11 +13,37 @@ var HYDRA_HEAD_IDS = ['head_1','head_2','head_3','head_4','head_5','head_6','hea
 const HYDRA_HEAD_HP = 12857;
 var HYDRA_NECK_MAP = { neck_1:'head_1', neck_2:'head_2', neck_3:'head_3', neck_4:'head_4', neck_5:'head_5', neck_6:'head_6', neck_7:'head_7' };
 
-function getBossBgPath(bossId){
-  if(!BOSSES[bossId]) return '';
-  const _base = bossId.replace(/_ii$/, '');
-  const _p = 'images/bg/boss/boss_' + _base + '.png';
-  return _p + assetSuffix(_p);
+function getBossStrataScene(bossId){
+  const def = BOSSES[bossId];
+  if(!def || !window.STRATA || !window.STRATA.ready()) return null;
+  const region = def.region;
+  const routes = window.STRATA.data()[window.STRATA.keyOf(region)] || [];
+  if(!routes.length) return null;
+  const routeIdx = routes.length - 1;
+  const route = routes[routeIdx];
+  const node = route.nodes[route.nodes.length - 1];
+  return {
+    region:region,
+    routeIdx:routeIdx,
+    worldX:node.x0 + Math.min(6, node.len * 0.2),
+    tier:/_ii$/.test(bossId) ? 2 : 1
+  };
+}
+function prepareBossStrata(z1, bossId){
+  const scene = getBossStrataScene(bossId);
+  if(!scene || !z1) return null;
+  window.STRATA.mount(z1);
+  window.STRATA.preloadRoute(scene.region, scene.routeIdx);
+  return scene;
+}
+function renderBossStrata(z1, b, now){
+  const scene = getBossStrataScene(b.bossId);
+  if(!scene || !z1) return;
+  window.STRATA.frame({
+    zone:z1, region:scene.region, routeIdx:scene.routeIdx,
+    worldX:scene.worldX + (b.playerWorldX || 0), tier:scene.tier,
+    t:(now || performance.now()) / 1000
+  });
 }
 
 /* ============== Boss 骨架解析 ============== */

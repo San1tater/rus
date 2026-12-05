@@ -969,7 +969,7 @@ function _gardenServantLeaveCheck(silent){
   const now = Date.now();
   const leaving = [];
   state.servants = (state.servants || []).filter(function(s){
-    if(s.lv > 1 || (s.exp || 0) > 0 || (s.assignedPlots && s.assignedPlots.length > 0)) return true;
+    if(s.lv > 1 || (s.exp || 0) > 0 || _isServantWorking(s)) return true;
     const grace = SERVANT_LEAVE_GRACE[s.rarity] || 24 * 3600 * 1000;
     if(now - (s.obtainedAt || now) < grace) return true;
     leaving.push(s);

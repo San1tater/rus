@@ -173,8 +173,17 @@ heroAnim.lastUpdate = now;
 }
 return;
 }
-if(ex.mode === 'combat' || ex.mode === 'vehicle') return;
-if(window._combatActive) return;
+if(ex.mode === 'combat' || ex.mode === 'vehicle' || window._combatActive){
+if(ex._currentSpeed > 0.5) return;
+if(heroAnim.name === 'walk'){
+heroAnim.name = 'idle';
+heroAnim.frame = 0;
+heroAnim.lastUpdate = now;
+heroAnim.healItem = null;
+if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
+}
+return;
+}
 const want = (ex._currentSpeed > 0.5) ? 'walk' : 'idle';
 if(heroAnim.name !== want){
 heroAnim.name = want;
@@ -256,14 +265,27 @@ function init(){
   state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
   save();
   renderCurrentTab();
-  /* [v246] 啟動時預加載所有靜態圖片 */
-  setTimeout(function(){
+  /* 先同步完整 PNG 目錄，再解碼首屏群組；收集過程本身不建立 Image。 */
+  setTimeout(async function(){
     try{
+      if(window.AssetStore){
+        await window.AssetStore.ready;
+        if(typeof preloadStaticAssets === 'function'){
+          preloadStaticAssets(null, function(path){ window.AssetStore.observe(path); });
+        }
+        window.AssetStore.fullReady = window.AssetStore.installSources();
+        var _assetResult = await window.AssetStore.fullReady;
+        window.AssetStore.autoSync = true;
+        if(!_assetResult.ok) console.warn('[assets] 完整圖片同步失敗', _assetResult.error);
+      }
       if(typeof preloadStaticAssets === 'function'){
-        var _n = preloadStaticAssets();
+        var _n = preloadStaticAssets(['items','servants']);
         console.log('[assets] 靜態資源預載 ' + _n + ' 張');
       }
-    }catch(e){ console.warn('[assets] 靜態資源預載失敗', e); }
+    }catch(e){
+      if(window.AssetStore) window.AssetStore.autoSync = true;
+      console.warn('[assets] 靜態資源預載失敗', e);
+    }
   }, 100);
   setTimeout(function(){
     try{
