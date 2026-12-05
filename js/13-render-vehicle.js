@@ -911,7 +911,7 @@ const BTRSupport = {
   targetH: 0, targetW: 0, sinkOffset: 0, canvas: null, ctx: null,
   width: 0, height: 0, dpr: 1, raf: null,
   kills: {}, loot: [], killCount: 0, lastTickSec: -1,
-  muzzles: [], fireFx: [], dustParticles: [], recoilStates: {},
+  muzzles: [], fireFx: [], dustParticles: [], recoilStates: {}, fireShakes: [],
   playerClipH: 1.0, playerXOffset: 0, doorOpen: 0, shakeX: 0, shakeY: 0, _finished: false,
 
   fx: {
@@ -1052,7 +1052,7 @@ const BTRSupport = {
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
-    this.recoilStates = {}; this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
+    this.recoilStates = {}; this.fireShakes = []; this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
     this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false; this._disembarkReadyAt = null;
     /* rev-gl-atgm-fix: 按 wid 记录首发射，避免并列机枪 pkt 抢先消耗 */
     this._cannonFirstShotDone = {};
@@ -1325,6 +1325,7 @@ const BTRSupport = {
     if(!this._disembarked) this.playerClipH = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.fireShakes = [];
     for(let i = 0; i < this.muzzles.length; i++){
       this.muzzles[i].nextFireAt = Infinity;
     }
@@ -1511,6 +1512,36 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(const m of _ready){ this._fireMuzzle(m, now); }
   },
 
+  _kickVehicleBody(weaponId, now){
+    let ratio = 0.001, duration = 110, minAmp = 0.2;
+    if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
+    else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
+    else if(weaponId === '2a28'){ ratio = 0.014; duration = 520; minAmp = 2.4; }
+    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ ratio = 0.006; duration = 240; minAmp = 0.8; }
+    else if(weaponId === 'atgm'){ ratio = 0.004; duration = 320; minAmp = 0.6; }
+    const ampX = Math.max(minAmp, this.targetW * ratio);
+    if(!this.fireShakes) this.fireShakes = [];
+    this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * 0.46 });
+    /* 連發只保留近期衝量；總位移在讀取時限幅，避免多炮口同幀把車體甩出場景。 */
+    if(this.fireShakes.length > 8) this.fireShakes.splice(0, this.fireShakes.length - 8);
+  },
+  _fireShakeOffset(now){
+    let x = 0, y = 0, write = 0;
+    const shakes = this.fireShakes || [];
+    for(let i = 0; i < shakes.length; i++){
+      const s = shakes[i], t = (now - s.startTime) / s.duration;
+      if(t < 0 || t >= 1) continue;
+      const kick = t < 0.08 ? t / 0.08 : Math.pow(1 - (t - 0.08) / 0.92, 2);
+      const rock = Math.sin(t * Math.PI * 4) * (1 - t);
+      x -= s.ampX * kick;
+      y += s.ampY * rock;
+      shakes[write++] = s;
+    }
+    shakes.length = write;
+    const maxX = Math.max(7, this.targetW * 0.035), maxY = Math.max(3, this.targetW * 0.012);
+    return { x:Math.max(-maxX, Math.min(maxX, x)), y:Math.max(-maxY, Math.min(maxY, y)) };
+  },
+
   _fireMuzzle(m, now){
     const currentBattle = (typeof battle !== 'undefined') ? battle : null;
     if(currentBattle && currentBattle.sweep && this.phase !== 'support'){
@@ -1543,37 +1574,22 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       return;
     }
     const _isAtgm = (m.weaponId === 'atgm');
-    const _inBurst = m.shotsLeft < m.profile.burst;
     const _fireRes = (typeof window._onBTRFire === 'function')
       ? window._onBTRFire(m.weaponId, now, m._syncGroup, m._preselectedTarget)
-      : true;
+      : false;
     const _fired = (_fireRes === true) || (_fireRes && _fireRes.ok);
     m._preselectedTarget = null;
-    if(!_fired && !_inBurst){
-      /* rev-fix-nofire: 無目標時短重試，避免長 pauseMs 懲罰（2A70 從 4s → 500ms） */
+    if(!_fired){
+      /* 無論是否處於連發中，失敗都不得扣彈、後坐或播放槍口／曳光效果。 */
       m.nextFireAt = now + 500;
       return;
     }
-    if(!_fired && _inBurst){
-      const _amX = _liveAmmoFM && _liveAmmoFM[m.weaponId];
-      if(_amX){
-        if(_amX.breakdown){
-          for(const _bkX in _amX.breakdown){
-            if((_amX.breakdown[_bkX] || 0) > 0){
-              _amX.breakdown[_bkX]--;
-              _amX.current = Math.max(0, (_amX.current || 0) - 1);
-              break;
-            }
-          }
-        } else {
-          _amX.current = Math.max(0, (_amX.current || 0) - 1);
-        }
-      }
-    }
     m.lastFireAt = now;
+    this._kickVehicleBody(m.weaponId, now);
     const ann = VEHICLE_ANNOTATIONS[this.vehicleId];
-    const basePx = this.x * this.width + (this.shakeX || 0);
-    const basePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + (this.shakeY || 0);
+    const fireShake = this._fireShakeOffset(now);
+    const basePx = this.x * this.width + (this.shakeX || 0) + fireShake.x;
+    const basePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + (this.shakeY || 0) + fireShake.y;
     const isMG = (m.weaponId === 'pkt' || m.weaponId === 'nsvt' || m.weaponId === 'kpvt');
     const isATGM = _isAtgm;
     /* rev-atgm-visual-speed-v2: 导弹视觉速度 = 真实速度 × 像素/米
@@ -1874,8 +1890,10 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
     const _sSX = this.shakeX, _sSY = this.shakeY;
-    this.shakeX = _sSX * motionRatio;
-    this.shakeY = _sSY * motionRatio;
+    const _fireShake = this._fireShakeOffset(now);
+    /* 行進晃動仍受實際位移控制；開火衝量在停車時也必須可見，兩者只在繪製階段疊加。 */
+    this.shakeX = _sSX * motionRatio + _fireShake.x;
+    this.shakeY = _sSY * motionRatio + _fireShake.y;
     try {
       const ctx = this.ctx;
       if(!ctx) return;
@@ -2104,7 +2122,7 @@ _suspend(){
       playerClipH: this.playerClipH, playerXOffset: this.playerXOffset,
       shakeX: this.shakeX, shakeY: this.shakeY,
       muzzles: this.muzzles, fireFx: this.fireFx, dustParticles: this.dustParticles,
-      recoilStates: this.recoilStates, missiles: this.missiles,
+      recoilStates: this.recoilStates, fireShakes: this.fireShakes, missiles: this.missiles,
       smoke: this.fx.smoke, tracers: this.fx.tracers,
       erasedMissilePolys: this.erasedMissilePolys,
       erasedMissileImgs: this.erasedMissileImgs, erasedBaseImg: this.erasedBaseImg,
@@ -2146,7 +2164,7 @@ _suspend(){
     this.shakeX = s.shakeX; this.shakeY = s.shakeY;
     this.muzzles = s.muzzles || []; this.fireFx = s.fireFx || [];
     this.dustParticles = s.dustParticles || [];
-    this.recoilStates = s.recoilStates || {}; this.missiles = s.missiles || [];
+    this.recoilStates = s.recoilStates || {}; this.fireShakes = s.fireShakes || []; this.missiles = s.missiles || [];
     this.fx.smoke = s.smoke || []; this.fx.tracers = s.tracers || [];
     this.erasedMissilePolys = s.erasedMissilePolys || [];
     this.erasedMissileImgs = s.erasedMissileImgs || [];
@@ -2166,6 +2184,7 @@ _suspend(){
       if(isFinite(m.lastFireAt)) m.lastFireAt += gap;
     }
     for(const k in this.recoilStates){ if(this.recoilStates[k]) this.recoilStates[k].startTime += gap; }
+    for(const s of this.fireShakes){ s.startTime += gap; }
     for(const f of this.fireFx){ f.startTime += gap; f.endTime += gap; }
     for(const mi of this.missiles){ mi.startTime += gap; }
     for(const tr of this.fx.tracers){ tr.born += gap; }
