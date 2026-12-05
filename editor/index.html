@@ -1,0 +1,136 @@
+
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STRATA WORLD · 世界背景編排器</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>window.STRATA_IMAGE_BASE="../images/strata/";</script>
+</head>
+<body>
+<div id="boot">
+  <div class="mk"><i></i><i></i><i></i><i></i><i></i></div>
+  <h2>STRATA WORLD</h2>
+  <div class="bl"><i id="bootBar"></i></div>
+  <div class="bs" id="bootMsg">初始化烘焙器…</div>
+</div>
+
+<div id="ambient"></div>
+<div id="app">
+  <header>
+    <h1><span class="glyph"></span>STRATA<i>·</i>WORLD</h1>
+    <span class="sub">世界距離背景編排器 / v1.0</span>
+    <select id="selRegion" title="區域"></select>
+    <select id="selRoute" title="路線"></select>
+    <span class="chip" id="chipWorld"></span>
+    <span class="chip cy" id="chipNode"></span>
+    <span class="chip ac" id="chipAsset"></span>
+    <span class="chip" id="chipGameSource">讀取遊戲資料…</span>
+    <span class="chip ok" id="chipAudit" style="cursor:pointer"></span>
+    <span class="sp"></span>
+    <button id="btnSaveTop" class="p" title="Ctrl+S：寫回遊戲實際使用的 js/strata-world.js">寫回遊戲</button>
+    <button id="btnSound" class="on" title="M：靜音 / 開音效">♪ 音效 開</button>
+    <button id="btnPack" class="p">⬇ 匯出整合包</button>
+  </header>
+
+  <div class="grid">
+    <div class="col colL">
+      <section class="card">
+        <h2>路線節點 <em id="routeMeta"></em></h2>
+        <div class="lst" id="nodeList"></div>
+      </section>
+      <section class="card">
+        <h2>場景敘事 · 配景理由 <em id="storyMeta"></em></h2>
+        <div id="storyBox"></div>
+      </section>
+    </div>
+
+    <div class="col colC">
+      <section class="card" id="stageCard">
+        <h2>即時預覽 · 與遊戲同一套繪圖 <em id="vpMeta"></em></h2>
+        <div class="stageWrap" id="stageWrap">
+          <div class="stage" id="stage">
+            <canvas id="cvOut"></canvas>
+            <div class="hud" id="hud"></div>
+            <div class="badge" id="badge"></div>
+            <div class="sel" id="selBox" style="display:none"><b></b></div>
+            <div class="flash" id="flash"></div>
+          </div>
+          <div class="strip" id="strip"></div>
+        </div>
+        <div class="rulerWrap"><canvas id="ruler"></canvas></div>
+        <div class="mx" id="mx"></div>
+        <div class="legend" id="legend"></div>
+        <div class="deck" id="deck"></div>
+      </section>
+    </div>
+
+    <div class="col colR">
+      <section class="card">
+        <div class="tabs" id="tabs">
+          <div data-t="node" class="on">節點</div>
+          <div data-t="asset">素材</div>
+          <div data-t="layer">圖層</div>
+          <div data-t="audit">體檢</div>
+          <div data-t="out">匯出</div>
+        </div>
+        <div class="pane on" id="paneNode"><div class="bd" id="nodeDetail"></div></div>
+        <div class="pane" id="paneAsset">
+          <div class="bd" style="display:flex;gap:6px;align-items:center;padding-bottom:4px">
+            <input type="text" id="assetQ" placeholder="搜尋素材 / id…" style="flex:1;min-width:0">
+            <select id="assetKind"><option value="">全部</option></select>
+          </div>
+          <div class="agrid" id="assetGrid"></div>
+          <div class="bd" id="assetInfo" style="border-top:1px solid var(--ln)"></div>
+        </div>
+        <div class="pane" id="paneLayer"><div id="layerList"></div><div class="bd hint" id="layerHint"></div></div>
+        <div class="pane" id="paneAudit"><div class="audit" id="auditList"></div></div>
+        <div class="pane" id="paneOut">
+          <div class="bd" id="outSummary"></div>
+          <div class="rowbtn">
+            <button id="btnSaveGame" class="p">寫回遊戲文件</button>
+            <button id="btnConnectGame" class="a">連接遊戲根目錄</button>
+          </div>
+          <div class="rowbtn">
+            <button id="btnReloadGame">重新讀取遊戲資料</button>
+            <button id="btnWorld" class="a">下載世界副本 .js</button>
+            <button id="btnRuntime" class="c">執行期 .js</button>
+          </div>
+          <div class="rowbtn">
+            <button id="btnPng">PNG 素材包 .zip</button>
+            <button id="btnEditor" class="a">輕量編輯器 index</button>
+          </div>
+          <div class="rowbtn">
+            <button id="btnAll" class="p">完整整合包 .zip（含編輯器）</button>
+          </div>
+          <div class="bd hint" id="outHint"></div>
+          <pre class="out" id="outCode"></pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <span><b>快捷鍵</b> 空白鍵 播放/暫停 · ←/→ 移動 1m（Shift 10m） · Home 回起點 · G 導引 · E 事件 · M 靜音 · Ctrl+S 寫回遊戲 · Ctrl+Z 復原 · Del 刪除選取</span>
+    <span class="sp"></span>
+    <span id="footStat"></span>
+  </footer>
+</div>
+<div id="toast"></div>
+  <script src="../js/scene-model.js"></script>
+  <script src="js/const.js"></script>
+  <script src="js/art-kit.js"></script>
+  <script src="js/art-env.js"></script>
+  <script src="js/art-props.js"></script>
+  <script src="js/art-detail.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/art-raster.js"></script>
+  <script src="js/game-data.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/compose.js"></script>
+  <script src="js/runtime.js"></script>
+  <script src="js/editor.js"></script>
+</body>
+</html>
