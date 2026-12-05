@@ -35,7 +35,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .hero-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .explore-fx{position:absolute;inset:0;pointer-events:none;z-index:11;overflow:hidden}
 .zone-title{position:absolute;left:8px;top:8px;font-size:11px;color:var(--c-accent);background:rgba(14,12,10,.7);padding:3px 8px;border-radius:10px;border:1px solid #3a2f25;z-index:6}
-.zone-badge{position:absolute;right:8px;top:8px;font-size:10px;color:#a89a85;background:rgba(14,12,10,.7);padding:3px 8px;border-radius:10px;border:1px solid #3a2f25;z-index:6}
 .slot{position:absolute;width:21%;aspect-ratio:1;border-radius:5px;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;display:flex;align-items:center;justify-content:center;font-size:9px;color:#7a6f60;cursor:pointer;overflow:hidden;z-index:20}
 .slot:active{transform:scale(.94)}
 .slot.filled{border-color:var(--c-accent)}
@@ -1387,4 +1386,66 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 #zone1 .scene > canvas.strata-front{z-index:10}
 #zone1 .battle-scene > canvas.strata-near{z-index:6}
 #zone1 .bg-fade{display:none!important}
-#zone1 .zone-title,#zone1 .zone-badge{z-index:20}
+#zone1 .zone-title{z-index:20}
+/* 戰鬥勛帶：上方即時結果 + 右上已獲得類別，無世界飄字 */
+#combat-feedback{position:absolute;inset:0;z-index:23;display:none;pointer-events:none}
+#combat-feedback .cf-live{position:absolute;left:50%;top:40px;width:84px;height:34px;transform:translateX(-50%);display:none;pointer-events:none}
+#combat-feedback .cf-grid{position:absolute;top:8px;right:8px;width:140px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:4px;pointer-events:none}
+.cf-ribbon{--cf-base:#7f8d98;--cf-dark:#46525c;position:relative;display:block;box-sizing:border-box;border:0;border-radius:2px;color:#fff;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.075) 0,rgba(255,255,255,.075) 1px,transparent 1px,transparent 3px),linear-gradient(105deg,var(--cf-dark),var(--cf-base) 52%,var(--cf-dark));box-shadow:inset 0 0 0 1px rgba(225,232,236,.42),inset 0 1px rgba(255,255,255,.13),0 2px 4px rgba(0,0,0,.42);overflow:hidden}
+.cf-ribbon::before,.cf-ribbon::after{content:"";position:absolute;top:0;bottom:0;width:6px;background:repeating-linear-gradient(to bottom,#d7dde0 0,#d7dde0 2px,#8f999f 2px,#8f999f 4px);opacity:.88;z-index:0}
+.cf-ribbon::before{left:0;border-right:1px solid rgba(20,25,28,.35)}
+.cf-ribbon::after{right:0;border-left:1px solid rgba(20,25,28,.35)}
+.cf-ribbon[data-type="penetration"]{--cf-base:#83929e;--cf-dark:#475765}
+.cf-ribbon[data-type="shatter"]{--cf-base:#7d8287;--cf-dark:#494f54}
+.cf-ribbon[data-type="fragment"]{--cf-base:#83739c;--cf-dark:#514563}
+.cf-ribbon[data-type="splash"]{--cf-base:#4e9298;--cf-dark:#2d5d65}
+.cf-ribbon[data-type="hit"]{--cf-base:#83929e;--cf-dark:#475765}
+.cf-ribbon[data-type="kill"],.cf-ribbon[data-type="chain"],.cf-ribbon[data-type="annihilation"]{--cf-base:#aa4034;--cf-dark:#66241f}
+.cf-ribbon[data-type="blastKill"]{--cf-base:#b5682d;--cf-dark:#713d1c}
+.cf-ribbon[data-type="intercept"],.cf-ribbon[data-type="armorBlock"]{--cf-base:#398b91;--cf-dark:#23545d}
+.cf-ribbon[data-type="crit"],.cf-ribbon[data-type="critical"],.cf-ribbon[data-type="armorBreak"]{--cf-base:#ad8a35;--cf-dark:#6a531f}
+.cf-ribbon[data-type="trauma"]{--cf-base:#ad8a35;--cf-dark:#6a531f}
+#combat-feedback .cf-cell{flex:0 0 68px;width:68px;height:34px!important;min-height:34px!important;max-height:34px!important;padding:0!important;display:block!important;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;background-image:repeating-linear-gradient(to bottom,rgba(255,255,255,.075) 0,rgba(255,255,255,.075) 1px,transparent 1px,transparent 3px),linear-gradient(105deg,var(--cf-dark),var(--cf-base) 52%,var(--cf-dark))!important}
+#combat-feedback .cf-cell[hidden]{display:none!important}
+#combat-feedback .cf-cell:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#combat-feedback .cf-cell:active{transform:translateY(1px)}
+#combat-feedback .cf-icon{position:absolute;left:10px;top:50%;z-index:1;transform:translateY(-50%);display:block;width:18px;height:18px;color:rgba(255,255,255,.94);filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
+#combat-feedback .cf-icon svg{display:block;width:100%;height:100%;fill:currentColor;stroke:none;shape-rendering:geometricPrecision}
+#combat-feedback .cf-cat{position:absolute;left:31px;top:50%;z-index:1;transform:translateY(-50%);color:rgba(255,255,255,.9);font-size:9px;line-height:1;font-weight:bold;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+#combat-feedback .cf-count{position:absolute;right:8px;top:50%;z-index:1;transform:translateY(-50%);color:#fff;font-size:9px;line-height:1;font-weight:bold;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+#combat-feedback .cf-live-ribbon{position:absolute;left:0;top:0;width:84px;height:34px;pointer-events:none;opacity:var(--cf-opacity,1);transform:translateY(var(--cf-shift,0));transition:transform .12s ease-out,opacity .12s ease-out}
+#combat-feedback .cf-live-ribbon .cf-icon{left:10px;width:20px;height:20px}
+#combat-feedback .cf-live-new{animation:cfRibbonIn .14s ease-out}
+#combat-feedback .cf-live-label{position:absolute;left:34px;right:8px;top:50%;z-index:1;transform:translateY(-50%);color:#fff;font-size:11px;line-height:1;font-weight:bold;letter-spacing:1px;text-align:left;text-shadow:0 1px 2px #000}
+@keyframes cfRibbonIn{from{opacity:0;transform:translateY(-4px)}to{opacity:var(--cf-opacity,1);transform:translateY(var(--cf-shift,0))}}
+
+/* 戰績統計：大類與其小類均保留勛帶圖標，不含事件明細 */
+.cf-detail{color:var(--c-text);font-size:11px}
+.cf-stats{display:flex;flex-direction:column;gap:10px;padding:2px 0}
+.cf-stat-group{min-width:0}
+.cf-stat-ribbon{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:38px;padding:0 16px 0 18px}
+.cf-stat-icon{position:relative;z-index:1;flex:0 0 20px;width:20px;height:20px;color:rgba(255,255,255,.94);filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
+.cf-stat-icon svg{display:block;width:100%;height:100%;fill:currentColor;stroke:none;shape-rendering:geometricPrecision}
+.cf-stat-label,.cf-stat-count{position:relative;z-index:1;color:#fff;font-weight:bold;text-shadow:0 1px 2px #000;white-space:nowrap}
+.cf-stat-label{flex:1;min-width:0;font-size:12px;letter-spacing:1px}
+.cf-stat-count{margin-left:auto;font-size:15px;font-variant-numeric:tabular-nums}
+.cf-stat-subtypes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0 0 12px}
+.cf-stat-subtype{height:30px;padding:0 13px 0 15px;gap:6px}
+.cf-stat-subtype .cf-stat-icon{flex-basis:16px;width:16px;height:16px}
+.cf-stat-subtype .cf-stat-label{font-size:10px;letter-spacing:.5px}
+.cf-stat-subtype .cf-stat-count{font-size:11px}
+@media(max-width:380px){
+  #combat-feedback .cf-grid{top:82px}
+  #combat-feedback .cf-live{width:80px}
+  #combat-feedback .cf-live-ribbon{width:80px}
+  .cf-stat-subtypes{margin-left:8px}
+}
+/* 右上勛帶下方才放距離氣泡 */
+.boss-offscreen{top:108px;width:40px;gap:4px}
+.boss-offscreen .bub{width:36px;height:36px}
+.boss-offscreen .bub .in{inset:3px;font-size:10px}
+.boss-offscreen .bub::after{content:"";position:absolute;inset:-4px;border-radius:50%}
+@media(max-width:380px){
+  #combat-frames-right{top:166px!important}
+  .boss-offscreen{top:166px}
+}
