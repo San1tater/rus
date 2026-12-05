@@ -555,6 +555,8 @@ ctx.restore();}
 
 function _renderPass(now){
   const ex = window._explore;
+  const _legacyLeft = document.getElementById('passenger-left-explore');
+  if(_legacyLeft) _legacyLeft.remove();
   if(!ex.passengersFollowing) ex.passengersFollowing = [];
   const _c = window._combat;
   const _inCombat = !!(_c && _c.active);
@@ -731,40 +733,6 @@ const _nowRp = Date.now();
       }
     }
   } catch(e){}
-  const z1El = document.getElementById('zone1');
-  let _leftBox = document.getElementById('passenger-left-explore');
-  if(!_leftBox && z1El){
-    _leftBox = document.createElement('div');
-    _leftBox.id = 'passenger-left-explore';
-    _leftBox.style.cssText = 'position:absolute;top:36px;left:8px;width:48px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:5px;';
-    z1El.appendChild(_leftBox);
-  }
-  if(_leftBox){
-    const _outside = list.filter(function(item){
-      if(!item.srv) return false;
-      if(item._retreating) return false;
-      if(_checkDown(item)) return false;
-      if(item.screenX >= -0.05) return false;
-      /* rev-detect: 左側載員氣泡同樣受 R_載員 約束（與 16 的 combat-frames-left 同規則） */
-      var _sR = (typeof SERVANT_DETECTABLE_R !== 'undefined') ? SERVANT_DETECTABLE_R : 80;
-      var _srwS = (typeof sm !== 'undefined' && sm && sm.screenRightWorld) ? sm.screenRightWorld : 2;
-      var _dS = (typeof item.worldX === 'number') ? Math.abs(item.worldX - ex.worldX) : Math.abs((item.screenX - EXPLORE_HERO_X_RATIO) * _srwS / (1 - EXPLORE_HERO_X_RATIO));
-      return _dS <= _sR;
-    });
-    let _lhtml = '';
-    for(let _j = 0; _j < _outside.length; _j++){
-      const _item = _outside[_j];
-      const _d = Math.abs((typeof _item.worldX === 'number' ? _item.worldX : ex.worldX) - ex.worldX);
-      const _dTxt = (typeof window._fmtDistN === 'function' ? window._fmtDistN(_d) : (_d < 1 ? _d.toFixed(1) : String(Math.round(_d))));
-      const _maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(_item.srv) : 100;
-      let _hp = (typeof _item.srv.hp === 'number') ? _item.srv.hp : _maxHp;
-      if(_hp < 0) _hp = 0;
-      const _arc = Math.round(Math.max(0, Math.min(1, _hp / _maxHp)) * 360);
-      const _rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[_item.srv.rarity] || '#4caf50';
-      _lhtml += '<div style="width:44px;height:44px;border-radius:50%;border:2px solid ' + _rc + ';background:conic-gradient(#4caf50 0deg ' + _arc + 'deg, rgba(20,18,16,0.95) ' + _arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:4px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:' + _rc + '">' + _dTxt + '</div></div>';
-    }
-    _leftBox.innerHTML = _lhtml;
-  }
 }
 
 /* ============== 屍體 ============== */
@@ -992,8 +960,7 @@ function _shuffle(){
 function _trigger(ev){
   var ex=window._explore;if(ev.cleared)return;
   if(ev.type==='combat'){
-    var mode=state.preferences.actionMode||'attack';
-    var pd=(typeof PLAYER_DETECTABLE_R!=='undefined')?PLAYER_DETECTABLE_R[mode]:100;
+    var pd=(typeof window.getEntityDetectableR==='function')?window.getEntityDetectableR({isPlayer:true}):80;
     var ed=80;
     if(ev.content&&ev.content[0]&&ev.content[0].detectableR)ed=ev.content[0].detectableR;
     var d=Math.abs(ev.worldX-ex.worldX);
@@ -1001,7 +968,6 @@ function _trigger(ev){
     if(d<=pd&&d<=ed)first=Math.random()<0.5?'player':'enemy';
     else if(d<=pd)first='enemy';
     else if(d<=ed)first='player';
-    if(mode==='stealth'&&first==='player'){ev.cleared=true;if(ev.type==='search')_lootSearch(ev);return;}
     ex.mode='combat';ex.combatEvent=ev;_startCombat(ev,first);
     /* [v178 R1] 缺陷A：若 _startCombat 空跑（敵人全死 / combatStart 缺失），
        復位 ex 狀態——否則 _tick 觸發分支永久失效（Bug 2 / Bug 4 主因）。 */
@@ -1389,7 +1355,7 @@ var _hurtH = !!(_cH && _cH._hurtUntil && now < _cH._hurtUntil);
 var _engageH = false;
 if(_cH && _cH.active && !_cH.resolved && _cH.sceneType === 'foot' && _cH.allies && _cH.allies[0]){
 var _pH = _cH.allies[0];
-var _rH = (typeof PLAYER_DETECTABLE_R !== 'undefined') ? (PLAYER_DETECTABLE_R[state.preferences.actionMode] || 80) : 80;
+var _rH = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(_pH) : 80;
 for(var _eiH = 0; _eiH < _cH.enemies.length; _eiH++){
 var _enH = _cH.enemies[_eiH];
 if(_enH && _enH.hp > 0 && Math.abs(_enH.worldX - _pH.worldX) <= _rH && !(window.CoverSystem && window.CoverSystem.isInCover(_pH))){ _engageH = true; break; }
@@ -1483,7 +1449,7 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
   }
 
   /* 治療：玩家被發現半徑內無敵人 + 不滿血 + 有醫療品 → 治療 2s */
-  const _playerRH = (typeof PLAYER_DETECTABLE_R !== 'undefined') ? (PLAYER_DETECTABLE_R[state.preferences.actionMode] || 80) : 80;
+  const _playerRH = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
   let _inEngageH = false;
   if(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot'){
     const _c = window._combat;
@@ -1665,8 +1631,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
   }
 
   if(!ex.combatEvent && (ex.mode === 'walk' || ex.mode === 'vehicle') && !(ex._lootingUntil > 0 && now < ex._lootingUntil) && !(window._combat && window._combat.active)){
-    const mode = state.preferences.actionMode || 'attack';
-    const pd = (typeof PLAYER_DETECTABLE_R !== 'undefined') ? PLAYER_DETECTABLE_R[mode] : 100;
+    const pd = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
     const _isVMode = (ex.mode === 'vehicle');
     let _maxRange = Infinity;
     if(!_isVMode){
@@ -2029,7 +1994,7 @@ window.renderExplore = function(){
     const ex = window._explore;
     const _needStart = (!ex.active) || (ex.region !== region);
     if(_needStart || !z1.querySelector('.scene')){
-      z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div><div class="zone-badge"></div></div>';
+      z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div></div>';
     }
     if(_needStart){
       try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
@@ -2044,19 +2009,11 @@ window.renderExplore = function(){
   } else if(!z1.querySelector('.scene')){
     const rgs2 = (typeof getActiveRegions === 'function') ? getActiveRegions() : ['廢棄工廠'];
     const region2 = state.activeRegion || rgs2[0] || '廢棄工廠';
-    z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region2.replace(/II$/,' II') + '</div><div class="zone-badge"></div></div>';
+    z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region2.replace(/II$/,' II') + '</div></div>';
     try { if(b._setupCanvas) b._setupCanvas(); } catch(e){ console.warn('[btr remount]', e); }
     requestAnimationFrame(function(){
       if(typeof renderExploreHeroCanvas === 'function') renderExploreHeroCanvas();
     });
-  }
-  /* rev-zone-badge-sync: badge 內容唯一寫入點 —— 兩份模板只建空殼，
-     每次 renderExplore 無條件同步（含不重建場景的通過）。
-     setActionMode 經 renderCurrentTab → renderExplore 亦走此處。 */
-  const _zb = z1.querySelector('.zone-badge');
-  if(_zb){
-    const _zt = (state.preferences.actionMode === 'attack') ? '⚔ 攻擊前進' : '🥷 潛行蒐集';
-    if(_zb.textContent !== _zt) _zb.textContent = _zt;
   }
   /* ===== rev-scene-bg-restore: 場景骨架還原唯一點 =====
      兩條分支都建骨架，但 remount 分支原本不呼叫 _renderBg，

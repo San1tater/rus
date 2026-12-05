@@ -43,7 +43,6 @@ function defaultState(){
       consume:{priority:'一般',fallback:'desc',exclude:[]},
       throwableExplore:{priority:'破舊',fallback:'asc',exclude:['精品','傳奇']},
       throwableCombat:{priority:'傳奇',fallback:'desc',exclude:[]},
-      actionMode:'attack',
       regions:['廢棄工廠'],
       ammoOrder:{primary:[],secondary:[],throwable:[]}
     },
@@ -51,7 +50,6 @@ function defaultState(){
     pendingHealFull:false,
     regionProgress:{},
     activeRegion:null,
-    stashedWeapons:{},
     base:{slots:new Array(12).fill(null).map(function(_,i){return i===0?{id:'control',lv:1}:null;})},
     garden:{plots:new Array(20).fill(null),storage:{}},
     servants:[],
@@ -234,7 +232,6 @@ function load(){
     if(!state.vehicleAmmo || typeof state.vehicleAmmo !== 'object') state.vehicleAmmo = {};
     if(!state.vehicleDamage || typeof state.vehicleDamage !== 'object') state.vehicleDamage = {};
 
-    if(!state.stashedWeapons) state.stashedWeapons = {};
     if(!state.pendingSalvageEquipped) state.pendingSalvageEquipped = {};
     if(!state.seals || typeof state.seals !== 'object') state.seals = {};
     for(var sk in state.seals){ state.seals[sk] = Math.max(0, parseInt(state.seals[sk] || 0, 10)); }
@@ -788,12 +785,6 @@ function _restoreEquipmentState(){
     _regenFromId(p[0]);
     var b2 = _weaponBaseId(p[0]);
     if(b2) seen[b2] = 1;
-  }
-  if(state.stashedWeapons){
-    for(var ss in state.stashedWeapons){
-      var st = state.stashedWeapons[ss];
-      if(st && st.id){ _regenFromId(st.id); var sb = _weaponBaseId(st.id); if(sb) seen[sb] = 1; }
-    }
   }
   var n = 0;
   for(var b3 in seen){ _unifyWeaponBase(b3); n++; }
@@ -1594,9 +1585,11 @@ function _safeMsgText(msg){
     return String(msg);
   } catch(e){ return ''; }
 }
-function pushLog(html, items, type){
+function pushLog(html, items, type, data){
   html = _safeMsgText(html);
-  state.logs.push({t: Date.now(), html: html, items: items || [], type: type || 'explore'});
+  const entry = {t: Date.now(), html: html, items: items || [], type: type || 'explore'};
+  if(data) Object.assign(entry, data);
+  state.logs.push(entry);
   if(state.logs.length > 500) state.logs.splice(0, state.logs.length - 500);
   if(typeof currentTab !== 'undefined' && currentTab === 'explore' && typeof renderZone3Log === 'function') renderZone3Log();
 }

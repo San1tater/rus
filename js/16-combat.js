@@ -371,7 +371,6 @@ sweep: !!cfg.sweep,
     allies: cfg.allies || [],
     enemies: cfg.enemies || [],
     bullets: [],
-    floats: [],
     tracers: [],
     lastTick: now,
     playerFireReadyAt: now + (pf ? REACTION_FIRST_MS : REACTION_SECOND_MS),
@@ -459,14 +458,14 @@ function _setupCanvas(){
   if(!fr){
     fr = document.createElement('div');
     fr.id = 'combat-frames';
-    fr.style.cssText = 'position:absolute;top:36px;right:8px;width:48px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:5px;';
+    fr.style.cssText = 'position:absolute;top:108px;right:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
     z1.appendChild(fr);
   }
   let fl = document.getElementById('combat-frames-left');
   if(!fl){
     fl = document.createElement('div');
     fl.id = 'combat-frames-left';
-    fl.style.cssText = 'position:absolute;top:36px;left:8px;width:48px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:5px;';
+    fl.style.cssText = 'position:absolute;top:108px;left:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
     z1.appendChild(fl);
   }
 }
@@ -992,6 +991,8 @@ const f = document.getElementById('combat-frames');
 if(f) f.remove();
 const fl = document.getElementById('combat-frames-left');
 if(fl) fl.remove();
+const legacyFl = document.getElementById('passenger-left-explore');
+if(legacyFl) legacyFl.remove();
 if(typeof heroAnim !== 'undefined' && heroAnim.name !== 'walk' && heroAnim.name !== 'idle' && heroAnim.name !== 'dead'){
 heroAnim.name = 'walk';
 heroAnim.frame = 0;
@@ -1617,7 +1618,7 @@ function _firePlayer(p, t, now, w){
         });
       } finally { window._hitCtx = _ctxP; }
       const shown = res.hpLost > 0 ? res.hpLost : res.armorLost;
-      _float(t, '-' + shown + (isCrit ? '!' : ''), isCrit ? 'crit' : (res.hpLost > 0 ? '' : 'armor'), { hitWorldX:_ms.x, hitWorldY:_ms.y });
+      _reportCombatOutcome(t, '-' + shown + (isCrit ? '!' : ''), isCrit ? 'crit' : (res.hpLost > 0 ? '' : 'armor'), { hitWorldX:_ms.x, hitWorldY:_ms.y, result:res });
       if(t.hp <= 0 && !t._meleeKillLogged){
         t._meleeKillLogged = true;
         const _en = (typeof ENEMIES !== 'undefined' && ENEMIES[t.eid]) ? ENEMIES[t.eid].name : t.eid;
@@ -1696,7 +1697,7 @@ function _firePlayer(p, t, now, w){
         tgt.armor = Math.max(0, (tgt.armor || 0) - r.armorLost);
         const crit = r.crit;
         const shown = r.totalShown;
-        _float(tgt, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'));
+        _reportCombatOutcome(tgt, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { result:r });
         if(tgt.hp > 0){
           const _hurtDurP = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? Math.round(GAME_ANIMS.hurt.frameCount / GAME_ANIMS.hurt.fps * 1000) : 500;
           tgt._hurtStart = performance.now();
@@ -1762,7 +1763,7 @@ function _firePlayer(p, t, now, w){
       t.armor = Math.max(0, (t.armor || 0) - r.armorLost);
       const crit = r.crit;
       const shown = r.totalShown;
-      _float(t, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'));
+      _reportCombatOutcome(t, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { result:r });
       if(t.hp > 0){
         const _hurtDurP = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? Math.round(GAME_ANIMS.hurt.frameCount / GAME_ANIMS.hurt.fps * 1000) : 500;
         t._hurtStart = performance.now();
@@ -1966,7 +1967,7 @@ taken++;
         tgt.armor = Math.max(0, (tgt.armor || 0) - r.armorLost);
         const crit = r.crit;
         const shown = r.totalShown;
-        _float(tgt, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { hitWorldX: hitX, hitWorldY: hitY });
+        _reportCombatOutcome(tgt, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { hitWorldX: hitX, hitWorldY: hitY, result:r });
         if(tgt.hp > 0){
           const _hurtDurPs = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? Math.round(GAME_ANIMS.hurt.frameCount / GAME_ANIMS.hurt.fps * 1000) : 500;
           tgt._hurtStart = performance.now();
@@ -2091,7 +2092,7 @@ if(w){
         if(p.isPlayer){
           state.player.hp = p.hp; state.player.armor = p.armor;
           _playHurt(performance.now());
-          _float(p, '-' + (r.hpLost + r.armorLost), r.crit ? 'crit' : '', { hitWorldX:_msM.x, hitWorldY:_msM.y });
+          _reportCombatOutcome(p, '-' + (r.hpLost + r.armorLost), r.crit ? 'crit' : '', { hitWorldX:_msM.x, hitWorldY:_msM.y, result:r });
           if(p.hp <= 0 && !c._playerKiller){
             var _eNameKm = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
             c._playerKiller = { name: _eNameKm, weapon: _md.name || '近戰', wRarity: e.rarity || '一般', aRarity: e.rarity || '一般' };
@@ -2110,7 +2111,7 @@ if(w){
             }
           }
         } else if(p.isPassenger && p.srv){
-          _float(p, '-' + r.hpLost, '', { hitWorldX:_msM.x, hitWorldY:_msM.y });
+          _reportCombatOutcome(p, '-' + r.hpLost, '', { hitWorldX:_msM.x, hitWorldY:_msM.y, result:r });
           if(p.hp <= 0){
             p.hp = 0;
             p.srv.hp = 0;
@@ -2215,7 +2216,7 @@ if(w){
           state.player.hp = tgt.hp;
           state.player.armor = tgt.armor;
           _playHurt(performance.now());
-          _float(tgt, '-' + (rE2.hpLost + rE2.armorLost), rE2.crit ? 'crit' : '', { hitWorldX: hitX, hitWorldY: hitY });
+          _reportCombatOutcome(tgt, '-' + (rE2.hpLost + rE2.armorLost), rE2.crit ? 'crit' : '', { hitWorldX: hitX, hitWorldY: hitY, result:rE2 });
           if(tgt.hp <= 0 && !c._playerKiller){
             var _eNameK2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
             var _wNameK2 = (w && w.id && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
@@ -2262,7 +2263,7 @@ if(w){
               pushLog('<span class="' + _sClsK2 + '">' + _sNameK2 + '</span> 被 <span class="' + _eClsCK2 + '">' + _eNameCK2 + '</span> 用 <span class="' + _wClsCK2 + '">' + _wNameCK2 + '</span> <span class="lose">擊倒</span>', [], 'explore');
             }
           }
-          _float(tgt, '-' + rE3.hpLost, '', { hitWorldX: hitX, hitWorldY: hitY });
+          _reportCombatOutcome(tgt, '-' + rE3.hpLost, '', { hitWorldX: hitX, hitWorldY: hitY, result:rE3 });
         }
       }
 /* rev-combatfix: 曳光由引擎統一推送, 场景層不再重複 push */
@@ -2376,7 +2377,7 @@ if(w){
         state.player.hp = p.hp;
         state.player.armor = p.armor;
         _playHurt(performance.now());
-        _float(p, '-' + (r.hpLost + r.armorLost), r.crit ? 'crit' : '');
+        _reportCombatOutcome(p, '-' + (r.hpLost + r.armorLost), r.crit ? 'crit' : '', { result:r });
         /* rev-fix-player-killer-rifle: 枪械击杀玩家 → 记录 _playerKiller */
         if(p.hp <= 0 && !c._playerKiller){
           var _eNameK = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
@@ -2426,7 +2427,7 @@ if(w){
             pushLog('<span class="' + _sClsK + '">' + _sNameK + '</span> 被 <span class="' + _eClsCK + '">' + _eNameCK + '</span> 用 <span class="' + _wClsCK + '">' + _wNameCK + '</span> <span class="lose">擊倒</span>', [], 'explore');
           }
         }
-        _float(p, '-' + r.hpLost, '');
+        _reportCombatOutcome(p, '-' + r.hpLost, '', { result:r });
       }
     }
   });
@@ -2568,7 +2569,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
             var _eNameK2R = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
             c._playerKiller = { name: _eNameK2R, weapon: _wNameR2, wRarity: rarR2 || '一般', aRarity: aRarR2 };
           }
-          _float(tgt, '-' + (resR2.hpLost + resR2.armorLost), critR2 ? 'crit' : '', { hitWorldX: hitX, hitWorldY: hitY });
+          _reportCombatOutcome(tgt, '-' + (resR2.hpLost + resR2.armorLost), critR2 ? 'crit' : '', { hitWorldX: hitX, hitWorldY: hitY, result:resR2 });
           if(tgt.hp <= 0){
             state.player.hp = 0;
             state.player.deadUntil = Date.now() + 60000;
@@ -2602,7 +2603,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
               pushLog('<span class="' + _sClsR2 + '">' + _sNameR2 + '</span> 被 <span class="' + _eClsR2 + '">' + _eNameR2b + '</span> 用 <span class="' + _wClsR2 + '">' + _wNameR2 + '</span> <span class="lose">擊倒</span>', [], 'explore');
             }
           }
-          _float(tgt, '-' + resR3.hpLost, critR2 ? 'crit' : '');
+          _reportCombatOutcome(tgt, '-' + resR3.hpLost, critR2 ? 'crit' : '', { result:resR3 });
         }
 
         /* rev-splash-area-enemyRPG: 溅射以落点 hitX 为圆心 */
@@ -2662,7 +2663,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
                 pushLog('<span class="' + _sClsSP2 + '">' + _sNameSP2 + '</span> 被 <span class="' + _eClsSP2 + '">' + _eNameSP2 + '</span> 用 <span class="' + _wClsSP2 + '">' + _wNameR2 + '</span> <span class="lose">擊倒</span>', [], 'explore');
               }
             }
-            _float(tgS, '-' + _shownS, hpLostS > 0 ? '' : 'armor');
+            _reportCombatOutcome(tgS, '-' + _shownS, hpLostS > 0 ? '' : 'armor', { result:{ hpLost:hpLostS, armorLost:armorLostS }, fragment:true });
           }
         });
       }
@@ -2850,7 +2851,7 @@ function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, on
   for(const r of results){
     if(r.hits === 0) continue;
     const shown = r.hpLost > 0 ? r.hpLost : r.armorLost;
-    _float(r.target, '-' + shown, r.hpLost > 0 ? '' : 'armor');
+    _reportCombatOutcome(r.target, '-' + shown, r.hpLost > 0 ? '' : 'armor', { result:r, fragment:true, explosive:true });
     if(r.target.hp <= 0){
       const _en = (typeof ENEMIES !== 'undefined' && ENEMIES[r.target.eid]) ? ENEMIES[r.target.eid].name : r.target.eid;
       const _wCls = (typeof rarityClass === 'function') ? rarityClass(wRarity || '一般') : '';
@@ -3023,7 +3024,7 @@ function _enemyThrowGrenade(e, p, now){
       }, worldStartX + dirSign * params.vx * params.T, _cr,
         _grenadeBurstPoint(gDef, worldStartX, dirSign, params, H0, p, worldStartX + dirSign * params.vx * params.T));
       for(const r of results){
-        if(r.hits === 0){ _float(r.target, 'MISS', 'miss'); continue; }
+        if(r.hits === 0){ _reportCombatOutcome(r.target, 'MISS', 'miss'); continue; }
         const shown = r.hpLost > 0 ? r.hpLost : r.armorLost;
         if(r.target.isPlayer){
           state.player.hp = r.target.hp;
@@ -3049,7 +3050,7 @@ function _enemyThrowGrenade(e, p, now){
             pushLog('<span class="' + _sClsGK + '">' + _sNameGK + '</span> 被 <span class="' + _eClsGK + '">' + _eNameGK + '</span> 用 <span class="' + _wClsGK + '">' + (gDef.name || '手榴彈') + '</span> <span class="lose">擊倒</span>', [], 'explore');
           }
         }
-        _float(r.target, '-' + shown, r.hpLost > 0 ? '' : 'armor');
+        _reportCombatOutcome(r.target, '-' + shown, r.hpLost > 0 ? '' : 'armor', { result:r, fragment:true, explosive:true });
       }
     }
   });
@@ -3125,10 +3126,6 @@ if(typeof _sp._wy === 'number' && typeof _sp.vy === 'number') _sp._wy += _sp.vy 
 const _lfA = (typeof _sp.life === 'number' && _sp.life > 0) ? _sp.life : 1.2;
 if(_sp.age > _lfA) c.rpgSmoke.splice(k, 1);
 }
-  for(let j = c.floats.length - 1; j >= 0; j--){
-    c.floats[j].age += dt;
-    if(c.floats[j].age > 1.2) c.floats.splice(j, 1);
-  }
   if(window.MuzzleFX) window.MuzzleFX.update(dt);
   if(c.tracers){
     const nowMs = performance.now();
@@ -3143,11 +3140,12 @@ if(_sp.age > _lfA) c.rpgSmoke.splice(k, 1);
 window._tickWeaponBullets(c, dt, c.allies);
   }
 }
-function _float(t, text, cls, opts){
+function _reportCombatOutcome(t, text, cls, opts){
   var c = window._combat;
   if(!c) return;
+  if(window.CombatFeedback) window.CombatFeedback.legacyOutcome(t, cls, opts);
   var sm = c.sm;
-  /* rev-float-canvas: 火花像素讀畫布邏輯尺寸；飄字正規化座標不變 */
+  /* 火花像素讀畫布邏輯尺寸；事件回報由 CombatFeedback 統一處理。 */
   var _cvF = c.playerCanvas || document.getElementById('combat-overlay');
   var W = (typeof window._fxViewW === 'function') ? window._fxViewW(_cvF) : (_cvF ? _cvF.clientWidth : 400);
   var H = (typeof window._fxViewH === 'function') ? window._fxViewH(_cvF) : (_cvF ? _cvF.clientHeight : 500);
@@ -3156,7 +3154,7 @@ function _float(t, text, cls, opts){
      近戰無 _hitCtx → 保留火花。判定只用既有資料，不新增欄位。 */
   var _hcS = window._hitCtx;
   var _noSpark = !!(_hcS && (_hcS.isDirect === false || (_hcS.bullet && (_hcS.bullet.isRPG || _hcS.bullet.isGrenade))));
-  /* rev-float-hitpos: opts.hitWorldX/Y 提供真實落點時，按世界座標映射螢幕位置 */
+  /* opts.hitWorldX/Y 提供真實落點時，按世界座標映射火花位置 */
   if(opts && typeof opts.hitWorldX === 'number' && typeof opts.hitWorldY === 'number'){
     /* rev-float-passenger-screenx: 載員用其實際 screenX，其它用世界映射 */
     var sxRawH;
@@ -3182,8 +3180,6 @@ function _float(t, text, cls, opts){
     if(!_noSpark && cls !== 'miss' && cls !== 'heal' && typeof window._spawnHitSpark === 'function'){
       window._spawnHitSpark(c, sxRawH * W, _syN * H, cls === 'crit', cls, !!(t && t.isPassenger), t);
     }
-    var _floatXH = Math.max(0.05, Math.min(0.95, sxRawH));
-    c.floats.push({ text: text, cls: cls || '', age: 0, x: _floatXH, y: 0.12, _top: !!(t && t.isPassenger) });
     return;
   }
   var sxRaw;
@@ -3210,8 +3206,7 @@ function _float(t, text, cls, opts){
   if(!_noSpark && cls !== 'miss' && cls !== 'heal' && typeof window._spawnHitSpark === 'function'){
     window._spawnHitSpark(c, sxRaw * W, sparkYN * H, cls === 'crit', cls, !!(t && t.isPassenger), t);
   }
-  var _floatX = Math.max(0.05, Math.min(0.95, sxRaw));
-  c.floats.push({ text: text, cls: cls || '', age: 0, x: _floatX, y: 0.12, _top: !!(t && t.isPassenger) });
+
 }
 
 window._rarityBulletColor = function(rarity){
@@ -3470,16 +3465,6 @@ if(typeof window._getWeaponBullets === 'function'){
     _ctxR2.restore();
   }
 }
-for(let f = 0; f < c.floats.length; f++){
-    const ff = c.floats[f];
-    const _ctxF = (ff._top && ctxTop) ? ctxTop : ctx;
-    _ctxF.save();
-    _ctxF.fillStyle = ff.cls === 'crit' ? '#ff3030' : (ff.cls === 'miss' ? '#a89a85' : (ff.cls === 'armor' ? '#5ab0ff' : (ff.cls === 'heal' ? '#4caf50' : '#ffb300')));
-    _ctxF.font = 'bold 16px sans-serif';
-    _ctxF.textAlign = 'center';
-    _ctxF.fillText(ff.text, ff.x * W, ff.y * H - ff.age * 40);
-    _ctxF.restore();
-  }
   _renderBattleFX(ctx, c, ctxTop);
 }
 function _renderFrames(){
@@ -3497,7 +3482,7 @@ if(c.sweep){ if(layerR) layerR.innerHTML = ''; if(layerL) layerL.innerHTML = '';
       if(c.enemies[i].hp > 0) alive.push(c.enemies[i]);
     }
     alive.sort(function(a, b){ return Math.abs(a.worldX - px) - Math.abs(b.worldX - px); });
-    let html = '';
+    let html = '', shown = 0, remaining = 0;
     for(let j = 0; j < alive.length; j++){
       const e = alive[j];
       if(e.isBoss) continue;
@@ -3510,11 +3495,14 @@ const d = Math.abs(e.worldX - px);
       const _srwB = (c.sm && c.sm.screenRightWorld) ? c.sm.screenRightWorld : 2;
       const _sxB = EXPLORE_HERO_X_RATIO + ((e.worldX - px) / _srwB) * (1 - EXPLORE_HERO_X_RATIO);
       if(_sxB >= -0.02 && _sxB <= 1.02) continue;
+      if(shown >= 2){ remaining++; continue; }
+      shown++;
       const rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[e.rarity] || '#e0e0e0';
       const arc = Math.round(Math.max(0, e.hp / e.maxHp) * 360);
       const dTxt = (typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (d < 1 ? d.toFixed(1) : String(Math.round(d))));
-      html += '<div style="width:44px;height:44px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:4px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#ffb300">' + dTxt + '</div></div>';
+      html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#ffb300">' + dTxt + '</div></div>';
     }
+    if(remaining > 0) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
     layerR.innerHTML = html;
   }
 
@@ -3541,9 +3529,11 @@ const d = Math.abs(e.worldX - px);
       var _dS = (typeof item.worldX === 'number') ? Math.abs(item.worldX - px) : Math.abs((item.screenX - EXPLORE_HERO_X_RATIO) * _srwS / (1 - EXPLORE_HERO_X_RATIO));
       return _dS <= _sR;
     });
-    let html = '';
+    let html = '', shown = 0, remaining = 0;
     for(let j = 0; j < outside.length; j++){
       const item = outside[j];
+      if(shown >= 2){ remaining++; continue; }
+      shown++;
       const d = Math.abs((typeof item.worldX === 'number' ? item.worldX : px) - px);
       const dTxt = (typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (d < 1 ? d.toFixed(1) : String(Math.round(d))));
       const _maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(item.srv) : 100;
@@ -3551,8 +3541,9 @@ const d = Math.abs(e.worldX - px);
       if(_hp < 0) _hp = 0;
       const _arc = Math.round(Math.max(0, Math.min(1, _hp / _maxHp)) * 360);
       const _rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[item.srv.rarity] || '#4caf50';
-      html += '<div style="width:44px;height:44px;border-radius:50%;border:2px solid ' + _rc + ';background:conic-gradient(#4caf50 0deg ' + _arc + 'deg, rgba(20,18,16,0.95) ' + _arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:4px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:' + _rc + '">' + dTxt + '</div></div>';
+      html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + _rc + ';background:conic-gradient(#4caf50 0deg ' + _arc + 'deg, rgba(20,18,16,0.95) ' + _arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:' + _rc + '">' + dTxt + '</div></div>';
     }
+    if(remaining > 0) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
     layerL.innerHTML = html;
   }
 }
@@ -3793,7 +3784,7 @@ var wCls = (typeof rarityClass === 'function') ? rarityClass(rarR || '一般') :
 pushLog('<span class="' + sCls + '">' + sName + '</span> 被 <span class="' + eCls + '">' + eName + '</span> 用 <span class="' + wCls + '">' + _wNameG + '</span> <span class="lose">擊倒</span>', [], 'explore');
 }
 }
-if(typeof _float === 'function') _float(a, '-' + shown, res.hpLost > 0 ? '' : 'armor');
+if(typeof _reportCombatOutcome === 'function') _reportCombatOutcome(a, '-' + shown, res.hpLost > 0 ? '' : 'armor', { result:res, fragment:true, explosive:true });
 }
 };
 /* ===== PM: 活體武器（渲染與槍口共用 _enemyActiveWeapon） ===== */

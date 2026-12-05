@@ -390,6 +390,8 @@ const CoverSystem = {
 
   ensureCombat: function(c){
     if(!c) return [];
+    /* Boss 掃蕩不是探索事件：不得把探索節點掩體帶進彈道，提前攔截開場射擊。 */
+    if(c.sweep || c._sweep){ c.covers = []; return c.covers; }
     if(!c.covers) c.covers = [];
     const known = new Set(c.covers.map(function(cover){ return cover.id; }));
     const ex = window._explore;

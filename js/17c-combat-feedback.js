@@ -1,0 +1,370 @@
+'use strict';
+
+/* 戰鬥回報：上方播具體結果，右側只列已獲得類別；不產生任何世界飄字。 */
+const CF_TYPES = {
+  penetration: { cat:'hit', label:'擊穿', priority:20 },
+  shatter:     { cat:'hit', label:'碎彈', priority:12 },
+  fragment:    { cat:'hit', label:'破片', priority:16 },
+  splash:      { cat:'hit', label:'濺射', priority:14 },
+  trauma:      { cat:'crit', label:'重創', priority:52 },
+  critical:    { cat:'crit', label:'暴擊', priority:50 },
+  armorBreak:  { cat:'crit', label:'破甲', priority:48 },
+  kill:        { cat:'kill', label:'擊殺', priority:60 },
+  chain:       { cat:'kill', label:'連殺', priority:65 },
+  annihilation:{ cat:'kill', label:'殲滅', priority:76 },
+  blastKill:   { cat:'kill', label:'爆破', priority:70 },
+  intercept:   { cat:'intercept', label:'攔截', priority:46 },
+  armorBlock:  { cat:'intercept', label:'硬抗', priority:42 }
+};
+const CF_CATEGORIES = [
+  { id:'hit', label:'命中' },
+  { id:'kill', label:'擊殺' },
+  { id:'intercept', label:'攔截' },
+  { id:'crit', label:'重創' }
+];
+const CF_STATE = {
+  current: null, nextSession: 1, nextAttack: 1, attackIds: new WeakMap(),
+  root: null, live: null, liveUntil: 0, liveStack: [], lastGridSignature: '', zone: null,
+  buttons: Object.create(null), armorBefore: new WeakMap()
+};
+
+function cfEsc(value){
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch];
+  });
+}
+function cfNow(){ return performance.now(); }
+function cfBossActive(){
+  return typeof battle !== 'undefined' && !!battle && !!(battle.active || battle.settling);
+}
+function cfResolveScene(opts){
+  if(opts && opts.scene) return opts.scene;
+  const c = window._combat;
+  /* 一般 Boss 回報明確帶 scene；無場景且非掃蕩戰鬥只可能來自探索。 */
+  return c && c._sweep ? 'boss' : 'explore';
+}
+function cfSceneAccepted(scene){
+  return scene === 'boss' ? cfBossActive() : !cfBossActive();
+}
+function cfSceneVisible(scene){
+  if(typeof currentTab === 'undefined') return true;
+  return scene === 'boss' ? currentTab === 'combat' : currentTab === 'explore';
+}
+function cfSyncVisibility(){
+  if(!CF_STATE.root) return false;
+  const session = CF_STATE.current;
+  const visible = !!session && cfSceneVisible(session.scene);
+  CF_STATE.root.style.display = visible ? 'block' : 'none';
+  return visible;
+}
+function cfAttackKey(opts){
+  const value = opts && (opts.attackId || opts.attack || (window._hitCtx && window._hitCtx.bullet));
+  if(!value) return '';
+  if(typeof value === 'object'){
+    if(!CF_STATE.attackIds.has(value)) CF_STATE.attackIds.set(value, CF_STATE.nextAttack++);
+    return 'o' + CF_STATE.attackIds.get(value);
+  }
+  return 'i' + String(value);
+}
+function cfTargetKey(target, opts){
+  if(opts && opts.targetId) return String(opts.targetId);
+  if(target && target.id) return String(target.id);
+  if(target && target.srv && target.srv.id) return String(target.srv.id);
+  if(target && target.bossId) return 'boss:' + target.bossId;
+  return target ? 'actor' : 'unknown';
+}
+function cfIcon(kind){
+  const common = 'viewBox="0 0 32 32" aria-hidden="true" focusable="false"';
+  /* 實心主輪廓在小尺寸仍保留辨識度；叉、勾與裂紋使用 evenodd 負形，而非細線描邊。 */
+  const paths = {
+    hit:'<path d="M3 26l5-10L22 2l8 8-14 14-10 5 4-8-7 5Z"/><path d="m18 5 3-4 10 10-4 3Z"/>',
+    penetration:'<path d="M2 13h19V7l9 9-9 9v-6H2Z"/><path d="M7 3h4v7H7ZM7 22h4v7H7ZM14 3h3v4h-3ZM14 25h3v4h-3Z"/>',
+    shatter:'<path d="M13 2h6l2 11-5 7-5-7Z"/><path d="m5 6 6 4-5 5-5-4Zm21-1-5 5 5 4 5-5ZM4 20l7 1-2 7-7-2Zm19 1 7-2 2 7-7 3ZM14 24h5l-1 7h-4Z"/>',
+    fragment:'<path d="m5 5 8 3-4 8-8-4Zm17-3 8 6-6 7-7-8Zm-4 18 10-3 3 9-9 5ZM3 21l8-2 3 9-8 3Z"/><path d="m14 12 5-2 2 5-5 3Z"/>',
+    splash:'<path d="M3 28a13 13 0 0 1 26 0h-6a7 7 0 0 0-14 0Z"/><path d="M16 2c-2 5-6 8-6 12a6 6 0 0 0 12 0c0-4-4-7-6-12ZM5 8C4 11 1 13 1 16a4 4 0 0 0 8 0c0-3-3-5-4-8Zm22 0c-1 3-4 5-4 8a4 4 0 0 0 8 0c0-3-3-5-4-8Z"/>',
+    kill:'<path d="m16 2 12 7v14l-12 7-12-7V9Zm-5 8 5 5 5-5 3 3-5 5 5 5-3 3-5-5-5 5-3-3 5-5-5-5Z"/>',
+    chain:'<path d="m10 3 9 5v11l-9 6-9-6V8Zm-4 7 4 4 4-4 2 2-4 4 4 4-2 2-4-4-4 4-2-2 4-4-4-4Zm17-1 8 5v11l-8 5-6-4 4-3 2 1 4-3v-6l-4-3-2 1-2-3Z"/>',
+    annihilation:'<path d="m9 2 7 4v9l-7 5-7-5V6Zm15 0 7 4v9l-7 5-7-5V6Zm-8 13 8 5v9l-8 4-8-4v-9Z"/><path d="m7 7 2 2 2-2 2 2-2 2 2 2-2 2-2-2-2 2-2-2 2-2-2-2Zm15 0 2 2 2-2 2 2-2 2 2 2-2 2-2-2-2 2-2-2 2-2-2-2Zm-8 13 2 2 2-2 2 2-2 2 2 2-2 2-2-2-2 2-2-2 2-2-2-2Z"/>',
+    blastKill:'<path d="m16 1 4 8 8-5-2 9 6 3-8 4 4 8-9-2-3 7-4-8-9 5 3-10-6-3 9-3-3-9 8 4Z"/><path d="M16 10a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/>',
+    intercept:'<path d="m16 2 12 5v9c0 8-5 12-12 14C9 28 4 24 4 16V7Zm-5 13 4 4 8-9 3 3-11 12-7-7Z"/>',
+    armorBlock:'<path d="m16 2 12 5v9c0 8-5 12-12 14C9 28 4 24 4 16V7Zm-5 8v12h10V10Zm3 3h4v6h-4Z"/>',
+    crit:'<path d="m16 1 4 9 9-4-4 9 7 5-10 1 1 10-7-7-7 7 1-10-10-1 7-5-4-9 9 4Z"/>',
+    trauma:'<path d="M14 1h4v6h-4ZM14 25h4v6h-4ZM1 14h6v4H1Zm24 0h6v4h-6ZM16 5a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 6a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/>',
+    critical:'<path d="m16 1 5 10 10 5-10 5-5 10-5-10-10-5 10-5Zm0 12 2 3-2 3-2-3Z"/>',
+    armorBreak:'<path d="m16 2 12 5v9c0 8-5 12-12 14C9 28 4 24 4 16V7Zm2 4-8 11 6 1-5 10 11-14-6-1Z"/>'
+  };
+  return '<svg ' + common + '><g fill-rule="evenodd" clip-rule="evenodd">' + (paths[kind] || paths.hit) + '</g></svg>';
+}
+function cfTypeCounts(session){
+  const counts = Object.assign({}, session.typeCounts || {});
+  /* 相容舊日誌：只從舊快照推導小類總數，不再保存或展示事件明細。 */
+  if(!Object.keys(counts).length && Array.isArray(session.events)){
+    for(const evt of session.events){
+      if(evt && CF_TYPES[evt.type]) counts[evt.type] = (counts[evt.type] || 0) + (evt.count || 1);
+    }
+  }
+  return counts;
+}
+function cfSessionTotal(session){
+  return CF_CATEGORIES.reduce(function(total, cat){ return total + ((session.counts && session.counts[cat.id]) || 0); }, 0);
+}
+function cfPublicSession(session){
+  return {
+    id: session.id, scene: session.scene, startedAt: session.startedAt, endedAt: session.endedAt,
+    counts: Object.assign({}, session.counts), typeCounts: cfTypeCounts(session)
+  };
+}
+function cfCountText(counts){
+  return CF_CATEGORIES.map(function(c){ return c.label + '×' + (counts[c.id] || 0); }).join(' · ');
+}
+function cfFinalize(session){
+  if(!session || session.finalized) return;
+  session.finalized = true; session.endedAt = Date.now();
+  if(cfSessionTotal(session) > 0 && typeof pushLog === 'function'){
+    pushLog('戰績 · ' + cfCountText(session.counts), [], 'ribbons', { ribbon: cfPublicSession(session) });
+    if(typeof save === 'function') save();
+  }
+}
+function cfFinish(){
+  if(CF_STATE.current) cfFinalize(CF_STATE.current);
+  CF_STATE.current = null; CF_STATE.live = null; CF_STATE.liveUntil = 0; CF_STATE.liveStack = [];
+  CF_STATE.lastGridSignature = ''; CF_STATE.buttons = Object.create(null);
+  if(CF_STATE.root && CF_STATE.root.parentNode) CF_STATE.root.parentNode.removeChild(CF_STATE.root);
+  CF_STATE.root = null; CF_STATE.zone = null;
+}
+function cfBegin(scene){
+  if(CF_STATE.current) cfFinalize(CF_STATE.current);
+  CF_STATE.live = null; CF_STATE.liveUntil = 0; CF_STATE.liveStack = [];
+  if(CF_STATE.root) cfRenderLive();
+  const now = Date.now();
+  CF_STATE.current = {
+    id: CF_STATE.nextSession++, scene: scene || 'explore', startedAt: now, startedPerf: cfNow(), endedAt: 0,
+    lastEventAt: cfNow(), finalized: false, counts: { hit:0, kill:0, intercept:0, crit:0 }, typeCounts: Object.create(null),
+    events: [], reported: Object.create(null), killChain: 0, lastKillAt: 0, lastKillAttack: ''
+  };
+  CF_STATE.lastGridSignature = '';
+  if(CF_STATE.root){ cfRenderGrid(); cfSyncVisibility(); }
+  return CF_STATE.current;
+}
+
+function cfEmit(type, opts){
+  const def = CF_TYPES[type];
+  if(!def) return null;
+  opts = opts || {};
+  const now = cfNow(), scene = cfResolveScene(opts);
+  /* 只接收當前實際場景：探索殘餘不得切走 Boss，結束後的 Boss 殘餘也不得復活勛帶。 */
+  if(!cfSceneAccepted(scene)) return null;
+  let session = CF_STATE.current;
+  if(!session || session.scene !== scene || now - session.lastEventAt > 10000) session = cfBegin(scene);
+  session.lastEventAt = now;
+  const attackKey = cfAttackKey(opts), targetKey = cfTargetKey(opts.target, opts);
+  const dedup = attackKey && def.cat !== 'kill' ? attackKey + '|' + targetKey + '|' + type : '';
+  if(dedup && session.reported[dedup]) return session.reported[dedup];
+  const evt = {
+    id: session.id + ':' + (session.events.length + 1), type: type, cat: def.cat, label: def.label,
+    at: Date.now(), elapsed: Math.max(0, now - session.startedPerf), target: opts.targetName || targetKey,
+    attack: attackKey, count: 1, detail: opts.detail || '', explosive: !!opts.explosive
+  };
+  session.events.push(evt); session.counts[def.cat]++;
+  session.typeCounts[type] = (session.typeCounts[type] || 0) + 1;
+  if(dedup) session.reported[dedup] = evt;
+  if(session.events.length > 100) session.events.splice(0, session.events.length - 100);
+  cfPresent(evt, def.priority);
+  return evt;
+}
+function cfKill(opts){
+  opts = opts || {};
+  const scene = cfResolveScene(opts);
+  if(!cfSceneAccepted(scene)) return null;
+  opts.scene = scene;
+  const session = CF_STATE.current && CF_STATE.current.scene === scene ? CF_STATE.current : cfBegin(scene);
+  const now = cfNow(), attack = cfAttackKey(opts);
+  let type = opts.explosive ? 'blastKill' : 'kill';
+  if(session.lastKillAt && attack && attack === session.lastKillAttack && now - session.lastKillAt < 1000){
+    type = 'annihilation';
+  } else if(session.lastKillAt && now - session.lastKillAt <= 10000){
+    session.killChain++;
+    type = opts.explosive ? 'blastKill' : (session.killChain >= 3 ? 'annihilation' : 'chain');
+  } else {
+    session.killChain = 1;
+  }
+  session.lastKillAt = now; session.lastKillAttack = attack;
+  return cfEmit(type, opts);
+}
+function cfOutcome(target, result, opts){
+  opts = opts || {}; result = result || {};
+  opts.target = target; opts.attackId = cfAttackKey(opts);
+  const hpLost = result.hpLost || 0, armorLost = result.armorLost || 0;
+  const previousArmor = target && typeof target.armor === 'number' && CF_STATE.armorBefore.has(target) ? CF_STATE.armorBefore.get(target) : null;
+  const friendly = target && (target.isPlayer || target.isPassenger || target.isVehicle || target.isGuard);
+  if(target && typeof target.armor === 'number') CF_STATE.armorBefore.set(target, target.armor);
+  if(result.intercepted){ cfEmit('intercept', opts); return; }
+  if(result.hits === 0) return;
+  if(friendly){
+    if(result.penetrated === false || (hpLost <= 0 && armorLost > 0)) cfEmit('armorBlock', opts);
+    return;
+  }
+  if(target && target.hp <= 0){
+    if(target._cfDeathReported) return;
+    target._cfDeathReported = true;
+    opts.targetName = opts.targetName || target.name || target.bossName || target.eid;
+    cfKill(opts); return;
+  }
+  const part = opts.part || (window._hitCtx && window._hitCtx.part) || result.part;
+  const weak = opts.weakPoint || part === 'head' || part === 'chest' || part === 'torso' || part === 'vitals' || part === 'core';
+  if(opts.moduleDestroyed || result.moduleDestroyed){ cfEmit('trauma', opts); return; }
+  if(opts.crit || result.crit){ cfEmit('critical', opts); return; }
+  if(weak){ cfEmit('trauma', opts); return; }
+  if(target && typeof target.armor === 'number' && target.armor <= 0 && ((previousArmor !== null && previousArmor > 0) || armorLost > 0)){ cfEmit('armorBreak', opts); return; }
+  if(opts.fragment || result.fragments > 0){ cfEmit('fragment', opts); return; }
+  if(opts.splash || result.blastHp > 0){ cfEmit('splash', opts); return; }
+  if(result.penetrated === true || hpLost > 0){ cfEmit('penetration', opts); return; }
+  if(result.penetrated === false || hpLost <= 0){ cfEmit('shatter', opts); }
+}
+function cfLegacyOutcome(target, cls, opts){
+  opts = opts || {};
+  if(cls === 'miss' || cls === 'heal') return;
+  const result = opts.result ? Object.assign({}, opts.result) : {};
+  if(!opts.result){
+    if(cls === 'armor') result.penetrated = false;
+    else if(cls !== 'crit') result.penetrated = true;
+  }
+  opts.crit = opts.crit || cls === 'crit';
+  cfOutcome(target, result, opts);
+}
+function cfPresent(evt, priority){
+  const scene = CF_STATE.current ? CF_STATE.current.scene : 'explore';
+  if(!cfSceneVisible(scene)) return;
+  cfMount(); cfRenderGrid();
+  const item = { event: evt, priority: priority, until: cfNow() + (priority >= 60 ? 1200 : 800) };
+  CF_STATE.liveStack.push(item);
+  CF_STATE.live = item; CF_STATE.liveUntil = item.until;
+  cfRenderLive();
+}
+function cfTick(now){
+  now = typeof now === 'number' ? now : cfNow();
+  const before = CF_STATE.liveStack.length;
+  CF_STATE.liveStack = CF_STATE.liveStack.filter(function(item){ return now < item.until; });
+  if(CF_STATE.liveStack.length !== before){
+    CF_STATE.live = CF_STATE.liveStack[CF_STATE.liveStack.length - 1] || null;
+    CF_STATE.liveUntil = CF_STATE.live ? CF_STATE.live.until : 0;
+    cfRenderLive();
+  }
+  const session = CF_STATE.current;
+  if(session && now - session.lastEventAt > 10000){
+    cfFinish();
+  } else if(session) {
+    cfMount(); cfRenderGrid(); cfSyncVisibility();
+  }
+}
+function cfSnapshot(){
+  const s = CF_STATE.current;
+  return {
+    current: s ? cfPublicSession(s) : null,
+    live: CF_STATE.live ? { type: CF_STATE.live.event.type, label: CF_STATE.live.event.label } : null,
+    liveUntil: CF_STATE.liveUntil, liveCount: CF_STATE.liveStack.length,
+    gridSignature: CF_STATE.lastGridSignature
+  };
+}
+
+function cfMount(){
+  const zone = document.getElementById('zone1');
+  if(!zone) return;
+  if(CF_STATE.root && CF_STATE.root.isConnected && CF_STATE.zone === zone){
+    cfSyncVisibility(); return;
+  }
+  const root = document.createElement('div');
+  root.id = 'combat-feedback'; root.setAttribute('aria-live', 'polite');
+  root.innerHTML = '<div class="cf-live" id="combat-feedback-live"></div><div class="cf-grid" id="combat-feedback-grid"></div>';
+  zone.appendChild(root); CF_STATE.root = root; CF_STATE.zone = zone;
+  CF_STATE.buttons = Object.create(null);
+  for(const category of CF_CATEGORIES){
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'cf-ribbon cf-cell'; btn.dataset.cat = category.id;
+    btn.dataset.type = category.id === 'crit' ? 'trauma' : category.id;
+    btn.setAttribute('aria-label', category.label + '戰績詳情');
+    btn.innerHTML = '<span class="cf-icon">' + cfIcon(btn.dataset.type) + '</span><span class="cf-cat">' + category.label + '</span><span class="cf-count">0</span>';
+    btn.addEventListener('click', function(){ cfOpenCategory(category.id); });
+    CF_STATE.buttons[category.id] = btn;
+  }
+  cfRenderLive(); CF_STATE.lastGridSignature = ''; cfRenderGrid();
+}
+function cfRenderLive(){
+  if(!CF_STATE.root) return;
+  const el = CF_STATE.root.querySelector('#combat-feedback-live'), stack = CF_STATE.liveStack;
+  if(!stack.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.dataset.type = stack[stack.length - 1].event.type;
+  el.innerHTML = stack.map(function(item, index){
+    const evt = item.event, depth = stack.length - 1 - index;
+    const shift = -depth * 7, opacity = Math.max(.42, 1 - depth * .14).toFixed(2);
+    return '<div class="cf-ribbon cf-live-ribbon cf-live-item' + (depth === 0 ? ' cf-live-new' : '') + '" data-type="' + cfEsc(evt.type) + '" style="--cf-shift:' + shift + 'px;--cf-opacity:' + opacity + ';z-index:' + (index + 1) + '"><span class="cf-icon">' + cfIcon(evt.type) + '</span><span class="cf-live-label">' + cfEsc(evt.label) + '</span></div>';
+  }).join('');
+  el.style.display = 'block';
+}
+function cfRenderGrid(){
+  if(!CF_STATE.root) return;
+  const session = CF_STATE.current;
+  if(!session){ CF_STATE.root.style.display = 'none'; return; }
+  CF_STATE.root.dataset.scene = session.scene; cfSyncVisibility();
+  const signature = session.id + '|' + cfCountText(session.counts);
+  if(signature === CF_STATE.lastGridSignature) return;
+  CF_STATE.lastGridSignature = signature;
+  const grid = CF_STATE.root.querySelector('#combat-feedback-grid');
+  if(!grid) return;
+  for(const category of CF_CATEGORIES){
+    const btn = CF_STATE.buttons[category.id], count = session.counts[category.id] || 0;
+    if(!btn) continue;
+    btn.querySelector('.cf-count').textContent = '×' + count;
+    if(count > 0){
+      btn.hidden = false;
+      if(btn.parentNode !== grid) grid.appendChild(btn);
+    } else {
+      btn.hidden = true;
+      if(btn.parentNode === grid) btn.remove();
+    }
+  }
+}
+function cfSummaryRibbons(session, category){
+  const typeCounts = cfTypeCounts(session), counts = session.counts || {};
+  let body = '';
+  for(const cat of CF_CATEGORIES){
+    if(category && cat.id !== category) continue;
+    const count = counts[cat.id] || 0;
+    if(count <= 0) continue;
+    const type = cat.id === 'crit' ? 'trauma' : cat.id;
+    body += '<div class="cf-stat-group" data-cat="' + cat.id + '">'
+      + '<div class="cf-ribbon cf-stat-ribbon cf-stat-category" data-type="' + type + '"><span class="cf-stat-icon">' + cfIcon(cat.id) + '</span><span class="cf-stat-label">' + cat.label + '</span><span class="cf-stat-count">×' + count + '</span></div>'
+      + '<div class="cf-stat-subtypes">';
+    for(const subtype in CF_TYPES){
+      const def = CF_TYPES[subtype], subCount = typeCounts[subtype] || 0;
+      if(def.cat !== cat.id || subCount <= 0) continue;
+      body += '<div class="cf-ribbon cf-stat-ribbon cf-stat-subtype" data-type="' + subtype + '"><span class="cf-stat-icon">' + cfIcon(subtype) + '</span><span class="cf-stat-label">' + def.label + '</span><span class="cf-stat-count">×' + subCount + '</span></div>';
+    }
+    body += '</div></div>';
+  }
+  return body || '<div class="empty-hint">暫無勛帶</div>';
+}
+function cfOpenCategory(category){
+  const session = CF_STATE.current;
+  if(session) cfOpenSession(session, category, null);
+}
+function cfOpenSession(session, category, onReturn){
+  if(!session) return;
+  const cat = category ? CF_CATEGORIES.find(function(c){ return c.id === category; }) : null;
+  const title = cat ? '戰績 · ' + cat.label : '戰績';
+  const body = '<div class="cf-detail cf-stats">' + cfSummaryRibbons(session, category) + '</div>';
+  openModal({ title: title, body: body, onClose: function(){
+    if(typeof onReturn === 'function') onReturn(); else closeModal();
+  }});
+}
+window.CombatFeedback = {
+  begin: cfBegin,
+  finish: cfFinish,
+  emit: cfEmit,
+  outcome: cfOutcome,
+  legacyOutcome: cfLegacyOutcome,
+  tick: cfTick,
+  snapshot: cfSnapshot,
+  openSession: cfOpenSession,
+  openCategory: cfOpenCategory
+};

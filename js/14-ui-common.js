@@ -274,6 +274,11 @@ function getDisplayStat(id, rarity, key){
   return d[key] != null ? d[key] : null;
 }
 
+function formatDetectableMult(value){
+  const pct = Math.round((1 - value) * 100);
+  return (pct > 0 ? '−' : '+') + Math.abs(pct) + '%';
+}
+
 function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   const oldId = state.player.equipped[slot];
   const oldRarity = state.player.equippedRarity[slot] || '一般';
@@ -289,7 +294,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   if(oldDef){
     body += '<div class="cmp-header"><div class="cmp-name old">' + oldDef.name + '<br>（' + oldRarity + '）</div><div class="cmp-name new">' + newDef.name + '<br>（' + newRarity + '）</div></div>';
     body += '<div class="cmp-title">← 舊裝備 &nbsp;|&nbsp; 屬性 &nbsp;|&nbsp; 新裝備 →</div>';
-    const stats = [{key:'dmg',label:'基礎傷害'},{key:'armor',label:'裝甲值'},{key:'mag',label:'彈匣'},{key:'rpm',label:'射速'},{key:'range',label:'射程'},{key:'heal',label:'治療'}];
+    const stats = [{key:'dmg',label:'基礎傷害'},{key:'armor',label:'裝甲值'},{key:'mag',label:'彈匣'},{key:'rpm',label:'射速'},{key:'range',label:'射程'},{key:'heal',label:'治療'},{key:'detectableMult',label:'被發現距離',detect:true}];
     for(const st of stats){
       if(isArmorSlot && (st.key === 'rpm' || st.key === 'mag' || st.key === 'range')) continue;
       const oldVal = oldDef ? getDisplayStat(oldId, oldRarity, st.key) : null;
@@ -298,10 +303,12 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
       let deltaClass = '';
       let arrow = '';
       if(oldVal != null && newVal != null){
-        if(newVal > oldVal){ deltaClass = 'up'; arrow = ' ▲'; }
-        else if(newVal < oldVal){ deltaClass = 'down'; arrow = ' ▼'; }
+        if(newVal > oldVal){ deltaClass = st.detect ? 'down' : 'up'; arrow = ' ▲'; }
+        else if(newVal < oldVal){ deltaClass = st.detect ? 'up' : 'down'; arrow = ' ▼'; }
       }
-      body += '<div class="cmp-row"><div class="cmp-val old">' + (oldVal != null ? oldVal : '—') + '</div><div class="cmp-lbl">' + st.label + '</div><div class="cmp-val new ' + deltaClass + '">' + (newVal != null ? newVal : '—') + arrow + '</div></div>';
+      const oldText = oldVal != null ? (st.detect ? formatDetectableMult(oldVal) : oldVal) : '—';
+      const newText = newVal != null ? (st.detect ? formatDetectableMult(newVal) : newVal) : '—';
+      body += '<div class="cmp-row"><div class="cmp-val old">' + oldText + '</div><div class="cmp-lbl">' + st.label + '</div><div class="cmp-val new ' + deltaClass + '">' + newText + arrow + '</div></div>';
     }
     if(!isArmorSlot){
       const oldMult = RARITY_MULT[oldRarity] || 1;
@@ -369,6 +376,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     }
     if(newDef.slot === 'melee') body += '<div class="stat-line"><span class="k">每輪攻擊</span><span class="v">' + getMeleeHits(newDef.rpm) + ' 次</span></div>';
     if(newDef.armor != null) body += '<div class="stat-line"><span class="k">裝甲值</span><span class="v">' + armorBreakdownText(newId, newRarity) + '</span></div>';
+    if(newDef.detectableMult != null) body += '<div class="stat-line"><span class="k">被發現距離</span><span class="v">' + formatDetectableMult(newDef.detectableMult) + '</span></div>';
     body += '<div class="stat-line"><span class="k">重量</span><span class="v">' + getItemWeight(newId, newRarity).toFixed(2) + ' kg</span></div>';
     if(newDef.explosive) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#e05252">' + (newDef.slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）') + '</span></div>';
   }
@@ -380,9 +388,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   ft.querySelector('#m-confirm').onclick = function(){
   /* rev-eq-coexist: 裝備 = 寫引用。不扣庫存、不回填庫存 ——
      載員 / 守衛持有同一把不影響玩家，反之亦然。投擲物是消耗品，仍走庫存。 */
-  if((slot === 'primary' || slot === 'secondary') && state.preferences && state.preferences.actionMode === 'stealth' && typeof setActionMode === 'function'){
-    setActionMode('attack');
-  }
   if(slot === 'throwable'){
     if(state.player.equipped.throwable) unequipThrowable();
     equipThrowable(newId, newRarity);
@@ -486,6 +491,7 @@ function openItemDetail(id, rarity, returnFn){
   }
   if(d.slot === 'melee') body += '<div class="stat-line"><span class="k">每輪攻擊次數</span><span class="v">' + getMeleeHits(d.rpm) + '</span></div>';
   if(d.armor != null) body += '<div class="stat-line"><span class="k">裝甲值</span><span class="v">' + armorBreakdownText(id, rarity) + '</span></div>';
+  if(d.detectableMult != null) body += '<div class="stat-line"><span class="k">被發現距離</span><span class="v">' + formatDetectableMult(d.detectableMult) + '</span></div>';
   if(!AMMO[id]) body += '<div class="stat-line"><span class="k">重量</span><span class="v">' + getItemWeight(id, rarity).toFixed(2) + ' kg</span></div>';
   if(d.explosive) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#e05252">' + (d.slot === 'throwable' ? '爆炸群傷' : '爆炸群傷') + '</span></div>';
   if(d.fixed) body += '<div class="stat-line"><span class="k">固定</span><span class="v" style="color:#4a90d9">不可卸下</span></div>';
@@ -563,18 +569,20 @@ function openOfflineDetail(log){
 function _logActionable(l){
   if(!l) return false;
   if(l.type === 'offline') return !!(l.items && l.items.length);
-  if(l.type === 'btr') return true;
+  if(l.type === 'btr' || l.type === 'ribbons') return true;
   return false;
 }
-function _logOpenDetail(l){
+function _logOpenDetail(l, onReturn){
   if(!l) return;
   if(l.type === 'offline'){ if(typeof openOfflineDetail === 'function') openOfflineDetail(l); }
   else if(l.type === 'btr'){ if(typeof window._openBTRSupportDetail === 'function') window._openBTRSupportDetail(l); }
+  else if(l.type === 'ribbons' && window.CombatFeedback){ window.CombatFeedback.openSession(l.ribbon, null, onReturn); }
 }
 function _logTitle(l){
   if(!l) return '';
   if(l.type === 'offline') return '點擊檢視獲得物資';
   if(l.type === 'btr') return '點擊檢視支援報告';
+  if(l.type === 'ribbons') return '點擊檢視戰績';
   return '';
 }
 /* ===== rev-log-unify:end ===== */function openLogHistory(){
@@ -595,7 +603,7 @@ function _logTitle(l){
   const bd = openModal({ title: '歷史記錄', body: body, full: true });
   bd.querySelectorAll('.itm').forEach(function(e){ e.onclick = function(){ openItemDetail(e.dataset.iid, e.dataset.irar); }; });
   bd.querySelectorAll('[data-log-idx]').forEach(function(e){
-    e.onclick = function(){ _logOpenDetail(logs[parseInt(e.dataset.logIdx, 10)]); };
+    e.onclick = function(){ _logOpenDetail(logs[parseInt(e.dataset.logIdx, 10)], openLogHistory); };
   });
 }/* ============== 控制中心 / 偏好 ============== */
 

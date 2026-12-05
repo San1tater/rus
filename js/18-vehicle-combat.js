@@ -249,7 +249,7 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     if(enemy.isBoss){
       if(typeof spawnHitFx === 'function') spawnHitFx('boss', 0, '-' + Math.round(shown), res.hpLost > 0 ? '' : 'armor');
     } else {
-      _vehicleCombatFloat(enemy.worldX, '-' + Math.round(shown), res.hpLost > 0 ? 'enemy' : 'armor');
+      _vehicleCombatFeedback(enemy.worldX, '-' + Math.round(shown), res.hpLost > 0 ? 'enemy' : 'armor');
     }
     if(enemy.hp <= 0){
       _onBTRKillTarget(enemy, wid, c, usedAmmoId);
@@ -433,13 +433,19 @@ function _getVehicleAmmoStats(wid, ammoId){
   return null;
 }
 
-/* rev-fix-vehicle-float-unify: 与探索模式 _float 同构——按目标相对玩家的世界距离换算屏幕 x，
- * 载具战 screenRightWorld 约 2 m，敌人 300–500 m 外 → clamp 到 0.95（右边缘）。
- * 参数 absWorldX 统一为「绝对世界坐标」，函数内部自行减玩家 worldX 得相对值。 */
-function _vehicleCombatFloat(absWorldX, text, cls){
+/* 載具命中事件與火花共用目標世界座標；不建立飄字。 */
+function _vehicleCombatFeedback(absWorldX, text, cls){
   var c = window._combat;
   if(!c) return;
-  /* rev-vfloat-canvas: 火花像素讀畫布邏輯尺寸；飄字正規化座標不變 */
+  if(window.CombatFeedback){
+    var target = window._hitCtx && window._hitCtx.target;
+    if(!target){
+      var pool = c.enemies.concat(c.allies);
+      for(var i = 0; i < pool.length; i++) if(pool[i].worldX === absWorldX){ target = pool[i]; break; }
+    }
+    window.CombatFeedback.legacyOutcome(target, cls, { attackId:window._hitCtx && window._hitCtx.bullet });
+  }
+  /* 火花像素讀畫布邏輯尺寸 */
   var _cvV = c.playerCanvas || document.getElementById('combat-overlay');
   var W = (typeof window._fxViewW === 'function') ? window._fxViewW(_cvV) : (_cvV ? _cvV.clientWidth : 400);
   var H = (typeof window._fxViewH === 'function') ? window._fxViewH(_cvV) : (_cvV ? _cvV.clientHeight : 500);
@@ -467,9 +473,7 @@ function _vehicleCombatFloat(absWorldX, text, cls){
   if(_sparkOK && cls !== 'miss' && cls !== 'heal' && typeof window._spawnHitSpark === 'function'){
     window._spawnHitSpark(c, _sparkXN * W, sparkYN * H, cls === 'crit', cls, false, _hcF.target);
   }
-  /* 飄字：clamp x，y=0.12（與步戰 _float 完全一致）—— 位置不變 */
-  var _floatX = Math.max(0.05, Math.min(0.95, sxRaw));
-  c.floats.push({ text: text, cls: cls || '', age: 0, x: _floatX, y: 0.12 });
+
 }
 
 window._onBTRFire = function(wid, now, syncGroup, preselectedTarget){
@@ -509,6 +513,19 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget){
 
   const _liveAmmoObj = (typeof window._getLiveVehicleAmmo === 'function') ? window._getLiveVehicleAmmo(p.vehicleId) : (state.vehicleAmmo && state.vehicleAmmo[p.vehicleId]);
   const _ammoObj = _liveAmmoObj && _liveAmmoObj[wid];
+  /* 只有武器核心真正建立實彈後才確認消耗；任何失敗分支都復原本次預扣。 */
+  const _ammoBefore = _ammoObj ? {
+    current: _ammoObj.current || 0,
+    breakdown: _ammoObj.breakdown ? Object.assign({}, _ammoObj.breakdown) : null
+  } : null;
+  function _restoreShotAmmo(){
+    if(!_ammoObj || !_ammoBefore) return;
+    _ammoObj.current = _ammoBefore.current;
+    if(_ammoObj.breakdown && _ammoBefore.breakdown){
+      for(const _ammoKey in _ammoBefore.breakdown) _ammoObj.breakdown[_ammoKey] = _ammoBefore.breakdown[_ammoKey];
+    }
+    if(_isMainCannon && _btr && _btr._cannonFirstShotDone) _btr._cannonFirstShotDone[wid] = false;
+  }
   let _usedAmmoId = null;
 
   /* rev-gl-atgm-fix: 预装填第一发必 GL-ATGM
@@ -624,7 +641,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget){
   } else if(wid === 'nsvt'){
     stats = _mixIsHE ? VEHICLE_WEAPON_STATS['nsvt_md'] : VEHICLE_WEAPON_STATS['nsvt'];
   }
-  if(!stats) return false;
+  if(!stats){ _restoreShotAmmo(); return false; }
 
   const baseDmg = Math.round(stats.dmg * _LEG_MULT);
   const penMM = stats.penMM || 0;
@@ -681,6 +698,8 @@ if(!isFinite(_mzStartX)) _mzStartX = p.worldX;
 if(!isFinite(_mzStartY)) _mzStartY = 1.5;
 const _bulletRef = window._weaponFire({
       owner: c,
+      /* 火控、炮架、連發係數與行進散佈都依車型查表；缺少 vid 會誤降為手持平台。 */
+      vid: p.vehicleId,
       weaponId: wid,
       ammoId: _usedAmmoId,
       target: target,
@@ -727,7 +746,7 @@ const _bulletRef = window._weaponFire({
             if(tgt.armor !== undefined) tgt.armor = mainProxy.armor;
             _hpLost = mainRes.hpLost;
             _shown = mainRes.hpLost > 0 ? mainRes.hpLost : mainRes.armorLost;
-            _vehicleCombatFloat(tgt.worldX, '-' + Math.round(_shown) + (crit ? '!' : ''), crit ? 'crit' : (mainRes.hpLost > 0 ? 'enemy' : 'armor'));
+            _vehicleCombatFeedback(tgt.worldX, '-' + Math.round(_shown) + (crit ? '!' : ''), crit ? 'crit' : (mainRes.hpLost > 0 ? 'enemy' : 'armor'));
           }
           if(_spMainW) _applyVehicleSplash(_spMainW, hitX, wid, _usedAmmoId, tgt);
           if(tgt.hp <= 0) _onBTRKillTarget(tgt, wid, c, _usedAmmoId);
@@ -739,6 +758,8 @@ const _bulletRef = window._weaponFire({
         }
       }
     });
+    /* 射程閘門或參數錯誤會返回 null：這不是成功開火，不得扣彈或上報 ok。 */
+    if(!_bulletRef){ _restoreShotAmmo(); return false; }
     /* rev-atgm-flighttime: 供 _fireMuzzle 计算导弹视觉速度 */
     const _flightSec = (_bulletRef && typeof _bulletRef.flightTimeSec === 'number' && _bulletRef.flightTimeSec > 0) ? _bulletRef.flightTimeSec : 1;
     return { ok: true, ammoId: _usedAmmoId, reloadMs: _calcReloadMs(wid), flightTimeSec: _flightSec, realSpeedMps: _spd };
@@ -992,8 +1013,7 @@ function _apsFx(vid, hitY){
     if(typeof window._spawnAPSInterceptFxWorld === 'function'){
       window._spawnAPSInterceptFxWorld(_c, _interceptWXA, _syPx, _radPx);
     }
-    if(!_c.floats) _c.floats = [];
-    _c.floats.push({ text: 'APS 攔截', cls: 'armor', age: 0, x: EXPLORE_HERO_X_RATIO, y: 0.12 });
+    if(window.CombatFeedback) window.CombatFeedback.emit('intercept', { attackId:window._hitCtx && window._hitCtx.bullet, targetId:vid });
   } catch(e){ console.warn('[arena fx]', e); }
 }
 function _tryArenaIntercept(vid, bulletSpeed, caliberMM){
@@ -1182,9 +1202,9 @@ function _vGunLeaveReason(vid, d){
   if(d.parts && d.parts.turret <= 0) return '炮塔卡死';
   return '彈藥耗盡';
 }
-/* ===== rev-log-unify:end ===== */function _vHitFloat(wx, txt, cls){
+/* ===== rev-log-unify:end ===== */function _vHitFeedback(wx, txt, cls){
   if(window._hitCtx && window._hitCtx._batch) return;
-  if(typeof _vehicleCombatFloat === 'function') _vehicleCombatFloat(wx, txt, cls);
+  if(typeof _vehicleCombatFeedback === 'function') _vehicleCombatFeedback(wx, txt, cls);
 }
 function _vComponentLog(d, label, labelCls, verb, suffix){
   if(typeof pushLog !== 'function') return;
@@ -1271,7 +1291,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
       if(!(d.members.player > 0)){ out.dmg = 0; return out; }
       state.player.hp = Math.max(0, Math.round((state.player.hp || 0) - dmg));
       d.members.player = state.player.hp > 0 ? 1 : 0;
-      _vHitFloat(wx, '玩家 -' + dmg, 'crit');
+      _vHitFeedback(wx, '玩家 -' + dmg, 'crit');
       if(state.player.hp <= 0){
         state.player.deadUntil = now + 60000;
         var ex = window._explore;
@@ -1288,7 +1308,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
       var rr = roster[hit.seatIdx];
       if(!rr || !rr.srv || !(rr.srv.hp > 0)){ out.dmg = 0; return out; }
       rr.srv.hp = Math.max(0, Math.round((rr.srv.hp || 0) - dmg));
-      _vHitFloat(wx, '載員 -' + dmg, 'crit');
+      _vHitFeedback(wx, '載員 -' + dmg, 'crit');
       if(rr.srv.hp <= 0){
         rr.srv.injuredUntil = now + REPAIR;
         rr.srv._injuredDown = true;
@@ -1308,7 +1328,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
     } else {
       d.members[seat] = 0;
     }
-    _vHitFloat(wx, '乘員 -' + dmg, 'crit');
+    _vHitFeedback(wx, '乘員 -' + dmg, 'crit');
     if(d.members[seat] <= 0){
       var ROLE = { driver:'駕駛', gunner:'炮手', commander:'車長' };
       var rCls = (typeof rarityClass === 'function') ? rarityClass((srv && srv.rarity) || '一般') : '';
@@ -1326,7 +1346,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
 
   if(hit.comp === 'ammoRack'){
     d.ammoRackDamage = Math.min(600, (d.ammoRackDamage || 0) + dmg);
-    _vHitFloat(wx, '彈藥架 -' + dmg, 'crit');
+    _vHitFeedback(wx, '彈藥架 -' + dmg, 'crit');
     if(d.ammoRackDamage >= 600){
       _detonate(vid, veh, hitPart);
       out.destroyed = true; out.decisive = true; out.detonated = true;
@@ -1339,7 +1359,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
     if(!wid || !d.weapons[wid]){ out.dmg = 0; return out; }
     var wPrev = d.weapons[wid].hp;
     d.weapons[wid].hp = Math.max(0, wPrev - dmg);
-    _vHitFloat(wx, '-' + dmg, '');
+    _vHitFeedback(wx, '-' + dmg, '');
     if(d.weapons[wid].hp <= 0 && wPrev > 0){
       d.repairUntil = now + REPAIR;
       var allDead = !!(window._vehicleWeaponsDead && window._vehicleWeaponsDead());
@@ -1372,7 +1392,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   var rLoss = Math.min(rPrev, Math.max(0, dmg));
   d.arenaRadarHp = rPrev - rLoss;
   out.dmg = rLoss;
-  if(rLoss > 0) _vHitFloat(wx, '雷達 -' + rLoss, 'crit');
+  if(rLoss > 0) _vHitFeedback(wx, '雷達 -' + rLoss, 'crit');
   if(d.arenaRadarHp <= 0 && rPrev > 0){
   _vComponentLog(d, 'Arena 雷達', 'run', '損毀', '（主動防禦失效）');
   }
@@ -1382,7 +1402,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   if(typeof d.parts[hit.comp] !== 'number'){ out.dmg = 0; return out; }
   var prev = d.parts[hit.comp];
   d.parts[hit.comp] = Math.max(0, prev - dmg);
-  _vHitFloat(wx, '-' + dmg, '');
+  _vHitFeedback(wx, '-' + dmg, '');
   if(d.parts[hit.comp] <= 0){
     if(prev > 0){
       d.repairUntil = now + REPAIR;
@@ -1438,7 +1458,7 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
   /* 載具無護甲耐久池 —— R <= 0 只有一個狀態：未穿透。 */
   var R = penMM - armorMM;
   if(R <= 0){
-    _vHitFloat(wx, '未穿透', 'armor');
+    _vHitFeedback(wx, '未穿透', 'armor');
     return { penetrated:false, damage:0, hits:[] };
   }
   var chain = window._vVehiclePenChain(veh, R, dmg);
@@ -2098,7 +2118,7 @@ window._vApplyExplosionToVehicle = function(veh, P, opts){
   agg.dNear = res ? res.dNear : Infinity;
   agg.fragments = res ? (res.fragments || 0) : 0;
   if(agg.hpLost > 0 && typeof _vehicleCombatFloat === 'function'){
-    _vehicleCombatFloat((typeof veh.worldX==='number')?veh.worldX:0, '-' + Math.round(agg.hpLost), 'enemy');
+    _vehicleCombatFeedback((typeof veh.worldX==='number')?veh.worldX:0, '-' + Math.round(agg.hpLost), 'enemy');
   }
   return agg;
 };

@@ -17,7 +17,7 @@ const BOSS_NORM_TO_M = 40;
 /* Boss 戰 UI 幾何（寫死；源自人偶繪製比例，不隨動畫 / 頭盔變動）
    腳底 = H×0.95；裸頭頂 = H×(0.95 − 455.74/386 × CHAR_HEIGHT_FACTOR) = H×0.2652
    HUD 中心 = 裸頭頂與螢幕頂的中點 = H×0.1326（styles.css .hpbar-wrap top）
-   視覺中心 = (0.2652 + 0.95)/2 = 0.6076（火花 / 飄字 fallback） */
+   視覺中心 = (0.2652 + 0.95)/2 = 0.6076（火花 fallback） */
 
 /* rev-boss-world: 覆蓋舊版 */
 function playBossOneshot(animName, opts){
@@ -434,7 +434,7 @@ function _sweepBattleTick(now, dt){
   updateBattleBossAnim(now);
   renderBattleHeroCanvas();
   renderBossBattleCanvas();
-  if(typeof updateBullets === 'function') updateBullets(dt);
+  if(typeof updateBossBullets === 'function') updateBossBullets(dt);
   if(window.MuzzleFX){
     window.MuzzleFX.update(dt);
     if(fxEl){
@@ -546,10 +546,10 @@ window._finishSweepBattle = function(b){
   window._completeSweepBattle(b);
 };
 
-window._sweepReturnToExplore = function(){
+window._sweepReturnToCombat = function(){
   closeModal();
-  currentTab = 'explore';
-  $$('.tab').forEach(function(x){ x.classList.toggle('active', x.dataset.tab === 'explore'); });
+  currentTab = 'combat';
+  $$('.tab').forEach(function(x){ x.classList.toggle('active', x.dataset.tab === 'combat'); });
   if(typeof renderCurrentTab === 'function') renderCurrentTab();
 };
 
@@ -613,7 +613,7 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
-  const bd = openModal({ title: '掃蕩結算', body: body, footer: ft, onClose: window._sweepReturnToExplore });
+  const bd = openModal({ title: '掃蕩結算', body: body, footer: ft, onClose: window._sweepReturnToCombat });
   const rows = bd.querySelectorAll('.item-row[data-iid]');
   Array.from(rows).forEach(function(r, ri){
       r.onclick = function(){
@@ -1778,7 +1778,7 @@ if(playerShoot()){ if(battle.burstLeft > 0) battle.burstLeft--; }
 else battle.burstLeft = 0;
 }
 }
-if(typeof updateBullets === 'function') updateBullets(dt);
+if(typeof updateBossBullets === 'function') updateBossBullets(dt);
 /* 全局煙火 */
 if(window.MuzzleFX){
 window.MuzzleFX.update(dt);
@@ -1903,7 +1903,6 @@ function startBossBattle(bid, opts){
   };
   battle.sm = null;
   battle.tracers = [];
-  battle.floats = [];
   battle.playerWeaponRangeM = 30;
   if(isBossType(bid, 'hydra')) initHydraHeads();
   if(isBossType(bid, 'omega')) initOmegaArms();
@@ -1970,6 +1969,8 @@ function startBossBattle(bid, opts){
     switchBattleWeapon(startSlot);
     renderCombat();
   }
+  /* 場景已建立後再切換會話，避免舊探索事件與即時堆疊進入 Boss 區域一。 */
+  if(window.CombatFeedback && typeof window.CombatFeedback.begin === 'function') window.CombatFeedback.begin('boss');
   battle.lastTime = performance.now();
   try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
   requestAnimationFrame(battleLoop);
@@ -1981,8 +1982,7 @@ function startBossBattle(bid, opts){
 
 
   function _renderBossBulletFrame(now){
-  /* rev-float-unify: 手雷 = 探索 _render 同款真實拋物線；
-     傷害飄字改用探索 _float 完全相同的 canvas 繪製參數。 */
+  /* 手雷使用探索同款真實拋物線；傷害結果由 CombatFeedback 播報。 */
   if(!battle || !battle.active) return;
   var fxEl = document.getElementById('battle-fx');
   if(!fxEl) return;
@@ -2041,17 +2041,6 @@ function startBossBattle(bid, opts){
     }
   }
   if(typeof _renderBattleFX === 'function') _renderBattleFX(ctx, battle);
-  if(battle.floats && battle.floats.length){
-    for(var fi2 = 0; fi2 < battle.floats.length; fi2++){
-      var ff = battle.floats[fi2];
-      ctx.save();
-      ctx.fillStyle = ff.cls === 'crit' ? '#ff3030' : (ff.cls === 'miss' ? '#a89a85' : (ff.cls === 'armor' ? '#5ab0ff' : (ff.cls === 'heal' ? '#4caf50' : '#ffb300')));
-      ctx.font = 'bold 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(ff.text, ff.x * W, ff.y * H - ff.age * 40);
-      ctx.restore();
-    }
-  }
 }
 
   /* rev-fix-boss-dmg-num-restore: 移除傷害數字與火花的耦合。
@@ -2596,6 +2585,7 @@ window._abandonSweep = function(reason){
   try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
   try{ if(current && typeof window._clearWeaponBullets === 'function') window._clearWeaponBullets(current); }catch(e){}
   if(current){ current.active = false; current.sweep = null; current.settling = false; }
+  if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
   battle = null;
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
   window._sweepLock = false;
@@ -2621,6 +2611,7 @@ window._completeSweepBattle = function(b){
   }catch(e){}
   try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
   try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
+  if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
   battle = null;
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
   window._sweepLock = false;

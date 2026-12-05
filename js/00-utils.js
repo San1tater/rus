@@ -88,11 +88,14 @@ window.getEntityDetectableR = function(entity){
     return (typeof SERVANT_DETECTABLE_R !== 'undefined') ? SERVANT_DETECTABLE_R : 80;
   }
   if(entity.isPlayer){
-    /* 潛行 R 由「當前是否帶主副武器」決定 —— 唯一真相源是裝備，不是模式旗標 */
-    var eq = (typeof state !== 'undefined' && state.player && state.player.equipped) ? state.player.equipped : null;
-    var armed = !!(eq && (eq.primary || eq.secondary));
-    if(typeof PLAYER_DETECTABLE_R === 'undefined') return armed ? 80 : 40;
-    return armed ? (PLAYER_DETECTABLE_R.attack || 80) : (PLAYER_DETECTABLE_R.stealth || 40);
+    var r = (typeof PLAYER_DETECTABLE_R === 'number') ? PLAYER_DETECTABLE_R : 80;
+    var eq = (typeof state !== 'undefined' && state.player && state.player.equipped) ? state.player.equipped : {};
+    var slots = ['head','face','top','pants','shoes','backpack'];
+    for(var i = 0; i < slots.length; i++){
+      var def = eq[slots[i]] && typeof itemDef === 'function' ? itemDef(eq[slots[i]]) : null;
+      if(def && typeof def.detectableMult === 'number' && def.detectableMult > 0) r *= def.detectableMult;
+    }
+    return r;
   }
   if(entity.isGuard){
     return (typeof GARDEN_GUARD_DETECTABLE_R !== 'undefined') ? GARDEN_GUARD_DETECTABLE_R : 40;

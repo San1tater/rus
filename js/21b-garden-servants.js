@@ -9,6 +9,40 @@
  *   _gardenActors / _gardenActorTimer / _gardenActorCanvasRAF）
  * 以 var = window.xxx = 形式暴露。 */
 
+function _gardenExclusivePlot(plot){
+  return !!(plot && (plot.type === 'compost' || plot.type === 'distillery'));
+}
+
+/* 唯一性建築採單一綁定：僕人的舊地塊、反向 owner 與其他僕人對目標格的引用一起清理。 */
+function _gardenBindServantToPlot(srv, idx){
+  if(!srv) return [];
+  const plots = _gardenGetPlots();
+  const target = plots[idx];
+  if(!target) return Array.isArray(srv.assignedPlots) ? srv.assignedPlots : [];
+  const previous = Array.isArray(srv.assignedPlots) ? srv.assignedPlots.slice() : [];
+  let next;
+  if(_gardenExclusivePlot(target)){
+    next = [idx];
+  }else{
+    /* 從堆肥區／蒸餾室調回一般地塊時，也不能保留原建築綁定。 */
+    next = previous.filter(function(x){ return x !== idx && plots[x] && !_gardenExclusivePlot(plots[x]); });
+    next.push(idx);
+  }
+  for(const other of (state.servants || [])){
+    if(other.id === srv.id || !Array.isArray(other.assignedPlots)) continue;
+    other.assignedPlots = other.assignedPlots.filter(function(x){ return x !== idx; });
+    if(!other.assignedPlots.length) other.resting = false;
+  }
+  /* 同時修掉歷史遺留的反向 owner；不能只改 assignedPlots 而讓舊建築仍顯示此僕人。 */
+  for(let i = 0; i < plots.length; i++){
+    if(plots[i] && plots[i].assignedServant === srv.id && next.indexOf(i) < 0) delete plots[i].assignedServant;
+  }
+  srv.assignedPlots = next;
+  srv.resting = false;
+  target.assignedServant = srv.id;
+  return next;
+}
+
 function _gardenPickServantForPlot(idx, type){
   const all = (state.servants || []).filter(function(s){ return s.type === type; }).sort(function(a, b){
     const aAs = (a.assignedPlots && a.assignedPlots.length > 0) ? 1 : 0;
@@ -58,28 +92,7 @@ function _gardenPickServantForPlot(idx, type){
           const otherList = (srv.assignedPlots || []).filter(function(x){ return x !== idx; });
           const hasExclusiveAlready = otherList.some(function(x){ return plots[x] && (plots[x].type === 'compost' || plots[x].type === 'distillery'); });
           function doAssign(){
-            const maxSlots = servantSlots(srv.rarity, srv.type);
-            if((srv.assignedPlots || []).length >= maxSlots){
-              const _noUse = true;
-            }
-            for(const o of (state.servants || [])){
-              if(o.id === sid) continue;
-              if(!Array.isArray(o.assignedPlots)) continue;
-              o.assignedPlots = o.assignedPlots.filter(function(x){ return x !== idx; });
-            }
-            if(isExclusiveTarget){
-              srv.assignedPlots = [idx];
-            } else {
-              for(var _oi2 = 0; _oi2 < otherList.length; _oi2++){
-              var _oldIdx2 = otherList[_oi2];
-              if(_oldIdx2 !== idx && plots[_oldIdx2] && (plots[_oldIdx2].type === 'compost' || plots[_oldIdx2].type === 'distillery') && plots[_oldIdx2].assignedServant === sid){
-                delete plots[_oldIdx2].assignedServant;
-              }
-            }
-            srv.assignedPlots = otherList.filter(function(x){ return plots[x] && plots[x].type !== 'compost' && plots[x].type !== 'distillery'; });
-              if(srv.assignedPlots.indexOf(idx) === -1) srv.assignedPlots.push(idx);
-            }
-            if(plots[idx]) plots[idx].assignedServant = sid;
+            _gardenBindServantToPlot(srv, idx);
             save();
             closeModal();
             renderGardenGrid();
@@ -740,15 +753,7 @@ var srv = null;
 for(var q = 0; q < all.length; q++){ if(all[q].id === sid){ srv = all[q]; break; } }
 if(!srv) return;
 function bindNow(){
-var others = all.filter(function(s){ return s.id !== srv.id && (s.assignedPlots || []).indexOf(idx) >= 0; });
-for(var q2 = 0; q2 < others.length; q2++){
-others[q2].assignedPlots = (others[q2].assignedPlots || []).filter(function(x){ return x !== idx; });
-if(!others[q2].assignedPlots.length) others[q2].resting = false;
-}
-srv.assignedPlots = srv.assignedPlots || [];
-if(srv.assignedPlots.indexOf(idx) < 0) srv.assignedPlots.push(idx);
-srv.resting = false;
-if(ps[idx]) ps[idx].assignedServant = srv.id;
+_gardenBindServantToPlot(srv, idx);
 _gpRefresh(); closeModal(); _gpReopenPlot(idx);
 }
 function afterStation(){

@@ -33,7 +33,7 @@ const RPG_COMBAT_RANGE = 150;
 const ENEMY_DETECT_BASE = 225;
 const ENEMY_DETECT_OFFSET = 0;
 const ENEMY_DETECTABLE_R = { '破舊':281, '一般':225, '庫存':150, '精品':90, '傳奇':45 };
-const PLAYER_DETECTABLE_R = { attack:80, stealth:40 };
+const PLAYER_DETECTABLE_R = 80;
 const ENEMY_HIT_BASE = 0.55;
 
 const EVENT_INTERVAL_MS = 10000;

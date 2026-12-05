@@ -249,16 +249,10 @@ return { hpLost: _hpSum, armorLost: 0 };
 
 /* ============== 子彈視覺 ============== */
 
-function updateBullets(dt){
+function updateBossBullets(dt){
   if(!battle) return;
   var now = performance.now();
-  /* rev-float-unify: 與探索 _tickBullets 相同的 1.2s 生命週期 */
-  if(battle.floats){
-    for(var j = battle.floats.length - 1; j >= 0; j--){
-      battle.floats[j].age += dt;
-      if(battle.floats[j].age > 1.2) battle.floats.splice(j, 1);
-    }
-  }
+  /* 子彈與爆炸視覺沿用探索更新節奏，不再建立飄字。 */
   for(var i = battle.bullets.length - 1; i >= 0; i--){
     var b = battle.bullets[i];
     if(b.startTime && b.duration) b.t = (now - b.startTime) / b.duration;
@@ -432,6 +426,7 @@ function finishBattleSettle(){
 }
 
 function showBattleResult(bossDef, b, victory, loot){
+  if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
   let body = '';
   body += '<div class="detail-title ' + (victory ? 'r-傳奇' : 'r-破舊') + '">' + (victory ? '⚔️ 勝利' : '💀 失敗') + '</div>';
   body += '<div class="detail-sub">' + bossDef.name + '</div>';

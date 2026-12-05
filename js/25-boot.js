@@ -43,6 +43,8 @@ $$('.tab').forEach(t=>{
 if(BossModule.isActive()){
       if(!confirm('戰鬥尚未結束，確定要離開嗎？')) return;
       BossModule.battle.active = false;
+      BossModule.battle.settling = false;
+      if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
       BossModule.battle = null;
     }
     const _prevTab = currentTab;
@@ -201,6 +203,7 @@ function heroLoop(now){
   if(typeof window._exploreTick === 'function'){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
   }
+  if(window.CombatFeedback) window.CombatFeedback.tick(now);
   /* 视觉渲染只在 explore tab 跑 */
   if(currentTab === 'explore'){
     renderExploreHeroCanvas();

@@ -575,49 +575,6 @@ if(b) b.style.left = (battle.bx * 100) + "%";
 }
 
 /* ============== 命中 / 特效 ============== */
-/* rev-float-unify: Boss 戰飄字與探索 _float 完全同源 —— 同一組顏色、
-   同一字體（bold 16px sans-serif）、同一上浮速度（age*40）、同一 1.2s 生命。
-   錨點：虛影開啟 → 虛影內容頭頂；Boss 在畫面內 → Boss 內容頭頂；
-   兩者皆無 → 退回 HUD 塊下緣（原行為）。玩家一律用探索的 y=0.12。 */
-function _bossFloatAnchorN(x, y, layer){
-  var b = (typeof battle !== 'undefined') ? battle : null;
-  var W = layer.clientWidth || 400, H = layer.clientHeight || 500;
-  var fr = layer.getBoundingClientRect();
-  function _contentTopN(el){
-    if(!el || !b) return null;
-    var def = (typeof BOSS_LAYERS !== 'undefined') ? BOSS_LAYERS[b.bossId] : null;
-    if(!def || typeof window._bossIdleBounds !== 'function' || typeof getBossCanvasTransform !== 'function') return null;
-    var ib = window._bossIdleBounds(b.bossId); if(!ib) return null;
-    var r = el.getBoundingClientRect();
-    if(!(r.width > 0 && r.height > 0) || !(fr.width > 0 && fr.height > 0)) return null;
-    var tf = getBossCanvasTransform(def, b.bossId, r.width, r.height);
-    if(!(tf && tf.sx > 0 && tf.sy > 0)) return null;
-    var cx = tf.ox + (ib.minX + ib.maxX) * 0.5 * tf.sx;
-    var ty = tf.oy + ib.minY * tf.sy;
-    return { x: (r.left - fr.left + cx) / W, y: (r.top - fr.top + ty) / H };
-  }
-  if(x === 'boss'){
-    var p = null;
-    if(b && b.ghostOpen) p = _contentTopN(document.getElementById('boss-ghost-canvas'));
-    if(!p && b){
-      var onScreen = (typeof b.bx === 'number') && b.bx > -0.02 && b.bx < 1.02;
-      if(onScreen) p = _contentTopN(document.getElementById('boss-sprite'));
-    }
-    if(!p){
-      var hp = document.querySelector('.fighter.boss-f .hpbar-wrap');
-      if(hp && fr.width > 0 && fr.height > 0){
-        var hr = hp.getBoundingClientRect();
-        if(hr.width > 0) p = { x: (hr.left - fr.left + hr.width / 2) / W, y: (hr.bottom - fr.top + 8) / H + 0.03 };
-      }
-    }
-    if(!p) p = { x: (b && typeof b.bx === 'number') ? b.bx : 0.75, y: 0.15 };
-    return { x: Math.max(0.04, Math.min(0.96, p.x)), y: Math.max(0.05, Math.min(0.90, p.y - 0.03)) };
-  }
-  if(x === 'player'){
-    return { x: (b && typeof b.px === 'number') ? b.px : 0.25, y: 0.12 };
-  }
-  return { x: (typeof x === 'number') ? x : 0.5, y: (typeof y === 'number') ? y : 0.12 };
-}
 function spawnHitFx(x, y, txt, cls, sparkX, sparkY){
   var layer = document.getElementById('battle-fx');
   if(!layer) return;
@@ -632,9 +589,10 @@ function spawnHitFx(x, y, txt, cls, sparkX, sparkY){
     }
   }
   if(!b) return;
-  if(!Array.isArray(b.floats)) b.floats = [];
-  var a = _bossFloatAnchorN(x, y, layer);
-  b.floats.push({ text: String(txt), cls: cls || '', age: 0, x: a.x, y: a.y });
+  if(window.CombatFeedback && !_isMiss){
+    var target = x === 'boss' ? b.bossTarget : (x === 'player' ? { isPlayer:true, hp:b.playerHp, armor:b.playerArmor } : null);
+    window.CombatFeedback.legacyOutcome(target, cls, { scene:'boss', weakPoint:cls === 'weak', attackId:window._hitCtx && window._hitCtx.bullet });
+  }
 }
 
 

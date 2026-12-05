@@ -185,12 +185,6 @@ function preloadStaticAssets(groups, collector){
         if(_id && isNamedWeaponId(_id)) _load(window.getItemIconPath(_id));
       });
     }
-    if(typeof state !== 'undefined' && state.stashedWeapons){
-      for(var _sk in state.stashedWeapons){
-        var _sw = state.stashedWeapons[_sk];
-        if(_sw && _sw.id && typeof isNamedWeaponId === 'function' && isNamedWeaponId(_sw.id)) _load(window.getItemIconPath(_sw.id));
-      }
-    }
     }
     // 建築
     if(_on('base')){
@@ -444,8 +438,12 @@ function renderExploreHeroCanvas(){
   const zone = document.getElementById('zone1');
   if(!zone) return;
   const w = zone.clientWidth, h = zone.clientHeight;
-  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+  /* 與載員一致使用至少 2× 背板；身體、武器與裝備共用同一繪製座標系。 */
+  const _dpr = Math.max(2, window.getCanvasDpr ? window.getCanvasDpr(2) : 2);
+  const _bw = Math.round(w * _dpr), _bh = Math.round(h * _dpr);
+  if(canvas.width !== _bw || canvas.height !== _bh){ canvas.width = _bw; canvas.height = _bh; }
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(_dpr, 0, 0, _dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const btr = window.BTRSupport;
   const clipH = (btr && btr.active) ? btr.playerClipH : 1.0;
@@ -494,7 +492,7 @@ function renderBattleHeroCanvas(){
      clientWidth 取整與 CSS 實寬有亞像素差，1:1 背板會再被縮放一次 → 邊緣糊。 */
   const w = canvas.clientWidth || 220;
   const h = canvas.clientHeight || 118;
-  const _dpr = window.getCanvasDpr(2);
+  const _dpr = Math.max(2, window.getCanvasDpr ? window.getCanvasDpr(2) : 2);
   const _bw = Math.round(w * _dpr), _bh = Math.round(h * _dpr);
   if(canvas.width !== _bw || canvas.height !== _bh){ canvas.width = _bw; canvas.height = _bh; }
   const ctx = canvas.getContext('2d');

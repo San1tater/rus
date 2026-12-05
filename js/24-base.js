@@ -506,10 +506,6 @@ function renderRegionArea(z3){
   if(_ra) _regionScrollPos=_ra.scrollTop;
   ensureAtLeastOneRegion();
   let html='<div class="z3-head"><div class="z3-title">🗺️ 探索區域</div></div>' +
-    '<div class="mode-sel">' +
-      '<div class="mode-btn '+(state.preferences.actionMode==='attack'?'on':'')+'" data-mode="attack">⚔ 攻擊</div>' +
-      '<div class="mode-btn '+(state.preferences.actionMode==='stealth'?'on':'')+'" data-mode="stealth">🥷 潛行</div>' +
-    '</div>' +
     '<div class="region-area">';
   const _baseKeys=['廢棄工廠','廢棄實驗室','郊區公路','輻射沼澤','廢土核心'];
   for(const baseName of _baseKeys){
@@ -536,7 +532,6 @@ function renderRegionArea(z3){
   z3.innerHTML=html;
   const _ra2=z3.querySelector('.region-area');
   if(_ra2) _ra2.scrollTop=_regionScrollPos;
-  $$('.mode-btn',z3).forEach(b=>{b.onclick=()=>setActionMode(b.dataset.mode);});
   $$('.tier-btn',z3).forEach(btn=>{
     btn.onclick=(e)=>{
       e.stopPropagation();
@@ -549,39 +544,6 @@ function renderRegionArea(z3){
       save();renderRegionArea(z3);
     };
   });
-}
-
-function setActionMode(mode){
-  /* rev-eq-coexist: 潛行收槍 / 恢復 = 只改自己的持有位，不進出庫存。
-     舊版 invAdd / invRemove 配合唯一化會分解並產出材料（刷材料漏洞）。 */
-  const oldMode = state.preferences.actionMode;
-  if(oldMode === mode) return;
-  if(mode === 'stealth'){
-    state.stashedWeapons = state.stashedWeapons || {};
-    for(const slot of ['primary','secondary']){
-      const id = state.player.equipped[slot];
-      if(id){
-        state.stashedWeapons[slot] = { id:id, rarity:(state.player.equippedRarity[slot] || '一般') };
-        state.player.equipped[slot] = null;
-        delete state.player.equippedRarity[slot];
-      }
-    }
-  } else {
-    if(state.stashedWeapons){
-      for(const slot of ['primary','secondary']){
-        const st = state.stashedWeapons[slot];
-        if(st){
-          if(!state.player.equipped[slot]){
-            state.player.equipped[slot] = st.id;
-            state.player.equippedRarity[slot] = st.rarity || '一般';
-          }
-          delete state.stashedWeapons[slot];
-        }
-      }
-    }
-  }
-  state.preferences.actionMode = mode;
-  refreshPlayerStats(); save(); renderCurrentTab();
 }
 
 function onBuildCell(i){
