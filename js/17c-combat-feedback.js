@@ -317,7 +317,8 @@ function cfRenderGrid(){
     btn.querySelector('.cf-count').textContent = '×' + count;
     if(count > 0){
       btn.hidden = false;
-      if(btn.parentNode !== grid) grid.appendChild(btn);
+      /* 每次依固定大類順序重排；後獲得的大類不能插亂 2×2 的格位順序。 */
+      grid.appendChild(btn);
     } else {
       btn.hidden = true;
       if(btn.parentNode === grid) btn.remove();

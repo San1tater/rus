@@ -911,7 +911,7 @@ const BTRSupport = {
   targetH: 0, targetW: 0, sinkOffset: 0, canvas: null, ctx: null,
   width: 0, height: 0, dpr: 1, raf: null,
   kills: {}, loot: [], killCount: 0, lastTickSec: -1,
-  muzzles: [], fireFx: [], dustParticles: [], recoilStates: {}, fireShakes: [],
+  muzzles: [], fireFx: [], dustParticles: [], recoilStates: {}, fireShakes: [], cameraShakes: [],
   playerClipH: 1.0, playerXOffset: 0, doorOpen: 0, shakeX: 0, shakeY: 0, _finished: false,
 
   fx: {
@@ -1052,7 +1052,7 @@ const BTRSupport = {
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
-    this.recoilStates = {}; this.fireShakes = []; this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
+    this.recoilStates = {}; this.fireShakes = []; this.cameraShakes = []; this._resetCameraShake(); this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
     this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false; this._disembarkReadyAt = null;
     /* rev-gl-atgm-fix: 按 wid 记录首发射，避免并列机枪 pkt 抢先消耗 */
     this._cannonFirstShotDone = {};
@@ -1326,6 +1326,8 @@ const BTRSupport = {
     this.shakeX = 0;
     this.shakeY = 0;
     this.fireShakes = [];
+    this.cameraShakes = [];
+    this._resetCameraShake();
     for(let i = 0; i < this.muzzles.length; i++){
       this.muzzles[i].nextFireAt = Infinity;
     }
@@ -1512,17 +1514,93 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(const m of _ready){ this._fireMuzzle(m, now); }
   },
 
+  _kickCameraShake(weaponId, now){
+    let amp = 0.38, duration = 85;
+    if(weaponId === '2a46' || weaponId === '2a46m1'){ amp = 2.2; duration = 260; }
+    else if(weaponId === '2a70'){ amp = 2.0; duration = 250; }
+    else if(weaponId === '2a28'){ amp = 1.8; duration = 240; }
+    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.05; duration = 150; }
+    else if(weaponId === 'atgm'){ amp = 0.75; duration = 170; }
+    if(!this.cameraShakes) this.cameraShakes = [];
+    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp, phase:(now * 0.031) % (Math.PI * 2) });
+    if(this.cameraShakes.length > 10) this.cameraShakes.splice(0, this.cameraShakes.length - 10);
+  },
+  _cameraShakeOffset(now){
+    let x = 0, y = 0, write = 0;
+    const shakes = this.cameraShakes || [];
+    for(let i = 0; i < shakes.length; i++){
+      const s = shakes[i], t = (now - s.startTime) / s.duration;
+      if(t < 0 || t >= 1) continue;
+      const envelope = (1 - t) * (1 - t);
+      x += Math.sin(t * Math.PI * 6 + s.phase) * s.amp * envelope;
+      y += Math.cos(t * Math.PI * 8 + s.phase * 1.7) * s.amp * 0.65 * envelope;
+      shakes[write++] = s;
+    }
+    shakes.length = write;
+    return { x:Math.max(-3, Math.min(3, x)), y:Math.max(-2.4, Math.min(2.4, y)) };
+  },
+  _resetCameraShake(){
+    const layers = this._cameraShakeLayers || [];
+    for(const layer of layers){
+      if(layer && layer.el) layer.el.style.translate = layer.translate || '';
+    }
+    this._cameraShakeLayers = null;
+  },
+  _cameraShakeWorldLayers(zone){
+    if(!zone) return [];
+    /* 場景容器本身不能變換：transform／translate 會建立堆疊上下文，
+       把 z-index:10 的前景困在場景內，反而讓場景外的載具蓋住前景。
+       只對實際世界圖層施加同一份純平移；HUD、勛帶與距離氣泡不動。 */
+    const selector = [
+      'canvas.strata-back', 'canvas.strata-near', 'canvas.strata-front',
+      '#hero-canvas', '#btr-support-canvas', '#combat-overlay',
+      '#combat-overlay-top', '#ground-depth-fx', '#explore-fx',
+      '.battle-bg', '.battle-scene .fighter', '#battle-fx', '#head-bars',
+      '.groundline'
+    ].join(',');
+    return Array.from(zone.querySelectorAll(selector)).filter(function(el){
+      return el.isConnected && zone.contains(el);
+    });
+  },
+  _updateCameraShake(now){
+    const zone = document.getElementById('zone1');
+    const scene = zone ? zone.querySelector('.battle-scene, .scene') : null;
+    if(!scene){ this._resetCameraShake(); return; }
+    if(!this.cameraShakes || !this.cameraShakes.length){ this._resetCameraShake(); return; }
+    const offset = this._cameraShakeOffset(now);
+    if(!this.cameraShakes.length){ this._resetCameraShake(); return; }
+
+    const elements = this._cameraShakeWorldLayers(zone);
+    const previous = this._cameraShakeLayers || [];
+    let same = previous.length === elements.length;
+    if(same){
+      for(let i = 0; i < elements.length; i++){
+        if(previous[i].el !== elements[i]){ same = false; break; }
+      }
+    }
+    if(!same || !this._cameraShakeLayers){
+      this._resetCameraShake();
+      this._cameraShakeLayers = elements.map(function(el){
+        return { el:el, translate:el.style.translate || '' };
+      });
+    }
+    const x = offset.x.toFixed(2) + 'px', y = offset.y.toFixed(2) + 'px';
+    for(const layer of this._cameraShakeLayers){
+      /* individual translate 不覆蓋 .fighter 原有的 translateX(-50%)。 */
+      layer.el.style.translate = x + ' ' + y;
+    }
+  },
   _kickVehicleBody(weaponId, now){
-    let ratio = 0.001, duration = 110, minAmp = 0.2;
+    /* 所有車載武器都可有鏡頭衝量；只有主炮才把逐發衝量傳給整個車體。 */
+    this._kickCameraShake(weaponId, now);
+    const isMain = (weaponId === '2a46' || weaponId === '2a46m1' || weaponId === '2a70' || weaponId === '2a28');
+    if(!isMain) return;
+    let ratio = 0.014, duration = 520, minAmp = 2.4;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
     else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
-    else if(weaponId === '2a28'){ ratio = 0.014; duration = 520; minAmp = 2.4; }
-    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ ratio = 0.006; duration = 240; minAmp = 0.8; }
-    else if(weaponId === 'atgm'){ ratio = 0.004; duration = 320; minAmp = 0.6; }
     const ampX = Math.max(minAmp, this.targetW * ratio);
     if(!this.fireShakes) this.fireShakes = [];
     this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * 0.46 });
-    /* 連發只保留近期衝量；總位移在讀取時限幅，避免多炮口同幀把車體甩出場景。 */
     if(this.fireShakes.length > 8) this.fireShakes.splice(0, this.fireShakes.length - 8);
   },
   _fireShakeOffset(now){
@@ -1857,6 +1935,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
   _renderFrame(now){
     this._syncActorLayer();
+    this._updateCameraShake(now);
     /* 圖片晚到時，在權威渲染入口重算一次邊界；準備完成後不再重複量測。 */
     try{
       if(this.active && !this._boundsReady && this.width > 0){
@@ -2122,7 +2201,7 @@ _suspend(){
       playerClipH: this.playerClipH, playerXOffset: this.playerXOffset,
       shakeX: this.shakeX, shakeY: this.shakeY,
       muzzles: this.muzzles, fireFx: this.fireFx, dustParticles: this.dustParticles,
-      recoilStates: this.recoilStates, fireShakes: this.fireShakes, missiles: this.missiles,
+      recoilStates: this.recoilStates, fireShakes: this.fireShakes, cameraShakes: this.cameraShakes, missiles: this.missiles,
       smoke: this.fx.smoke, tracers: this.fx.tracers,
       erasedMissilePolys: this.erasedMissilePolys,
       erasedMissileImgs: this.erasedMissileImgs, erasedBaseImg: this.erasedBaseImg,
@@ -2138,6 +2217,7 @@ _suspend(){
       exSpeed: (window._explore ? window._explore._currentSpeed : 0)
     };
     if(this.raf){ cancelAnimationFrame(this.raf); this.raf = null; }
+    this._resetCameraShake();
     if(this.canvas){ this.canvas.remove(); this.canvas = null; this.ctx = null; }
     this.active = false;
     this._suspended = s;
@@ -2164,7 +2244,7 @@ _suspend(){
     this.shakeX = s.shakeX; this.shakeY = s.shakeY;
     this.muzzles = s.muzzles || []; this.fireFx = s.fireFx || [];
     this.dustParticles = s.dustParticles || [];
-    this.recoilStates = s.recoilStates || {}; this.fireShakes = s.fireShakes || []; this.missiles = s.missiles || [];
+    this.recoilStates = s.recoilStates || {}; this.fireShakes = s.fireShakes || []; this.cameraShakes = s.cameraShakes || []; this.missiles = s.missiles || [];
     this.fx.smoke = s.smoke || []; this.fx.tracers = s.tracers || [];
     this.erasedMissilePolys = s.erasedMissilePolys || [];
     this.erasedMissileImgs = s.erasedMissileImgs || [];
@@ -2185,6 +2265,7 @@ _suspend(){
     }
     for(const k in this.recoilStates){ if(this.recoilStates[k]) this.recoilStates[k].startTime += gap; }
     for(const s of this.fireShakes){ s.startTime += gap; }
+    for(const s of this.cameraShakes){ s.startTime += gap; }
     for(const f of this.fireFx){ f.startTime += gap; f.endTime += gap; }
     for(const mi of this.missiles){ mi.startTime += gap; }
     for(const tr of this.fx.tracers){ tr.born += gap; }
@@ -2250,8 +2331,11 @@ _suspend(){
       window._combatActive = false;
     }
     if(this.raf){ cancelAnimationFrame(this.raf); this.raf = null; }
+    this._resetCameraShake();
     if(this.canvas){ this.canvas.remove(); this.canvas = null; this.ctx = null; }
     this.fireFx = [];
+    this.fireShakes = [];
+    this.cameraShakes = [];
     this.muzzles = [];
     this.dustParticles = [];
     this.fx.smoke = [];
