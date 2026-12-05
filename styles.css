@@ -31,12 +31,12 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .bg-track{display:flex;width:200%;height:100%;animation:bgscroll var(--spd,10s) linear infinite;will-change:transform;transform:translateZ(0);backface-visibility:hidden}
 .bg-layer{flex:0 0 50%;height:100%;background-position:center;background-repeat:no-repeat;background-size:calc(100% + 4px) 100%}
 @keyframes bgscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.groundline{position:absolute;left:0;right:0;bottom:6%;height:2px;background:rgba(232,163,61,.15)}
+.groundline{position:absolute;left:0;right:0;bottom:var(--scene-ground-line,6%);height:2px;background:rgba(232,163,61,.15)}
 .hero-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-.explore-fx{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}
+.explore-fx{position:absolute;inset:0;pointer-events:none;z-index:11;overflow:hidden}
 .zone-title{position:absolute;left:8px;top:8px;font-size:11px;color:var(--c-accent);background:rgba(14,12,10,.7);padding:3px 8px;border-radius:10px;border:1px solid #3a2f25;z-index:6}
 .zone-badge{position:absolute;right:8px;top:8px;font-size:10px;color:#a89a85;background:rgba(14,12,10,.7);padding:3px 8px;border-radius:10px;border:1px solid #3a2f25;z-index:6}
-.slot{position:absolute;width:21%;aspect-ratio:1;border-radius:5px;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;display:flex;align-items:center;justify-content:center;font-size:9px;color:#7a6f60;cursor:pointer;overflow:hidden;z-index:3}
+.slot{position:absolute;width:21%;aspect-ratio:1;border-radius:5px;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;display:flex;align-items:center;justify-content:center;font-size:9px;color:#7a6f60;cursor:pointer;overflow:hidden;z-index:20}
 .slot:active{transform:scale(.94)}
 .slot.filled{border-color:var(--c-accent)}
 .slot.fixed{border-color:#8a5f18}
@@ -44,7 +44,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .slot .lbl{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:7px;background:rgba(0,0,0,.55);color:#a89a85;padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slot .nm{font-size:8px;font-weight:bold;text-align:center;line-height:1.1;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:22px}
 .slot.empty .nm{color:#4a4038;font-weight:normal}
-.player-stat-panel{position:absolute;background:rgba(14,12,10,.92);border:1px solid #3a2f25;border-radius:6px;padding:4px 6px;font-size:9px;z-index:4;box-sizing:border-box;overflow:hidden;text-align:right}
+.player-stat-panel{position:absolute;background:rgba(14,12,10,.92);border:1px solid #3a2f25;border-radius:6px;padding:4px 6px;font-size:9px;z-index:20;box-sizing:border-box;overflow:hidden;text-align:right}
 .player-stat-panel .row{display:flex;justify-content:flex-end;align-items:center;color:#a89a85;line-height:1.15;gap:2px;flex-wrap:wrap;text-align:right}
 .player-stat-panel .row.lv-row{justify-content:flex-end}
 .player-stat-panel .row b{color:var(--c-accent)}
@@ -114,11 +114,11 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .boss-info .bd{font-size:10px;color:#7a6f60;margin-top:2px;line-height:1.4}
 .battle-scene{position:absolute;inset:0;overflow:hidden;background:#241a10}
 .battle-bg{position:absolute;inset:0;background-color:#140e08;background-size:cover;background-position:center bottom;background-repeat:no-repeat;box-shadow:inset 0 0 120px rgba(0,0,0,0.75)}
-#battle-fx{position:absolute;inset:0;pointer-events:none;z-index:8}
+#battle-fx{position:absolute;inset:0;pointer-events:none;z-index:11}
 /* Boss 戰單位錨點：零寬、全高。
    HUD / 警告的垂直百分比以此為基準；sprite 用 bottom:0 貼場景底。
    不可再設 height:0 —— 否則子元素 top:% 會算成 0、top:px 從場景底往下算。 */
-.fighter{position:absolute;top:0;bottom:0;width:0;transform:translateX(-50%);z-index:3}
+.fighter{position:absolute;top:0;bottom:0;width:0;transform:translateX(-50%);z-index:5}
 .fighter .sprite{border-radius:6px;position:relative;cursor:crosshair;background-size:contain;background-position:center;background-repeat:no-repeat}
 .hero-f .sprite{width:88px;height:118px;background-image:none;position:relative;overflow:visible}
 .hero-f .sprite canvas{width:100%;height:100%;display:block}
@@ -226,7 +226,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .shield-shatter-fx .glow{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,rgba(120,220,140,0.9) 0%,rgba(50,140,70,0.5) 40%,transparent 70%);animation:shieldGlow .45s ease-out forwards;pointer-events:none}
 @keyframes shieldGlow{0%{transform:scale(0.4);opacity:1}100%{transform:scale(1.6);opacity:0}}
 .shield-shatter-fx .frag{position:absolute;width:6px;height:6px;background:#0a5a20;border:1px solid #2aa850;border-radius:1px;pointer-events:none;left:-3px;top:-3px}
-.head-bars{position:absolute;inset:0;pointer-events:none;z-index:4}
+.head-bars{position:absolute;inset:0;pointer-events:none;z-index:20}
 .head-bar{position:absolute;transform:translate(-50%,-100%);width:36px;text-align:center;pointer-events:none}
 .head-bar .bar{height:3px;background:#1a1a1a;border-radius:1px;overflow:hidden;border:1px solid #0a0a0a;box-shadow:0 0 3px rgba(0,0,0,0.8)}
 .head-bar .bar .fill{height:100%;background:linear-gradient(90deg,#5a8a2a,#8ac83a);transition:width .15s}
@@ -242,7 +242,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ammo-slot img{width:26px;height:26px;object-fit:contain;display:block;margin-bottom:1px}
 .ammo-slot .nm{font-size:7px;color:var(--c-accent);line-height:1;text-align:center;max-width:38px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:bold}
 .ammo-slot .empty-lbl{font-size:9px;color:#5a5040}
-.weight-display{position:absolute;background:rgba(14,12,10,.92);border:1px solid #3a2f25;border-radius:6px;color:#a89a85;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;line-height:1.5;padding:2px 6px;white-space:nowrap}
+.weight-display{position:absolute;background:rgba(14,12,10,.92);border:1px solid #3a2f25;border-radius:6px;color:#a89a85;z-index:20;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;line-height:1.5;padding:2px 6px;white-space:nowrap}
 #zone3 .reg-item .rd{display:none}
 #zone3 .reg-item{align-items:center;padding:8px 10px;gap:8px}
 #zone3 .reg-item .ri{flex:1;min-width:0}
@@ -508,7 +508,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 
 
 
-.radio-btn{position:absolute;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;border-radius:5px;color:var(--c-accent);font-weight:bold;cursor:pointer;user-select:none;z-index:4;box-sizing:border-box;display:flex;justify-content:center;align-items:center;text-align:center;padding:0}
+.radio-btn{position:absolute;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;border-radius:5px;color:var(--c-accent);font-weight:bold;cursor:pointer;user-select:none;z-index:20;box-sizing:border-box;display:flex;justify-content:center;align-items:center;text-align:center;padding:0}
 .radio-btn:active{transform:scale(0.94)}
 .radio-btn[data-mode="sweep"]{border-color:#a45ede;color:#a45ede;background:rgba(30,20,40,.85)}
 .gp-plot.built[data-type="distillery"]{background-image:url('icons/garden/distillery_bg.png')}
@@ -674,9 +674,9 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .tech-detail-btn-col{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .tech-detail-btn-col .tech-detail-action{margin-top:0}
 .garage-research-empty{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;color:#5a5040;text-align:center;padding:8px;line-height:1.5}
-#btr-support-canvas{position:absolute;inset:0;pointer-events:none;z-index:8;display:block}
+#btr-support-canvas{position:absolute;inset:0;pointer-events:none;z-index:4;display:block}
 .garage-tech-detail-img-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box}
-#btr-support-canvas{z-index:1 !important}
+#zone1 #btr-support-canvas{z-index:4}
 .wt-node-img,
 .garage-showcase,
 .garage-research-img-wrap,
@@ -1377,3 +1377,14 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .logline.clickable{cursor:pointer}
 .logline.clickable:hover{background:rgba(74,144,217,.08)}
 /* ===== rev-log-unify:end ===== */
+
+/* STRATA WORLD · 世界距離背景（取代舊雙圖捲動） */
+#zone1 .bg-track{display:none!important}
+#zone1 canvas.strata-back{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;pointer-events:none;display:block}
+#zone1 canvas.strata-near{position:absolute;left:0;top:0;width:100%;height:100%;z-index:6;pointer-events:none;display:block}
+#zone1 canvas.strata-front{position:absolute;left:0;top:0;width:100%;height:100%;z-index:10;pointer-events:none;display:block}
+#zone1 .scene > canvas.strata-near{z-index:6}
+#zone1 .scene > canvas.strata-front{z-index:10}
+#zone1 .battle-scene > canvas.strata-near{z-index:6}
+#zone1 .bg-fade{display:none!important}
+#zone1 .zone-title,#zone1 .zone-badge{z-index:20}
