@@ -937,7 +937,7 @@ function initStrataRuntime(G) {
     return list[Math.max(0, Math.min(list.length - 1, ri | 0))];
   }
   function suffix(u) { return (typeof G.assetSuffix === 'function') ? G.assetSuffix(u) : ''; }
-  function routeKey(rt) { return rt.region + '/' + rt.route; }
+  function routeKey(rt) { return rt.region + '/' + rt.route + (rt._cacheVariant || ''); }
   function now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
 
   function loadOne(id) {
@@ -1110,13 +1110,13 @@ function initStrataRuntime(G) {
   }
   function manifestOK(rt) {
     var rk = routeKey(rt); if (Object.prototype.hasOwnProperty.call(MAP_OK, rk)) return MAP_OK[rk];
-    var ok = false;
+    var ok = false, source = rt._manifestRoute || rt;
     if (MAP && MAP.schema === 'strata-map/v1') {
       var list = MAP.routes || [];
       for (var i = 0; i < list.length; i++) {
         var m = list[i];
-        if (m.region === rt.region && m.route === rt.route) {
-          ok = Math.abs(m.len - rt.len) < .02 && m.nodes === rt.nodes.length && m.elements === rt.els.length; break;
+        if (m.region === source.region && m.route === source.route) {
+          ok = Math.abs(m.len - source.len) < .02 && m.nodes === source.nodes.length && m.elements === source.els.length; break;
         }
       }
     }

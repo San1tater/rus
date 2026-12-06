@@ -608,9 +608,8 @@ function _logTitle(l){
 }/* ============== 控制中心 / 偏好 ============== */
 
 /* rev-fix-position: renderEquipZone 是唯一实现，去掉 if(typeof) 包裹 */
-window.renderEquipZone = function(z2){
+function _renderEquipZoneImpl(z2){
     if(!z2) return;
-
     /* 電台按鈕每秒倒數（只在探索頁生效） */
     if(!window._radioTickTimer){
       window._radioTickTimer = setInterval(function(){
@@ -632,7 +631,7 @@ window.renderEquipZone = function(z2){
     const W = z2.clientWidth;
     const H = z2.clientHeight;
     if(!W || !H){
-      requestAnimationFrame(function(){ renderEquipZone(z2); });
+      requestAnimationFrame(function(){ _renderEquipZoneImpl(z2); });
       return;
     }
 
@@ -769,10 +768,23 @@ window.renderEquipZone = function(z2){
         if(_resizeTimer) clearTimeout(_resizeTimer);
         _resizeTimer = setTimeout(function(){
           const _z2 = document.getElementById('zone2');
-          if(_z2 && currentTab === 'explore'){
-            renderEquipZone(_z2);
-          }
+          if(!_z2) return;
+          if(currentTab === 'explore') renderEquipZone(_z2);
+          else if(currentTab === 'combat') renderCombatEquipZone(_z2);
         }, 200);
       });
     }
   };
+
+/* 探索與 Boss 選擇頁可共用版面產生器，但更新入口必須分開。
+   探索刷新只能進探索區域二；Boss 選擇頁只能由戰鬥專用入口刷新。 */
+window.renderEquipZone = function(z2){
+  if(typeof currentTab === 'undefined' || currentTab !== 'explore') return;
+  _renderEquipZoneImpl(z2);
+};
+window.renderCombatEquipZone = function(z2){
+  if(typeof currentTab === 'undefined' || currentTab !== 'combat') return;
+  const _bossActive = (typeof battle !== 'undefined' && battle && battle.active);
+  if(_bossActive) return;
+  _renderEquipZoneImpl(z2);
+};

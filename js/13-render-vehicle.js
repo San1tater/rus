@@ -1012,6 +1012,9 @@ const BTRSupport = {
     if(this.active){ this._suspend(); } /* rev-session2 */
     this.vehicleId = vid || 'btr80';
     if(!VEHICLE_ANNOTATIONS[this.vehicleId]) this.vehicleId = 'btr80';
+    /* 電台與 Boss 都會先建彈藥；直接探索啟動也必須在快照前完成同一步。
+       只補缺失欄位，不把既有剩餘彈藥免費補滿。 */
+    if(typeof vcEnsureAmmo === 'function') vcEnsureAmmo(this.vehicleId);
     if(typeof VEHICLES !== 'undefined' && VEHICLES[this.vehicleId] && VEHICLES[this.vehicleId].supportDuration) BTR_TIMELINE.supportDur = VEHICLES[this.vehicleId].supportDuration;
     else BTR_TIMELINE.supportDur = 30;
 
@@ -1515,12 +1518,12 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
   },
 
   _kickCameraShake(weaponId, now){
-    let amp = 0.38, duration = 85;
+    let amp = 0.85, duration = 120;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ amp = 2.2; duration = 260; }
     else if(weaponId === '2a70'){ amp = 2.0; duration = 250; }
     else if(weaponId === '2a28'){ amp = 1.8; duration = 240; }
-    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.05; duration = 150; }
-    else if(weaponId === 'atgm'){ amp = 0.75; duration = 170; }
+    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.45; duration = 190; }
+    else if(weaponId === 'atgm'){ amp = 0.9; duration = 180; }
     if(!this.cameraShakes) this.cameraShakes = [];
     this.cameraShakes.push({ startTime:now, duration:duration, amp:amp, phase:(now * 0.031) % (Math.PI * 2) });
     if(this.cameraShakes.length > 10) this.cameraShakes.splice(0, this.cameraShakes.length - 10);

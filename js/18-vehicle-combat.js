@@ -23,6 +23,7 @@ window._getLiveVehicleAmmo = function(vid){
   if(b && b.active && b._ammoSnap && b._ammoSnap[vid]) return b._ammoSnap[vid];
   return state.vehicleAmmo && state.vehicleAmmo[vid];
 };
+
 /* rev-fix-turret-wids-module: 炮塔武器表 —— 唯一真相源，_isVehicleWeaponUsable 与 _vHitVehicle 共用 */
 const TURRET_WEAPONS_BY_VID = {
   btr80:  { kpvt:1, pkt:1 },
@@ -707,6 +708,8 @@ const _bulletRef = window._weaponFire({
       startY: _mzStartY,
       flightSpeed: _spd,
       hr: hr,
+      /* 穿深必須跟著這一發實彈走，否則掩體會把車載武器誤當成 0mm。 */
+      penMM: penMM,
       burstCount: 1,
       weaponRange: _weaponRangeW,
       guidanceMode: _guideMode,

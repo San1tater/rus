@@ -13,7 +13,84 @@ var HYDRA_HEAD_IDS = ['head_1','head_2','head_3','head_4','head_5','head_6','hea
 const HYDRA_HEAD_HP = 12857;
 var HYDRA_NECK_MAP = { neck_1:'head_1', neck_2:'head_2', neck_3:'head_3', neck_4:'head_4', neck_5:'head_5', neck_6:'head_6', neck_7:'head_7' };
 
+const _BOSS_STRATA_SCENE_CACHE = {};
+
+function _bossRouteWithOpeningFlats(route){
+  /* Boss 專用環境副本：枯葉只能由實際開口進入室內；室外高牆不得再帶室內屋頂。
+     地面分段與元素數不變，探索原資料和其他路線快取均不共用。 */
+  const els = route.els || [], nodes = route.nodes || [];
+  const openings = els.filter(function(e){
+    return e.t === 'frame' && /win|door|arch/.test(e.a || '') && typeof e.x === 'number';
+  });
+  function nodeAt(x){
+    for(const n of nodes){ if(x >= n.x0 && x < n.x1) return n; }
+    return null;
+  }
+  function wallHeightAt(x){
+    const w = els.find(function(e){ return e.t === 'wall' && x >= e.x0 && x < e.x1; });
+    return w ? Math.max(w.h || 0, w.h1 || 0) : 0;
+  }
+  const copy = Object.assign({}, route, { _cacheVariant:(route._cacheVariant || '') + '/env-v1' });
+  copy.els = els.map(function(e){
+    if(e.t === 'wall'){
+      const node = nodeAt(e.x0), openH = 2.2;
+      if(node && node.indoor === false){
+        const index = nodes.indexOf(node), next = nodes[index + 1];
+        if(e.cl || Math.max(e.h || 0, e.h1 || 0) > openH){
+          /* 室外本體保持開放高度；轉場在前一段室內牆末端完成，
+             不把百公尺室外段仍畫成高牆。 */
+          const endH = next && next.indoor
+            ? Math.min(e.h1, wallHeightAt(e.x1 + .25) || e.h1)
+            : Math.min(e.h1, openH);
+          return Object.assign({}, e, { h:Math.min(e.h, openH), h1:endH, cl:0 });
+        }
+      }
+      const nextNode = nodeAt(e.x1);
+      if(node && node.indoor && nextNode && nextNode.indoor === false){
+        return Object.assign({}, e, { h1:Math.min(e.h1, openH) });
+      }
+    }
+    if(e.t !== 'flat' || e.a !== 'leaf_litter') return e;
+    const node = nodeAt(e.x);
+    if(!node || !node.indoor) return e;
+    const nearOpening = openings.some(function(o){ return Math.abs(o.x - e.x) <= 4; });
+    return nearOpening ? e : Object.assign({}, e, { a:null, _bossSkipped:'leaf_litter' });
+  });
+  return copy;
+}
+
+function _bossExtendRoute(route){
+  /* Boss 可走出單條路線：前後各補兩個完整循環，素材、地面和室內外節點一起外延。
+     只使用獨立快取命名；探索仍沿用原本的單程地圖。 */
+  const len = route.len, out = Object.assign({}, route, {
+    nodes:[], els:[], len:route.len * 5,
+    _cacheVariant:(route._cacheVariant || '') + '/extended-v1',
+    _manifestRoute:route
+  });
+  for(let cycle = -2; cycle <= 2; cycle++){
+    const offset = cycle * len, tag = '@boss' + cycle;
+    for(const source of route.nodes){
+      const node = Object.assign({}, source);
+      node.id = source.id + tag;
+      node.x0 = source.x0 + offset;
+      node.x1 = source.x1 + offset;
+      out.nodes.push(node);
+    }
+    for(const source of route.els){
+      const el = Object.assign({}, source);
+      if(source.id) el.id = source.id + tag;
+      if(source.eventId) el.eventId = source.eventId + tag;
+      if(typeof source.x === 'number') el.x = source.x + offset;
+      if(typeof source.x0 === 'number') el.x0 = source.x0 + offset;
+      if(typeof source.x1 === 'number') el.x1 = source.x1 + offset;
+      out.els.push(el);
+    }
+  }
+  return out;
+}
+
 function getBossStrataScene(bossId){
+  if(_BOSS_STRATA_SCENE_CACHE[bossId]) return _BOSS_STRATA_SCENE_CACHE[bossId];
   const def = BOSSES[bossId];
   if(!def || !window.STRATA || !window.STRATA.ready()) return null;
   const region = def.region;
@@ -22,12 +99,15 @@ function getBossStrataScene(bossId){
   const routeIdx = routes.length - 1;
   const route = routes[routeIdx];
   const node = route.nodes[route.nodes.length - 1];
-  return {
+  const scene = {
     region:region,
     routeIdx:routeIdx,
     worldX:node.x0 + Math.min(6, node.len * 0.2),
-    tier:/_ii$/.test(bossId) ? 2 : 1
+    tier:/_ii$/.test(bossId) ? 2 : 1,
+    route:_bossRouteWithOpeningFlats(_bossExtendRoute(route))
   };
+  _BOSS_STRATA_SCENE_CACHE[bossId] = scene;
+  return scene;
 }
 function prepareBossStrata(z1, bossId){
   const scene = getBossStrataScene(bossId);
@@ -40,7 +120,7 @@ function renderBossStrata(z1, b, now){
   const scene = getBossStrataScene(b.bossId);
   if(!scene || !z1) return;
   window.STRATA.frame({
-    zone:z1, region:scene.region, routeIdx:scene.routeIdx,
+    zone:z1, region:scene.region, routeIdx:scene.routeIdx, route:scene.route,
     worldX:scene.worldX + (b.playerWorldX || 0), tier:scene.tier,
     t:(now || performance.now()) / 1000
   });

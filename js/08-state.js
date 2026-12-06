@@ -209,6 +209,29 @@ function load(){
     if(typeof state.garden.nextServantTag !== 'number') state.garden.nextServantTag = 1;
 
     if(!Array.isArray(state.servants)) state.servants = [];
+    /* 無效僕人不保留、不補血：缺少合法 HP 的記錄直接剔除。
+       車站綁定由後續 station 清理；地塊反向 owner 在這裡同步移除。 */
+    const _invalidServantIds = new Set();
+    let _hasInvalidServants = false;
+    function _servantRecordValid(_srv){
+      return !!(_srv && typeof _srv.id === 'string' && _srv.id &&
+        typeof _srv.hp === 'number' && isFinite(_srv.hp) && _srv.hp >= 0);
+    }
+    for(const _srvInvalid of state.servants){
+      if(_servantRecordValid(_srvInvalid)) continue;
+      _hasInvalidServants = true;
+      if(_srvInvalid && _srvInvalid.id) _invalidServantIds.add(_srvInvalid.id);
+    }
+    if(_hasInvalidServants){
+      state.servants = state.servants.filter(_servantRecordValid);
+      if(state.garden && Array.isArray(state.garden.plots)){
+        for(const _plotInvalid of state.garden.plots){
+          if(_plotInvalid && _invalidServantIds.has(_plotInvalid.assignedServant)){
+            delete _plotInvalid.assignedServant;
+          }
+        }
+      }
+    }
     for(var si = 0; si < state.servants.length; si++){
       var srv = state.servants[si];
       if(typeof srv.stamina !== 'number') srv.stamina = servantEffectiveMaxStamina(srv);
@@ -1447,8 +1470,16 @@ function _refreshThrowableSlot(){
   _refreshThrowableSlot._busy = true;
   try{
     var _z2 = (typeof document !== 'undefined') ? document.getElementById('zone2') : null;
-    if(_z2 && typeof window.renderEquipZone === 'function') window.renderEquipZone(_z2);
-    if(typeof battle !== 'undefined' && battle && typeof refreshBattleControlsLive === 'function'){
+    var _bossActive = (typeof battle !== 'undefined' && battle && battle.active);
+    if(_z2 && _bossActive && typeof renderBattleJoystick === 'function'){
+      /* Boss 戰更新投擲物時也只能重繪戰鬥操縱區，不得蓋成探索裝備面板。 */
+      renderBattleJoystick(_z2);
+    }else if(_z2 && currentTab === 'explore' && typeof window.renderEquipZone === 'function'){
+      window.renderEquipZone(_z2);
+    }else if(_z2 && currentTab === 'combat' && typeof window.renderCombatEquipZone === 'function'){
+      window.renderCombatEquipZone(_z2);
+    }
+    if(_bossActive && typeof refreshBattleControlsLive === 'function'){
       refreshBattleControlsLive();
     }
   }catch(e){}

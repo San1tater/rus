@@ -228,6 +228,8 @@ function _coverProjectileEnergy(bullet){
 
 function _coverBulletPen(bullet){
   if(typeof bullet._coverPenRemaining === 'number') return bullet._coverPenRemaining;
+  /* 車載武器沒有對應的手持 AMMO／WEAPONS 條目；優先讀發射時保存的真實穿深。 */
+  if(typeof bullet.penMM === 'number' && isFinite(bullet.penMM)) return Math.max(0, bullet.penMM);
   const ammo = typeof AMMO !== 'undefined' ? AMMO[bullet.ammoId] : null;
   if(ammo && typeof ammo.penMM === 'number') return ammo.penMM;
   const weapon = typeof WEAPONS !== 'undefined' ? WEAPONS[bullet.weaponId] : null;

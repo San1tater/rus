@@ -444,11 +444,11 @@ function showBattleResult(bossDef, b, victory, loot){
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="m-ok">確認</button>';
-  const bd = openModal({ title: '戰鬥結算', body: body, footer: ft });
+  /* 確認與右上叉使用同一路由：普通 Boss 結算也必須留在戰鬥頁。 */
+  const bd = openModal({ title: '戰鬥結算', body: body, footer: ft, onClose: window._sweepReturnToCombat });
   ft.querySelector('#m-ok').onclick = function(){
-    closeModal();
+    window._sweepReturnToCombat();
     save();
-    renderCombat();
   };
   bd.querySelectorAll('.item-row').forEach(function(r){
     r.onclick = function(){ openItemDetail(r.dataset.iid, r.dataset.irar); };

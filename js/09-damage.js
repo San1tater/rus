@@ -478,6 +478,8 @@ var _bullet = {
 owner: cfg.owner,
 weaponId: cfg.weaponId,
 ammoId: cfg.ammoId,
+/* 場景層確認的本發穿深；掩體不能反查車載武器與彈種，必須隨實彈保存。 */
+penMM: (typeof cfg.penMM === 'number' && isFinite(cfg.penMM)) ? Math.max(0, cfg.penMM) : null,
 isGrenade: !!cfg.isGrenade,
 startX: cfg.startX||0,
 startY: (typeof cfg.startY==='number') ? cfg.startY : 1.5,

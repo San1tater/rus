@@ -829,7 +829,8 @@ function renderCombat(){
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
-  renderEquipZone(z2);
+  /* 尚未開戰的 Boss 選擇頁保留裝備與模式切換；開戰後才使用操縱區。 */
+  renderCombatEquipZone(z2);
   renderCombatInfoPanel(z3);
 
   z1.querySelectorAll('.boss-tier-btn[data-boss-key]').forEach(function(btn){
@@ -1926,9 +1927,9 @@ function startBossBattle(bid, opts){
     const _vhS = (_vdefS && _vdefS.hp) ? _vdefS.hp : 500;
     const _z1 = document.getElementById('zone1');
     if(_z1) renderBattleScene(_z1);
-    /* rev-sweep-ux: zone2 保持原狀（裝備格 + 屬性 + 電台），外層已 pointer-events:none 屏蔽操作 */
+    /* 掃蕩仍是 Boss 戰：zone2 必須使用戰鬥操縱區，不能蓋成探索裝備面板。 */
     const _z2 = document.getElementById('zone2');
-    if(_z2 && typeof renderEquipZone === 'function') renderEquipZone(_z2);
+    if(_z2 && typeof renderBattleJoystick === 'function') renderBattleJoystick(_z2);
     /* zone3 只保留玩家需要的掃蕩狀態與敘事，不暴露引擎調試控制。 */
     const _z3 = document.getElementById('zone3');
     if(_z3){

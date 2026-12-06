@@ -958,6 +958,8 @@ function grantRandomServant(){
     foodPolicy: 'normal', resting: false,
     obtainedAt: Date.now(), tag: _tag, customName: '', talents: []
   };
+  /* 新僕人必須符合載入自檢的合法 HP 定義，不能生成後又被判定無效。 */
+  srv.hp = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
   srv.stamina = (typeof servantEffectiveMaxStamina === 'function') ? servantEffectiveMaxStamina(srv) : 100;
   state.servants = state.servants || [];
   state.servants.push(srv);
