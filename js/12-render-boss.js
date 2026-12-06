@@ -15,7 +15,7 @@ var HYDRA_NECK_MAP = { neck_1:'head_1', neck_2:'head_2', neck_3:'head_3', neck_4
 
 const _BOSS_STRATA_SCENE_CACHE = {};
 
-function _bossRouteWithOpeningFlats(route){
+function _buildBossRouteEnvironment(route){
   /* Boss 專用環境副本：枯葉只能由實際開口進入室內；室外高牆不得再帶室內屋頂。
      地面分段與元素數不變，探索原資料和其他路線快取均不共用。 */
   const els = route.els || [], nodes = route.nodes || [];
@@ -104,7 +104,7 @@ function getBossStrataScene(bossId){
     routeIdx:routeIdx,
     worldX:node.x0 + Math.min(6, node.len * 0.2),
     tier:/_ii$/.test(bossId) ? 2 : 1,
-    route:_bossRouteWithOpeningFlats(_bossExtendRoute(route))
+    route:_buildBossRouteEnvironment(_bossExtendRoute(route))
   };
   _BOSS_STRATA_SCENE_CACHE[bossId] = scene;
   return scene;
