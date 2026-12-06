@@ -979,7 +979,9 @@ function _cleanup(){
 /* rev-arm45: 不清除 dead —— 舊版把倒地重置成 walk，玩家/守衛會「站著不動」。 */
 const oldCombat = window._combat;
 if(oldCombat && window.CoverSystem){
-  for(const unit of oldCombat.allies.concat(oldCombat.enemies)) window.CoverSystem.release(unit, false);
+  const _allies = Array.isArray(oldCombat.allies) ? oldCombat.allies : [];
+  const _enemies = Array.isArray(oldCombat.enemies) ? oldCombat.enemies : [];
+  for(const unit of _allies.concat(_enemies)) window.CoverSystem.release(unit, false);
 }
 window._combatActive = false;
 window._combat = null;

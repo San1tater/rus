@@ -6,15 +6,14 @@ const CF_TYPES = {
   shatter:     { cat:'hit', label:'碎彈', priority:12 },
   fragment:    { cat:'hit', label:'破片', priority:16 },
   splash:      { cat:'hit', label:'濺射', priority:14 },
-  trauma:      { cat:'crit', label:'重創', priority:52 },
+  trauma:      { cat:'crit', label:'弱點', priority:52 },
   critical:    { cat:'crit', label:'暴擊', priority:50 },
   armorBreak:  { cat:'crit', label:'破甲', priority:48 },
   kill:        { cat:'kill', label:'擊殺', priority:60 },
-  chain:       { cat:'kill', label:'連殺', priority:65 },
   annihilation:{ cat:'kill', label:'殲滅', priority:76 },
   blastKill:   { cat:'kill', label:'爆破', priority:70 },
   intercept:   { cat:'intercept', label:'攔截', priority:46 },
-  armorBlock:  { cat:'intercept', label:'硬抗', priority:42 }
+  armorBlock:  { cat:'intercept', label:'抵抗', priority:42 }
 };
 const CF_CATEGORIES = [
   { id:'hit', label:'命中' },
@@ -77,19 +76,18 @@ function cfIcon(kind){
   const common = 'viewBox="0 0 32 32" aria-hidden="true" focusable="false"';
   /* 實心主輪廓在小尺寸仍保留辨識度；叉、勾與裂紋使用 evenodd 負形，而非細線描邊。 */
   const paths = {
-    hit:'<path d="M3 26l5-10L22 2l8 8-14 14-10 5 4-8-7 5Z"/><path d="m18 5 3-4 10 10-4 3Z"/>',
+    hit:'<circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M16 1v7m0 16v7M1 16h7m16 0h7" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="m16 11 5 5-5 5-5-5Z"/>',
     penetration:'<path d="M2 13h19V7l9 9-9 9v-6H2Z"/><path d="M7 3h4v7H7ZM7 22h4v7H7ZM14 3h3v4h-3ZM14 25h3v4h-3Z"/>',
     shatter:'<path d="M13 2h6l2 11-5 7-5-7Z"/><path d="m5 6 6 4-5 5-5-4Zm21-1-5 5 5 4 5-5ZM4 20l7 1-2 7-7-2Zm19 1 7-2 2 7-7 3ZM14 24h5l-1 7h-4Z"/>',
     fragment:'<path d="m5 5 8 3-4 8-8-4Zm17-3 8 6-6 7-7-8Zm-4 18 10-3 3 9-9 5ZM3 21l8-2 3 9-8 3Z"/><path d="m14 12 5-2 2 5-5 3Z"/>',
     splash:'<path d="M3 28a13 13 0 0 1 26 0h-6a7 7 0 0 0-14 0Z"/><path d="M16 2c-2 5-6 8-6 12a6 6 0 0 0 12 0c0-4-4-7-6-12ZM5 8C4 11 1 13 1 16a4 4 0 0 0 8 0c0-3-3-5-4-8Zm22 0c-1 3-4 5-4 8a4 4 0 0 0 8 0c0-3-3-5-4-8Z"/>',
-    kill:'<path d="m16 2 12 7v14l-12 7-12-7V9Zm-5 8 5 5 5-5 3 3-5 5 5 5-3 3-5-5-5 5-3-3 5-5-5-5Z"/>',
-    chain:'<path d="m10 3 9 5v11l-9 6-9-6V8Zm-4 7 4 4 4-4 2 2-4 4 4 4-2 2-4-4-4 4-2-2 4-4-4-4Zm17-1 8 5v11l-8 5-6-4 4-3 2 1 4-3v-6l-4-3-2 1-2-3Z"/>',
-    annihilation:'<path d="m9 2 7 4v9l-7 5-7-5V6Zm15 0 7 4v9l-7 5-7-5V6Zm-8 13 8 5v9l-8 4-8-4v-9Z"/><path d="m7 7 2 2 2-2 2 2-2 2 2 2-2 2-2-2-2 2-2-2 2-2-2-2Zm15 0 2 2 2-2 2 2-2 2 2 2-2 2-2-2-2 2-2-2 2-2-2-2Zm-8 13 2 2 2-2 2 2-2 2 2 2-2 2-2-2-2 2-2-2 2-2-2-2Z"/>',
+    kill:'<path d="m16 3 11 6v14l-11 6-11-6V9Z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m11 11 10 10m0-10L11 21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    annihilation:'<path d="m10 2 7 4v8l-7 4-7-4V6Z" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="m22 8 7 4v8l-7 4-7-4v-8Z" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="m16 16 8 5v9l-8 4-8-4v-9Z" fill="none" stroke="currentColor" stroke-width="2.1"/>',
     blastKill:'<path d="m16 1 4 8 8-5-2 9 6 3-8 4 4 8-9-2-3 7-4-8-9 5 3-10-6-3 9-3-3-9 8 4Z"/><path d="M16 10a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/>',
     intercept:'<path d="m16 2 12 5v9c0 8-5 12-12 14C9 28 4 24 4 16V7Zm-5 13 4 4 8-9 3 3-11 12-7-7Z"/>',
     armorBlock:'<path d="m16 2 12 5v9c0 8-5 12-12 14C9 28 4 24 4 16V7Zm-5 8v12h10V10Zm3 3h4v6h-4Z"/>',
     crit:'<path d="m16 1 4 9 9-4-4 9 7 5-10 1 1 10-7-7-7 7 1-10-10-1 7-5-4-9 9 4Z"/>',
-    trauma:'<path d="M14 1h4v6h-4ZM14 25h4v6h-4ZM1 14h6v4H1Zm24 0h6v4h-6ZM16 5a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 6a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/>',
+    trauma:'<circle cx="16" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 28c1-7 4-10 9-10s8 3 9 10" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m18 3-4 8 5 3-4 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
     critical:'<path d="m16 1 5 10 10 5-10 5-5 10-5-10-10-5 10-5Zm0 12 2 3-2 3-2-3Z"/>',
     armorBreak:'<path d="m16 2 12 5v9c0 8-5 12-12 14C9 28 4 24 4 16V7Zm2 4-8 11 6 1-5 10 11-14-6-1Z"/>'
   };
@@ -140,7 +138,7 @@ function cfBegin(scene){
   CF_STATE.current = {
     id: CF_STATE.nextSession++, scene: scene || 'explore', startedAt: now, startedPerf: cfNow(), endedAt: 0,
     lastEventAt: cfNow(), finalized: false, counts: { hit:0, kill:0, intercept:0, crit:0 }, typeCounts: Object.create(null),
-    events: [], reported: Object.create(null), killChain: 0, lastKillAt: 0, lastKillAttack: ''
+    events: [], reported: Object.create(null), lastKillAt: 0, lastKillAttack: ''
   };
   CF_STATE.lastGridSignature = '';
   if(CF_STATE.root){ cfRenderGrid(); cfSyncVisibility(); }
@@ -180,13 +178,9 @@ function cfKill(opts){
   const session = CF_STATE.current && CF_STATE.current.scene === scene ? CF_STATE.current : cfBegin(scene);
   const now = cfNow(), attack = cfAttackKey(opts);
   let type = opts.explosive ? 'blastKill' : 'kill';
+  /* 只保留同次攻擊的多目標殲滅，不再計算時間內連續擊殺。 */
   if(session.lastKillAt && attack && attack === session.lastKillAttack && now - session.lastKillAt < 1000){
     type = 'annihilation';
-  } else if(session.lastKillAt && now - session.lastKillAt <= 10000){
-    session.killChain++;
-    type = opts.explosive ? 'blastKill' : (session.killChain >= 3 ? 'annihilation' : 'chain');
-  } else {
-    session.killChain = 1;
   }
   session.lastKillAt = now; session.lastKillAttack = attack;
   return cfEmit(type, opts);
@@ -281,7 +275,7 @@ function cfMount(){
   for(const category of CF_CATEGORIES){
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'cf-ribbon cf-cell'; btn.dataset.cat = category.id;
-    btn.dataset.type = category.id === 'crit' ? 'trauma' : category.id;
+    btn.dataset.type = category.id;
     btn.setAttribute('aria-label', category.label + '戰績詳情');
     btn.innerHTML = '<span class="cf-icon">' + cfIcon(btn.dataset.type) + '</span><span class="cf-cat">' + category.label + '</span><span class="cf-count">0</span>';
     btn.addEventListener('click', function(){ cfOpenCategory(category.id); });
@@ -332,7 +326,7 @@ function cfSummaryRibbons(session, category){
     if(category && cat.id !== category) continue;
     const count = counts[cat.id] || 0;
     if(count <= 0) continue;
-    const type = cat.id === 'crit' ? 'trauma' : cat.id;
+    const type = cat.id;
     body += '<div class="cf-stat-group" data-cat="' + cat.id + '">'
       + '<div class="cf-ribbon cf-stat-ribbon cf-stat-category" data-type="' + type + '"><span class="cf-stat-icon">' + cfIcon(cat.id) + '</span><span class="cf-stat-label">' + cat.label + '</span><span class="cf-stat-count">×' + count + '</span></div>'
       + '<div class="cf-stat-subtypes">';

@@ -283,8 +283,7 @@ window._vehicleWeaponsDead = function(){
     /* 彈藥判定 */
     const a = ammoState && ammoState[wid];
     if(!a){
-      const mx = ld[wid].belts ? ld[wid].belts * ld[wid].perBelt : (ld[wid].rounds || 0);
-      if(mx > 0) return false;
+      /* 預設配置應有彈藥記錄；缺失記錄等同本趟無彈，不能視為仍可用。 */
       continue;
     }
     if(a.breakdown){
