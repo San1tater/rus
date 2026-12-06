@@ -1449,12 +1449,12 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   .cf-stat-subtypes{margin-left:8px}
 }
 /* 距離氣泡放在右上勛帶下方，並再向下留出間距。 */
-#combat-frames,#combat-frames-right{top:116px!important}
+#combat-frames,#combat-frames-right,#combat-frames-left{top:116px!important}
 .boss-offscreen{top:116px;width:40px;gap:4px}
 .boss-offscreen .bub{width:36px;height:36px}
 .boss-offscreen .bub .in{inset:3px;font-size:10px}
 .boss-offscreen .bub::after{content:"";position:absolute;inset:-4px;border-radius:50%}
 @media(max-width:380px){
-  #combat-frames,#combat-frames-right{top:174px!important}
+  #combat-frames,#combat-frames-right,#combat-frames-left{top:174px!important}
   .boss-offscreen{top:174px}
 }
