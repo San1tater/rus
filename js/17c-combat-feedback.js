@@ -143,7 +143,7 @@ function cfBegin(scene){
   CF_STATE.current = {
     id: CF_STATE.nextSession++, scene: scene || 'explore', startedAt: now, startedPerf: cfNow(), endedAt: 0,
     lastEventAt: cfNow(), finalized: false, counts: { hit:0, kill:0, intercept:0, crit:0 }, typeCounts: Object.create(null),
-    events: [], reported: Object.create(null), killAttacks: Object.create(null)
+    events: [], reported: Object.create(null)
   };
   CF_STATE.lastGridSignature = '';
   if(CF_STATE.root){ cfRenderGrid(); cfSyncVisibility(); }
@@ -180,24 +180,15 @@ function cfKill(opts){
   const scene = cfResolveScene(opts);
   if(!cfSceneAccepted(scene)) return null;
   opts.scene = scene;
-  const session = CF_STATE.current && CF_STATE.current.scene === scene ? CF_STATE.current : cfBegin(scene);
-  const now = cfNow(), attack = cfAttackKey(opts), targetKey = cfTargetKey(opts.target, opts);
-  let type = opts.explosive ? 'blastKill' : 'kill';
-  /* 同一攻擊對第二個不同目標造成擊殺時，只頒發一次殲滅；第三個起仍記實際擊殺。 */
-  if(attack){
-    let record = session.killAttacks[attack];
-    if(!record || now - record.startedAt >= 1000){
-      record = { startedAt:now, targets:new Set(), annihilation:false };
-      session.killAttacks[attack] = record;
-    }
-    if(record.targets.has(targetKey)) return null;
-    record.targets.add(targetKey);
-    if(record.targets.size >= 2 && !record.annihilation){
-      type = 'annihilation';
-      record.annihilation = true;
-    }
+  const emitted = cfEmit(opts.explosive ? 'blastKill' : 'kill', opts);
+  /* 殲滅是編組結果：同一戰鬥事件至少有兩名敵人，且已全部死亡。
+     最後一名敵人死亡時額外記一次，與攻擊方式及時間間隔無關。 */
+  const target = opts.target, ev = target && typeof window._getEnemyEvent === 'function' ? window._getEnemyEvent(target) : null;
+  if(ev && !ev._cfAnnihilated && Array.isArray(ev.content) && ev.content.length >= 2 && ev.content.every(function(enemy){ return enemy && enemy.hp <= 0; })){
+    ev._cfAnnihilated = true;
+    cfEmit('annihilation', opts);
   }
-  return cfEmit(type, opts);
+  return emitted;
 }
 function cfOutcome(target, result, opts){
   opts = opts || {}; result = result || {};

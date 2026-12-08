@@ -459,7 +459,10 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
   if(_btrD && _btrD.active && (_btrD.phase === 'exit' || _btrD.phase === 'wreckPause')){
     /* 記錄真實艙口與載員戰位；載員先排開，玩家最後淡入。 */
     const _slotMap = {};
-    for(let i = 0; i < _newList.length; i++) _slotMap[_newList[i].srv.id] = _hatchWorldX + (i + 1) * DISEMBARK_SLOT_GAP;
+    for(let i = 0; i < _newList.length; i++){
+      _slotMap[_newList[i].srv.id] = _hatchWorldX + (i + 1) * DISEMBARK_SLOT_GAP;
+      _newList[i]._disembarkTargetX = _slotMap[_newList[i].srv.id];
+    }
     _btrD._disembarkPlan = {
       ids: _newList.map(function(it){ return it.srv.id; }),
       readyIds: new Set(), hatchWorldX: _hatchWorldX,
@@ -496,6 +499,7 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
         _a.worldX = _newIt.worldX;
         _a._spawnAt = _newIt._spawnAt;
         _a._moveAfter = _newIt._moveAfter;
+        _a._disembarkTargetX = _newIt._disembarkTargetX;
         _a._mode = null;
         _a._lastWorldX = _a.worldX;
       }
@@ -1114,6 +1118,7 @@ function _startCombat(ev, first){
         _slotDX: (f2._slotDX || 0),
         _spawnAt: f2._spawnAt || null,
         _moveAfter: f2._moveAfter || null,
+        _disembarkTargetX: (typeof f2._disembarkTargetX === 'number') ? f2._disembarkTargetX : null,
 weapon: wO,
         equipData: {
           head: _e.helmet || null,
@@ -1263,11 +1268,13 @@ function _advanceDisembarkUnit(a, ex, dt, now){
   /* 尚未完整出艙時只恢復人偶顯示，不推進世界位置。 */
   if(now < _moveAfter){ a._lastWorldX = a.worldX; return true; }
   const _plan = window.BTRSupport && window.BTRSupport._disembarkPlan;
-  const _targetWX = _plan
-    ? ((_plan.slots && typeof _plan.slots[a.srv.id] === 'number')
-      ? _plan.slots[a.srv.id]
-      : _plan.hatchWorldX + (a._slotDX || 0))
-    : ex.worldX + (a._slotDX || 0);
+  const _targetWX = (typeof a._disembarkTargetX === 'number')
+    ? a._disembarkTargetX
+    : (_plan
+      ? ((_plan.slots && typeof _plan.slots[a.srv.id] === 'number')
+        ? _plan.slots[a.srv.id]
+        : _plan.hatchWorldX + (a._slotDX || 0))
+      : ex.worldX + (a._slotDX || 0));
   const _dir = Math.sign(_targetWX - a.worldX);
   if(_dir){
     const _next = a.worldX + _dir * PASSENGER_ADVANCE_SPEED * dt;
@@ -1277,12 +1284,14 @@ function _advanceDisembarkUnit(a, ex, dt, now){
   }
   a._spawnAt = null;
   a._moveAfter = null;
+  a._disembarkTargetX = null;
   if(a.srv && ex.passengersFollowing){
     for(const item of ex.passengersFollowing){
       if(item !== a && item.srv && item.srv.id === a.srv.id){
         item.worldX = a.worldX;
         item._spawnAt = null;
         item._moveAfter = null;
+        item._disembarkTargetX = null;
       }
     }
   }

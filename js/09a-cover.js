@@ -525,6 +525,8 @@ const CoverSystem = {
       _coverUpdateApproach(unit);
       const binding = unit._coverBinding;
       if(binding && (!binding.threat || binding.threat.hp <= 0 || !_coverOutOfRange(unit, binding.threat))) this.release(unit, false);
+      /* 到達掩體後仍無法交戰，不得無期限駐守；恢復正常前進與索敵。 */
+      else if(binding && binding.arrived && _coverOutOfRange(unit, binding.threat)) this.release(unit, false);
       if(unit.isPlayer || unit.isVehicle) continue;
       if(unit._coverBinding) _coverMoveBound(unit, dt);
     }
