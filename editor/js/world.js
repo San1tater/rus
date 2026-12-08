@@ -1119,7 +1119,7 @@
         if (ev.type === 'combat') {
           var cv = COVER[rk][Math.floor(lr() * COVER[rk].length) % COVER[rk].length];
           ev.coverId = ev.id + '_cover';
-          els.push({ t: 'prop', id: ev.coverId, eventId: ev.id, combatCover: 1, x: ev.x + 1.35, a: cv, d: 'walk' });
+          els.push({ t: 'prop', id: ev.coverId, eventId: ev.id, combatCover: 1, x: ev.x - 1.35, a: cv, d: 'walk' });
           els.push({ t: 'flat', x: ev.x - .4, a: 'blood', d: .46 });
           els.push({ t: 'prop', x: ev.x - 1.9, a: 'rubble_small', d: 'walk' });
           ev.tag = '交戰 · 掩體';
@@ -1134,6 +1134,15 @@
       node.beats = b.beats;
       nodes.push(node);
       cur += len;
+    }
+    /* 常設世界掩體與戰鬥事件無關；在編輯階段寫入固定世界座標。 */
+    var worldCoverIndex = 0;
+    for (var wx = 9; wx < cur - 4; wx += 8) {
+      var wr = K.mul(K.hash(rk + ':world-cover:' + ri + ':' + worldCoverIndex));
+      var wa = COVER[rk][Math.floor(wr() * COVER[rk].length) % COVER[rk].length];
+      els.push({ t: 'prop', id: rk + '_r' + ri + '_world_cover_' + worldCoverIndex,
+        combatCover: 1, worldCover: 1, x: Math.round((wx + wr() * 1.5) * 100) / 100, a: wa, d: 'walk' });
+      worldCoverIndex++;
     }
     stitch(rk, nodes, els);
     wallEnds(rk, els);             /* 節點內的墙端也要實體收頭 */
