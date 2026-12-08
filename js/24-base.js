@@ -116,7 +116,7 @@ function getControlCenterBody(){
 function openControlCenter(){
   const ft = el('div','modal-ft');
   ft.innerHTML = '<button class="btn ghost" id="m-close-cc">關閉</button>';
-  const bd = openModal({title:'控製中心', body:getControlCenterBody(), footer:ft});
+  const bd = openModal({title:'控制中心', body:getControlCenterBody(), footer:ft});
   const _heads = bd.querySelectorAll('[data-cc-sec]');
   Array.from(_heads).forEach(function(h, _i){
       h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
@@ -433,7 +433,7 @@ function renderBase(){
   let html='<div class="build-grid">';
   for(let i=0;i<12;i++){
     const slot=state.base.slots[i];
-    if(i===0)html+='<div class="cell core" data-i="'+i+'"><div class="cico">'+buildingIcon('control')+'</div><div class="cnm">控製中心</div><div class="clv">Lv.1</div></div>';
+    if(i===0)html+='<div class="cell core" data-i="'+i+'"><div class="cico">'+buildingIcon('control')+'</div><div class="cnm">控制中心</div></div>';
     else if(slot){const b=BUILDINGS[slot.id]||{name:'未知'};html+='<div class="cell built" data-i="'+i+'"><div class="cico">'+buildingIcon(slot.id)+'</div><div class="cnm">'+b.name+'</div><div class="clv">Lv.'+slot.lv+'</div></div>';}
     else html+='<div class="cell" data-i="'+i+'"><div class="cico">＋</div><div class="cnm">空地</div></div>';
   }

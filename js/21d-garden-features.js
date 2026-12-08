@@ -512,7 +512,7 @@ function openDistilleryDetail(idx, returnFn){
     h += '<button class="btn" id="ds-toggle" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">' + (_enabled ? '暫停' : '開始') + '</button>';
     h += '<button class="btn danger" id="ds-del" style="padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button>';
     h += '</div>';
-    h += '<div class="detail-sub">' + plotCoordName(idx) + ' · Lv.' + (plot.lv || 1) + '</div>';
+    h += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
     h += _gardenPlotOwnersHtml(idx, 'farmer');
 
     h += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">配方</div>';
@@ -693,7 +693,7 @@ function openCompostDetail(idx, returnFn){
   let body = "";
   const _cpIcon = _getPlotTypeIconHtml('compost', 24);
   body += "<div style=\"display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold\">" + _cpIcon + "<span>堆肥區</span><button class=\"btn danger\" id=\"cp-del\" style=\"margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto\">拆除</button></div>";
-  body += "<div class=\"detail-sub\">" + plotCoordName(idx) + " · Lv." + (plot.lv || 1) + "</div>";
+  body += "<div class=\"detail-sub\">" + plotCoordName(idx) + "</div>";
   body += _gardenPlotOwnersHtml(idx, "farmer");
   body += "<div style=\"font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px\">堆肥值</div>";
   body += "<div style=\"padding:10px;background:#1a1510;border:1px solid #2a231c;border-radius:5px;font-size:14px;color:#7ee07e;font-weight:bold;text-align:center\">💩 " + compostValue + "</div>";
@@ -810,7 +810,7 @@ let body = '';
 body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold">'
 + _getPlotTypeIconHtml('tower', 24) + '<span>哨塔</span>'
 + '<button class="btn" id="tower-del" style="margin-left:auto;flex:0 0 auto">拆除</button></div>';
-body += '<div class="detail-sub">' + plotCoordName(idx) + ' · Lv.' + (plot.lv || 1) + '</div>';
+body += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
 body += _gardenPlotOwnersHtml(idx, 'guard');
 body += '<div class="st-pd-section-title">防護 + 彈藥</div>';
 body += '<div class="st-pd-row">';
@@ -863,7 +863,7 @@ function _gardenTowerPickEquip(idx, slot){
       + '<div class="sub">' + it.rarity + '</div></div>'
       + (_now ? '<div class="cnt">使用中</div>' : '') + '</div>';
   }
-  const bd = openModal({ title: '選擇裝備（' + slot + '）', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
+  const bd = openModal({ title: '選擇裝備（' + window.slotLabel(slot) + '）', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
   const un = bd.querySelector('[data-act="unequip"]');
   if(un){
     un.onclick = function(){

@@ -22,7 +22,7 @@ function _gardenRaidCheck(){
   raid.count++;
   save();
   const guards = _gardenRaidCollectGuards();
-  if(!guards.length){ console.log('[raid] 無守衛參戰，跳過'); return; }
+  if(!guards.length) return;
   _gardenRaidStart(guards);
 }
 

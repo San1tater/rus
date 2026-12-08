@@ -26,6 +26,7 @@ const COVER_ASSET_MATERIAL = {
 const COVER_SLOT_GAP = 0.55;
 const COVER_SLOT_OFFSET = 0.45;
 const COVER_APPROACH_SPEED = 2.8;
+const COVER_IDLE_RELEASE_MS = 3000;
 const COVER_DRIVE_FRACTION = 0.20;
 const COVER_MIN_DRIVE_HP = 10;
 
@@ -494,7 +495,7 @@ const CoverSystem = {
     const slot = _coverFindSlot(unit, cover, threat);
     if(!slot) return false;
     cover.slots[String(slot.side)][slot.index] = unit;
-    unit._coverBinding = { cover:cover, side:slot.side, index:slot.index, threat:threat, arrived:false };
+    unit._coverBinding = { cover:cover, side:slot.side, index:slot.index, threat:threat, arrived:false, idleSince:0, lastThreatDistance:Infinity };
     unit._coverHpLoss = 0;
     unit._coverApproachTarget = null;
     unit._coverTrial = null;
@@ -525,8 +526,13 @@ const CoverSystem = {
       _coverUpdateApproach(unit);
       const binding = unit._coverBinding;
       if(binding && (!binding.threat || binding.threat.hp <= 0 || !_coverOutOfRange(unit, binding.threat))) this.release(unit, false);
-      /* 到達掩體後仍無法交戰，不得無期限駐守；恢復正常前進與索敵。 */
-      else if(binding && binding.arrived && _coverOutOfRange(unit, binding.threat)) this.release(unit, false);
+      else if(binding && binding.arrived){
+        /* 只有持續無法交戰且敵人沒有接近時才離開；實際受擊會重新計時。 */
+        const distance = Math.abs(binding.threat.worldX - unit.worldX);
+        if(!binding.idleSince || distance < binding.lastThreatDistance - 0.001) binding.idleSince = now;
+        binding.lastThreatDistance = distance;
+        if(now - binding.idleSince >= COVER_IDLE_RELEASE_MS) this.release(unit, false);
+      }
       if(unit.isPlayer || unit.isVehicle) continue;
       if(unit._coverBinding) _coverMoveBound(unit, dt);
     }
@@ -674,6 +680,7 @@ const CoverSystem = {
       if(candidate) this.reserve(c, target, candidate.cover, attacker);
     }
     const binding = target._coverBinding;
+    if(binding && binding.arrived && (result.hpLost > 0 || result.armorLost > 0)) binding.idleSince = performance.now();
     if(binding && binding.arrived && result.hpLost > 0){
       target._coverHpLoss = (target._coverHpLoss || 0) + result.hpLost;
       const threshold = Math.max(COVER_MIN_DRIVE_HP, (target.maxHp || 100) * COVER_DRIVE_FRACTION);

@@ -26,7 +26,7 @@ function passengerGrenadeRefs(passenger){
 /* rev-fix-slot-label: 全局 slot 名称映射（最早加载，确保所有文件可用） */
 window.slotLabel = function(s){
   if(!s) return '';
-  return { primary:'主武器', secondary:'副武器', melee:'近戰武器', throwable:'投擲物', head:'頭盔', face:'面罩', top:'護甲', backpack:'背包', pants:'褲子', shoes:'鞋子' }[s] || s;
+  return { primary:'主武器', secondary:'副武器', melee:'近戰武器', throwable:'投擲物', ammo:'彈藥', head:'頭盔', face:'面罩', top:'護甲', backpack:'背包', pants:'褲子', shoes:'鞋子' }[s] || s;
 };
 
 /* ═══════════════════════════════════════════════════════════

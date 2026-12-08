@@ -118,7 +118,7 @@ function cfPublicSession(session){
   };
 }
 function cfCountText(counts){
-  return CF_CATEGORIES.map(function(c){ return c.label + '×' + (counts[c.id] || 0); }).join(' · ');
+  return CF_CATEGORIES.filter(function(c){ return (counts[c.id] || 0) > 0; }).map(function(c){ return c.label + '×' + counts[c.id]; }).join(' · ');
 }
 function cfFinalize(session){
   if(!session || session.finalized) return;

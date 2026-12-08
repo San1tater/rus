@@ -1640,46 +1640,6 @@ const toastSlotSet = new Set();
 function notify(msg, type){ /* disabled */ }
 
 // ===== 建築 tick / 製造 / 離線建築結算（rev-fix-position: 从 25-boot.js 移入） =====
-window._diagnosePS320 = function(){
-  var scopeMap = { '1P87':'1P87', 'PSO-1':'PSO-1', 'PS320':'PS320', '1P59':'1P59' };
-  var _sMap = (typeof SCOPE_ID_SHORT !== 'undefined') ? SCOPE_ID_SHORT : {};
-  var scopeLong = {};
-  for(var sk in _sMap){ scopeLong[_sMap[sk]] = sk; }
-  var result = {};
-  for(var wid in WEAPON_MOD_RULES){
-    var scopes = WEAPON_MOD_RULES[wid].scopes || [];
-    if(scopes.indexOf('PS320') >= 0) result[wid] = scopes;
-  }
-  console.log('=== 含 PS320 瞄具的武器 ===');
-  for(var k in result) console.log('  ' + k + ': ' + JSON.stringify(result[k]));
-  return result;
-};
-window._diagnoseNamedIds = function(){
-  var all = [];
-  Object.keys(state.inventory).forEach(function(k){
-    var id = k.split('@')[0];
-    if(isNamedWeaponId(id)) all.push({ where:'inv', id:id, count:state.inventory[k] });
-  });
-  Object.keys(state.player.equipped).forEach(function(s){
-    var id = state.player.equipped[s];
-    if(id && isNamedWeaponId(id)) all.push({ where:'eq', slot:s, id:id });
-  });
-  var _sMap = (typeof SCOPE_ID_SHORT !== 'undefined') ? SCOPE_ID_SHORT : { '1P87':'c','PSO-1':'l','PS320':'l','1P59':'l' };
-  var _gMap = (typeof GRIP_ID_SHORT !== 'undefined') ? GRIP_ID_SHORT : { 'RK-1':'g' };
-  var _validScopes = ['x']; var _validGrips = ['x'];
-  for(var _sk in _sMap){ if(_validScopes.indexOf(_sMap[_sk]) < 0) _validScopes.push(_sMap[_sk]); }
-  for(var _gk in _gMap){ if(_validGrips.indexOf(_gMap[_gk]) < 0) _validGrips.push(_gMap[_gk]); }
-  var _good = 0, _bad = 0;
-  all.forEach(function(x){
-    var p = x.id.split('_');
-    var valid = p.length === 5 && WEAPONS[p[1]] && (p[2] === 'x' || /^\d+$/.test(p[2])) && _validScopes.indexOf(p[3]) >= 0 && _validGrips.indexOf(p[4]) >= 0;
-    if(valid) _good++; else _bad++;
-    console.log((valid ? '✓' : '✗') + ' ' + x.where + ' ' + x.id + (x.count ? ' ×' + x.count : ''));
-  });
-  console.log('---');
-  console.log('总计：好 ' + _good + ' / 坏 ' + _bad);
-  return { good:_good, bad:_bad, all:all };
-};
 window.buildingTick = function(){
   var now = Date.now();
   /* rev-fix-auto-recover: 載員重傷 / 載具維修到期後自動恢復滿血。

@@ -497,7 +497,7 @@ body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;colo
 + '<img style="width:28px;height:28px;object-fit:contain;flex:0 0 auto" src="icons/garden/soil.png' + assetSuffix('icons/garden/soil.png') + '" alt="">'
 + '<span>土地</span>' + _gardenFertInfoHtml(plot)
 + '<button class="btn danger" id="soil-del" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button></div>';
-body += '<div class="detail-sub">' + plotCoordName(idx) + ' · Lv.' + (plot.lv || 1) + '</div>';
+body += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
 body += _gardenPlotOwnersHtml(idx, 'farmer');
 body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">種植種子</div>';
 body += '<div class="st-pd-row"><div class="st-pd-slot" id="gp-seed-slot">'
@@ -625,7 +625,7 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
   const _st0 = _calcStatus();
   let body = '';
   body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold">' + _getPlotTypeIconHtml(plot.type, 28, true) + '<span>' + ((GARDEN_PLOT_TYPES[plot.type]||{}).name || '土地') + '</span>' + _gardenFertInfoHtml(plot) + _getSpecialSoilBtnHtml(plot) + '<button class="btn danger" id="gp-act-remove" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button></div>';
-  body += '<div class="detail-sub">' + plotCoordName(idx) + ' · Lv.' + (plot.lv || 1) + '</div>';
+  body += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
   body += _gardenPlotOwnersHtml(idx, 'farmer');
   body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">當前作物</div>';
   body += '<div style="display:flex;align-items:center;gap:8px;padding:8px;background:#1a1510;border:1px solid #2a231c;border-radius:5px">';
@@ -679,7 +679,7 @@ function openGardenPlotDetail(idx, returnFn){
   let body = '';
   const _tIcon = _getPlotTypeIconHtml(plot.type, 26);
   body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold">' + _tIcon + '<span>' + t.name + '</span><button class="btn danger" id="gp-del" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button></div>';
-  body += '<div class="detail-sub">' + plotCoordName(idx) + ' · Lv.' + (plot.lv || 1) + '</div>';
+  body += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
   if(plot.type === 'shed'){
     body += _gardenPlotOwnersHtml(idx, 'foreman');
   } else if(plot.type === 'compost' || plot.type === 'fridge'){

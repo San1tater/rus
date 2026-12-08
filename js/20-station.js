@@ -758,7 +758,7 @@ function _stOpenMainAmmoPicker(vid, wid, onClose){
     return h;
   }
 
-  const bd = openModal({ title: vid.toUpperCase() + ' · ' + wid.toUpperCase() + ' 主炮彈藥', body: _rb() });
+  const bd = openModal({ title: '彈藥預設', body: _rb() });
   const sliders = bd.querySelectorAll('.st-main-slider');
   Array.from(sliders).forEach(function(sl, j){
       const id = sl.getAttribute('data-ammo-id');
