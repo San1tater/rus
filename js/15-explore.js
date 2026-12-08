@@ -10,7 +10,7 @@ window.computeScreenMetrics = function(W, H){
 };
 
 window._explore = {
-  active: false, worldX: 0, mode: 'walk', nodes: [], totalLen: 0,
+  active: false, worldX: 0, mode: 'walk', nodes: [], covers: [], totalLen: 0,
   region: null, routeIdx: 0, lastTick: 0, deadUntil: 0,
   combatEvent: null, _curNodeIdx: 0, _bgDirty: false,
   _lastBtrPhase: null, passengersFollowing: [],
@@ -102,7 +102,8 @@ function _genMap(region, pi){
     nodes.push({ idx: i, name: name, region: region, routeIdx: pi, startX: sx, endX: ex, events: evs });
     cur = ex;
   }
-  return { nodes: nodes, totalLen: cur, mapRevision: authored ? authored.revision : null };
+  const covers = authored && authored.covers ? authored.covers.map(function(cover){ return Object.assign({}, cover); }) : [];
+  return { nodes: nodes, covers: covers, totalLen: cur, mapRevision: authored ? authored.revision : null };
 }
 
 function _ensureES(region, ri){
@@ -113,7 +114,7 @@ function _ensureES(region, ri){
   if(ex && revision && ex.mapRevision !== revision) ex = null;
   if(!ex || !ex.nodes || !ex.nodes.length){
     const m = _genMap(region, ri);
-    ex = { nodes: m.nodes, totalLen: m.totalLen, worldX: 0, routeIdx: ri, mapRevision: m.mapRevision };
+    ex = { nodes: m.nodes, covers: m.covers, totalLen: m.totalLen, worldX: 0, routeIdx: ri, mapRevision: m.mapRevision };
     state.explore[k] = ex;
   }
   /* 舊存檔的事件沒有 region → _lootVictory / _settleVehicleEventIfCleared 讀不到，信物永不掉落。回填。 */
@@ -271,8 +272,10 @@ function _updateBgTransform(){
 
 const _bgPreloadCache = new Set();
 function preloadExploreBackgrounds(){
+  const ex = window._explore;
   if(window.STRATA && window.STRATA.ready()){
-    window.STRATA.preloadAll();
+    if(window.__assetWarm) window.STRATA.preloadAll();
+    else window.STRATA.preloadRoute(ex.region, ex.routeIdx || 0);
     return window.STRATA.meta() ? Object.keys(window.STRATA.meta()).length : 0;
   }
   let queued = 0;
@@ -356,6 +359,16 @@ function _updatePT(){
   }
 }
 
+const DISEMBARK_CLIP_MS = window.DISEMBARK_CLIP_MS || 600;
+const DISEMBARK_SLOT_GAP = 0.6;
+/* 載員一般前進與出艙赴位共用既有步行速度；與上下車淡入時間無關。 */
+const PASSENGER_ADVANCE_SPEED = 1.4;
+/* 乘客屏幕位置只有一條世界投影；出艙裁切不得另換錨點。 */
+function _passengerProjectX(worldX, ex, sm){
+  const range = (sm && sm.screenRightWorld) || 1;
+  return EXPLORE_HERO_X_RATIO + ((worldX - ex.worldX) / range) * (1 - EXPLORE_HERO_X_RATIO);
+}
+
 function _disembark(){/*PM-GATE*/if(window._isBossSweep&&window._isBossSweep())return;var _bG=window.BTRSupport;if(_bG&&_bG._disembarked)return;if(_bG)_bG._disembarked=true;
   const ex = window._explore;
 if(window.BTRSupport) window.BTRSupport._disembarked = true;
@@ -402,6 +415,12 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
   /* rev-fix-disembark-rebuild: 无条件重建，不以 _retreatingList 为起点
    * （避免旧载员 _retreating=true 残留 → _tick 无战斗分支跳过 worldX 更新 → 世界定位冻结） */
   const _livePass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
+  const _fxD = document.getElementById('explore-fx');
+  const _smD = window.computeScreenMetrics(_fxD ? _fxD.clientWidth : 400, _fxD ? _fxD.clientHeight : 500);
+  /* 先由車體世界位置與實車艙口比例求世界座標，屏幕只負責投影。 */
+  const _hatchWorldX = (_btrD && typeof _btrD.vehicleWorldX === 'number' && typeof _btrD.doorOffsetRatio === 'number')
+    ? _btrD.vehicleWorldX + _btrD.doorOffsetRatio * window.SceneModel.vehicleLengthMeters(vid)
+    : ex.worldX;
   const _newList = [];
   let _newCount = 0;
   for(let i = 0; i < st.passengers.length; i++){
@@ -419,18 +438,37 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
     if(srv.injuredUntil && srv.injuredUntil > _nowMs) continue;
     if(typeof srv.hp === 'number' && srv.hp <= 0) continue;
     if(srv._injuredDown) srv._injuredDown = false;
+    const _spawnAt = performance.now() + _newCount * 200;
     _newList.push({
       srv: srv, p: _pLive,
-      screenX: 0.35 + _newCount * 0.01,
+      screenX: 0.35,
       targetX: 0.35,
-      worldX: ex.worldX,
+      worldX: _hatchWorldX,
       animFrame: 0, animNext: 0, fadeIn: 1,
       clipH: 0,
-      _spawnAt: performance.now() + _newCount * 100
+      _spawnAt: _spawnAt,
+      /* 完整顯示出艙後才允許世界位移；兩個階段共用同一時間基準。 */
+      _moveAfter: _spawnAt + DISEMBARK_CLIP_MS
     });
     _newCount++;
   }
   ex.passengersFollowing = _newList;
+  if(_btrD && _btrD.active && (_btrD.phase === 'exit' || _btrD.phase === 'wreckPause')){
+    /* 記錄真實艙口與載員戰位；載員先排開，玩家最後淡入。 */
+    const _slotMap = {};
+    for(let i = 0; i < _newList.length; i++) _slotMap[_newList[i].srv.id] = _hatchWorldX + (i + 1) * DISEMBARK_SLOT_GAP;
+    _btrD._disembarkPlan = {
+      ids: _newList.map(function(it){ return it.srv.id; }),
+      readyIds: new Set(), hatchWorldX: _hatchWorldX,
+      slots: _slotMap, playerStartAt: null, playerDone: false
+    };
+    _btrD.playerClipH = 0;
+    /* 屏幕只跟隨玩家世界位置；出艙一律發生在真實艙口。 */
+    ex.worldX = _hatchWorldX;
+  }
+  if(window._combat && window._combat.active && (window._combat.sceneType === 'foot' || window._combat.sceneType === 'vehicle') && typeof window._appendWreckPassengers === 'function'){
+    window._appendWreckPassengers(window._combat);
+  }
   /* rev-fix-disembark-allies-sync:
    * 场景：wreck 阶段 _resolveVehicleLeave 把 _combat.sceneType 改为 'foot' 但 active 仍为 true。
    * 此时无战斗分支 `if(!window._combat || !window._combat.active)` 不跑；
@@ -449,6 +487,8 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
       if(_newIt){
         _a._retreating = false;
         _a.worldX = _newIt.worldX;
+        _a._spawnAt = _newIt._spawnAt;
+        _a._moveAfter = _newIt._moveAfter;
         _a._mode = null;
         _a._lastWorldX = _a.worldX;
       }
@@ -459,13 +499,10 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
   ex.evacuatingPassengers = false;
 _updatePT();
 window._ptSyncSlots(ex);
-  const _fxD = document.getElementById('explore-fx');
-const _smD = window.computeScreenMetrics(_fxD ? _fxD.clientWidth : 400, _fxD ? _fxD.clientHeight : 500);
 for(let i = 0; i < ex.passengersFollowing.length; i++){
 const it = ex.passengersFollowing[i];
 if(it._retreating) continue;
-it.worldX = ex.worldX + (it._slotDX || 0);
-it.screenX = EXPLORE_HERO_X_RATIO + ((it.worldX - ex.worldX) / _smD.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
+it.screenX = _passengerProjectX(it.worldX, ex, _smD);
 }
 }
 
@@ -515,7 +552,7 @@ function _cleanPC(){
   } catch(e){}
 }
 
-function _drawP(fx, key, px, fxH, item, evac, now, animOverride, legOverride, fallProgress){
+function _drawP(fx, key, px, fxH, item, evac, now, animOverride, legOverride, fallProgress, flipX){
 /*PM-STANCE*/
 var isDead=(animOverride==='dead');
 var cw=fxH*(isDead?2.0:1.2),chh=fxH;
@@ -547,10 +584,10 @@ item.animFrame=fi;
 var _g=window._passengerSpriteGeom(chh,cw/2),sc=_g.s;
 if(item.fadeIn<1)item.fadeIn=Math.min(1,(item.fadeIn||0)+0.03);
 if(item.clipH===undefined)item.clipH=1;
-else if(item.clipH<1&&typeof item._spawnAt==='number'){var el=now-item._spawnAt;item.clipH=(el>=600)?1:(el<=0?0:el/600);}
+else if(item.clipH<1&&typeof item._spawnAt==='number'){var el=now-item._spawnAt;item.clipH=(el>=DISEMBARK_CLIP_MS)?1:(el<=0?0:el/DISEMBARK_CLIP_MS);}
 ctx.save();ctx.globalAlpha=item.fadeIn;
 if(item.clipH<1&&!isDead){ctx.beginPath();ctx.rect(0,0,cw,chh*item.clipH);ctx.clip();}
-_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,false,false,null,true,legOverride||null);
+_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,!!flipX,false,null,true,legOverride||null);
 ctx.restore();}
 
 function _renderPass(now){
@@ -631,6 +668,9 @@ if(s._retreating){
 const diff = s.targetX - s.screenX;
 if(diff > 0){
 const _dtS = Math.min(0.1, dtS);
+const _nextWX = (typeof s.worldX === 'number' ? s.worldX : ex.worldX) + 0.3 * _dtS;
+s.worldX = _nextWX;
+if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]) _alliesBySrvId[s.srv.id].worldX = _nextWX;
 s.screenX += (0.3 * _dtS) + _worldStep;
 }
 continue;
@@ -644,8 +684,8 @@ var _wxS = (typeof s.worldX === 'number') ? s.worldX : ex.worldX;
 if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]){
 _wxS = _alliesBySrvId[s.srv.id].worldX;
 }
-var _baseXS = (s.targetX != null) ? s.targetX : EXPLORE_HERO_X_RATIO;
-s.screenX = _baseXS + ((_wxS - ex.worldX) / sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
+s._renderWorldX = _wxS;
+s.screenX = _passengerProjectX(_wxS, ex, sm);
 }
 const _nowRp = Date.now();
   for(let d = 0; d < list.length; d++){
@@ -658,7 +698,7 @@ const _nowRp = Date.now();
       /* rev-fix-passenger-death-track: 首次进入倒地记录 _deathStart，350ms 内 fallProgress 0→1 */
       if(!it._deathStart) it._deathStart = now;
       const _fpD = Math.min(1, (now - it._deathStart) / 350);
-      _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD);
+      _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD, it._flipX);
       continue;
     }
     if(it._deathStart){ it._deathStart = null; }
@@ -678,11 +718,13 @@ const _nowRp = Date.now();
       /* rev-fix-anim-nospeed: 世界定位有变化 → walk；无变化 → idle。
        * run 完全由 _forceRunAnim（追赶/撤退）决定，不再用帧间速度判定——
        * 帧率波动会导致 _worldDelta228 / dtS > 2.0 误判 run，下一帧回 walk → 闪烁。 */
-      const _curWX228 = (typeof it.worldX === 'number') ? it.worldX : ex.worldX;
+      const _curWX228 = (typeof it._renderWorldX === 'number') ? it._renderWorldX : ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
       const _prevWX228 = it._renderPrevWX;
-      const _worldMoved228 = (_prevWX228 != null) && Math.abs(_curWX228 - _prevWX228) > 0.0001;
+      const _deltaWX228 = (_prevWX228 != null) ? _curWX228 - _prevWX228 : 0;
       it._renderPrevWX = _curWX228;
-      _animO = _worldMoved228 ? 'walk' : 'idle';
+      if(Math.abs(_deltaWX228) > 0.0001) it._flipX = _deltaWX228 < 0;
+      const _coverRunning228 = !!(_inCombat && it.srv && _alliesBySrvId[it.srv.id] && _alliesBySrvId[it.srv.id]._coverBinding && !_alliesBySrvId[it.srv.id]._coverBinding.arrived);
+      _animO = Math.abs(_deltaWX228) > 0.0001 ? (_coverRunning228 ? 'run' : 'walk') : 'idle';
     }
 
     /* 動作動畫（受傷/裝彈/開火）優先於移動動畫 */
@@ -703,8 +745,11 @@ const _nowRp = Date.now();
       it.animStart = _animStartOverride;
       it._lastAnimN = _animO;
     }
+    if(_animO === 'fire_primary' && it.srv && _alliesBySrvId[it.srv.id]){
+      it._flipX = window._unitFaceTarget(_alliesBySrvId[it.srv.id], it._flipX);
+    }
     const _evac = it._retreating || ex.evacuatingPassengers;
-    _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, _evac, now, _animO, _legO);
+    _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, _evac, now, _animO, _legO, null, it._flipX);
   }
   for(const kk in fx._pc){
     const idx = parseInt(kk.substring(1), 10);
@@ -1066,7 +1111,11 @@ function _startCombat(ev, first){
         isPassenger: true, srv: srv,
         hp: servantMaxHp(srv), maxHp: servantMaxHp(srv),
         armor: _armor, maxArmor: _armor, armorLevel: _armorLevel,
-        worldX: _pWX + (f2._slotDX || 0), _slotDX: (f2._slotDX || 0),
+        /* 途中觸發戰鬥時保留真實位置與個人出艙進度，不瞬移回玩家戰位。 */
+        worldX: (typeof f2.worldX === 'number') ? f2.worldX : (_pWX + (f2._slotDX || 0)),
+        _slotDX: (f2._slotDX || 0),
+        _spawnAt: f2._spawnAt || null,
+        _moveAfter: f2._moveAfter || null,
 weapon: wO,
         equipData: {
           head: _e.helmet || null,
@@ -1208,6 +1257,32 @@ pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無�
  * waiting   — 清空後超過玩家，原地等待
  * following — 清空後在玩家 ±0.5m 內，跟隨玩家
  */
+function _advanceDisembarkUnit(a, ex, dt, now){
+  if(!a._spawnAt) return false;
+  a._mode = 'disembarking';
+  if(now < a._spawnAt){ a._lastWorldX = a.worldX; return true; }
+  const _moveAfter = (typeof a._moveAfter === 'number') ? a._moveAfter : a._spawnAt + DISEMBARK_CLIP_MS;
+  /* 尚未完整出艙時只恢復人偶顯示，不推進世界位置。 */
+  if(now < _moveAfter){ a._lastWorldX = a.worldX; return true; }
+  const _plan = window.BTRSupport && window.BTRSupport._disembarkPlan;
+  const _targetWX = _plan
+    ? ((_plan.slots && typeof _plan.slots[a.srv.id] === 'number')
+      ? _plan.slots[a.srv.id]
+      : _plan.hatchWorldX + (a._slotDX || 0))
+    : ex.worldX + (a._slotDX || 0);
+  const _dir = Math.sign(_targetWX - a.worldX);
+  if(_dir){
+    const _next = a.worldX + _dir * PASSENGER_ADVANCE_SPEED * dt;
+    a.worldX = _dir > 0 ? Math.min(_targetWX, _next) : Math.max(_targetWX, _next);
+    a._lastWorldX = a.worldX;
+    return true;
+  }
+  a._spawnAt = null;
+  a._moveAfter = null;
+  a._mode = _plan ? 'waiting' : null;
+  return false;
+}
+
 function _tickAlliesPositions(now){
   const c = window._combat;
   const ex = window._explore;
@@ -1219,6 +1294,7 @@ function _tickAlliesPositions(now){
   for(let i = 1; i < c.allies.length; i++){
     const a = c.allies[i];
     if(a.hp <= 0){ a._lastWorldX = a.worldX; continue; }
+    if(_advanceDisembarkUnit(a, ex, dt, now) || a._spawnAt) continue;
     if(window.CoverSystem && window.CoverSystem.isBound(a)){ a._lastWorldX = a.worldX; continue; }
     if(a._retreating){ a._lastWorldX = a.worldX; continue; }
     if(!a.weapon || !a.weapon.def){ a._lastWorldX = a.worldX; continue; }
@@ -1250,7 +1326,7 @@ function _tickAlliesPositions(now){
     let _handled = false;
     if(window.CoverSystem && window.CoverSystem.shouldAdvance(a) && _nearest){
       a._mode = 'advancing';
-      a.worldX += 1.4 * dt;
+      a.worldX += PASSENGER_ADVANCE_SPEED * dt;
       _handled = true;
     }
     /* rev-fix-allies-busy-stationary: 换弹 / 射击动画期间，载员相对世界静止。
@@ -1292,7 +1368,7 @@ function _tickAlliesPositions(now){
       } else if(_nearest.worldX > a.worldX){
         a._mode = 'advancing';
         const advanceRange = window.CoverSystem ? window.CoverSystem.coverRange(a, _r, _nearest) : _r;
-        const step = Math.max(0, Math.min(1.4 * dt, _nearestDist - advanceRange));
+        const step = Math.max(0, Math.min(PASSENGER_ADVANCE_SPEED * dt, _nearestDist - advanceRange));
         a.worldX += step;
         _handled = true;
       }
@@ -1488,7 +1564,7 @@ return;
     if(_cc._hurtUntil && now < _cc._hurtUntil) ts = 0;
     else {
       const _walkSpeed = _getPlayerWalkSpeed();
-      const _coverSpeed = window.CoverSystem ? window.CoverSystem.playerSpeed(_cc, _cc.allies[0], _walkSpeed) : null;
+      const _coverSpeed = window.CoverSystem ? window.CoverSystem.playerSpeed(_cc, _cc.allies[0], _walkSpeed, dt) : null;
       if(_coverSpeed !== null && _coverSpeed !== undefined) ts = _coverSpeed;
       else ts = (typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ? 0 : _walkSpeed;
     }
@@ -1544,7 +1620,7 @@ return;
 const _aTgt = ex.worldX + (typeof _a._slotDX === 'number' ? _a._slotDX : 0);
 if(_a.worldX < _aTgt - 0.5){ _a._mode = 'chasing'; _a.worldX = Math.min(_aTgt, _a.worldX + 2.8 * dt); }
 else if(_a.worldX > _aTgt + 0.5){ /* 超前戰位：原地等玩家 */ }
-else if(_a.worldX < _aTgt){ _a.worldX = _aTgt; } /* rev-no-backstep-h38: 只前進 */
+else if(_a.worldX < _aTgt){ _a.worldX = Math.min(_aTgt, _a.worldX + Math.max(0, _delta)); } /* 只按實際位移跟隨，不吸附到戰位 */
 }
     }
   }
@@ -1561,6 +1637,11 @@ else if(_a.worldX < _aTgt){ _a.worldX = _aTgt; } /* rev-no-backstep-h38: 只前�
         const _itNC = _pfNC[_piNC];
         if(_itNC._retreating) continue;
         if(typeof _itNC.worldX !== 'number') _itNC.worldX = ex.worldX;
+        if(_advanceDisembarkUnit(_itNC, ex, _dtNC, now)){
+          _itNC._standingWait = false;
+          _itNC._forceRunAnim = false;
+          continue;
+        }
         const _slotTgtNC = ex.worldX + (typeof _itNC._slotDX === 'number' ? _itNC._slotDX : 0);
 const _relWXNC = _itNC.worldX - _slotTgtNC;
         /* rev-fix-notick-sync: 阈值 0.5m；中间区间以玩家速度 1.4 m/s 同步，不吸附。 */
@@ -1589,8 +1670,14 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
 
   if(ex._lootingUntil > 0 && now < ex._lootingUntil){
     if(typeof heroAnim !== 'undefined' && heroAnim.name !== 'idle'){ heroAnim.name = 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-  } else {
-    if(typeof heroAnim !== 'undefined' && heroAnim.name === 'idle' && ex._currentSpeed > 0.5){ heroAnim.name = 'walk'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
+  } else if(typeof heroAnim !== 'undefined'){
+    const _coverRunning = !!(window._combat && window._combat.allies[0] && window._combat.allies[0]._coverBinding && !window._combat.allies[0]._coverBinding.arrived);
+    if(_coverRunning && _delta > 0.000001){
+      if(heroAnim.name === 'idle' || heroAnim.name === 'walk'){ heroAnim.name = 'run'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
+    } else if(heroAnim.name === 'run'){
+      heroAnim.name = _delta > 0.000001 ? 'walk' : 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now;
+    } else if(heroAnim.name === 'idle' && _delta > 0.000001){ heroAnim.name = 'walk'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
+    else if(heroAnim.name === 'walk' && _delta <= 0.000001){ heroAnim.name = 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
   }
 
   /* [v181 G5] 拾取改为「逐 corpse 逐 event」：玩家经过尸体时拾取它对应的 event。
@@ -1660,7 +1747,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     const _isFireAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary';
     const _fireExpired = _isFireAnim && heroAnim.forcedEnd && now > heroAnim.forcedEnd;
     if(_fireExpired){
-      heroAnim.name = (ex._currentSpeed > 0.5) ? 'walk' : 'idle';
+      heroAnim.name = (_delta > 0.000001) ? 'walk' : 'idle';
       heroAnim.frame = 0;
       heroAnim.lastUpdate = now;
     }
@@ -1686,6 +1773,8 @@ function _startMap(region, ri){
   ex.region = region;
   ex.routeIdx = ri;
   ex.nodes = persisted.nodes;
+  ex.covers = persisted.covers || [];
+  ex.mapRevision = persisted.mapRevision;
   ex.totalLen = persisted.totalLen;
   if(_sameRegion){
     ex.worldX = Math.max(ex.worldX || 0, persisted.worldX || 0);

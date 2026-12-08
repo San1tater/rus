@@ -1520,6 +1520,16 @@ function equipThrowable(id, rarity){
   if(typeof _refreshThrowableSlot === 'function') _refreshThrowableSlot();
 }
 function getThrowableCount(){ return parseInt(state.player.throwableStock || 0, 10); }
+function canAutoUseThrowable(context){
+  var id = state.player.equipped.throwable;
+  var rarity = state.player.equippedRarity.throwable || '一般';
+  var def = id && (typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null;
+  if(!def || def.slot !== 'throwable' || getThrowableCount() <= 0) return false;
+  var ctx = (context === 'combat')
+    ? (state.preferences.throwableCombat || {exclude:[]})
+    : (state.preferences.throwableExplore || {exclude:['精品','傳奇']});
+  return (ctx.exclude || []).indexOf(rarity) === -1;
+}
 function ensureThrowableFromBackpack(context){
   /* rev-grenade-one: 用完補 1 —— 優先同款，同款沒了才按偏好換下一種。
      舊版把整疊搬走（delete inventory[k]），载員因此選不到同款。 */
@@ -1528,7 +1538,7 @@ function ensureThrowableFromBackpack(context){
   var _cur = state.player.equipped.throwable;
   var _cr = state.player.equippedRarity.throwable || '一般';
   var t = null;
-  if(_cur && invCount(_cur, _cr) > 0) t = { id:_cur, rarity:_cr };
+  if(_cur && canAutoUseThrowable(_ctx) && invCount(_cur, _cr) > 0) t = { id:_cur, rarity:_cr };
   if(!t){
     t = (_ctx === 'combat')
       ? pickThrowableByPreferenceOrOrder(_ctx)
@@ -1693,6 +1703,7 @@ window.buildingTick = function(){
         _d.disabled = false;
         _d.parts = { engine: 800, tracks: 1000, turret: 400 };
         if(_d.weapons){ for(var _wid in _d.weapons) _d.weapons[_wid].hp = _d.weapons[_wid].max; }
+        _d.arenaRadarHp = 40;
         _d.members = { driver: 1, gunner: 1, commander: 1, player: 1 };
         _d.ammoRackDamage = 0;
       }

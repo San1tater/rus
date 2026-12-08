@@ -63,7 +63,7 @@ head:eq.head,top:eq.top,colors:colors(type),bucket:!!bucket,handItem:hand,
 worker:wk,ammoBox:AM(id)});};
 window.drawHumanSprite=window._raidDrawHuman;
 var _oldE=window._raidDrawEnemy;
-window._raidDrawEnemy=function(ctx,px,py,s,a,i,eid){var rid=eid;
+window._raidDrawEnemy=function(ctx,px,py,s,a,i,eid,flipOverride){var rid=eid;
 if(typeof HUMAN_ENEMY_DATA!=='undefined'){
 if(!HUMAN_ENEMY_DATA[eid]&&HUMAN_ENEMY_DATA['human_'+eid])rid='human_'+eid;
 if(HUMAN_ENEMY_DATA[rid]){
@@ -73,7 +73,7 @@ try{if(typeof _rev506_getRandomEquip==='function')e=_rev506_getRandomEquip(rid);
 window._pmEqC[rid]=e||{head:'ssh68',top:'6b231',primary:'ak74'};}
 var eq=window._pmEqC[rid]||{},an=nm(a);
 window._raidDrawHuman(ctx,px,py,s,eq,{},an,an==='dead'?LAST:(i|0),
-eq.primary?'primary':null,'enemy',true,false,null,true,null);
+eq.primary?'primary':null,'enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);
 return;}}
 if(typeof _oldE==='function')return _oldE.apply(this,arguments);};
 window.drawEnemySprite=window._raidDrawEnemy;
@@ -104,13 +104,13 @@ window._getPlayerHandPos=function(a,i){
 var cv=document.getElementById('hero-canvas');
 var W=(cv&&cv.clientWidth)?cv.clientWidth:400,H=(cv&&cv.clientHeight)?cv.clientHeight:500;
 var s=(H*CHF())/386,ha=HA(),an=nm(a||(ha?ha.name:'idle'));
-var p=R.hand(an,(typeof i==='number')?i:(ha?ha.frame:0),false);
+var p=R.hand(an,(typeof i==='number')?i:(ha?ha.frame:0),window._unitFaceTarget(window._combat&&window._combat.allies?window._combat.allies[0]:null,false));
 return{x:(W*HR()+s*(p.x-200))/W,y:(H*0.95+s*(p.y-515))/H};};
 window.getExploreWeaponRightEdge=function(W,H){
 var s=(H*CHF())/386,gy=H*0.95,cx=W*HR(),st=ST(),eq=(st&&st.player&&st.player.equipped)||{};
 var ha=HA(),sl=slot(eq,ha?ha.eqSlot:null),id=sl?eq[sl]:null;
 if(!id)return{x:cx,y:gy};
-var m=R.muzzle(sl,id,nm(ha?ha.name:'idle'),ha?ha.frame:0,false);
+var m=R.muzzle(sl,id,nm(ha?ha.name:'idle'),ha?ha.frame:0,window._unitFaceTarget(window._combat&&window._combat.allies?window._combat.allies[0]:null,false));
 return m?{x:cx+s*(m.x-200),y:gy+s*(m.y-515)}:{x:cx,y:gy};};
 window.getPlayerMuzzlePos=function(){
 var fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500,bt=BT();
@@ -118,7 +118,7 @@ var sw=(bt&&bt.playerCanvasW)?bt.playerCanvasW:220;
 var sh=(bt&&bt.playerCanvasH)?bt.playerCanvasH:(typeof BATTLE_HERO_SPRITE_H==='number'?BATTLE_HERO_SPRITE_H:118);
 var s=(sh*CHF())/386,gy=sh*0.95,cx=sw/2,st=ST(),eq=(st&&st.player&&st.player.equipped)||{};
 var sl=slot(eq,bt?bt.weaponSlot:null),id=sl?eq[sl]:null,lx=cx,ly=gy-sh*0.4,ba=BA();
-if(id){var m=R.muzzle(sl,id,nm(ba?ba.name:'idle'),ba?ba.frame:0,false);
+if(id){var m=R.muzzle(sl,id,nm(ba?ba.name:'idle'),ba?ba.frame:0,window._unitFaceTarget(bt,false));
 if(m){lx=cx+s*(m.x-200);ly=gy+s*(m.y-515);}}
 var px=bt?bt.px:0.15;return{x:(px*W-sw/2+lx)/W,y:ly/H};};
 window._getPassengerMuzzlePos=function(a){
@@ -128,7 +128,7 @@ var W=fx.clientWidth,H=fx.clientHeight;if(!W||!H)return null;
 var ex=window._explore,list=(ex&&ex.passengersFollowing)||[],it=null,i;
 for(i=0;i<list.length;i++){if(list[i].srv&&a.srv&&list[i].srv.id===a.srv.id){it=list[i];break;}}
 if(!it)return null;
-var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,nm(it._lastAnimN),it.animFrame|0,false);
+var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,nm(it._lastAnimN),it.animFrame|0,window._unitFaceTarget(a,it._flipX));
 if(!m)return null;
 var cw=H*1.2,s=(H*CHF())/386,left=it.screenX*W-cw/2;
 return{x:(left+cw/2+s*(m.x-200))/W,y:(H*0.96+s*(m.y-515))/H};};
@@ -144,7 +144,7 @@ var sl=(wid==='rpg'||(e.primaryWeapon&&e.primaryWeapon.id===wid))?'primary':'sec
 var now=performance.now();
 var as=(typeof getUnitAnimState==='function')?getUnitAnimState(e,now):{name:'idle',startTime:now};
 var an=nm(as.name),fi=Math.floor(Math.max(0,now-as.startTime)/(1000/R.fps(an)));
-var m=R.muzzle(sl,wid,an,fi,true);if(!m)return{x:sx/W,y:0.55};
+var m=R.muzzle(sl,wid,an,fi,window._unitFaceTarget(e,true));if(!m)return{x:sx/W,y:0.55};
 var s=(H*CHF())/386;
 return{x:(sx+s*(m.x-200))/W,y:(H*0.95+s*(m.y-515))/H};};
 window._getRaidMuzzleWorld=function(u,scale){
@@ -158,7 +158,7 @@ if(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0)sc=w
 if(!(sc>0))return null;
 var an=u.weaponSlot==='secondary'?'fire_secondary':'fire_primary';
 var fi=(act&&typeof act._animFrame==='number')?act._animFrame:0;
-var m=R.muzzle(u.weaponSlot,id,an,fi,!!(act&&act._facingLeft));
+var m=R.muzzle(u.weaponSlot,id,an,fi,window._unitFaceTarget(u,act&&act._facingLeft));
 return m?{x:px+sc*(m.x-200),y:py+sc*(m.y-515)}:null;};
 try{console.log('[puppet] rig '+R.version+' · '+R.anims.length+' anims · adapters installed');}catch(e){}
 })();

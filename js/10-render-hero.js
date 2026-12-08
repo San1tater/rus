@@ -375,7 +375,7 @@ var s=(canvasH*CHAR_HEIGHT_FACTOR)/386,gy=canvasH*0.95,cx=canvasW*EXPLORE_HERO_X
 var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var sl=_pmSlot(eq,heroAnim.eqSlot),id=sl?eq[sl]:null;
 if(!id)return{x:cx,y:gy};
-var m=R.muzzle(sl,id,_pmAnim(heroAnim.name),heroAnim.frame,false);
+var m=R.muzzle(sl,id,_pmAnim(heroAnim.name),heroAnim.frame,window._unitFaceTarget(window._combat&&window._combat.allies?window._combat.allies[0]:null,false));
 return m?{x:cx+s*(m.x-200),y:gy+s*(m.y-515)}:{x:cx,y:gy};}
 
 function getPlayerMuzzlePos(){var R=window.PuppetRig;
@@ -388,7 +388,7 @@ var s=(sh*CHAR_HEIGHT_FACTOR)/386,gy=sh*0.95,cx=sw/2;
 var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var sl=_pmSlot(eq,bt?bt.weaponSlot:null),id=sl?eq[sl]:null;
 var lx=cx,ly=gy-sh*0.4;
-if(id){var m=R.muzzle(sl,id,_pmAnim(battleHeroAnim.name),battleHeroAnim.frame,false);
+if(id){var m=R.muzzle(sl,id,_pmAnim(battleHeroAnim.name),battleHeroAnim.frame,window._unitFaceTarget(battle,false));
 if(m){lx=cx+s*(m.x-200);ly=gy+s*(m.y-515);}}
 var px=bt?bt.px:0.15;return{x:(px*W-sw/2+lx)/W,y:ly/H};}
 
@@ -468,7 +468,10 @@ function renderExploreHeroCanvas(){
     if(heroAnim.name === 'dead' && heroAnim._deathStart){
       _fallProgressH = Math.min(1, (performance.now() - heroAnim._deathStart) / 350);
     }
-    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, EXPLORE_HERO_X_RATIO + offsetX, null, _healItemH19, _fallProgressH);
+    const _playerUnit = window._combat && window._combat.allies ? window._combat.allies[0] : null;
+    const _attackAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary' || heroAnim.name === 'attack_melee';
+    const _playerFlip = _attackAnim ? window._unitFaceTarget(_playerUnit, false) : false;
+    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, EXPLORE_HERO_X_RATIO + offsetX, null, _healItemH19, _fallProgressH, _playerFlip);
     if(clipH < 1.0) ctx.restore();
   }
 }
@@ -525,8 +528,10 @@ function renderBattleHeroCanvas(){
     ctx.rect(0, 0, w, h * clipH);
     ctx.clip();
   }
+  const _attackAnimB = battleHeroAnim.name === 'fire_primary' || battleHeroAnim.name === 'fire_secondary' || battleHeroAnim.name === 'attack_melee';
+  const _bossPlayerFlip = _attackAnimB ? window._unitFaceTarget(battle, false) : false;
   drawBlockHero(ctx, w, h, battleHeroAnim.name, battleHeroAnim.frame, overrideSlot,
-    CHAR_HEIGHT_FACTOR, 0.5 + offsetX, battleHeroAnim.legOverride || null, _handHealId, undefined, undefined, _handThrowId);
+    CHAR_HEIGHT_FACTOR, 0.5 + offsetX, battleHeroAnim.legOverride || null, _handHealId, undefined, _bossPlayerFlip, _handThrowId);
   if(clipH < 1.0) ctx.restore();
 }
 
@@ -695,7 +700,7 @@ bucket:!!hasBucket,handItem:handItem,worker:wk,ammoBox:_pmAmmo(id)});}
 
 
 
-function _raidDrawEnemy(ctx,px,py,scale,animName,frameIdx,enemyId){
+function _raidDrawEnemy(ctx,px,py,scale,animName,frameIdx,enemyId,flipOverride){
 var rid=enemyId;
 if(typeof HUMAN_ENEMY_DATA!=='undefined'){
 if(!HUMAN_ENEMY_DATA[enemyId]&&HUMAN_ENEMY_DATA['human_'+enemyId])rid='human_'+enemyId;
@@ -706,8 +711,8 @@ try{if(typeof _rev506_getRandomEquip==='function')e=_rev506_getRandomEquip(rid);
 window._pmEqC[rid]=e||{head:'ssh68',top:'6b231',primary:'ak74'};}
 var eq=window._pmEqC[rid]||{};
 _raidDrawHuman(ctx,px,py,scale,eq,{},_pmAnim(animName),frameIdx|0,
-_pmSlot(eq,null),'enemy',true,false,null,true,null);
+_pmSlot(eq,null),'enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);
 return;}}
 _raidDrawHuman(ctx,px,py,scale,{head:'ssh68',top:'6b231',primary:'ak74'},{},
-_pmAnim(animName),frameIdx|0,'primary','enemy',true,false,null,true,null);}
+_pmAnim(animName),frameIdx|0,'primary','enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);}
 

@@ -61,7 +61,13 @@ function getUnitAnimState(unit, now){
   if(unit._fireAnimUntil && now < unit._fireAnimUntil){
     return { name: unit._fireAnimName || 'fire_primary', startTime: unit._fireAnimStart || now };
   }
-  return { name: 'idle', startTime: now };
+  const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
+  const name = moving ? (unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk') : 'idle';
+  if(unit._moveAnimName !== name){
+    unit._moveAnimName = name;
+    unit._moveAnimStart = now;
+  }
+  return { name: name, startTime: unit._moveAnimStart };
 }
 
 /* rev-fix-attack-unify: 單次攻擊結算統一 — 傷害×稀有度+暴擊+applyDamage
@@ -142,8 +148,11 @@ function _enemyTryFire(e, now){
     _enemyDetachWeapon(e, w);
     return _enemyTryFire(e, now);
   }
-  if(typeof w.ammoInMag === "number") w.ammoInMag--;
   return { ok: true, weapon: w, melee: false };
+}
+function _enemyCommitFire(e, w){
+  /* 只有通過實際武器射程與掩體閘門、確定建立實彈時才消耗本發。 */
+  if(w && typeof w.ammoInMag === "number") w.ammoInMag--;
 }
 function _eRange(e){
   /* rev-range-gate: 射程必須讀「本次實際會開火的武器」。
@@ -281,20 +290,24 @@ window.MuzzleFX = {
       if(a < 0.01) continue;
       ctx.save(); ctx.translate(p.x, p.y);
       if(p.isJet){
+        const radius = Math.max(0, p.sizeY);
+        if(radius <= 0){ ctx.restore(); continue; }
         ctx.scale(p.sizeX / Math.max(1, p.sizeY), 1);
         ctx.globalAlpha = a;
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.sizeY);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
         g.addColorStop(0, 'rgba(255, 255, 255, 1)');
         g.addColorStop(0.5, 'rgba(230, 240, 255, 0.6)');
         g.addColorStop(1, 'rgba(200, 210, 220, 0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.sizeY, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
       } else {
+        const radius = Math.max(0, p.sizeX);
+        if(radius <= 0){ ctx.restore(); continue; }
         ctx.globalAlpha = a;
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.sizeX);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
         g.addColorStop(0, 'rgba(235, 235, 240, 0.8)');
         g.addColorStop(0.5, 'rgba(210, 210, 215, 0.2)');
         g.addColorStop(1, 'rgba(190, 190, 195, 0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.sizeX, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -1041,7 +1054,7 @@ function _loop(now){
   /* rev145: 允許在背景繼續戰鬥，僅跳過渲染 */
 
 
-  const dt = Math.min(0.05, (now - c.lastTick) / 1000);
+  const dt = Math.min(0.05, Math.max(0, (now - c.lastTick) / 1000));
   c.lastTick = now;
 
   if(!c.resolved){
@@ -1146,11 +1159,18 @@ return;
 if(c._fireAnim){ c._fireAnim = null; c._playerAnimUntil = 0; }
 if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
 if(heroAnim.healItem) heroAnim.healItem = null;
+const moving = !!(ex && ((typeof ex._animPrevWorldX === 'number' && Math.abs(ex.worldX - ex._animPrevWorldX) > 0.000001) || Math.abs(ex._currentSpeed || 0) > 0.000001));
+if(ex) ex._animPrevWorldX = ex.worldX;
+const approaching = !!(p._coverBinding && !p._coverBinding.arrived);
+if(approaching && moving){
+if(heroAnim.name !== 'run'){ heroAnim.name = 'run'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.forcedEnd = 0; heroAnim.animStart = null; }
+return;
+}
 if(now < (c._hurtUntil || 0)){
 if(heroAnim.name !== 'hurt'){ heroAnim.name = 'hurt'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
 return;
 }
-const want = (ex && ex._currentSpeed > 0.5) ? 'walk' : 'idle';
+const want = moving ? 'walk' : 'idle';
 if(heroAnim.name !== want){ heroAnim.name = want; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.forcedEnd = 0; heroAnim.animStart = null; }
 }
 
@@ -1373,18 +1393,19 @@ function _autoFireFoot(now){
   /* 問題 3：車門開啟後玩家不射擊，由載具承傷 */
   const _btr = window.BTRSupport;
   const _btrPlayerProtected = (typeof window._isPlayerMounted === 'function' ? window._isPlayerMounted() : false);
-  if(p.isPlayer && !_btrPlayerProtected && p.hp > 0 && now >= (p._nextFireAt || 0) && !(window._explore && window._explore.mode === "healing")){ /* rev-combatfix */
+  const _playerExitPending = !!(_btr && _btr._disembarkPlan && !_btr._disembarkPlan.playerDone);
+  if(p.isPlayer && !_btrPlayerProtected && !_playerExitPending && p.hp > 0 && now >= (p._nextFireAt || 0) && !(window._explore && window._explore.mode === "healing")){ /* rev-combatfix */
     /* rev-fix-player-grenade-branch: 10% 概率優先投雷 */
     let _threw = false;
     let _playerCoverGrenade = false;
-    if(window.CoverSystem && typeof getThrowableCount === 'function' && getThrowableCount() > 0 && typeof equippedWeapon === 'function'){
+    if(window.CoverSystem && typeof canAutoUseThrowable === 'function' && canAutoUseThrowable('explore') && typeof equippedWeapon === 'function'){
       const _coverThrowable = equippedWeapon('throwable');
       if(_coverThrowable && _coverThrowable.def){
         const _coverThrowRange = _getGrenadePhysics(_coverThrowable.id).maxRange;
         _playerCoverGrenade = alive.some(function(target){ return window.CoverSystem.protectingCover(target, p) && Math.abs(target.worldX - p.worldX) <= _coverThrowRange; });
       }
     }
-    if(typeof getThrowableCount === 'function' && getThrowableCount() > 0 && (_playerCoverGrenade || Math.random() < 0.10)){
+    if(typeof canAutoUseThrowable === 'function' && canAutoUseThrowable('explore') && (_playerCoverGrenade || Math.random() < 0.10)){
       const _gt = (typeof equippedWeapon === 'function') ? equippedWeapon('throwable') : null;
       if(_gt && _gt.def && _gt.def.slot === 'throwable'){
         const _gr = _getGrenadePhysics(_gt.id).maxRange;
@@ -1430,7 +1451,7 @@ function _autoFireFoot(now){
 
   for(let ii = 1; ii < c.allies.length; ii++){
     const a2 = c.allies[ii];
-    if(a2.hp <= 0 || a2._retreating || !a2.isPassenger || !a2.weapon || !a2.weapon.def) continue;
+    if(a2.hp <= 0 || a2._retreating || a2._spawnAt || !a2.isPassenger || !a2.weapon || !a2.weapon.def) continue;
     /* rev-fix-skip-ah-autofire: 弹药手不参与射击（不调 _firePassenger） */
     if(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a2)) continue;
     if(a2._mode === 'advancing' || a2._mode === 'chasing' || a2._mode === 'waiting') continue;
@@ -1544,7 +1565,7 @@ if(a._injuredDown||a.hp<=0){an='dead';fi=it.animFrame|0;}
 else if(a._reloadEnd&&now<a._reloadEnd){an='reload';fi=Math.floor(Math.max(0,now-(a._reloadAnimStart||now))/(1000/R.fps('reload')));}
 else if(a._fireAnimUntil&&a._fireAnimUntil>now){an='fire_primary';fi=Math.floor(Math.max(0,now-(a._fireAnimStart||now))/(1000/R.fps('fire_primary')));}
 else{an=(it._lastAnimN==='death')?'dead':(it._lastAnimN||'idle');fi=it.animFrame|0;}
-var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,an,fi,false);
+var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,an,fi,window._unitFaceTarget(a,it&&it._flipX));
 if(!m)return null;
 /* rev-passenger-geom: 與 _drawP 共用 15 的幾何唯一出口（腳底 0.98），不再自抄常數。
    原式的 cw 在 left 與回傳中互相抵消，已移除。 */
@@ -1567,7 +1588,7 @@ var now=performance.now();
 var as=(typeof getUnitAnimState==='function')?getUnitAnimState(e,now):{name:'idle',startTime:now};
 var an=(as.name==='death')?'dead':as.name;
 var fi=Math.floor(Math.max(0,now-as.startTime)/(1000/R.fps(an)));
-var m=R.muzzle(aw.slot,aw.id,an,fi,true);
+var m=R.muzzle(aw.slot,aw.id,an,fi,window._unitFaceTarget(e,true));
 if(!m)return{x:sx/W,y:0.55};
 var s=(H*CHAR_HEIGHT_FACTOR)/386;
 return{x:(sx+s*(m.x-200))/W,y:(H*0.95+s*(m.y-515))/H};}
@@ -1576,6 +1597,7 @@ return{x:(sx+s*(m.x-200))/W,y:(H*0.95+s*(m.y-515))/H};}
 function _firePlayer(p, t, now, w){
   const c = window._combat;
   if(!w || !w.def) return false;
+  window._unitSetAttackTarget(p, t);
   const isMelee = (w.def.slot === 'melee');
 
   if(c._playerReloadEnd && now < c._playerReloadEnd) return false;
@@ -1612,7 +1634,7 @@ function _firePlayer(p, t, now, w){
       let dmg = baseDmg; let isCrit = false;
       if(Math.random() < critRate){ dmg = Math.round(dmg * critMult); isCrit = true; }
       var _ctxP = window._hitCtx;
-      window._hitCtx = { target:t, part:_ms.part, face:_ms.face, x:_ms.x, y:_ms.y, z:_ms.z, isDirect:true, melee:true };
+      window._hitCtx = { target:t, attacker:p, part:_ms.part, face:_ms.face, x:_ms.x, y:_ms.y, z:_ms.z, isDirect:true, melee:true };
       var res;
       try {
         res = applyDamage(t, dmg, w.def.penMM || 0, {
@@ -1678,6 +1700,7 @@ function _firePlayer(p, t, now, w){
       weaponId: w.id,
       ammoId: (c._playerMag && c._playerMag.ammoRef) ? c._playerMag.ammoRef.id : null,
       target: t,
+      attacker: p,
       startX: p.worldX,
       startY: 1.3,
       flightSpeed: _spdF,
@@ -1810,6 +1833,7 @@ function _consumePassengerAmmo(a, cal){
 function _firePassenger(a, t, now, w){
   const c = window._combat;
   if(!w || !w.def) return;
+  window._unitSetAttackTarget(a, t);
   const def = w.def;
 
   /* rev-fix-passenger-grenade-branch: 10% 概率優先投雷 */
@@ -1948,6 +1972,7 @@ taken++;
       weaponId: w.id,
       ammoId: am.id,
       target: t,
+      attacker: a,
       startX: a.worldX,
       startY: 1.3,
       flightSpeed: (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(def.cal) : 500,
@@ -1999,13 +2024,14 @@ function _enemyFire(e, now){
   if(e._reloadEnd && now < e._reloadEnd) return;
   const _btr = window.BTRSupport;
   const _btrProtect = (typeof window._isPlayerMounted === 'function' ? window._isPlayerMounted() : false);
+  const _playerExitPending = !!(_btr && _btr._disembarkPlan && !_btr._disembarkPlan.playerDone);
   const _eRange142 = _eRange(e);
   const aliveAllies = [];
   for(let i = 0; i < c.allies.length; i++){
     const _a142 = c.allies[i];
     if(_a142.hp <= 0) continue;
     if(_a142._retreating) continue;
-    if(_btrProtect && _a142.isPlayer) continue;
+    if((_btrProtect || _playerExitPending) && _a142.isPlayer) continue;
     if(window.canEngage(_eRange142, _a142, Math.abs(_a142.worldX - e.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, _eRange142) || window.CoverSystem.hasExplosiveTarget(e, _a142))) aliveAllies.push(_a142);
   }
   if(!aliveAllies.length) return;
@@ -2018,6 +2044,7 @@ function _enemyFire(e, now){
     return Math.abs(a.worldX - e.worldX) - Math.abs(b.worldX - e.worldX);
   });
   const p = aliveAllies[0];
+  window._unitSetAttackTarget(e, p);
 
   const _enemyCoverGrenade = !!(window.CoverSystem && window.CoverSystem.protectingCover(p, e));
   if(e.grenade && e.grenade.count > 0 && (_enemyCoverGrenade || Math.random() < 0.15)){
@@ -2076,7 +2103,7 @@ if(w){
       const _mdmg = Math.round((_md.dmg || 25) * (RARITY_MULT[e.rarity] || 1));
       const _mpen = _md.penMM || 3;
       var _ctxM = window._hitCtx;
-      window._hitCtx = { target:p, part:_msM.part, face:_msM.face, x:_msM.x, y:_msM.y, z:_msM.z, isDirect:true, melee:true };
+      window._hitCtx = { target:p, attacker:e, part:_msM.part, face:_msM.face, x:_msM.x, y:_msM.y, z:_msM.z, isDirect:true, melee:true };
       try {
         if(p.isVehicle){
           if(typeof window._vHitVehicle === 'function'){
@@ -2139,6 +2166,7 @@ if(w){
   /* 枪械射击 */
   /* rev-weapon-core-enemyFire: 枪械走统一武器核心（预判 + AABB 偏移 + 轨迹碰撞） */
   if(typeof window._weaponFire === 'function' && w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id] && WEAPONS[w.id].cal){
+    _enemyCommitFire(e, w);
     const _fpDefE = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.fire_primary) ? GAME_ANIMS.fire_primary : null;
     const _fpDurE2 = _fpDefE ? Math.round(_fpDefE.frameCount / _fpDefE.fps * 1000) : 250;
     e._fireAnimName = 'fire_primary';
@@ -2174,6 +2202,7 @@ if(w){
       weaponId: w.id,
       ammoId: _ammoIdE2,
       target: p,
+      attacker: e,
       startX: e.worldX,
       startY: 1.3,
       flightSpeed: _spdE2,
@@ -2471,6 +2500,10 @@ if(opts.crit) _o.crit = opts.crit;
 }
 var res = window._applyExplosionToBox(tgt, P, _o);
 tgt.hp = proxy.hp; tgt.armor = proxy.armor;
+if(res && (res.hpLost > 0 || res.armorLost > 0) && window.CoverSystem){
+  const _splashAttacker = ctx && ctx.bullet ? ctx.bullet.attacker : null;
+  window.CoverSystem.noteExplosionHit(_splashAttacker, tgt, res);
+}
 if(res && (res.hpLost > 0 || res.armorLost > 0) && opts.onHit) opts.onHit(tgt, res.hpLost, res.armorLost);
 }
 }
@@ -2506,6 +2539,7 @@ const _wNameR2 = (typeof WEAPONS !== 'undefined' && WEAPONS[_wIdR2] && WEAPONS[_
       weaponId: _wIdR2,
       ammoId: _aIdR2,
       target: p,
+      attacker: e,
       startX: e.worldX,
       startY: 1.3,
       flightSpeed: spdR2,
@@ -2564,6 +2598,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
           });
           tgt.hp = Math.max(0, tgt.hp - resR2.hpLost);
           tgt.armor = Math.max(0, tgt.armor - resR2.armorLost);
+          if(window.CoverSystem) window.CoverSystem.noteExplosionHit(e, tgt, resR2);
           state.player.hp = tgt.hp;
           state.player.armor = tgt.armor;
           _playHurt(performance.now());
@@ -2591,6 +2626,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
           });
           tgt.hp = Math.max(0, tgt.hp - resR3.hpLost);
           tgt.armor = Math.max(0, tgt.armor - resR3.armorLost);
+          if(window.CoverSystem) window.CoverSystem.noteExplosionHit(e, tgt, resR3);
           if(tgt.hp <= 0){
             tgt.hp = 0;
             if(tgt.srv){ tgt.srv.hp = 0; tgt.srv.injuredUntil = Date.now() + 4 * 3600 * 1000; tgt.srv._injuredDown = true; }
@@ -2842,7 +2878,7 @@ function _handYToH0(handPosY){
 /* rev-fix-grenade-on-enemies: 玩家/載員投雷打敵人的公共結算（原本兩個 _onHit 完全重複）
  * ownerInfo: {cls, name} —— 擊殺時日誌用；null 表示玩家
  * onKill: 可選回調，載員投雷用於 servantAddExp */
-function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, onKill, centerWorldX, casualtyRadius, burstPt){
+function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, onKill, centerWorldX, casualtyRadius, burstPt, attacker){
   if(!c) return;
   const targets = c.enemies.filter(function(en){ return en.hp > 0; });
   const results = _applyGrenadeToTargets(targets, gDef, gRar, hitRate, gDef.penMM || 0, function(en){
@@ -2852,6 +2888,7 @@ function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, on
   }, centerWorldX, casualtyRadius, burstPt);
   for(const r of results){
     if(r.hits === 0) continue;
+    if(window.CoverSystem) window.CoverSystem.noteExplosionHit(attacker, r.target, r);
     const shown = r.hpLost > 0 ? r.hpLost : r.armorLost;
     _reportCombatOutcome(r.target, '-' + shown, r.hpLost > 0 ? '' : 'armor', { result:r, fragment:true, explosive:true });
     if(r.target.hp <= 0){
@@ -2872,6 +2909,7 @@ function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, on
 function _playerThrowGrenade(p, t, now, w){
   const c = window._combat;
   if(!c || !w || !w.def) return;
+  window._unitSetAttackTarget(p, t);
   const gDef = w.def;
   const gRar = w.rarity || '一般';
   const sm = c.sm;
@@ -2917,7 +2955,7 @@ if(typeof heroAnim !== 'undefined'){ heroAnim.eqSlot = 'hidden'; heroAnim.healIt
       var _landX = worldStartX + dirSign * params.vx * params.T;
       var _cr = _getGrenadePhysics(w.id).casualtyRadius;
       var _bp = _grenadeBurstPoint(gDef, worldStartX, dirSign, params, H0, t, _landX);
-      _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, w.rarity, null, null, _landX, _cr, _bp);
+      _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, w.rarity, null, null, _landX, _cr, _bp, p);
     }
   });
 }
@@ -2968,7 +3006,7 @@ function _passengerThrowGrenade(a, t, gDef, gRar, now, gid){
           name: (typeof servantLabel === 'function' ? servantLabel(a.srv) : '載員') },
         function(tgt){ if(typeof servantAddExp === 'function') servantAddExp(a.srv, 3); },
         worldStartX + dirSign * params.vx * params.T, _cr,
-        _grenadeBurstPoint(gDef, worldStartX, dirSign, params, H0, t, worldStartX + dirSign * params.vx * params.T));
+        _grenadeBurstPoint(gDef, worldStartX, dirSign, params, H0, t, worldStartX + dirSign * params.vx * params.T), a);
     }
   });
   const _ptAnimDef = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.fire_primary) ? GAME_ANIMS.fire_primary : null;
@@ -3349,8 +3387,12 @@ const _aw=(e.hasRPG&&e.rpgAmmo>0&&_rpgLW&&_rpgLW.w)?{id:_rpgLW.w,slot:'primary'}
  if(pwSlot)eq[pwSlot]=pwId;
  const eqR={head:e.rarity||'一般',top:e.rarity||'一般'};
  if(typeof _raidDrawHuman !== 'function') continue;
+    if(typeof e._vx === 'number' && Math.abs(e._vx) > 0.0001) e._moveFlipX = e._vx < 0;
+    const _flipEnemy = (e._fireAnimUntil && _renderNow < e._fireAnimUntil)
+      ? window._unitFaceTarget(e, (typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true)
+      : ((typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true);
     ctx.save();
-    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', true, false, null); } catch(err){}
+    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null); } catch(err){}
     ctx.restore();
   }
 
@@ -3749,6 +3791,7 @@ applyBlast: function(d){ proxy.hp = Math.max(0, Math.round(proxy.hp - d)); },
 applyBand: function(part, dmg, pen){ return applyDamage(proxy, dmg, pen, ap ? { part:part, armorProvider:ap } : { part:part }); }
 }) : null;
 if(!res || (res.hpLost <= 0 && res.armorLost <= 0)) continue;
+if(window.CoverSystem) window.CoverSystem.noteExplosionHit(e, a, res);
 a.hp = proxy.hp; a.armor = proxy.armor;
 var shown = res.hpLost > 0 ? res.hpLost : res.armorLost;
 if(a.isPlayer){

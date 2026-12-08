@@ -916,7 +916,9 @@ if(!_isDown && Math.abs(a.tx - a.x) > 2 && !window._raidLiveActive){
 a._facingLeft = (a.tx - a.x) < 0;
 }
 let _facingLeft = (typeof a._facingLeft === 'boolean') ? a._facingLeft : false;
-if(window._raidLiveActive && a.type === 'guard' && !_isDown){ _facingLeft = false; }
+if(window._raidLiveActive && a.type === 'guard' && !_isDown && _cu && _cu._fireAnimUntil && now < _cu._fireAnimUntil){
+  _facingLeft = window._unitFaceTarget(_cu, _facingLeft);
+}
 if(_cu) _cu._facingLeft = _facingLeft;
 /* 腳底固定 a.y，零上移；姿態 / 層序由 pose45 rig 裁決 */
 (window.drawHumanSprite || _raidDrawHuman)(ctx, a.x, a.y, SCALE, equipped, equippedRarity, animName, a._animFrame, wpSlot, a.type, _facingLeft, _hasBucket, _handItem);

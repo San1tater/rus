@@ -437,7 +437,7 @@ var _as=getUnitAnimState(u,_pn);
 an=(_as.name==='death')?'dead':_as.name;
 fi=Math.floor(Math.max(0,_pn-_as.startTime)/(1000/R.fps(an)));}
 else{an=(u.animName==='death')?'dead':(u.animName||'idle');fi=u.animFrame|0;}
-var m=R.muzzle(u.weaponSlot,wpId,an,fi,!!u._facingLeft);
+var m=R.muzzle(u.weaponSlot,wpId,an,fi,window._unitFaceTarget(u,!!u._facingLeft));
 if(!m)return null;
 return{x:px+sc*(m.x-200),y:py+sc*(m.y-515)};}
 
@@ -927,7 +927,8 @@ function _gardenRaidShowBattle(guards, enemies, region){
         ctx.scale(-1, 1);
         ctx.translate(-(u.x + ox), 0);
       }
-      _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id);
+      const _fireFlip = (u._fireAnimUntil && performance.now() < u._fireAnimUntil) ? window._unitFaceTarget(u, true) : true;
+      _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id, _fireFlip);
       ctx.restore();
     }
 
@@ -979,6 +980,7 @@ function drawBullet(b){
     function enemiesAlive(){ return enemyUnits.some(function(u){ return u.alive; }); }
 
     function spawnBullet(fromU, toU, hr, isEnemy){
+  window._unitSetAttackTarget(fromU, toU);
   /* rev-unify: 走統一武器核心 —— 預判 + 3D 散佈 + 近邊緣 Y-Z 平面判定。
      與探索 / Boss / 載具同一條鏈；部位由引擎幾何判定後傳回 onBulletHit。
      守衛（我方）不推曳光，維持「我方只有槍口焰/煙」的設計。 */
@@ -1070,6 +1072,7 @@ function drawBullet(b){
 
     /* rev-fix-raid-rpg-fire: 後院版 RPG，走 applyDamage + 濺射 */
     function _raidEnemyFireRPG(e, target, now){
+  window._unitSetAttackTarget(e, target);
   /* rev-raid-rpg-boundary: 原本函式在 bullets.push 後就過早閉合，
      曳光 / 槍口焰落在函式外的戰鬥初始化作用域 → sx 未定義（ReferenceError）。
      此處把視覺段收攏回函式內，行為與參數完全原樣。 */
@@ -1599,6 +1602,7 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
             var _mTargets = guardUnits.filter(function(g){ return g.alive; });
             _mTargets.sort(function(a, b){ return Math.abs(a.worldX - _eWX) - Math.abs(b.worldX - _eWX); });
             var _mT = _mTargets[0] || null;
+            window._unitSetAttackTarget(e, _mT);
             var _mRng = (typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(_mDef) : 0.75;
             var _msM = (_mT && Math.abs(_mT.worldX - _eWX) <= _mRng && typeof window._meleeStrike === 'function')
               ? window._meleeStrike(e.worldX, _mT, { weaponId:_curW.id, weaponType:'近戰', hr:55, range:_mRng })

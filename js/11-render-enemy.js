@@ -68,4 +68,4 @@ window._renderEnemyCorpseCanvas=_renderEnemyCorpseCanvas;
 window._drawHumanCorpse=_drawHumanCorpse;window._rev506_drawHumanCorpse=_drawHumanCorpse;
 
 function preloadEnemyEquipmentIcons(){var ids={},k;for(k in _EQI){var p=_EQI[k];if(p.head)p.head.forEach(function(x){ids[x]=1;});if(p.top)p.top.forEach(function(x){ids[x]=1;});if(p.primary)p.primary.forEach(function(x){ids[x]=1;});}setTimeout(function(){for(var id in ids){try{getHeroImg(window.getItemIconPath(id));}catch(e){}}},200);}
-preloadEnemyEquipmentIcons();
+/* 敵人裝備圖標在實際渲染或屍體生成時按需載入，不在啟動時全量預載。 */

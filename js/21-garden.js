@@ -2369,7 +2369,9 @@ function _gardenRenderActors(now){
       a._facingLeft = (a.tx - a.x) < 0;
     }
     let _facingLeft = (typeof a._facingLeft === 'boolean') ? a._facingLeft : false;
-    if(window._raidLiveActive && a.type === 'guard'){ _facingLeft = false; }
+    if(window._raidLiveActive && a.type === 'guard' && a._combatUnit && a._combatUnit._fireAnimUntil && now < a._combatUnit._fireAnimUntil){
+      _facingLeft = window._unitFaceTarget(a._combatUnit, _facingLeft);
+    }
     /* rev-fix-dead-y-center: 让尸体居中在自己格子内（格子高 64，尸体高约 58） */
     const _drawY = (animName === 'dead') ? (a.y - 32) : a.y;
     (window.drawHumanSprite || _raidDrawHuman)(ctx, a.x, _drawY, SCALE, equipped, equippedRarity, animName, a._animFrame, wpSlot, a.type, _facingLeft, _hasBucket, _handItem);

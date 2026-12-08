@@ -1320,6 +1320,7 @@ if(battle.settling) return false;
 let w = battle.weapon;
 if(!w || battle.reloading || battle.consuming) return false;
 let def = w.def;
+window._unitSetAttackTarget(battle, battle.bossTarget);
 if(!isAimPartInRange()) return false; /* rev-detect: 唯一閘門（發現 + 射程） */
 const isMelee = def.slot === 'melee';
 if(def.cal && battle.ammoInMag <= 0){

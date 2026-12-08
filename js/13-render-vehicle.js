@@ -875,7 +875,7 @@ var sxPx = leftPx + _rx * b.targetW;
 return { nx: sxPx / b.width, ny: syPx / b.height };
 };
 const BTR_TIMELINE = {
-  arriveDur: 1.8,
+  arriveDur: 2 * (window.DISEMBARK_CLIP_MS || 600) / 1000,
   supportDur: 30, exitDur: 2.0
 };
 const PHASE_ORDER = ['enter', 'arrive', 'sink', 'center', 'support', 'lift', 'exit', 'leave'];
@@ -1056,7 +1056,7 @@ const BTRSupport = {
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
     this.recoilStates = {}; this.fireShakes = []; this.cameraShakes = []; this._resetCameraShake(); this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
-    this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false; this._disembarkReadyAt = null;
+    this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false; this._disembarkReadyAt = null; this._disembarkPlan = null;
     /* rev-gl-atgm-fix: 按 wid 记录首发射，避免并列机枪 pkt 抢先消耗 */
     this._cannonFirstShotDone = {};
  this._disembarked = false;
@@ -1162,10 +1162,12 @@ const BTRSupport = {
 
   _setPhase(phase, now){
     if(this.phase === phase) return;
-    this._onPhaseEnter(phase);
+    /* 先確立相位，再執行進入動作；出艙計畫不得看到上一個 lift 相位。 */
     this.phase = phase;
+    if(this._disembarkPlan && this._disembarkPlan.playerDone && phase !== 'exit' && phase !== 'wreckPause') this._disembarkPlan = null;
     this.phaseT = 0;
     this._phaseStartedAt = now == null ? performance.now() : now;
+    this._onPhaseEnter(phase);
     if(phase === 'wreck'){
       this.wreckStartTime = this._phaseStartedAt;
       this._wreckStartClipAt = this._phaseStartedAt;
@@ -1262,12 +1264,21 @@ const BTRSupport = {
         this.playerClipH = 0;
         this.playerXOffset = 0;
       } else {
-        const atDisembarkPlane = Math.abs(frame.state.yOffset) <= .01 && Math.abs(frame.state.zSpeed) <= .01;
+        const atDisembarkPlane = Math.abs(frame.state.yOffset) <= .01 && Math.abs(frame.state.zSpeed) <= .01 &&
+          Math.abs(frame.state.xSpeed) <= .01 && Math.abs(frame.state.vehicleSpeed) <= .01;
         if(atDisembarkPlane){
           if(this._disembarkReadyAt == null) this._disembarkReadyAt = now;
           const p = Math.min(1, (now - this._disembarkReadyAt) / 300);
-          if(!this._disembarked) this.playerClipH = p;
-          if(p >= 1 && typeof _disembark === 'function'){
+          if(!this._disembarked) this.playerClipH = 0;
+          if(p >= 1 && !this._disembarked && typeof _disembark === 'function'){
+            /* 車體可能早於 _forceLeave 的 800ms 計時器回到下車平面。
+               必須先完成車轉步戰並取消舊計時器，再重建載員；
+               否則延遲結算會把已出艙的 allies / followers 再次清空。 */
+            const _cW = window._combat;
+            if(_cW && _cW.active && _cW.sceneType === 'vehicle' && typeof window._vehicleToFoot === 'function'){
+              try { window._vehicleToFoot(_cW._forceLeaveReason || 'disembark'); }
+              catch(e){ console.warn('[wreck toFoot]', e); }
+            }
             try { _disembark(); } catch(e){ console.warn('[wreck disembark]', e); }
           }
         } else {
@@ -1275,6 +1286,7 @@ const BTRSupport = {
           if(!this._disembarked) this.playerClipH = 0;
         }
       }
+      this._updateDisembarkPlan(frame, now);
       if(frame.nextPhase) this._setPhase(frame.nextPhase, now);
       return;
     }
@@ -1311,6 +1323,7 @@ const BTRSupport = {
       else this.playerClipH = 1;
       this.playerXOffset = .03 * Math.max(0, 1 - p / .6);
     }
+    this._updateDisembarkPlan(frame, now);
     if(frame.nextPhase) this._setPhase(frame.nextPhase, now);
   },
 
@@ -1344,6 +1357,41 @@ const BTRSupport = {
     for(let i = 0; i < this.muzzles.length; i++){
       this.muzzles[i].nextFireAt = Infinity;
     }
+  },
+
+  _updateDisembarkPlan(frame, now){
+    const plan = this._disembarkPlan;
+    if(!plan) return;
+    const ex = window._explore, c = window._combat, nowWall = Date.now();
+    const followers = (ex && ex.passengersFollowing) || [];
+    const allies = (c && c.active && c.allies) ? c.allies : [];
+    /* 只以「個人已完整出艙並到達戰位」推進 readyIds；死亡或退出戰鬥序列
+       不讓剩餘人員永久等待。已就緒記錄保留，不受後續渲染名單清理影響。 */
+    for(const id of plan.ids){
+      if(plan.readyIds.has(id)) continue;
+      let present = false, ready = false;
+      for(const s of followers){
+        if(!s.srv || s.srv.id !== id) continue;
+        present = true;
+        if((!s._spawnAt) || (typeof s.srv.hp === 'number' && s.srv.hp <= 0) ||
+           (s.srv.injuredUntil && s.srv.injuredUntil > nowWall)) ready = true;
+      }
+      for(const a of allies){
+        if(!a.isPassenger || !a.srv || a.srv.id !== id) continue;
+        present = true;
+        if((!a._spawnAt) || a.hp <= 0 || (a.srv.injuredUntil && a.srv.injuredUntil > nowWall)) ready = true;
+      }
+      if(present && ready) plan.readyIds.add(id);
+    }
+    if(plan.playerStartAt === null && plan.readyIds.size >= plan.ids.length) plan.playerStartAt = now;
+    const clipMs = window.DISEMBARK_CLIP_MS || 600;
+    const p = plan.playerStartAt === null ? 0 : Math.min(1, (now - plan.playerStartAt) / clipMs);
+    /* 玩家已在真實艙口世界座標；這裡只完成淡入，不自動替玩家走位。 */
+    this.doorOpen = 1;
+    this.playerClipH = p;
+    this.playerXOffset = 0;
+    if(p >= 1) plan.playerDone = true;
+    if(frame && frame.nextPhase && !plan.playerDone) frame.nextPhase = null;
   },
 
   _updateWreck(t, now){
@@ -1444,11 +1492,10 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       }
     } else if(phase === 'exit'){
       if(_inSweep) return;
-      /* 下車：與 arrive 的 _toVehicle 對稱。先重建載員，再把戰鬥交回步兵。
-         舊版在 lift 就 forceEnd，但玩家還在車內 → 產生「只有載具、沒有載員、
-         沒有收尾鉤子」的孤兒車戰，下車載員 worldX 無人推進。 */
-      if(typeof _disembark === 'function'){ try{ _disembark(); }catch(e){ console.warn('[exit disembark]', e); } }
+      /* 下車：與 arrive 的 _toVehicle 對稱。先轉回步兵，再重建載員，
+         避免後續的盟友重置把出艙名單覆蓋。 */
       if(typeof window._vehicleToFoot === 'function'){ try{ window._vehicleToFoot(); }catch(e){ console.warn('[exit toFoot]', e); } }
+      if(typeof _disembark === 'function'){ try{ _disembark(); }catch(e){ console.warn('[exit disembark]', e); } }
     }
   },
 
@@ -2216,6 +2263,7 @@ _suspend(){
       wreckStartTime: this.wreckStartTime, _wreckStartYOffset: this._wreckStartYOffset,
       combat: window._combat || null,
       combatActive: !!window._combatActive,
+      disembarkPlan: this._disembarkPlan || null,
       exMode: (window._explore ? window._explore.mode : null),
       exSpeed: (window._explore ? window._explore._currentSpeed : 0)
     };
@@ -2255,7 +2303,7 @@ _suspend(){
     this.kills = s.kills || {}; this.loot = s.loot || [];
     this.killCount = s.killCount || 0; this.weaponKills = s.weaponKills || {};
     this._finished = s._finished; this._cannonFirstShotDone = s._cannonFirstShotDone || {};
-    this._snap = s._snap; this._ammoSnap = s._ammoSnap; this._disembarked = s._disembarked; this._rosterIds = s._rosterIds;
+    this._snap = s._snap; this._ammoSnap = s._ammoSnap; this._disembarked = s._disembarked; this._rosterIds = s._rosterIds; this._disembarkPlan = s.disembarkPlan || null;
     this.lastTickSec = s.lastTickSec; this._lastTick = performance.now();
     this.wreckPauseStart = s.wreckPauseStart ? s.wreckPauseStart + gap : s.wreckPauseStart;
     this.wreckPauseDuration = s.wreckPauseDuration;
@@ -2316,7 +2364,7 @@ _suspend(){
         }
       } catch(e){ console.warn('[cleanup sync]', e); }
     }
-    this._snap = null; this._ammoSnap = null;
+    this._snap = null; this._ammoSnap = null; this._disembarkPlan = null;
     try {
       if(window._combat && window._combat.active && window._combat.sceneType === 'vehicle'){
         const cb = window._combat.onResolve;

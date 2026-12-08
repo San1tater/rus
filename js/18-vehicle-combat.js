@@ -703,6 +703,7 @@ const _bulletRef = window._weaponFire({
       weaponId: wid,
       ammoId: _usedAmmoId,
       target: target,
+      attacker: p,
       startX: _mzStartX,
       startY: _mzStartY,
       flightSpeed: _spd,
@@ -1645,6 +1646,68 @@ function _forceLeave(vid, veh, reason){
   }
 }
 
+function _appendWreckPassengers(c){
+  if(!c || !window._explore || !Array.isArray(window._explore.passengersFollowing)) return;
+  const _existing = new Set(c.allies.filter(function(a){ return a.isPassenger && a.srv; }).map(function(a){ return a.srv.id; }));
+  const _exWX2 = (typeof window._explore.worldX === 'number') ? window._explore.worldX : 0;
+  const _fw2 = window._explore.passengersFollowing;
+  const _publicPool2 = [];
+  for(let _pi2 = 0; _pi2 < _fw2.length; _pi2++){
+    const _p2 = _fw2[_pi2].p;
+    if(!_p2 || !_p2.ammoBox || !_p2.ammoBox.ammoId) continue;
+    const _adef2 = (typeof AMMO !== 'undefined') ? AMMO[_p2.ammoBox.ammoId] : null;
+    if(!_adef2 || !_adef2.cal) continue;
+    _publicPool2.push({ cal:_adef2.cal, id:_p2.ammoBox.ammoId, rarity:_p2.ammoBox.rarity || '一般', count:_p2.ammoBox.count || 0, _src:_p2.ammoBox });
+  }
+  for(let _pi3 = 0; _pi3 < _fw2.length; _pi3++){
+    const _p3 = _fw2[_pi3].p;
+    const _e3 = window._passengerEq(_fw2[_pi3].srv && _fw2[_pi3].srv.id, _p3);
+    if(!_p3 || !_e3.primaryWeapon || typeof AMMO === 'undefined' || !AMMO[_e3.primaryWeapon]) continue;
+    if(!(_p3.primaryWeaponBoxCount > 0)) continue;
+    const _adef3 = AMMO[_e3.primaryWeapon];
+    if(!_adef3 || !_adef3.cal) continue;
+    _publicPool2.push({ cal:_adef3.cal, id:_e3.primaryWeapon, rarity:_e3.primaryWeaponRarity || '一般', count:_p3.primaryWeaponBoxCount, _isAmmoHandlerBox:true, _ownerP:_p3 });
+  }
+  for(let _fi2 = 0; _fi2 < _fw2.length; _fi2++){
+    const _f2 = _fw2[_fi2];
+    if(!_f2 || !_f2.srv || _f2._retreating || _existing.has(_f2.srv.id)) continue;
+    const _srv2 = _f2.srv;
+    if(_srv2.injuredUntil && _srv2.injuredUntil > Date.now()) continue;
+    if(typeof _srv2.hp === 'number' && _srv2.hp <= 0) continue;
+    const _pp2 = _f2.p || {};
+    const _e2 = window._passengerEq(_srv2.id, _pp2);
+    const _pwDef2 = _e2.primaryWeapon ? itemDef(_e2.primaryWeapon) : null;
+    const _wO2 = _pwDef2 ? { id:_e2.primaryWeapon, rarity:_e2.primaryWeaponRarity || '一般', def:_pwDef2, slot:'primary' } : null;
+    let _armor2 = 0, _armorLevel2 = 0;
+    for(const _slot2 of ['head','top']){
+      const _id2 = (_slot2 === 'head') ? _e2.helmet : _e2.body;
+      const _rar2 = (_slot2 === 'head') ? _e2.helmetRarity || '一般' : (_e2.bodyRarity || '一般');
+      if(!_id2) continue;
+      _armor2 += (typeof equipArmorValue === 'function') ? (equipArmorValue(_id2, _rar2) || 0) : 0;
+      const _d2 = ARMOR[_id2];
+      if(_d2 && _d2.level) _armorLevel2 = Math.max(_armorLevel2, _d2.level);
+    }
+    const _maxHp2 = (typeof servantMaxHp === 'function') ? servantMaxHp(_srv2) : 100;
+    c.allies.push({
+      isPassenger:true, srv:_srv2,
+      hp:_maxHp2, maxHp:_maxHp2,
+      armor:_armor2, maxArmor:_armor2, armorLevel:_armorLevel2,
+      worldX:(typeof _f2.worldX === 'number') ? _f2.worldX : (_exWX2 + (_f2._slotDX || 0)),
+      _spawnAt:_f2._spawnAt || null,
+      _moveAfter:_f2._moveAfter || null,
+      _slotDX:(_f2._slotDX || 0),
+      weapon:_wO2,
+      equipData:{ head:_e2.helmet || null, top:_e2.body || null, primary:_e2.primaryWeapon || null },
+      ammoPouch:_pp2.ammoPouch || null,
+      ammoBox:_pp2.ammoBox || null,
+      _publicPool:_publicPool2,
+      grenades:passengerGrenadeRefs(_pp2)
+    });
+  }
+  c._fromVehicleWreck = false;
+}
+window._appendWreckPassengers = _appendWreckPassengers;
+
 function _resolveVehicleLeave(reason){
 const c = window._combat;
 if(!c) return;
@@ -1706,84 +1769,9 @@ c._forceLeaveAt = 0;
       weapon: _pw,
       _nextFireAt: performance.now() + 800
     }];
-    /* [v192 F1] 車毀下車後補回載員到 c.allies。
-       原代碼只建玩家，載員在 _disembark 後進入 ex.passengersFollowing，
-       但不在 c.allies 裡 → _autoFireFoot / _tickAlliesPositions 不遍歷
-       → 敵彈穿過、載員不還擊。此處主動觸發 _disembark（若尚未），
-       再從 ex.passengersFollowing 讀非撤退載員，按 _startCombat 的
-       同一結構加入 c.allies。 */
-    if(b && b.active && typeof _disembark === 'function' && !b._disembarked){
-      b._wreckDisembarked = true;
-      try { _disembark(); } catch(e){ console.warn('[v192 F1 disembark]', e); }
-    }
-    if(window._explore && Array.isArray(window._explore.passengersFollowing)){
-      const _exWX2 = (typeof window._explore.worldX === 'number') ? window._explore.worldX : 0;
-      const _fw2 = window._explore.passengersFollowing;
-      const _publicPool2 = [];
-      for(let _pi2 = 0; _pi2 < _fw2.length; _pi2++){
-        const _p2 = _fw2[_pi2].p;
-        if(!_p2 || !_p2.ammoBox || !_p2.ammoBox.ammoId) continue;
-        const _adef2 = (typeof AMMO !== 'undefined') ? AMMO[_p2.ammoBox.ammoId] : null;
-        if(!_adef2 || !_adef2.cal) continue;
-        _publicPool2.push({
-          cal: _adef2.cal,
-          id: _p2.ammoBox.ammoId,
-          rarity: _p2.ammoBox.rarity || '一般',
-          count: _p2.ammoBox.count || 0,
-          _src: _p2.ammoBox
-        });
-      }
-      /* 彈藥手主武器欄彈藥箱一併進公共池（與 _startCombat 同語義） */
-for(let _pi3 = 0; _pi3 < _fw2.length; _pi3++){
-const _p3 = _fw2[_pi3].p;
-const _e3 = window._passengerEq(_fw2[_pi3].srv && _fw2[_pi3].srv.id, _p3);
-if(!_p3 || !_e3.primaryWeapon || typeof AMMO === 'undefined' || !AMMO[_e3.primaryWeapon]) continue;
-if(!(_p3.primaryWeaponBoxCount > 0)) continue;
-const _adef3 = AMMO[_e3.primaryWeapon];
-if(!_adef3 || !_adef3.cal) continue;
-_publicPool2.push({ cal:_adef3.cal, id:_e3.primaryWeapon, rarity:_e3.primaryWeaponRarity || '一般', count:_p3.primaryWeaponBoxCount, _isAmmoHandlerBox:true, _ownerP:_p3 });
-}
-for(let _fi2 = 0; _fi2 < _fw2.length; _fi2++){
-        const _f2 = _fw2[_fi2];
-        if(!_f2 || !_f2.srv || _f2._retreating) continue;
-        const _srv2 = _f2.srv;
-        if(_srv2.injuredUntil && _srv2.injuredUntil > Date.now()) continue;
-        if(typeof _srv2.hp === 'number' && _srv2.hp <= 0) continue;
-        const _pp2 = _f2.p || {};
-        /* rev-eq-lock: 裝備讀召喚鎖，與精靈同源 */
-        const _e2 = window._passengerEq(_srv2.id, _pp2);
-        const _pwDef2 = _e2.primaryWeapon ? itemDef(_e2.primaryWeapon) : null;
-        const _wO2 = _pwDef2 ? { id: _e2.primaryWeapon, rarity: _e2.primaryWeaponRarity || '一般', def: _pwDef2, slot: 'primary' } : null;
-        let _armor2 = 0, _armorLevel2 = 0;
-        for(const _slot2 of ['head','top']){
-          const _id2 = (_slot2 === 'head') ? _e2.helmet : _e2.body;
-          const _rar2 = (_slot2 === 'head') ? (_e2.helmetRarity || '一般') : (_e2.bodyRarity || '一般');
-          if(!_id2) continue;
-          _armor2 += (typeof equipArmorValue === 'function') ? (equipArmorValue(_id2, _rar2) || 0) : 0;
-          const _d2 = ARMOR[_id2];
-          if(_d2 && _d2.level) _armorLevel2 = Math.max(_armorLevel2, _d2.level);
-        }
-        const _maxHp2 = (typeof servantMaxHp === 'function') ? servantMaxHp(_srv2) : 100;
-        c.allies.push({
-          isPassenger: true, srv: _srv2,
-          hp: _maxHp2, maxHp: _maxHp2,
-          armor: _armor2, maxArmor: _armor2, armorLevel: _armorLevel2,
-          worldX: _exWX2 + (_f2._slotDX || 0), _slotDX: (_f2._slotDX || 0),
-          weapon: _wO2,
-          equipData: {
-            head: _e2.helmet || null,
-            top: _e2.body || null,
-            primary: _e2.primaryWeapon || null
-          },
-          ammoPouch: _pp2.ammoPouch || null,
-          ammoBox: _pp2.ammoBox || null,
-          _publicPool: _publicPool2,
-          /* rev-grenade-one: 傳 live 欄位引用（與 ammoPouch 同慣例）—— 消耗 held 才能寫回車站。
-   舊版 .map() 产生複本，快照扣了車站沒扣 → 憑空多顆。 */
-grenades: passengerGrenadeRefs(_pp2)
-        });
-      }
-    }
+    /* 車毀出艙統一由 13 的 wreckPause 在車體回到下車平面後觸發；
+       此處不得提前重建載員，否則會被仍在前景深度的車體遮住。 */
+    if(window._explore && (b.phase === 'wreckPause' || b.phase === 'wreck')) window._explore.passengersFollowing = [];
     c.playerFirst = true;
     c.engaged = true;
     c._playerMag = { inMag: 0, ammoRef: null, weaponId: null };
@@ -2040,7 +2028,6 @@ function _vPartKeyFromCtx(veh){
   var vid = veh && veh.vehicleId;
   var layout = (typeof VEHICLE_ARMOR_LAYOUT !== 'undefined') ? VEHICLE_ARMOR_LAYOUT[vid] : null;
   var ctx = window._hitCtx;
-  if(ctx && typeof ctx.part === 'string' && layout && layout[ctx.part]) return ctx.part;
   var box = (typeof window._getTargetBox === 'function') ? window._getTargetBox(veh) : null;
   if(!ctx || !box) return 'hullLowerFront';
   var twx = (typeof veh.worldX === 'number') ? veh.worldX : 0;
@@ -2061,6 +2048,7 @@ function _vPartKeyFromCtx(veh){
     if(layout && layout.hullRoof) return 'hullRoof';
     return 'hullSide';
   }
+  if(typeof ctx.part === 'string' && layout && layout[ctx.part]) return ctx.part;
   var facing;
   if(f === 'x2') facing = 'front';
   else if(f === 'x1') facing = 'rear';
@@ -2135,11 +2123,13 @@ if(typeof VEHICLE_DIM !== 'undefined' && typeof VEHICLE_REAL_HEIGHTS !== 'undefi
 /* 下車：把載具戰交回步兵。與 arrive 的 _toVehicle 對稱，
    與車毀下車共用同一條轉換實作。'disembark' 不在癱瘓/殉爆名單內，
    enterFastLeave 對 lift/exit/leave 本就早退 → 不改相位，只做戰鬥轉換。 */
-window._vehicleToFoot = function(){
+window._vehicleToFoot = function(reason){
   if(window._isBossSweep && window._isBossSweep()) return false;
   var c = window._combat;
   if(!c || !c.active || c.sceneType !== 'vehicle') return false;
-  _resolveVehicleLeave('disembark');
+  /* 自然撤離預設 disembark；車毀到達下車平面時保留原癱瘓原因，
+     讓日誌與後續狀態仍描述真實事件，而不是另造一套轉換。 */
+  _resolveVehicleLeave(reason || 'disembark');
   return true;
 };
 

@@ -268,6 +268,26 @@ window._ptSyncSlots = function(ex){
   }
 };
 
+/* 上下車只共用淡入淡出完成時間；世界位移由各自的正常移動狀態機負責。 */
+window.DISEMBARK_CLIP_MS = 600;
+
+/* ===== 所有單位共用的攻擊朝向 =====
+   攻擊時只認本次目標的世界座標；位移方向由各自的移動狀態機處理，
+   不再按玩家、載員、守衛或敵方分別推導射擊朝向。 */
+window._unitSetAttackTarget = function(unit, target){
+  if(unit && target && typeof target.worldX === 'number') unit._attackTarget = target;
+  return target || null;
+};
+window._unitFaceTarget = function(unit, fallback){
+  const target = unit && unit._attackTarget;
+  if(target && typeof target.worldX === 'number'){
+    const ux = (typeof unit.worldX === 'number') ? unit.worldX
+      : ((typeof battle !== 'undefined' && unit === battle && typeof battle.playerWorldX === 'number') ? battle.playerWorldX : null);
+    if(ux !== null) return target.worldX < ux;
+  }
+  return !!fallback;
+};
+
 /* ===== rev-rpg27-trail: RPG-27（105mm 一次性反坦克火箭）尾煙物理參數 =====
    口徑 0.105m；尾流初始直徑 ≈ 2×口徑，随湍流線性擴散。
    沉積採固定世界間距（不是按幀、也不是按飛行進度比例）：

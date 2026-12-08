@@ -1238,9 +1238,14 @@ function initStrataRuntime(G) {
       var ck = keyOf(region) + '#' + (ri | 0);
       if (MC[ck]) return MC[ck];
       var rt = routeOf(region, ri); if (!rt) return null;
-      var nodes = [], covers = {};
+      var nodes = [], covers = {}, worldCovers = [];
       for (var c = 0; c < rt.els.length; c++) {
         var ce = rt.els[c]; if (ce.combatCover) covers[ce.id] = ce;
+      }
+      function coverDefinition(cover) {
+        var def = META[cover.a];
+        return { id: cover.id, asset: cover.a, worldX: cover.x,
+          width: def.w * GEO.SIZE_K, height: def.h * GEO.SIZE_K, depth: 'walk' };
       }
       for (var i = 0; i < rt.nodes.length; i++) {
         var n = rt.nodes[i], evs = [];
@@ -1249,15 +1254,14 @@ function initStrataRuntime(G) {
           if (ev.coverId) {
             var cover = covers[ev.coverId];
             if (!cover) throw new Error('Combat event cover missing: ' + ev.id);
-            var def = META[cover.a];
-            out.cover = { id: cover.id, asset: cover.a, worldX: cover.x,
-              width: def.w * GEO.SIZE_K, height: def.h * GEO.SIZE_K, depth: 'walk' };
+            out.cover = coverDefinition(cover);
           }
           evs.push(out);
         }
         nodes.push({ idx: i, name: n.name, startX: n.x0, endX: n.x1, len: n.len, kind: n.kind, events: evs });
       }
-      return (MC[ck] = { nodes: nodes, totalLen: rt.len, region: keyOf(region), routeIdx: ri | 0, revision: MAP && MAP.revision });
+      for (var id in covers) if (covers[id].worldCover) worldCovers.push(coverDefinition(covers[id]));
+      return (MC[ck] = { nodes: nodes, covers: worldCovers, totalLen: rt.len, region: keyOf(region), routeIdx: ri | 0, revision: MAP && MAP.revision });
     },
     preloadRegion: function (region) { return DATA ? load(assetsOfRegion(keyOf(region))) : Promise.resolve([]); },
     preloadRoute: function (region, ri) {

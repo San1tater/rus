@@ -150,6 +150,7 @@ if(R <= 0){
   return result;
 }
 const key = _bodyPartKey(partForCalc, ctx, target);
+result.part = key;
 const chord = BODY_CHORD_MM[key] || REF_CHORD_MM;
 const vuln = BODY_VULN[key] || 1;
 const path = Math.min(chord, R / TISSUE_F);
@@ -476,6 +477,7 @@ var _predictX = window._predictTargetPoint(_twx, _tvx0, _flightEst);
 var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid);
 var _bullet = {
 owner: cfg.owner,
+attacker: cfg.attacker || null,
 weaponId: cfg.weaponId,
 ammoId: cfg.ammoId,
 /* 場景層確認的本發穿深；掩體不能反查車載武器與彈種，必須隨實彈保存。 */
@@ -661,7 +663,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
     b._resolved = true; b._hitDetected = true;
     var _r = (hit.y - box.yFoot) / box.H;
     var _part = _partFromHit(tgt, box, _r, hit.face, hit.z);
-    window._hitCtx = { target:tgt, part:_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
+    window._hitCtx = { target:tgt, attacker:(b.attacker || null), part:_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
     var _vh = (typeof window._getTargetHitVisualWorld === 'function') ? window._getTargetHitVisualWorld(tgt) : null;
     var _dxT = b.impactX - b.startX;
     var _tC = 0.5;
@@ -672,7 +674,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
     }
     var _tracerX = _vh ? _vh.wx : (b.startX + _dxT * _tC);
     var _tracerY = _vh ? _vh.wy : (b.startY + (b.impactY - b.startY) * _tC);
-    window._hitCtx = { target:tgt, part:_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
+    window._hitCtx = { target:tgt, attacker:(b.attacker || null), part:_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
     if(typeof b.onTracer === 'function'){
       try { b.onTracer(_tracerX, _tracerY, tgt, _part); } catch(e){ console.warn('[wpTrace]', e); }
     }

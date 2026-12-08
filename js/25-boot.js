@@ -151,6 +151,14 @@ if(heroAnim.healItem) heroAnim.healItem = null;
 }
 if(ex.mode === 'dead' || heroAnim.name === 'dead') return;
 if(_healing) return;
+const _coverApproach = !!(window._combat && window._combat.allies && window._combat.allies[0] && window._combat.allies[0]._coverBinding && !window._combat.allies[0]._coverBinding.arrived && ex._currentSpeed > 0.000001);
+if(_coverApproach){
+if(heroAnim.name !== 'run'){
+heroAnim.name = 'run'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.healItem = null;
+if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
+}
+return;
+}
 /* 動作動畫過期復位（手雷 / 近戰 / 換彈 / 切槍 / 受擊） */
 const _acts = ['attack_melee','heal_melee','hurt','reload','fire_primary','fire_secondary','switch_secondary','switch_melee'];
 if(_acts.indexOf(heroAnim.name) >= 0){
@@ -276,17 +284,24 @@ function init(){
         if(typeof preloadStaticAssets === 'function'){
           preloadStaticAssets(null, function(path){ window.AssetStore.observe(path); });
         }
-        window.AssetStore.fullReady = window.AssetStore.installSources();
-        var _assetResult = await window.AssetStore.fullReady;
-        window.AssetStore.autoSync = true;
-        if(!_assetResult.ok) console.warn('[assets] 完整圖片同步失敗', _assetResult.error);
-      }
-      if(typeof preloadStaticAssets === 'function'){
-        var _n = preloadStaticAssets(['items','servants']);
-        console.log('[assets] 靜態資源預載 ' + _n + ' 張');
+        const version = window.AssetStore.sourceManifest().version;
+        const status = await window.AssetStore.status();
+        const canCache = !!(window.AssetStore.supported && navigator.serviceWorker.controller);
+        const key = 'wasteland-assets-preload-version';
+        const shouldWarm = !!(canCache && (localStorage.getItem(key) !== version || status.version !== version));
+        window.__assetWarm = shouldWarm;
+        if(shouldWarm){
+          window.AssetStore.fullReady = window.AssetStore.installSources();
+          const result = await window.AssetStore.fullReady;
+          if(result && result.ok){
+            localStorage.setItem(key, version);
+            if(typeof preloadStaticAssets === 'function') preloadStaticAssets(['items','servants']);
+            if(typeof preloadEnemyEquipmentIcons === 'function') preloadEnemyEquipmentIcons();
+          }
+        }
+        if(canCache) window.AssetStore.autoSync = true;
       }
     }catch(e){
-      if(window.AssetStore) window.AssetStore.autoSync = true;
       console.warn('[assets] 靜態資源預載失敗', e);
     }
   }, 100);

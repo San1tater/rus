@@ -204,11 +204,10 @@ function cfOutcome(target, result, opts){
     opts.targetName = opts.targetName || target.name || target.bossName || target.eid;
     cfKill(opts); return;
   }
-  const part = opts.part || (window._hitCtx && window._hitCtx.part) || result.part;
-  const weak = opts.weakPoint || part === 'head' || part === 'chest' || part === 'torso' || part === 'vitals' || part === 'core';
-  if(opts.moduleDestroyed || result.moduleDestroyed){ cfEmit('trauma', opts); return; }
+  const part = result.part || opts.part || (window._hitCtx && window._hitCtx.part);
+  const weak = opts.weakPoint || part === 'head' || part === 'face' || part === 'chest' || part === 'torso' || part === 'vitals' || part === 'core';
+  if(opts.moduleDestroyed || result.moduleDestroyed || weak){ cfEmit('trauma', opts); return; }
   if(opts.crit || result.crit){ cfEmit('critical', opts); return; }
-  if(weak){ cfEmit('trauma', opts); return; }
   if(target && typeof target.armor === 'number' && target.armor <= 0 && ((previousArmor !== null && previousArmor > 0) || armorLost > 0)){ cfEmit('armorBreak', opts); return; }
   if(opts.fragment || result.fragments > 0){ cfEmit('fragment', opts); return; }
   if(opts.splash || result.blastHp > 0){ cfEmit('splash', opts); return; }

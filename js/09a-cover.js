@@ -2,28 +2,30 @@
    所有距離為公尺、穿深為 mm RHA 等效、時間為 performance.now() 的毫秒。 */
 
 const COVER_MATERIALS = {
-  sand:    { eq: 9,  resistance: 26000,  color: '#73634a' },
-  wood:    { eq: 5,  resistance: 14000,  color: '#62452e' },
-  rubber:  { eq: 3,  resistance: 19000,  color: '#292827' },
-  sheet:   { eq: 8,  resistance: 32000,  color: '#555b5b' },
-  wreck:   { eq: 14, resistance: 48000,  color: '#494c48' },
-  concrete:{ eq: 38, resistance: 82000,  color: '#77736a' },
-  slag:    { eq: 30, resistance: 72000,  color: '#4e4a43' },
-  steel:   { eq: 65, resistance: 135000, color: '#50595b' },
+  /* 沙包與沙填油桶共用沙質主體；金屬外殼不是空桶薄板。 */
+  sand:    { eq: 18, resistance: 60000,  color: '#73634a' },
+  wood:    { eq: 7,  resistance: 26000,  color: '#62452e' },
+  rubber:  { eq: 5,  resistance: 40000,  color: '#292827' },
+  sheet:   { eq: 10, resistance: 42000,  color: '#555b5b' },
+  wreck:   { eq: 20, resistance: 65000,  color: '#494c48' },
+  concrete:{ eq: 45, resistance: 110000, color: '#77736a' },
+  slag:    { eq: 38, resistance: 95000,  color: '#4e4a43' },
+  steel:   { eq: 80, resistance: 180000, color: '#50595b' },
   organic: { eq: 2,  resistance: 9000,   color: '#4d4933' },
-  bone:    { eq: 3,  resistance: 11000,  color: '#8a806b' }
+  bone:    { eq: 4,  resistance: 18000,  color: '#8a806b' }
 };
 
 const COVER_ASSET_MATERIAL = {
-  sandbags: 'sand', crate_stack: 'wood', barrel_cluster: 'sheet',
-  tire_stack: 'rubber', jersey_barrier: 'concrete', car_wreck: 'wreck',
-  lab_cart: 'sheet', gurney: 'sheet', sample_shelf: 'sheet',
+  sandbags: 'sand', crate_stack: 'wood', barrel_cluster: 'sand',
+  tire_stack: 'rubber', jersey: 'concrete', jersey_barrier: 'concrete', car_wreck: 'wreck',
+  lab_cart: 'sheet', gurney: 'sheet', sample_shelf: 'sheet', locker: 'sheet', scrap_metal: 'sheet',
   twisted_root: 'wood', reed_clump: 'organic', bone_pile: 'bone',
   sunken_boat: 'wood', slag_heap: 'slag', steel_column: 'steel'
 };
 
 const COVER_SLOT_GAP = 0.55;
 const COVER_SLOT_OFFSET = 0.45;
+const COVER_APPROACH_SPEED = 2.8;
 const COVER_DRIVE_FRACTION = 0.20;
 const COVER_MIN_DRIVE_HP = 10;
 
@@ -128,6 +130,16 @@ function _coverGetUnitState(unit){
   return binding.cover && binding.cover.active ? binding.cover : null;
 }
 
+function _coverInUse(cover){
+  for(const side of [-1, 1]){
+    const slots = cover.slots[String(side)];
+    for(const unit of slots){
+      if(unit && unit.hp > 0 && unit._coverBinding && unit._coverBinding.cover === cover && unit._coverBinding.arrived) return true;
+    }
+  }
+  return false;
+}
+
 function _coverSlotWorld(cover, side, index){
   return cover.worldX + side * (COVER_SLOT_OFFSET + index * COVER_SLOT_GAP);
 }
@@ -148,9 +160,40 @@ function _coverInterruptHealing(){
   }
 }
 
+function _coverAdvanceSign(unit){
+  return unit && !unit.isPlayer && !unit.isPassenger ? -1 : 1;
+}
+
+function _coverWeaponRange(unit){
+  if(unit && unit.isPlayer){
+    const weapon = typeof _getPW === 'function' ? _getPW() : null;
+    return weapon && weapon.def && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(weapon.def) : 0;
+  }
+  if(unit && unit.isPassenger){
+    return unit.weapon && unit.weapon.def && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(unit.weapon.def) : 0;
+  }
+  return typeof _eRange === 'function' ? _eRange(unit) : 0;
+}
+
+function _coverOutOfRange(unit, threat){
+  return !threat || Math.abs(threat.worldX - unit.worldX) > _coverWeaponRange(unit);
+}
+
 function _coverCanOccupy(unit, cover, side, index){
   const x = _coverSlotWorld(cover, side, index);
-  return x >= unit.worldX - 0.001;
+  return (x - unit.worldX) * _coverAdvanceSign(unit) >= -0.001;
+}
+
+function _coverFindSlot(unit, cover, threat){
+  if(!unit || !cover || !cover.active || !threat) return null;
+  const side = threat.worldX < cover.worldX ? 1 : -1;
+  const slots = cover.slots[String(side)];
+  for(let i = 0; i < slots.length; i++){
+    if(slots[i] || !_coverCanOccupy(unit, cover, side, i)) continue;
+    const x = _coverSlotWorld(cover, side, i);
+    return { cover:cover, side:side, index:i, worldX:x, distance:Math.abs(x - unit.worldX) };
+  }
+  return null;
 }
 
 function _coverPenFor(attacker){
@@ -186,13 +229,15 @@ function _coverMoveBound(unit, dt){
   const now = performance.now();
   if((unit._reloadEnd && unit._reloadEnd > now) || (unit._fireAnimUntil && unit._fireAnimUntil > now)) return;
   const targetX = _coverSlotWorld(binding.cover, binding.side, binding.index);
-  if(targetX < unit.worldX - 0.01){
+  const direction = _coverAdvanceSign(unit);
+  if((targetX - unit.worldX) * direction < -0.01){
     CoverSystem.release(unit, true);
     return;
   }
-  unit.worldX = Math.min(targetX, unit.worldX + 1.4 * dt);
+  const nextX = unit.worldX + direction * COVER_APPROACH_SPEED * dt;
+  unit.worldX = direction > 0 ? Math.min(targetX, nextX) : Math.max(targetX, nextX);
   unit._mode = 'advancing';
-  if(unit.worldX >= targetX - 0.001){
+  if((targetX - unit.worldX) * direction <= 0.001){
     unit.worldX = targetX;
     binding.arrived = true;
     unit._mode = 'firing';
@@ -397,6 +442,10 @@ const CoverSystem = {
     if(!c.covers) c.covers = [];
     const known = new Set(c.covers.map(function(cover){ return cover.id; }));
     const ex = window._explore;
+    for(const def of (ex && ex.covers) || []){
+      const cover = _coverState(def);
+      if(!known.has(cover.id)){ c.covers.push(cover); known.add(cover.id); }
+    }
     for(const node of (ex && ex.nodes) || []){
       for(const event of node.events || []){
         if(!event.cover) continue;
@@ -430,22 +479,26 @@ const CoverSystem = {
     return cover;
   },
 
+  findCover: function(c, unit, threat){
+    let best = null;
+    for(const cover of c.covers || []){
+      const slot = _coverFindSlot(unit, cover, threat);
+      if(slot && (!best || slot.distance < best.distance)) best = slot;
+    }
+    return best;
+  },
+
   reserve: function(c, unit, cover, threat){
     _coverRuntimeUnit(unit);
     if(!unit || !cover || !cover.active || unit._coverBinding || unit._coverNoReturn || unit.hp <= 0) return false;
-    if(!threat) return false;
-    const side = threat.worldX < cover.worldX ? 1 : -1;
-    const slots = cover.slots[String(side)];
-    for(let i = 0; i < slots.length; i++){
-      if(slots[i] || !_coverCanOccupy(unit, cover, side, i)) continue;
-      slots[i] = unit;
-      unit._coverBinding = { cover:cover, side:side, index:i, arrived:false };
-      unit._coverHpLoss = 0;
-      unit._coverApproachTarget = null;
-      unit._coverTrial = null;
-      return true;
-    }
-    return false;
+    const slot = _coverFindSlot(unit, cover, threat);
+    if(!slot) return false;
+    cover.slots[String(slot.side)][slot.index] = unit;
+    unit._coverBinding = { cover:cover, side:slot.side, index:slot.index, threat:threat, arrived:false };
+    unit._coverHpLoss = 0;
+    unit._coverApproachTarget = null;
+    unit._coverTrial = null;
+    return true;
   },
 
   release: function(unit, dislodged){
@@ -460,25 +513,7 @@ const CoverSystem = {
   },
 
   initialize: function(c){
-    if(!c) return;
-    this.ensureCombat(c);
-    const p = c.allies[0];
-    for(const enemy of c.enemies){
-      const event = typeof window._getEnemyEvent === 'function' ? window._getEnemyEvent(enemy) : enemy._event;
-      const def = event && event.cover;
-      if(def) this.reserve(c, enemy, _coverState(def), p);
-    }
-    if(c.sceneType === 'vehicle') return;
-    if(!c.playerFirst){
-      const threat = c.enemies.find(function(e){ return e.hp > 0; });
-      const cover = threat && this.protectingCover(threat, p);
-      const eventCover = c.covers.find(function(candidate){
-        return candidate.active && Math.abs(candidate.worldX - p.worldX) < 30;
-      });
-      if(threat && (cover || eventCover)){
-        for(const ally of c.allies) this.reserve(c, ally, cover || eventCover, threat);
-      }
-    }
+    if(c) this.ensureCombat(c);
   },
 
   tick: function(c, dt, now){
@@ -488,12 +523,14 @@ const CoverSystem = {
       if(!unit) continue;
       if(unit.hp <= 0){ this.release(unit, false); continue; }
       _coverUpdateApproach(unit);
+      const binding = unit._coverBinding;
+      if(binding && (!binding.threat || binding.threat.hp <= 0 || !_coverOutOfRange(unit, binding.threat))) this.release(unit, false);
       if(unit.isPlayer || unit.isVehicle) continue;
       if(unit._coverBinding) _coverMoveBound(unit, dt);
     }
   },
 
-  playerSpeed: function(c, player, normalSpeed){
+  playerSpeed: function(c, player, normalSpeed, dt){
     if(!c || !player || player.hp <= 0) return normalSpeed;
     if(typeof heroAnim !== 'undefined'){
       const busyNames = [
@@ -506,14 +543,16 @@ const CoverSystem = {
     const binding = player._coverBinding;
     if(binding && binding.cover.active){
       const targetX = _coverSlotWorld(binding.cover, binding.side, binding.index);
-      if(!binding.arrived && targetX >= player.worldX - 0.001){
-        if(Math.abs(targetX - player.worldX) < 0.025){
-          player.worldX = targetX;
-          if(window._explore) window._explore.worldX = targetX;
+      if(!binding.arrived){
+        /* 速度只決定本幀可走距離，不把人物吸附到槽位。 */
+        const remaining = targetX - player.worldX;
+        if(remaining <= 0.0001){
           binding.arrived = true;
           player._coverHpLoss = 0;
+          return 0;
         }
-        return normalSpeed;
+        const approachSpeed = Math.max(normalSpeed, COVER_APPROACH_SPEED);
+        return dt > 0 ? Math.min(approachSpeed, remaining / dt) : approachSpeed;
       }
       if(binding.arrived) return 0;
     }
@@ -560,7 +599,7 @@ const CoverSystem = {
   explosiveRange: function(attacker){
     if(!attacker) return 0;
     if(attacker.isPlayer){
-      if(typeof getThrowableCount !== 'function' || getThrowableCount() <= 0 || typeof equippedWeapon !== 'function') return 0;
+      if(typeof canAutoUseThrowable !== 'function' || !canAutoUseThrowable('explore') || typeof equippedWeapon !== 'function') return 0;
       const throwable = equippedWeapon('throwable');
       return throwable && throwable.def && typeof _getGrenadePhysics === 'function' ? _getGrenadePhysics(throwable.id).maxRange : 0;
     }
@@ -626,6 +665,12 @@ const CoverSystem = {
   noteHit: function(target, result){
     if(!target || !result) return;
     if(target.isPlayer) _coverInterruptHealing();
+    const c = window._combat, ctx = window._hitCtx;
+    const attacker = ctx && ctx.attacker;
+    if(c && attacker && attacker !== target && !target._coverBinding && target.hp > 0 && _coverOutOfRange(target, attacker)){
+      const candidate = this.findCover(c, target, attacker);
+      if(candidate) this.reserve(c, target, candidate.cover, attacker);
+    }
     const binding = target._coverBinding;
     if(binding && binding.arrived && result.hpLost > 0){
       target._coverHpLoss = (target._coverHpLoss || 0) + result.hpLost;
@@ -634,13 +679,21 @@ const CoverSystem = {
     }
   },
 
+  noteExplosionHit: function(attacker, target, result){
+    if(!target || !result) return;
+    const previous = window._hitCtx;
+    window._hitCtx = { target:target, attacker:(attacker || null), isDirect:false };
+    try { this.noteHit(target, result); }
+    finally { window._hitCtx = previous; }
+  },
+
   findBulletHit: function(c, bullet, limitT){
     if(!c || !c.covers || bullet.isGrenade) return null;
     const dx = bullet.impactX - bullet.startX;
     if(Math.abs(dx) < 1e-9) return null;
     let best = null;
     for(const cover of c.covers){
-      if(!cover.active || (bullet._coverHitIds && bullet._coverHitIds.has(cover.id))) continue;
+      if(!cover.active || !_coverInUse(cover) || (bullet._coverHitIds && bullet._coverHitIds.has(cover.id))) continue;
       const t = (cover.worldX - bullet.startX) / dx;
       if(t <= 0 || t >= Math.min(1, limitT == null ? 1 : limitT)) continue;
       const y = bullet.startY + (bullet.impactY - bullet.startY) * t;
@@ -695,7 +748,7 @@ const CoverSystem = {
     if(!c || !P || !(chargeKg > 0)) return;
     this.ensureCombat(c);
     for(const cover of c.covers){
-      if(!cover.active) continue;
+      if(!cover.active || !_coverInUse(cover)) continue;
       const d = Math.abs(cover.worldX - P.x);
       const maxR = Math.max(2, chargeKg * 8);
       if(d >= maxR) continue;
@@ -726,21 +779,23 @@ const CoverSystem = {
     const ppm = view.H * 0.58 / 1.7;
     const ppmSize = ppm * (455.74 / 386);
     const left = cameraX - 2, right = cameraX + view.W / ppm + 2;
-    const drawn = new Set();
+    const definitions = ((window._explore && window._explore.covers) || []).slice();
     for(const node of nodes || []){
-      for(const event of node.events || []){
-        if(!event.cover || drawn.has(event.cover.id)) continue;
-        drawn.add(event.cover.id);
-        const cover = _coverState(event.cover);
-        if(cover.worldX < left || cover.worldX > right) continue;
-        let image = images[cover.def.asset];
-        if(!image && typeof getHeroImg === 'function') image = getHeroImg('images/strata/' + cover.def.asset + '.png');
-        if(!image || !(image.naturalWidth || image.width)) continue;
-        const W = cover.width * ppmSize, H = cover.height * ppmSize;
-        const x = view.W * 0.25 + (cover.worldX - cameraX) * ppm;
-        const sprite = _coverSprite(cover, image, W, H);
-        view.ctx.drawImage(sprite, x - W / 2, view.H * window.SceneModel.plane(STRATA_CONST.GEO, 'walk').contactY - H, W, H);
-      }
+      for(const event of node.events || []) if(event.cover) definitions.push(event.cover);
+    }
+    const drawn = new Set();
+    for(const def of definitions){
+      if(drawn.has(def.id)) continue;
+      drawn.add(def.id);
+      const cover = _coverState(def);
+      if(cover.worldX < left || cover.worldX > right) continue;
+      let image = images[cover.def.asset];
+      if(!image && typeof getHeroImg === 'function') image = getHeroImg('images/strata/' + cover.def.asset + '.png');
+      if(!image || !(image.naturalWidth || image.width)) continue;
+      const W = cover.width * ppmSize, H = cover.height * ppmSize;
+      const x = view.W * 0.25 + (cover.worldX - cameraX) * ppm;
+      const sprite = _coverSprite(cover, image, W, H);
+      view.ctx.drawImage(sprite, x - W / 2, view.H * window.SceneModel.plane(STRATA_CONST.GEO, 'walk').contactY - H, W, H);
     }
   }
 };

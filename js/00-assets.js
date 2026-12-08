@@ -115,9 +115,9 @@ var AssetStore = {
     if(!this.supported) return Promise.resolve({ ok:false, mode:'network-fallback' });
     return navigator.serviceWorker.register('./sw.js', { scope:'./' }).then(function(){
       return navigator.serviceWorker.ready;
-    }).then(function(registration){
-      /* A core update must not retire source-resolved icons before game data loads. */
-      return self.update(registration.active, false, true);
+    }).then(function(){
+      /* 不在啟動時同步完整圖庫；首次使用的 PNG 由 sw.js 按需取得並驗證快取。 */
+      return { ok:true, mode:'on-demand', version:self.manifest.version };
     }).catch(function(error){
       return { ok:false, error:String(error && error.message || error) };
     });
