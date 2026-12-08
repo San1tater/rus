@@ -418,8 +418,9 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
   const _fxD = document.getElementById('explore-fx');
   const _smD = window.computeScreenMetrics(_fxD ? _fxD.clientWidth : 400, _fxD ? _fxD.clientHeight : 500);
   /* 先由車體世界位置與實車艙口比例求世界座標，屏幕只負責投影。 */
+  const _renderedVehicleLengthM = _btrD && _btrD.targetW > 0 ? _btrD.targetW / _smD.bgPixelsPerMeter : window.SceneModel.vehicleLengthMeters(vid);
   const _hatchWorldX = (_btrD && typeof _btrD.vehicleWorldX === 'number' && typeof _btrD.doorOffsetRatio === 'number')
-    ? _btrD.vehicleWorldX + _btrD.doorOffsetRatio * window.SceneModel.vehicleLengthMeters(vid)
+    ? _btrD.vehicleWorldX + _btrD.doorOffsetRatio * _renderedVehicleLengthM
     : ex.worldX;
   const _newList = [];
   let _newCount = 0;
@@ -463,8 +464,11 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
       slots: _slotMap, playerStartAt: null, playerDone: false
     };
     _btrD.playerClipH = 0;
-    /* 屏幕只跟隨玩家世界位置；出艙一律發生在真實艙口。 */
+    /* 相機切到真實艙門時，車體必須按同一世界投影重排；不得保留舊相機下的屏幕 x。 */
     ex.worldX = _hatchWorldX;
+    if(typeof heroAnim !== 'undefined') heroAnim._motionWorldX = _hatchWorldX;
+    const _vehicleLeftRatio = EXPLORE_HERO_X_RATIO + ((_btrD.vehicleWorldX - ex.worldX) / _smD.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
+    _btrD._cameraXOffset = _vehicleLeftRatio - _btrD.x;
   }
   if(window._combat && window._combat.active && (window._combat.sceneType === 'foot' || window._combat.sceneType === 'vehicle') && typeof window._appendWreckPassengers === 'function'){
     window._appendWreckPassengers(window._combat);
@@ -707,28 +711,18 @@ const _nowRp = Date.now();
     let _animStartOverride = null;
     const _perfNow = performance.now();
 
-    /* [v228] 世界座標移動優先判定：有移動 → walk/run，無移動 → idle */
-    /* [v243] 撤退分支：screenX 額外步進，worldX 不更新，直接強制 run */
-    if(it._retreating){
-      _animO = 'run';
-    } else if(it._forceRunAnim){
-      /* rev-fix-force-run-priority: 追赶中优先播 run，避免单帧速度波动导致 walk/run 闪烁 */
-      _animO = 'run';
-    } else {
-      /* rev-fix-anim-nospeed: 世界定位有变化 → walk；无变化 → idle。
-       * run 完全由 _forceRunAnim（追赶/撤退）决定，不再用帧间速度判定——
-       * 帧率波动会导致 _worldDelta228 / dtS > 2.0 误判 run，下一帧回 walk → 闪烁。 */
-      const _curWX228 = (typeof it._renderWorldX === 'number') ? it._renderWorldX : ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
-      const _prevWX228 = it._renderPrevWX;
-      const _deltaWX228 = (_prevWX228 != null) ? _curWX228 - _prevWX228 : 0;
-      it._renderPrevWX = _curWX228;
-      if(Math.abs(_deltaWX228) > 0.0001) it._flipX = _deltaWX228 < 0;
-      const _coverRunning228 = !!(_inCombat && it.srv && _alliesBySrvId[it.srv.id] && _alliesBySrvId[it.srv.id]._coverBinding && !_alliesBySrvId[it.srv.id]._coverBinding.arrived);
-      _animO = Math.abs(_deltaWX228) > 0.0001 ? (_coverRunning228 ? 'run' : 'walk') : 'idle';
-    }
+    /* 所有活載員共用實際世界位移閘門；跑步旗標只決定 gait，不能憑旗標原地播放。 */
+    const _curWX228 = (typeof it._renderWorldX === 'number') ? it._renderWorldX : ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
+    const _prevWX228 = it._renderPrevWX;
+    const _deltaWX228 = (_prevWX228 != null) ? _curWX228 - _prevWX228 : 0;
+    it._renderPrevWX = _curWX228;
+    const _moving228 = Math.abs(_deltaWX228) > 0.0001;
+    if(_moving228) it._flipX = _deltaWX228 < 0;
+    const _coverRunning228 = !!(_inCombat && it.srv && _alliesBySrvId[it.srv.id] && _alliesBySrvId[it.srv.id]._coverBinding && !_alliesBySrvId[it.srv.id]._coverBinding.arrived);
+    _animO = _moving228 ? ((_coverRunning228 || it._retreating || it._forceRunAnim) ? 'run' : 'walk') : 'idle';
 
-    /* 動作動畫（受傷/裝彈/開火）優先於移動動畫 */
-    if(!it._retreating && _inCombat && it.srv && _alliesBySrvId[it.srv.id]){
+    /* 靜止時才切到動作動畫；移動中不得用開火／換彈動畫造成滑行。 */
+    if(!_moving228 && !it._retreating && _inCombat && it.srv && _alliesBySrvId[it.srv.id]){
       const a = _alliesBySrvId[it.srv.id];
       if(a._injuredDown || a.hp <= 0){
         _animO = 'dead';
@@ -1666,18 +1660,6 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     } else {
       ex._lastNoCombatTick = now;
     }
-  }
-
-  if(ex._lootingUntil > 0 && now < ex._lootingUntil){
-    if(typeof heroAnim !== 'undefined' && heroAnim.name !== 'idle'){ heroAnim.name = 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-  } else if(typeof heroAnim !== 'undefined'){
-    const _coverRunning = !!(window._combat && window._combat.allies[0] && window._combat.allies[0]._coverBinding && !window._combat.allies[0]._coverBinding.arrived);
-    if(_coverRunning && _delta > 0.000001){
-      if(heroAnim.name === 'idle' || heroAnim.name === 'walk'){ heroAnim.name = 'run'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-    } else if(heroAnim.name === 'run'){
-      heroAnim.name = _delta > 0.000001 ? 'walk' : 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now;
-    } else if(heroAnim.name === 'idle' && _delta > 0.000001){ heroAnim.name = 'walk'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-    else if(heroAnim.name === 'walk' && _delta <= 0.000001){ heroAnim.name = 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
   }
 
   /* [v181 G5] 拾取改为「逐 corpse 逐 event」：玩家经过尸体时拾取它对应的 event。

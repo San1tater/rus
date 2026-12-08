@@ -1,6 +1,12 @@
 
 'use strict';
 
+/* 車體動力學 x 與相機投影修正分離；所有實繪位置共用此出口。 */
+function _vehicleScreenX(b){
+  return (b && typeof b.x === 'number' ? b.x : 0) + ((b && b._cameraXOffset) || 0);
+}
+window._vehicleScreenX = _vehicleScreenX;
+
 const VEHICLE_REAL_HEIGHTS = {
 /* rev-btr90-h: btr90 3.05 → 3.30。
    2.98（h4）為炮塔頂／基礎結構（探照燈），不含外掛 Konkurs 發射筒；
@@ -855,7 +861,7 @@ var cMin = (typeof b._contentMinYRatio === "number") ? b._contentMinYRatio : 0;
 var cBot = (typeof b._contentBottomRatio === "number") ? b._contentBottomRatio : 1;
 var cH = cBot - cMin;
 if(!(cH > 0.01)) return null;
-var leftPx = b.x * b.width + (b.shakeX || 0);
+var leftPx = _vehicleScreenX(b) * b.width + (b.shakeX || 0);
 var topPy = b.height * 0.95 - cBot * b.targetH + (b.yOffset || 0) + (b.shakeY || 0);
 var groundPy = topPy + cBot * b.targetH;
 var contentPx = cH * b.targetH;
@@ -1056,7 +1062,7 @@ const BTRSupport = {
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
     this.recoilStates = {}; this.fireShakes = []; this.cameraShakes = []; this._resetCameraShake(); this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
-    this.playerClipH = 1.0; this.playerXOffset = 0; this._finished = false; this._disembarkReadyAt = null; this._disembarkPlan = null;
+    this.playerClipH = 1.0; this.playerXOffset = 0; this._cameraXOffset = 0; this._finished = false; this._disembarkReadyAt = null; this._disembarkPlan = null;
     /* rev-gl-atgm-fix: 按 wid 记录首发射，避免并列机枪 pkt 抢先消耗 */
     this._cannonFirstShotDone = {};
  this._disembarked = false;
@@ -1407,7 +1413,7 @@ const BTRSupport = {
       const _dxPx = _spd * _dt * _ppm;
       this.x -= _dxPx / this.width;
     }
-    if(this.x * this.width + this.targetW < 0){
+    if(_vehicleScreenX(this) * this.width + this.targetW < 0){
       this._finishWreck();
     }
   },
@@ -1716,7 +1722,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     this._kickVehicleBody(m.weaponId, now);
     const ann = VEHICLE_ANNOTATIONS[this.vehicleId];
     const fireShake = this._fireShakeOffset(now);
-    const basePx = this.x * this.width + (this.shakeX || 0) + fireShake.x;
+    const basePx = _vehicleScreenX(this) * this.width + (this.shakeX || 0) + fireShake.x;
     const basePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + (this.shakeY || 0) + fireShake.y;
     const isMG = (m.weaponId === 'pkt' || m.weaponId === 'nsvt' || m.weaponId === 'kpvt');
     const isATGM = _isAtgm;
@@ -1898,7 +1904,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   },
 
   _updateRecoilSmoke(now){
-    const basePx = this.x * this.width + this.shakeX;
+    const basePx = _vehicleScreenX(this) * this.width + this.shakeX;
     const basePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + this.shakeY;
     for(const m of this.muzzles){
       const rs = this.recoilStates[m.weaponId];
@@ -2030,7 +2036,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       const ann = VEHICLE_ANNOTATIONS[this.vehicleId];
       if(!ann) return;
 
-      const px = this.x * this.width + this.shakeX;
+      const px = _vehicleScreenX(this) * this.width + this.shakeX;
       const py = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + this.shakeY;
 
       const recoilsPx = {};
@@ -2244,7 +2250,7 @@ _suspend(){
       at: performance.now(),
       vehicleId: this.vehicleId, startTime: this.startTime,
       phase: this.phase, phaseT: this.phaseT,
-      x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen,
+      x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen, cameraXOffset: this._cameraXOffset || 0,
       _vehicleSpeed: this._vehicleSpeed, _xSpeed: this._xSpeed, _zSpeed: this._zSpeed,
       _driveAnimTime: this._driveAnimTime, vehicleWorldX: this.vehicleWorldX,
       _engagementTarget: this._engagementTarget, _engagementRange: this._engagementRange, _engagedBraking: this._engagedBraking,
@@ -2284,7 +2290,7 @@ _suspend(){
     this.vehicleId = s.vehicleId;
     this.startTime = s.startTime + gap;
     this.phase = s.phase; this.phaseT = s.phaseT;
-    this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen;
+    this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen; this._cameraXOffset = s.cameraXOffset || 0;
     this._vehicleSpeed = s._vehicleSpeed || 0; this._xSpeed = s._xSpeed || 0; this._zSpeed = s._zSpeed || 0;
     this._driveAnimTime = s._driveAnimTime || 0; this.vehicleWorldX = s.vehicleWorldX;
     this._engagementTarget = s._engagementTarget || null; this._engagementRange = s._engagementRange || 0;
@@ -2793,6 +2799,13 @@ function _applyVehicleBounds(btr, w, h, initialSetup){
   return btr._boundsReady;
 }
 window._vehApplyBounds = _applyVehicleBounds;
+
+/* 實際艙門在當前車體繪製中的屏幕比例；出艙人偶與測試共用，不使用固定屏幕位置。 */
+window._vehicleDoorScreenRatio = function(){
+  const b = window.BTRSupport;
+  if(!b || !b.active || !(b.width > 0)) return null;
+  return _vehicleScreenX(b) + (b.doorOffsetRatio * b.targetW + (b.shakeX || 0)) / b.width;
+};
 
 /* 實繪車體幾何（歸一化螢幕 Y）：曳光 / 火箭 / 命中特效對齊用 */
 window._vehicleRenderMetrics = function(){

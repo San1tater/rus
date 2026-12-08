@@ -52,6 +52,12 @@ function _getFireChainMode(unit, nowMs){
  */
 function getUnitAnimState(unit, now){
   if(!unit) return { name: 'idle', startTime: now };
+  const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
+  if(moving){
+    const moveName = unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk';
+    if(unit._moveAnimName !== moveName){ unit._moveAnimName = moveName; unit._moveAnimStart = now; }
+    return { name: moveName, startTime: unit._moveAnimStart };
+  }
   if(unit._hurtUntil && now < unit._hurtUntil){
     return { name: 'hurt', startTime: unit._hurtStart || now };
   }
@@ -61,8 +67,7 @@ function getUnitAnimState(unit, now){
   if(unit._fireAnimUntil && now < unit._fireAnimUntil){
     return { name: unit._fireAnimName || 'fire_primary', startTime: unit._fireAnimStart || now };
   }
-  const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
-  const name = moving ? (unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk') : 'idle';
+  const name = 'idle';
   if(unit._moveAnimName !== name){
     unit._moveAnimName = name;
     unit._moveAnimStart = now;
@@ -1063,7 +1068,6 @@ function _loop(now){
     _tickAI(dt, now);
     if(typeof _updateEnemyVx === 'function') _updateEnemyVx(c, dt);
     _tickBullets(dt);
-    _updatePAnim(now);
 
     if(c.sceneType === 'vehicle'){
       /* v176 修復5：載具戰不因「當前 c.enemies 敵人清空」而 resolve。
@@ -1098,7 +1102,6 @@ function _loop(now){
     }
   } else {
     _tickBullets(dt);
-    _updatePAnim(now);
     if(c.lootUntil > 0 && now >= c.lootUntil){
       const cb = c.onResolve, vic = c.victory;
       c.active = false;
@@ -1128,50 +1131,55 @@ function _playHurt(now){
 }
 
 function _updatePAnim(now){
-/* rev-weapon-restore: 治療 / 手雷 / 換彈結束後強制恢復武器顯示，
-   不再讓 eqSlot='hidden' 或 healItem 殘留導致武器消失。 */
-const c = window._combat;
-if(!c || typeof heroAnim === 'undefined' || c.sceneType === 'vehicle') return;
-const p = c.allies[0];
-if(!p || !p.isPlayer) return;
-const ex = window._explore;
-const _healing = !!(ex && ex.mode === 'healing');
-/* 非治療中一律清治療殘留（含手雷 / 換彈 / 受擊路徑） */
-if(!_healing && heroAnim.name !== 'heal_melee'){
-if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
-if(heroAnim.healItem) heroAnim.healItem = null;
-}
-if(_healing) return;
-if(heroAnim.name === 'dead') return;
-if(now < (c._playerReloadEnd || 0)){
-if(heroAnim.name !== 'reload'){ heroAnim.name = 'reload'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-return;
-}
-if(now < (c._playerSwitchEnd || 0) && c._switchAnim){
-if(heroAnim.name !== c._switchAnim){ heroAnim.name = c._switchAnim; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-return;
-}
-if(now < (c._playerAnimUntil || 0) && c._fireAnim){
-if(heroAnim.name !== c._fireAnim) heroAnim.name = c._fireAnim;
-return;
-}
-/* 動作視窗已過期 → 清殘留並回移動 / 待機 */
-if(c._fireAnim){ c._fireAnim = null; c._playerAnimUntil = 0; }
-if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
-if(heroAnim.healItem) heroAnim.healItem = null;
-const moving = !!(ex && ((typeof ex._animPrevWorldX === 'number' && Math.abs(ex.worldX - ex._animPrevWorldX) > 0.000001) || Math.abs(ex._currentSpeed || 0) > 0.000001));
-if(ex) ex._animPrevWorldX = ex.worldX;
-const approaching = !!(p._coverBinding && !p._coverBinding.arrived);
-if(approaching && moving){
-if(heroAnim.name !== 'run'){ heroAnim.name = 'run'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.forcedEnd = 0; heroAnim.animStart = null; }
-return;
-}
-if(now < (c._hurtUntil || 0)){
-if(heroAnim.name !== 'hurt'){ heroAnim.name = 'hurt'; heroAnim.frame = 0; heroAnim.lastUpdate = now; }
-return;
-}
-const want = moving ? 'walk' : 'idle';
-if(heroAnim.name !== want){ heroAnim.name = want; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.forcedEnd = 0; heroAnim.animStart = null; }
+  if(typeof heroAnim === 'undefined') return;
+  const ex = window._explore;
+  if(!ex || !ex.active) return;
+  if(heroAnim.name === 'dead' || ex.mode === 'dead') return;
+  const c = window._combat;
+  const p = c && c.allies ? c.allies[0] : null;
+  const currentX = (typeof ex.worldX === 'number') ? ex.worldX : 0;
+  const previousX = heroAnim._motionWorldX;
+  const worldDelta = (typeof previousX === 'number') ? currentX - previousX : 0;
+  heroAnim._motionWorldX = currentX;
+  const moving = Math.abs(worldDelta) > 0.000001;
+  const healing = ex.mode === 'healing';
+
+  if(!healing && heroAnim.name !== 'heal_melee'){
+    if(heroAnim.eqSlot === 'hidden' || heroAnim.eqSlot === '__hidden__') heroAnim.eqSlot = null;
+    if(heroAnim.healItem) heroAnim.healItem = null;
+  }
+
+  /* 世界位移是唯一移動動畫閘門；動作、速度殘留與輸入旗標不得繞過。 */
+  if(moving){
+    const want = p && p._coverBinding && !p._coverBinding.arrived ? 'run' : 'walk';
+    if(heroAnim.name !== want){
+      heroAnim.name = want; heroAnim.frame = 0; heroAnim.lastUpdate = now;
+      heroAnim.forcedEnd = 0; heroAnim.animStart = null;
+    }
+    return;
+  }
+  if(healing) return;
+  if(c && now < (c._playerReloadEnd || 0)){
+    if(heroAnim.name !== 'reload'){ heroAnim.name = 'reload'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = null; }
+    return;
+  }
+  if(c && now < (c._playerSwitchEnd || 0) && c._switchAnim){
+    if(heroAnim.name !== c._switchAnim){ heroAnim.name = c._switchAnim; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = null; }
+    return;
+  }
+  if(c && now < (c._playerAnimUntil || 0) && c._fireAnim){
+    if(heroAnim.name !== c._fireAnim){ heroAnim.name = c._fireAnim; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = now; }
+    return;
+  }
+  if(c && c._fireAnim){ c._fireAnim = null; c._playerAnimUntil = 0; }
+  if(c && now < (c._hurtUntil || 0)){
+    if(heroAnim.name !== 'hurt'){ heroAnim.name = 'hurt'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = null; }
+    return;
+  }
+  if(heroAnim.name !== 'idle'){
+    heroAnim.name = 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now;
+    heroAnim.forcedEnd = 0; heroAnim.animStart = null;
+  }
 }
 
 function _playFire(now, isPrimary){

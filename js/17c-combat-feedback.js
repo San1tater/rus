@@ -22,7 +22,7 @@ const CF_CATEGORIES = [
   { id:'crit', label:'重創' }
 ];
 const CF_STATE = {
-  current: null, nextSession: 1, nextAttack: 1, attackIds: new WeakMap(),
+  current: null, nextSession: 1, nextAttack: 1, attackIds: new WeakMap(), nextTarget: 1, targetIds: new WeakMap(),
   root: null, live: null, liveUntil: 0, liveStack: [], lastGridSignature: '', zone: null,
   buttons: Object.create(null), armorBefore: new WeakMap()
 };
@@ -70,7 +70,12 @@ function cfTargetKey(target, opts){
   if(target && target.id) return String(target.id);
   if(target && target.srv && target.srv.id) return String(target.srv.id);
   if(target && target.bossId) return 'boss:' + target.bossId;
-  return target ? 'actor' : 'unknown';
+  /* 同種敵人不是同一目標；無公開 id 時以物件身份分配穩定鍵。 */
+  if(target && (typeof target === 'object' || typeof target === 'function')){
+    if(!CF_STATE.targetIds.has(target)) CF_STATE.targetIds.set(target, CF_STATE.nextTarget++);
+    return 'object:' + CF_STATE.targetIds.get(target);
+  }
+  return target ? String(target) : 'unknown';
 }
 function cfIcon(kind){
   const common = 'viewBox="0 0 32 32" aria-hidden="true" focusable="false"';
@@ -138,7 +143,7 @@ function cfBegin(scene){
   CF_STATE.current = {
     id: CF_STATE.nextSession++, scene: scene || 'explore', startedAt: now, startedPerf: cfNow(), endedAt: 0,
     lastEventAt: cfNow(), finalized: false, counts: { hit:0, kill:0, intercept:0, crit:0 }, typeCounts: Object.create(null),
-    events: [], reported: Object.create(null), lastKillAt: 0, lastKillAttack: ''
+    events: [], reported: Object.create(null), killAttacks: Object.create(null)
   };
   CF_STATE.lastGridSignature = '';
   if(CF_STATE.root){ cfRenderGrid(); cfSyncVisibility(); }
@@ -176,43 +181,54 @@ function cfKill(opts){
   if(!cfSceneAccepted(scene)) return null;
   opts.scene = scene;
   const session = CF_STATE.current && CF_STATE.current.scene === scene ? CF_STATE.current : cfBegin(scene);
-  const now = cfNow(), attack = cfAttackKey(opts);
+  const now = cfNow(), attack = cfAttackKey(opts), targetKey = cfTargetKey(opts.target, opts);
   let type = opts.explosive ? 'blastKill' : 'kill';
-  /* 只保留同次攻擊的多目標殲滅，不再計算時間內連續擊殺。 */
-  if(session.lastKillAt && attack && attack === session.lastKillAttack && now - session.lastKillAt < 1000){
-    type = 'annihilation';
+  /* 同一攻擊對第二個不同目標造成擊殺時，只頒發一次殲滅；第三個起仍記實際擊殺。 */
+  if(attack){
+    let record = session.killAttacks[attack];
+    if(!record || now - record.startedAt >= 1000){
+      record = { startedAt:now, targets:new Set(), annihilation:false };
+      session.killAttacks[attack] = record;
+    }
+    if(record.targets.has(targetKey)) return null;
+    record.targets.add(targetKey);
+    if(record.targets.size >= 2 && !record.annihilation){
+      type = 'annihilation';
+      record.annihilation = true;
+    }
   }
-  session.lastKillAt = now; session.lastKillAttack = attack;
   return cfEmit(type, opts);
 }
 function cfOutcome(target, result, opts){
   opts = opts || {}; result = result || {};
-  opts.target = target; opts.attackId = cfAttackKey(opts);
+  opts.target = target;
   const hpLost = result.hpLost || 0, armorLost = result.armorLost || 0;
   const previousArmor = target && typeof target.armor === 'number' && CF_STATE.armorBefore.has(target) ? CF_STATE.armorBefore.get(target) : null;
   const friendly = target && (target.isPlayer || target.isPassenger || target.isVehicle || target.isGuard);
   if(target && typeof target.armor === 'number') CF_STATE.armorBefore.set(target, target.armor);
-  if(result.intercepted){ cfEmit('intercept', opts); return; }
+  if(result.intercepted) cfEmit('intercept', opts);
   if(result.hits === 0) return;
   if(friendly){
     if(result.penetrated === false || (hpLost <= 0 && armorLost > 0)) cfEmit('armorBlock', opts);
     return;
   }
-  if(target && target.hp <= 0){
-    if(target._cfDeathReported) return;
-    target._cfDeathReported = true;
-    opts.targetName = opts.targetName || target.name || target.bossName || target.eid;
-    cfKill(opts); return;
-  }
+
+  /* 每個成立條件獨立入帳；致死不再吞掉弱點、暴擊、破甲、破片或濺射。 */
   const part = result.part || opts.part || (window._hitCtx && window._hitCtx.part);
   const weak = opts.weakPoint || part === 'head' || part === 'face' || part === 'chest' || part === 'torso' || part === 'vitals' || part === 'core';
-  if(opts.moduleDestroyed || result.moduleDestroyed || weak){ cfEmit('trauma', opts); return; }
-  if(opts.crit || result.crit){ cfEmit('critical', opts); return; }
-  if(target && typeof target.armor === 'number' && target.armor <= 0 && ((previousArmor !== null && previousArmor > 0) || armorLost > 0)){ cfEmit('armorBreak', opts); return; }
-  if(opts.fragment || result.fragments > 0){ cfEmit('fragment', opts); return; }
-  if(opts.splash || result.blastHp > 0){ cfEmit('splash', opts); return; }
-  if(result.penetrated === true || hpLost > 0){ cfEmit('penetration', opts); return; }
-  if(result.penetrated === false || hpLost <= 0){ cfEmit('shatter', opts); }
+  if(opts.moduleDestroyed || result.moduleDestroyed || weak) cfEmit('trauma', opts);
+  if(opts.crit || result.crit) cfEmit('critical', opts);
+  if(target && typeof target.armor === 'number' && target.armor <= 0 && ((previousArmor !== null && previousArmor > 0) || armorLost > 0)) cfEmit('armorBreak', opts);
+  if(opts.fragment || result.fragments > 0) cfEmit('fragment', opts);
+  if(opts.splash || result.blastHp > 0) cfEmit('splash', opts);
+  if(result.penetrated === true || hpLost > 0) cfEmit('penetration', opts);
+  else if(result.penetrated === false || hpLost <= 0) cfEmit('shatter', opts);
+
+  if(target && target.hp <= 0 && !target._cfDeathReported){
+    target._cfDeathReported = true;
+    opts.targetName = opts.targetName || target.name || target.bossName || target.eid;
+    cfKill(opts);
+  }
 }
 function cfLegacyOutcome(target, cls, opts){
   opts = opts || {};
@@ -231,7 +247,9 @@ function cfPresent(evt, priority){
   cfMount(); cfRenderGrid();
   const item = { event: evt, priority: priority, until: cfNow() + (priority >= 60 ? 1200 : 800) };
   CF_STATE.liveStack.push(item);
-  CF_STATE.live = item; CF_STATE.liveUntil = item.until;
+  /* 優先級只改變即時展示順序，不影響任何事件的入帳與統計。 */
+  CF_STATE.liveStack.sort(function(a,b){ return a.priority - b.priority || a.event.elapsed - b.event.elapsed; });
+  CF_STATE.live = CF_STATE.liveStack[CF_STATE.liveStack.length - 1]; CF_STATE.liveUntil = CF_STATE.live.until;
   cfRenderLive();
 }
 function cfTick(now){

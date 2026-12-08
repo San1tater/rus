@@ -471,7 +471,11 @@ function renderExploreHeroCanvas(){
     const _playerUnit = window._combat && window._combat.allies ? window._combat.allies[0] : null;
     const _attackAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary' || heroAnim.name === 'attack_melee';
     const _playerFlip = _attackAnim ? window._unitFaceTarget(_playerUnit, false) : false;
-    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, EXPLORE_HERO_X_RATIO + offsetX, null, _healItemH19, _fallProgressH, _playerFlip);
+    const _doorPinned = !!(btr && btr.active && (btr.phase === 'arrive' ||
+      (btr._disembarkPlan && !btr._disembarkPlan.playerDone && (btr.phase === 'exit' || btr.phase === 'wreckPause'))));
+    const _doorRatio = _doorPinned && typeof window._vehicleDoorScreenRatio === 'function' ? window._vehicleDoorScreenRatio() : null;
+    const _heroCenterRatio = _doorRatio !== null && typeof _doorRatio === 'number' ? _doorRatio : EXPLORE_HERO_X_RATIO + offsetX;
+    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, null, _healItemH19, _fallProgressH, _playerFlip);
     if(clipH < 1.0) ctx.restore();
   }
 }

@@ -841,6 +841,7 @@ const _isDown = !!(a.type === 'guard' && (
 (_cu && _cu.alive === false) ||
 (_cu && typeof _cu.hp === 'number' && _cu.hp <= 0)
 ));
+const _beforeMoveX = a.x, _beforeMoveY = a.y;
 if(!_isDown){
 const dx = a.tx - a.x, dy = a.ty - a.y;
 const dist = Math.sqrt(dx * dx + dy * dy);
@@ -866,7 +867,7 @@ animName = _as.name;
 animStart = _as.startTime;
 if(_srvRef && _srvRef._injuredAnimStart) _srvRef._injuredAnimStart = null;
 } else {
-const _moving = Math.sqrt(Math.pow(a.tx - a.x, 2) + Math.pow(a.ty - a.y, 2)) > 0.8;
+const _moving = Math.hypot(a.x - _beforeMoveX, a.y - _beforeMoveY) > 0.0001;
 if(_moving) animName = 'walk';
 else if(a.state === 'work') animName = 'garden_work';
 else animName = 'idle';

@@ -136,81 +136,18 @@ function updatePlayerStatPanel(){
 }
 
 /* ===== 主循環 ===== */
-/* rev-fix-tickHeroWalkSwitch: 探索模式下根據移動速度切換 walk/idle */
+/* 探索世界更新後，由戰鬥模組的共同動畫入口讀取玩家實際世界位移。 */
 window._tickHeroWalkSwitch = function(now){
-/* rev-weapon-restore: 全域武器可見性看門狗 —— 治療 / 手雷 / 換彈 / 切槍視窗過期後
-   強制清 eqSlot='hidden' 與 healItem，並復位卡住的非循環動作動畫。 */
-const ex = window._explore;
-if(!ex || !ex.active) return;
-if(typeof heroAnim === 'undefined') return;
-const _c = window._combat;
-const _healing = (ex.mode === 'healing') || (heroAnim.name === 'heal_melee' && !!heroAnim.healItem);
-if(!_healing){
-if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
-if(heroAnim.healItem) heroAnim.healItem = null;
-}
-if(ex.mode === 'dead' || heroAnim.name === 'dead') return;
-if(_healing) return;
-const _coverApproach = !!(window._combat && window._combat.allies && window._combat.allies[0] && window._combat.allies[0]._coverBinding && !window._combat.allies[0]._coverBinding.arrived && ex._currentSpeed > 0.000001);
-if(_coverApproach){
-if(heroAnim.name !== 'run'){
-heroAnim.name = 'run'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.healItem = null;
-if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
-}
-return;
-}
-/* 動作動畫過期復位（手雷 / 近戰 / 換彈 / 切槍 / 受擊） */
-const _acts = ['attack_melee','heal_melee','hurt','reload','fire_primary','fire_secondary','switch_secondary','switch_melee'];
-if(_acts.indexOf(heroAnim.name) >= 0){
-const _a = (typeof GAME_ANIMS !== 'undefined') ? GAME_ANIMS[heroAnim.name] : null;
-const _dur = _a ? Math.round(_a.frameCount / _a.fps * 1000) : 600;
-const _t0 = (typeof heroAnim.animStart === 'number') ? heroAnim.animStart
-: (typeof heroAnim.lastUpdate === 'number' ? heroAnim.lastUpdate : now);
-const _winEnd = Math.max(heroAnim.forcedEnd || 0, _t0 + _dur);
-const _busy = !!(_c && _c.active && (
-now < (_c._playerAnimUntil || 0) ||
-now < (_c._playerReloadEnd || 0) ||
-now < (_c._playerSwitchEnd || 0) ||
-now < (_c._hurtUntil || 0)));
-if(!_busy && now > _winEnd + 60){
-heroAnim.eqSlot = null;
-heroAnim.healItem = null;
-heroAnim.animStart = null;
-heroAnim.forcedEnd = 0;
-heroAnim.name = (ex._currentSpeed > 0.5) ? 'walk' : 'idle';
-heroAnim.frame = 0;
-heroAnim.lastUpdate = now;
-}
-return;
-}
-if(ex.mode === 'combat' || ex.mode === 'vehicle' || window._combatActive){
-if(ex._currentSpeed > 0.5) return;
-if(heroAnim.name === 'walk'){
-heroAnim.name = 'idle';
-heroAnim.frame = 0;
-heroAnim.lastUpdate = now;
-heroAnim.healItem = null;
-if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
-}
-return;
-}
-const want = (ex._currentSpeed > 0.5) ? 'walk' : 'idle';
-if(heroAnim.name !== want){
-heroAnim.name = want;
-heroAnim.frame = 0;
-heroAnim.lastUpdate = now;
-heroAnim.healItem = null;
-if(heroAnim.eqSlot === 'hidden') heroAnim.eqSlot = null;
-}
+  if(typeof _updatePAnim === 'function') _updatePAnim(now);
 };
 
 function heroLoop(now){
-  if(typeof window._tickHeroWalkSwitch === 'function') window._tickHeroWalkSwitch(now);
-  updateHeroAnim(now);
-  /* rev-tab-explore-continue: 探索 tick 无条件跑（世界推进/事件触发/combat 触发） */
+  /* 先完成本幀世界更新，再以實際位移決定動畫，最後推進幀號與繪製。 */
   if(typeof window._exploreTick === 'function'){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
   }
+  if(typeof window._tickHeroWalkSwitch === 'function') window._tickHeroWalkSwitch(now);
+  updateHeroAnim(now);
   if(window.CombatFeedback) window.CombatFeedback.tick(now);
   /* 视觉渲染只在 explore tab 跑 */
   if(currentTab === 'explore'){

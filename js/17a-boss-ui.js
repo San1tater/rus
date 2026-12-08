@@ -1693,6 +1693,7 @@ const _moveLock = (typeof window._battleMoveLock === 'function') ? window._battl
 if(battle.moveDir < 0 && battle.consuming && _moveLock < 2) interruptHeal();
 const canMove = !battle.consuming && !battle.reloading && _moveLock < 2
   && (battle.moveDir < 0 || (!battle.firing && now >= (battle.shotLockUntil || 0) && _moveLock === 0)); /* rev-detect: 後退豁免射擊鎖 */
+const _beforePlayerWorldX = battle.playerWorldX;
 if(canMove && hasMoveInput){
 let newPWX = Math.max(0, battle.playerWorldX + battle.moveDir * PLAYER_MOVE_SPEED_MPS * dt);
 const _maxPWX = battle.bossWorldX - BOSS_MIN_GAP_M;
@@ -1713,10 +1714,12 @@ renderBossStrata(document.getElementById('zone1'), battle, now);
 /* rev-anim-single-clock: 幀唯一擁有者 = updateBattleHeroAnim（依當前動畫自身 fps）。
    舊版 _walkFrame 恆以 walk.fps(10) 推進，updateBattleHeroAnim 再依 run.fps(16) 推一次，
    兩時鐘疊加 → 偶爾跳 2 格偶爾停 1 格；跑步時 fps 不同更產生拍頻抖動。 */
-/* 玩家動畫優先級：攻擊流程 > 受擊 > 治療 > 移動 > idle */
+/* 玩家動畫只認本幀實際世界位移；輸入與動作狀態不能令原地走路或移動滑行。 */
 {
 let _wantAnim;
-if(battle.reloading) _wantAnim = 'reload';
+const _worldMoved = Math.abs(battle.playerWorldX - _beforePlayerWorldX) > 0.000001;
+if(_worldMoved) _wantAnim = (Math.abs(battle.moveDir) > 0.66) ? 'run' : 'walk';
+else if(battle.reloading) _wantAnim = 'reload';
 else if(battle.firing){
 if(battle.weaponSlot === 'secondary') _wantAnim = 'fire_secondary';
 else if(battle.weaponSlot === 'melee' || battle.weaponSlot === 'throwable') _wantAnim = 'attack_melee';
@@ -1727,7 +1730,6 @@ else if(battleHeroAnim.name === 'attack_melee' && battleHeroAnim.forcedEnd > now
 else if((battleHeroAnim.name === 'fire_primary' || battleHeroAnim.name === 'fire_secondary') && battleHeroAnim.forcedEnd > now) _wantAnim = battleHeroAnim.name; /* rev-combatfix: 點射單發後播完 forcedEnd 才回 idle */
 else if(battle._hurtUntil && now < battle._hurtUntil) _wantAnim = 'hurt';
 else if(battle.consuming) _wantAnim = 'heal_melee';
-else if(canMove && hasMoveInput) _wantAnim = (Math.abs(battle.moveDir) > 0.66) ? 'run' : 'walk';
 else _wantAnim = 'idle';
 if(battleHeroAnim.name !== _wantAnim){
 const _prev = battleHeroAnim.name;
