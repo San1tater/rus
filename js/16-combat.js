@@ -1137,7 +1137,10 @@ function _updatePAnim(now){
   if(heroAnim.name === 'dead' || ex.mode === 'dead') return;
   const c = window._combat;
   const p = c && c.allies ? c.allies[0] : null;
-  const currentX = (typeof ex.worldX === 'number') ? ex.worldX : 0;
+  const disembarkPlan = window.BTRSupport && window.BTRSupport._disembarkPlan;
+  const currentX = disembarkPlan && typeof disembarkPlan.hatchWorldX === 'number'
+    ? disembarkPlan.hatchWorldX
+    : ((typeof ex.worldX === 'number') ? ex.worldX : 0);
   const previousX = heroAnim._motionWorldX;
   const worldDelta = (typeof previousX === 'number') ? currentX - previousX : 0;
   heroAnim._motionWorldX = currentX;

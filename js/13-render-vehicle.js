@@ -1,11 +1,20 @@
 
 'use strict';
 
-/* 車體動力學 x 與相機投影修正分離；所有實繪位置共用此出口。 */
+/* 車體、艙門、槍口與命中邊界共用同一個實繪 x。 */
 function _vehicleScreenX(b){
   return (b && typeof b.x === 'number' ? b.x : 0) + ((b && b._cameraXOffset) || 0);
 }
 window._vehicleScreenX = _vehicleScreenX;
+window._syncVehicleCameraProjection = function(cameraWorldX){
+  const b = window.BTRSupport, ex = window._explore;
+  if(!b || !b.active || typeof b.vehicleWorldX !== 'number' || !(b.width > 0)) return;
+  const cam = typeof cameraWorldX === 'number' ? cameraWorldX : (ex ? ex.worldX : 0);
+  const sm = computeScreenMetrics(b.width, b.height), ppm = sm.bgPixelsPerMeter;
+  const hr = typeof EXPLORE_HERO_X_RATIO === 'number' ? EXPLORE_HERO_X_RATIO : .25;
+  const projectedLeft = hr + (b.vehicleWorldX - cam) * ppm / b.width;
+  b._cameraXOffset = projectedLeft - b.x;
+};
 
 const VEHICLE_REAL_HEIGHTS = {
 /* rev-btr90-h: btr90 3.05 → 3.30。
@@ -1170,7 +1179,7 @@ const BTRSupport = {
     if(this.phase === phase) return;
     /* 先確立相位，再執行進入動作；出艙計畫不得看到上一個 lift 相位。 */
     this.phase = phase;
-    if(this._disembarkPlan && this._disembarkPlan.playerDone && phase !== 'exit' && phase !== 'wreckPause') this._disembarkPlan = null;
+    if(this._disembarkPlan && this._disembarkPlan.playerDone && this._disembarkPlan.readyIds.size >= this._disembarkPlan.ids.length && phase !== 'exit' && phase !== 'wreckPause') this._disembarkPlan = null;
     this.phaseT = 0;
     this._phaseStartedAt = now == null ? performance.now() : now;
     this._onPhaseEnter(phase);
@@ -1237,6 +1246,7 @@ const BTRSupport = {
   _update(t, now){
     const dt = this._driveDelta(now);
     if(this.phase === 'wreck'){
+      this._updateDisembarkPlan(null, now);
       this._updateWreck(t, now);
       return;
     }
@@ -1389,15 +1399,16 @@ const BTRSupport = {
       }
       if(present && ready) plan.readyIds.add(id);
     }
-    if(plan.playerStartAt === null && plan.readyIds.size >= plan.ids.length) plan.playerStartAt = now;
+    /* playerStartAt 與每名載員 _spawnAt 使用相同固定間隔，不由赴位耗時重置。 */
     const clipMs = window.DISEMBARK_CLIP_MS || 600;
-    const p = plan.playerStartAt === null ? 0 : Math.min(1, (now - plan.playerStartAt) / clipMs);
+    const p = plan.playerStartAt === null ? 0 : Math.max(0, Math.min(1, (now - plan.playerStartAt) / clipMs));
     /* 玩家已在真實艙口世界座標；這裡只完成淡入，不自動替玩家走位。 */
     this.doorOpen = 1;
     this.playerClipH = p;
     this.playerXOffset = 0;
-    if(p >= 1) plan.playerDone = true;
+    if(p >= 1 && (!ex || !ex._cameraTransition)) plan.playerDone = true;
     if(frame && frame.nextPhase && !plan.playerDone) frame.nextPhase = null;
+    if(plan.playerDone && plan.readyIds.size >= plan.ids.length && (this.phase === 'leave' || this.phase === 'wreck')) this._disembarkPlan = null;
   },
 
   _updateWreck(t, now){
@@ -2017,6 +2028,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       depthDelta: (this.yOffset - previousYOffset) / Math.max(.0001, ppm)
     });
     this.vehicleWorldX += motion.worldDelta;
+    window._syncVehicleCameraProjection(cameraWorldX);
     const motionRatio = motion.ratio;
     this._driveActualSpeed = motion.travelVelocity;
     this._driveAnimTime = (this._driveAnimTime || 0) + motion.travelDelta;
@@ -2250,7 +2262,7 @@ _suspend(){
       at: performance.now(),
       vehicleId: this.vehicleId, startTime: this.startTime,
       phase: this.phase, phaseT: this.phaseT,
-      x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen, cameraXOffset: this._cameraXOffset || 0,
+      x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen,
       _vehicleSpeed: this._vehicleSpeed, _xSpeed: this._xSpeed, _zSpeed: this._zSpeed,
       _driveAnimTime: this._driveAnimTime, vehicleWorldX: this.vehicleWorldX,
       _engagementTarget: this._engagementTarget, _engagementRange: this._engagementRange, _engagedBraking: this._engagedBraking,
@@ -2290,7 +2302,7 @@ _suspend(){
     this.vehicleId = s.vehicleId;
     this.startTime = s.startTime + gap;
     this.phase = s.phase; this.phaseT = s.phaseT;
-    this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen; this._cameraXOffset = s.cameraXOffset || 0;
+    this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen;
     this._vehicleSpeed = s._vehicleSpeed || 0; this._xSpeed = s._xSpeed || 0; this._zSpeed = s._zSpeed || 0;
     this._driveAnimTime = s._driveAnimTime || 0; this.vehicleWorldX = s.vehicleWorldX;
     this._engagementTarget = s._engagementTarget || null; this._engagementRange = s._engagementRange || 0;

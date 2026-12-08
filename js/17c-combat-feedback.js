@@ -57,7 +57,7 @@ function cfSyncVisibility(){
   return visible;
 }
 function cfAttackKey(opts){
-  const value = opts && (opts.attackId || opts.attack || (window._hitCtx && window._hitCtx.bullet));
+  const value = opts && (opts.attackId || opts.attack || (window._hitCtx && window._hitCtx.bullet) || window._lastBullet);
   if(!value) return '';
   if(typeof value === 'object'){
     if(!CF_STATE.attackIds.has(value)) CF_STATE.attackIds.set(value, CF_STATE.nextAttack++);

@@ -360,6 +360,7 @@ function _updatePT(){
 }
 
 const DISEMBARK_CLIP_MS = window.DISEMBARK_CLIP_MS || 600;
+const DISEMBARK_INTERVAL_MS = 200;
 const DISEMBARK_SLOT_GAP = 0.6;
 /* 載員一般前進與出艙赴位共用既有步行速度；與上下車淡入時間無關。 */
 const PASSENGER_ADVANCE_SPEED = 1.4;
@@ -424,6 +425,7 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
     : ex.worldX;
   const _newList = [];
   let _newCount = 0;
+  const _disembarkBaseAt = performance.now();
   for(let i = 0; i < st.passengers.length; i++){
     if(_newCount >= cap) break;
     const p = st.passengers[i];
@@ -439,7 +441,7 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
     if(srv.injuredUntil && srv.injuredUntil > _nowMs) continue;
     if(typeof srv.hp === 'number' && srv.hp <= 0) continue;
     if(srv._injuredDown) srv._injuredDown = false;
-    const _spawnAt = performance.now() + _newCount * 200;
+    const _spawnAt = _disembarkBaseAt + _newCount * DISEMBARK_INTERVAL_MS;
     _newList.push({
       srv: srv, p: _pLive,
       screenX: 0.35,
@@ -461,14 +463,15 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
     _btrD._disembarkPlan = {
       ids: _newList.map(function(it){ return it.srv.id; }),
       readyIds: new Set(), hatchWorldX: _hatchWorldX,
-      slots: _slotMap, playerStartAt: null, playerDone: false
+      slots: _slotMap, playerStartAt: _disembarkBaseAt + _newList.length * DISEMBARK_INTERVAL_MS, playerDone: false
     };
     _btrD.playerClipH = 0;
-    /* 相機切到真實艙門時，車體必須按同一世界投影重排；不得保留舊相機下的屏幕 x。 */
-    ex.worldX = _hatchWorldX;
+    /* 玩家位置固定於真實艙門；相機從舊世界座標平滑移過去，不做瞬間切換。 */
+    ex._cameraTransition = {
+      fromWorldX: ex.worldX, toWorldX: _hatchWorldX,
+      startAt: performance.now(), duration: DISEMBARK_CLIP_MS
+    };
     if(typeof heroAnim !== 'undefined') heroAnim._motionWorldX = _hatchWorldX;
-    const _vehicleLeftRatio = EXPLORE_HERO_X_RATIO + ((_btrD.vehicleWorldX - ex.worldX) / _smD.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
-    _btrD._cameraXOffset = _vehicleLeftRatio - _btrD.x;
   }
   if(window._combat && window._combat.active && (window._combat.sceneType === 'foot' || window._combat.sceneType === 'vehicle') && typeof window._appendWreckPassengers === 'function'){
     window._appendWreckPassengers(window._combat);
@@ -674,6 +677,7 @@ if(diff > 0){
 const _dtS = Math.min(0.1, dtS);
 const _nextWX = (typeof s.worldX === 'number' ? s.worldX : ex.worldX) + 0.3 * _dtS;
 s.worldX = _nextWX;
+s._renderWorldX = _nextWX;
 if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]) _alliesBySrvId[s.srv.id].worldX = _nextWX;
 s.screenX += (0.3 * _dtS) + _worldStep;
 }
@@ -1273,6 +1277,15 @@ function _advanceDisembarkUnit(a, ex, dt, now){
   }
   a._spawnAt = null;
   a._moveAfter = null;
+  if(a.srv && ex.passengersFollowing){
+    for(const item of ex.passengersFollowing){
+      if(item !== a && item.srv && item.srv.id === a.srv.id){
+        item.worldX = a.worldX;
+        item._spawnAt = null;
+        item._moveAfter = null;
+      }
+    }
+  }
   a._mode = _plan ? 'waiting' : null;
   return false;
 }
@@ -1410,9 +1423,26 @@ if(a.worldX < _tgtWX - 0.5){
   }
 }
 
+function _updateExploreCameraTransition(now){
+  const ex = window._explore, tr = ex && ex._cameraTransition;
+  if(!tr) return;
+  const p = Math.max(0, Math.min(1, (now - tr.startAt) / tr.duration));
+  /* smoothstep：起止速度均為 0，相機位移只改變觀察位置，不改玩家世界位置。 */
+  const eased = p * p * (3 - 2 * p);
+  ex.worldX = tr.fromWorldX + (tr.toWorldX - tr.fromWorldX) * eased;
+  if(window._syncVehicleCameraProjection) window._syncVehicleCameraProjection(ex.worldX);
+  if(p >= 1){
+    ex.worldX = tr.toWorldX;
+    ex._cameraTransition = null;
+    const c = window._combat;
+    if(c && c.allies && c.allies[0]) c.allies[0].worldX = tr.toWorldX;
+  }
+}
+
 function _tick(now){
   const ex = window._explore;
   if(!ex.active) return;
+  _updateExploreCameraTransition(now);
 if(window._sweepLock) return; /* rev-sweep-freeze */
 if(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep) return; /* rev-sweep-bossfix2 */
   const _fg = (typeof currentTab === 'undefined') || currentTab === 'explore';
@@ -1599,7 +1629,7 @@ return;
   const _delta = ex._currentSpeed * dt;
   ex.worldX += _delta;
   if(window._combat && window._combat.allies){
-    if(window._combat.allies[0]){
+    if(window._combat.allies[0] && !ex._cameraTransition){
       window._combat.allies[0].worldX = ex.worldX;
     }
     /* [v191 H38] 战斗结束后载员 worldX 不再强制 = ex.worldX。
