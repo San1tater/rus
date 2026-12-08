@@ -2028,7 +2028,6 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       depthDelta: (this.yOffset - previousYOffset) / Math.max(.0001, ppm)
     });
     this.vehicleWorldX += motion.worldDelta;
-    window._syncVehicleCameraProjection(cameraWorldX);
     const motionRatio = motion.ratio;
     this._driveActualSpeed = motion.travelVelocity;
     this._driveAnimTime = (this._driveAnimTime || 0) + motion.travelDelta;
