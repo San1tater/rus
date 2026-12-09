@@ -1062,6 +1062,8 @@ const BTRSupport = {
     this._vehicleZOrigin = null;
     this._vehicleVz = 0;
     this._driveLastAt = null;
+    this._lastAnimWorldX = null;
+    this._lastAnimWorldZ = null;
     this._driveLastX = this.x;
     this._driveMotionRatio = 0;
     this._engagementTarget = null;
@@ -1231,7 +1233,7 @@ const BTRSupport = {
       width: this.width,
       doorX: this.doorX,
       centerPX: this.centerPX,
-      sinkOffset: this.sinkOffset,
+      sinkOffset: this._sManeuverSink(ppm),
       arriveDur: BTR_TIMELINE.arriveDur,
       supportDur: BTR_TIMELINE.supportDur,
       exitDur: BTR_TIMELINE.exitDur
@@ -1921,6 +1923,18 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   },
 
   /* S 機動只取決於支援階段與技能，不讀取槍口或敵方狀態。 */
+  _sManeuverSink(ppm){
+    if(!this._sManeuverReady()) return this.sinkOffset;
+    /* 振幅本身是世界的 z 距離，不由車身尺寸推導；週期也只跟世界位移有關。 */
+    const worldWidth = this.width / ppm;
+    const amplitude = Math.min(0.5, this.height * 0.04 / ppm);
+    const phase = (worldWidth > 0) ? (this._maneuverDistance / (6 * worldWidth)) * Math.PI * 2 : 0;
+    const target = this.sinkOffset + amplitude * Math.sin(phase);
+    /* 雙向機動，但上浮不超過 1%、下沉不超過 4% 的畫面高度。 */
+    return Math.max(this.sinkOffset - this.height * 0.01,
+      Math.min(this.sinkOffset + this.height * 0.04, target));
+  },
+
   _sManeuverReady(){
     return this.phase === 'support' &&
       (typeof hasSkill === 'function' && hasSkill('vehicleSManeuver'));
@@ -1928,23 +1942,10 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
   _updateSManeuver(now, motion, elapsed, ppm){
     if(typeof hasSkill !== 'function' || !hasSkill('vehicleSManeuver')) return;
-    if(this.phase !== 'support'){
-      /* 下車與其他相位仍由 driveStep 決定垂直定位，S 不得接管。 */
-      this._vehicleVz = 0;
-      this.vehicleWorldZ = this._vehicleZOrigin + (this.yOffset - this._vehicleZBaseYOffset) / ppm;
-      return;
-    }
-    const dim = (typeof VEHICLE_DIM !== 'undefined' && VEHICLE_DIM[this.vehicleId]) ? VEHICLE_DIM[this.vehicleId] : { frontWidth:3.0 };
-    const fullLength = (typeof window.getVehicleHalfLengthWorld === 'function') ? 2 * window.getVehicleHalfLengthWorld(this.vehicleId) : 7.7;
-    const active = this._sManeuverReady(now);
-    const amplitude = Math.min(dim.frontWidth * 0.25, this.height * 0.10 / ppm);
-    if(active) this._maneuverDistance += Math.abs(motion.worldDelta || 0);
-    /* 開火時只暫停路徑，不重置振幅或目前位置，避免反覆上下跳動。 */
-    const phase = (fullLength > 0) ? (this._maneuverDistance / (4 * fullLength)) * Math.PI * 2 : 0;
-    const nextZ = this._vehicleZOrigin + amplitude * Math.sin(phase);
-    this._vehicleVz = elapsed > 0 ? (nextZ - this.vehicleWorldZ) / elapsed : 0;
-    this.vehicleWorldZ = nextZ;
-    this.yOffset = this._vehicleZBaseYOffset + (nextZ - this._vehicleZOrigin) * ppm;
+    if(this._sManeuverReady(now)) this._maneuverDistance += Math.abs(motion.worldDelta || 0);
+    /* z 速度與垂直位置都由 driveStep 的實際動力學結果提供。 */
+    this._vehicleVz = this._zSpeed / ppm;
+    this.vehicleWorldZ = this._vehicleZOrigin + (this.yOffset - this._vehicleZBaseYOffset) / ppm;
   },
 
   _movingFireSpeed(){
@@ -2091,18 +2092,24 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       _targetZ._vz = this._vehicleVz;
       _targetZ._ballisticZ = this.vehicleWorldZ - this._vehicleZOrigin;
     }
-    const motionRatio = motion.ratio;
+    if(this._lastAnimWorldX == null){ this._lastAnimWorldX = this.vehicleWorldX; this._lastAnimWorldZ = this.vehicleWorldZ; }
+    const _animDX = this.vehicleWorldX - this._lastAnimWorldX;
+    const _animDZ = this.vehicleWorldZ - this._lastAnimWorldZ;
+    const _animTravel = Math.hypot(_animDX, _animDZ);
+    this._lastAnimWorldX = this.vehicleWorldX;
+    this._lastAnimWorldZ = this.vehicleWorldZ;
     this._driveActualSpeed = motion.travelVelocity;
-    this._driveAnimTime = (this._driveAnimTime || 0) + motion.travelDelta;
-    this._driveMotionRatio = motionRatio;
+    this._driveAnimTime = (this._driveAnimTime || 0) + _animTravel;
+    this._driveMotionRatio = _maxSpd > 0 && driveElapsed > 0
+      ? Math.min(1, _animTravel / driveElapsed / _maxSpd) : 0;
     this._driveLastAt = now;
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
     const _sSX = this.shakeX, _sSY = this.shakeY;
     const _fireShake = this._fireShakeOffset(now);
     /* 行進晃動仍受實際位移控制；開火衝量在停車時也必須可見，兩者只在繪製階段疊加。 */
-    this.shakeX = _sSX * motionRatio + _fireShake.x;
-    this.shakeY = _sSY * motionRatio + _fireShake.y;
+    this.shakeX = _sSX * this._driveMotionRatio + _fireShake.x;
+    this.shakeY = _sSY * this._driveMotionRatio + _fireShake.y;
     try {
       const ctx = this.ctx;
       if(!ctx) return;
@@ -2328,6 +2335,7 @@ _suspend(){
       _vehicleSpeed: this._vehicleSpeed, _xSpeed: this._xSpeed, _zSpeed: this._zSpeed,
       _driveAnimTime: this._driveAnimTime, vehicleWorldX: this.vehicleWorldX,
       vehicleWorldZ: this.vehicleWorldZ, _vehicleZOrigin: this._vehicleZOrigin, _vehicleVz: this._vehicleVz,
+      _lastAnimWorldX: this._lastAnimWorldX, _lastAnimWorldZ: this._lastAnimWorldZ,
       _engagementTarget: this._engagementTarget, _engagementRange: this._engagementRange, _engagedBraking: this._engagedBraking,
       playerClipH: this.playerClipH, playerXOffset: this.playerXOffset,
       shakeX: this.shakeX, shakeY: this.shakeY,
@@ -2371,6 +2379,8 @@ _suspend(){
     this.vehicleWorldZ = (typeof s.vehicleWorldZ === 'number') ? s.vehicleWorldZ : null;
     this._vehicleZOrigin = (typeof s._vehicleZOrigin === 'number') ? s._vehicleZOrigin : null;
     this._vehicleVz = s._vehicleVz || 0;
+    this._lastAnimWorldX = (typeof s._lastAnimWorldX === 'number') ? s._lastAnimWorldX : null;
+    this._lastAnimWorldZ = (typeof s._lastAnimWorldZ === 'number') ? s._lastAnimWorldZ : null;
     this._engagementTarget = s._engagementTarget || null; this._engagementRange = s._engagementRange || 0;
     this._engagedBraking = !!s._engagedBraking;
     this._dynamicsLastAt = null; this._driveLastAt = null; this._driveLastX = this.x; this._driveLastYOffset = this.yOffset;
