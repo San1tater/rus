@@ -17,6 +17,36 @@ window.BUILDINGS = {
 
 const SAVE_KEY = 'wasteland_save_v17_5';
 
+/* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
+const SKILL_DEFS = {
+  vehicleLowSpeedFire:{
+    name:'低速移動射擊', cost:1, requires:[], excludes:[],
+    desc:'接敵時可在低速移動狀態下開火；目標速度與火控散佈仍按實際狀態計算。'
+  }
+};
+function hasSkill(id){
+  return !!(state.player && Array.isArray(state.player.skills) && state.player.skills.indexOf(id) !== -1);
+}
+function getSkillPoints(){
+  if(!state.player || !Array.isArray(state.player.skills)) return 0;
+  let spent = 0;
+  for(const id of state.player.skills) spent += (SKILL_DEFS[id] ? SKILL_DEFS[id].cost : 0);
+  return Math.max(0, (state.player.level || 1) - 1 - spent);
+}
+function canUnlockSkill(id){
+  const def = SKILL_DEFS[id];
+  if(!def || hasSkill(id) || getSkillPoints() < def.cost) return false;
+  for(const req of def.requires || []) if(!hasSkill(req)) return false;
+  for(const blocked of def.excludes || []) if(hasSkill(blocked)) return false;
+  return true;
+}
+function unlockSkill(id){
+  if(!canUnlockSkill(id)) return false;
+  state.player.skills.push(id);
+  save();
+  return true;
+}
+
 function defaultState(){
   return {
     station:{crew:{commander:null,gunner:null,driver:null},passengers:[]},
@@ -28,7 +58,8 @@ function defaultState(){
       },
       equippedRarity:{backpack:'傳奇'},
       throwableStock:0,
-      deadUntil:0
+      deadUntil:0,
+      skills:[]
     },
     inventory:{},logs:[],pendingSalvageEquipped:{},
     proficiency:{
@@ -157,6 +188,10 @@ function load(){
 
     state.player = Object.assign(defaults.player, saved.player || {});
     state.player.equipped = Object.assign(defaults.player.equipped, (saved.player && saved.player.equipped) || {});
+    if(!Array.isArray(state.player.skills)) state.player.skills = [];
+    state.player.skills = state.player.skills.filter(function(id, index, arr){
+      return !!SKILL_DEFS[id] && arr.indexOf(id) === index;
+    });
     state.player.throwableStock = parseInt(state.player.throwableStock || 0, 10);
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
 

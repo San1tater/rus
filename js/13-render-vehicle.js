@@ -1557,7 +1557,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     const speed = this._driveLastAt != null
       ? Math.abs(this._driveActualSpeed || 0)
       : ((typeof window._currentWorldSpeed === 'function') ? Math.abs(window._currentWorldSpeed()) : Math.abs(this._vehicleSpeed || 0));
-    if(this._updateEngagementTarget() && speed > .35) return;
+    if(this._updateEngagementTarget() && speed > this._movingFireSpeed()) return;
     const _ready = [];
     for(const m of this.muzzles){ if(now >= m.nextFireAt) _ready.push(m); }
     if(!_ready.length) return;
@@ -1911,8 +1911,16 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     m.smokeDur = isMG ? 200 : rcDur;
   },
 
+  _movingFireSpeed(){
+    if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return .35;
+    return (typeof _getPlayerWalkSpeed === 'function') ? Math.max(.35, _getPlayerWalkSpeed()) : 1.4;
+  },
+
   _engagementSpeedFactor(){
-    return this._engagedBraking ? 0 : 1;
+    if(!this._engagedBraking) return 1;
+    if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return 0;
+    const road = this._vehicleRoadSpeed();
+    return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
   },
 
   _getBTRWorldSpeed(){

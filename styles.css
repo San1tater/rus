@@ -1358,6 +1358,14 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .boss-offscreen .bub:active{transform:scale(.92)}
 .boss-offscreen .bub .in{position:absolute;inset:4px;border-radius:50%;background:rgba(14,12,10,.95);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#ffb300}
 .boss-offscreen.open .bub{box-shadow:0 0 0 2px #39c6c0,0 0 12px rgba(57,198,192,.55)}
+/* 單門洞原型：獨立氣泡錨在實際門洞世界座標，與 Boss 距離氣泡／虛影不共用。 */
+.boss-doorway{position:absolute;left:0;top:0;width:44px;height:44px;transform:translate(-50%,-50%);z-index:22;display:none;pointer-events:none}
+.boss-doorway.on{display:block}
+.boss-doorway .bub{width:40px;height:40px;border-radius:50%;box-sizing:border-box;position:relative;cursor:pointer;border:2px solid #d7a84b;background:rgba(20,18,16,.95);pointer-events:auto;touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.boss-doorway .bub .in{position:absolute;inset:4px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#29231b;color:#f1c66d;font-size:12px;font-weight:bold}
+.boss-doorway .bub:active{transform:scale(.92)}
+.boss-doorway.active .bub{border-color:#39c6c0}
+.boss-doorway.busy .bub{border-color:#7a6f60}
 /* ── Boss 虛影：canvas 尺寸 = 實體 sprite（playerCanvasW x playerCanvasH），同變換同落地 ── */
 /* rev-ghost-hit: 必須高於 .fighter(3) 與 .head-bars(4)，否则玩家 sprite 覆蓋全屏攔截指針 */
 .boss-ghost{position:absolute;right:0;bottom:0;display:none;z-index:7;cursor:crosshair;pointer-events:auto;touch-action:none}
@@ -1454,7 +1462,28 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .boss-offscreen .bub{width:36px;height:36px}
 .boss-offscreen .bub .in{inset:3px;font-size:10px}
 .boss-offscreen .bub::after{content:"";position:absolute;inset:-4px;border-radius:50%}
+.boss-doorway{width:38px;height:38px}
+.boss-doorway .bub{width:36px;height:36px}
+.boss-doorway .bub .in{inset:3px;font-size:10px}
 @media(max-width:380px){
   #combat-frames,#combat-frames-right,#combat-frames-left{top:174px!important}
   .boss-offscreen{top:174px}
+}
+
+/* 控制中心技能樹 */
+.skill-points{padding:5px 2px;color:#a89a85;font-size:11px}
+.skill-points b{color:#e8a33d}
+.skill-tree{display:flex;flex-direction:column;gap:6px}
+.skill-node{border:1px solid #3a2f25;border-radius:5px;background:#1a1510;padding:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+.skill-node-main{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.skill-node-name{color:#e8a33d;font-size:12px;font-weight:bold}
+.skill-node-cost{color:#7a6f60;font-size:10px;white-space:nowrap}
+.skill-node-desc{grid-column:1/-1;color:#a89a85;font-size:11px;line-height:1.45}
+.skill-node.locked{opacity:.55}
+.skill-node.unlocked{border-color:#8a5f18;background:#241d16}
+.skill-unlock{min-width:64px;min-height:36px;padding:5px 10px;font-size:11px}
+@media(max-width:380px){
+  .skill-node{padding:7px}
+  .skill-node-main{align-items:flex-start;flex-direction:column;gap:2px}
+  .skill-unlock{min-height:40px}
 }
