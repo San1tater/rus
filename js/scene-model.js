@@ -13,6 +13,7 @@ function initSceneModel(G) {
   var BOSS_ACTOR_Z = { back: 1, cover: 4, corpse: 8, player: 5, near: 6, passenger: 6, front: 10, fx: 11 };
   var ACTOR_BOTTOM = { player: .95, passenger: .98, corpse: 1, foreground: 1.055 };
   var GROUND_LINE = .94; // 原始 groundline 標記；實際遮蔽由各地面深度平面決定。
+  var GROUND_DEPTH_M = 0.4; // 透視地面上可見深度（公尺），機動不得越出此範圍。
 
   function planeTable(GEO) {
     return {
@@ -333,6 +334,7 @@ function initSceneModel(G) {
     actorBottom: ACTOR_BOTTOM,
     layerForBottom: layerForBottom,
     groundLine: GROUND_LINE,
+    groundDepthM: GROUND_DEPTH_M,
     planes: planeTable,
     plane: plane,
     projectX: projectX,

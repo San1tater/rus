@@ -1925,10 +1925,13 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   /* S 機動只取決於支援階段與技能，不讀取槍口或敵方狀態。 */
   _sManeuverSink(ppm){
     if(!this._sManeuverReady()) return this.sinkOffset;
-    /* 振幅本身是世界的 z 距離，不由車身尺寸推導；週期也只跟世界位移有關。 */
-    const worldWidth = this.width / ppm;
-    const amplitude = Math.min(0.5, this.height * 0.04 / ppm);
-    const phase = (worldWidth > 0) ? (this._maneuverDistance / (6 * worldWidth)) * Math.PI * 2 : 0;
+    const dynamics = window.SceneModel.vehicleDynamics((typeof VEHICLES !== 'undefined') ? VEHICLES[this.vehicleId] : null);
+    const speed = this._offroadSpeed();
+    const turnRadius = dynamics.accel > 0 ? (speed * speed) / dynamics.accel : Infinity;
+    const groundDepth = window.SceneModel.groundDepthM;
+    const amplitude = Math.min(turnRadius, groundDepth / 2);
+    const wavelength = turnRadius > 0 ? 2 * Math.PI * turnRadius : Infinity;
+    const phase = wavelength > 0 ? (this._maneuverDistance / wavelength) * Math.PI * 2 : 0;
     const target = this.sinkOffset + amplitude * Math.sin(phase);
     /* 雙向機動，但上浮不超過 1%、下沉不超過 4% 的畫面高度。 */
     return Math.max(this.sinkOffset - this.height * 0.01,
