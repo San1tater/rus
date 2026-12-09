@@ -1092,6 +1092,8 @@ function _updateEnemyVx(c, dt){
 function _loop(now){
   const c = window._combat;
   if(!c) return;
+  /* 真人 Boss 編組由 battleLoop 驅動；舊探索 rAF 不得接管或注入舊事件。 */
+  if(c.sceneType === 'boss') return;
   if(!c.active){ _cleanup(); return; }
 
   /* rev145: 允許在背景繼續戰鬥，僅跳過渲染 */
@@ -1128,7 +1130,9 @@ function _loop(now){
       const aa = !!(_playerF5 && _playerF5.hp > 0);
       for(let i = 0; i < c.enemies.length; i++) if(c.enemies[i].hp > 0){ ea = true; break; }
 
-      if(!ea) _resolve(true);
+      if(!ea){
+        if(!_passengerAutonomousActive(c)) _resolve(true);
+      }
       /* [v182c H6] 玩家 hp=0 立即失败，不走 _enemiesRetreating 延后。
          原逻辑：aa=false 时走 _enemiesRetreating 分支，等所有敌人 worldX < -12 才 _resolve(false)。
          但 _syncWorldEnemies 每帧把新敌人加入 c.enemies（新事件敌人也被 isDiscovered 激活），
@@ -1301,8 +1305,34 @@ function _getVehicleHitScreenY(){
   return Math.max(0.30, Math.min(0.60, centerY));
 }
 
-function _isDiscovered(en, evWorldX, isV, p, ex){
-  const dist = Math.abs(evWorldX - ex.worldX);
+function _passengerNextEvent(unit){
+  const ex = window._explore;
+  if(!unit || !ex || !Array.isArray(ex.nodes)) return null;
+  let next = null;
+  for(const node of ex.nodes){
+    for(const ev of node.events || []){
+      if(!ev || ev.cleared || ev.type !== 'combat' || ev.worldX < unit.worldX - 0.001) continue;
+      let alive = false;
+      for(const en of ev.content || []){ if(en && en.hp > 0){ alive = true; break; } }
+      if(alive && (!next || ev.worldX < next.worldX)) next = ev;
+    }
+  }
+  return next;
+}
+function _passengerAutonomousActive(c){
+  if(!c || typeof hasSkill !== 'function' || !hasSkill('passengerAutonomous')) return false;
+  const player = c.allies && c.allies[0];
+  if(!player || player.hp <= 0) return false;
+  for(let i = 1; i < c.allies.length; i++){
+    const a = c.allies[i];
+    if(!a || !a.isPassenger || a.hp <= 0 || a._retreating || a._spawnAt) continue;
+    if(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a)) continue;
+    if(_passengerNextEvent(a)) return true;
+  }
+  return false;
+}
+function _isDiscovered(en, evWorldX, isV, p, ex, observerX){
+  const dist = Math.abs(evWorldX - (typeof observerX === 'number' ? observerX : ex.worldX));
   const _R = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR : function(){ return 80; };
   /* 參戰名單 = 任一方發現對方（氣泡另有 R_目標 閘門，見 _renderFrames） */
   if(dist <= _R(p)) return true;
@@ -1327,7 +1357,16 @@ function _syncWorldEnemies(now){
         const en = ev.content[j];
         if(!en || en.hp <= 0) continue;
         if(_activeSet.has(en)) continue;
-        if(!_isDiscovered(en, ev.worldX, isV, _p, ex)) continue;
+        let discovered = _isDiscovered(en, ev.worldX, isV, _p, ex);
+        if(!discovered && typeof hasSkill === 'function' && hasSkill('passengerAutonomous')){
+          for(let ai = 1; ai < c.allies.length; ai++){
+            const a = c.allies[ai];
+            if(!a || !a.isPassenger || a.hp <= 0 || a._retreating || a._spawnAt) continue;
+            if(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a)) continue;
+            if(_isDiscovered(en, ev.worldX, false, a, ex, a.worldX)){ discovered = true; break; }
+          }
+        }
+        if(!discovered) continue;
         en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
         en._initWorldX = en.worldX;
         window._setEnemyEvent(en, ev);
@@ -3123,6 +3162,15 @@ function _enemyThrowGrenade(e, p, now){
       for(const r of results){
         if(r.hits === 0){ _reportCombatOutcome(r.target, 'MISS', 'miss'); continue; }
         const shown = r.hpLost > 0 ? r.hpLost : r.armorLost;
+        if(c.sceneType === 'boss' && r.target.isPlayer){
+          if(typeof battle !== 'undefined' && battle){
+            battle._hurtUntil = performance.now() + 500;
+            c._hurtUntil = battle._hurtUntil;
+            spawnHitFx('player', 0, '-' + shown, r.hpLost > 0 ? 'enemy' : 'armor', battle.px, battle.py);
+            if(r.target.hp <= 0 && typeof endBattle === 'function') endBattle(false);
+          }
+          continue;
+        }
         if(r.target.isPlayer){
           state.player.hp = r.target.hp;
           state.player.armor = r.target.armor;

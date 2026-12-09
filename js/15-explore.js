@@ -1305,6 +1305,8 @@ function _tickAlliesPositions(now){
   if(!c || !ex) return;
   const p = c.allies[0];
   if(!p) return;
+  const _followDoctrine = typeof hasSkill === 'function' && hasSkill('passengerFollow');
+  const _autonomousDoctrine = typeof hasSkill === 'function' && hasSkill('passengerAutonomous');
   const dt = Math.min(0.1, Math.max(0, (now - (c._lastAlliesTick || now)) / 1000));
   c._lastAlliesTick = now;
   for(let i = 1; i < c.allies.length; i++){
@@ -1340,7 +1342,7 @@ function _tickAlliesPositions(now){
        - 敌人在后方超射程 → 不追（视为没发现，走 following 逻辑）
        - following：载员略超前玩家（_dxF181d < 0）→ 不后退，保持原位 */
     let _handled = false;
-    if(window.CoverSystem && window.CoverSystem.shouldAdvance(a) && _nearest){
+    if(window.CoverSystem && window.CoverSystem.shouldAdvance(a) && _nearest && !_followDoctrine){
       a._mode = 'advancing';
       a.worldX += PASSENGER_ADVANCE_SPEED * dt;
       _handled = true;
@@ -1381,11 +1383,19 @@ function _tickAlliesPositions(now){
       if(_fireTarget){
         a._mode = 'firing';
         _handled = true;
-      } else if(_nearest.worldX > a.worldX){
+      } else if(_nearest.worldX > a.worldX && !_followDoctrine){
         a._mode = 'advancing';
         const advanceRange = window.CoverSystem ? window.CoverSystem.coverRange(a, _r, _nearest) : _r;
         const step = Math.max(0, Math.min(PASSENGER_ADVANCE_SPEED * dt, _nearestDist - advanceRange));
         a.worldX += step;
+        _handled = true;
+      }
+    }
+    if(!_handled && _autonomousDoctrine && !(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a))){
+      const next = (typeof _passengerNextEvent === 'function') ? _passengerNextEvent(a) : null;
+      if(next && next.worldX > a.worldX + 0.001){
+        a._mode = 'advancing';
+        a.worldX = Math.min(next.worldX, a.worldX + PASSENGER_ADVANCE_SPEED * dt);
         _handled = true;
       }
     }
