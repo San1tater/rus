@@ -1557,9 +1557,9 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
   /* 接敵制動每幀更新，與裝填是否完成無關；只有實際開火才讀 ready。 */
   _fireReadyMuzzles(now){
     const _p = window._combat && window._combat.allies[0];
-    const speed = this._driveLastAt != null
-      ? Math.abs(this._driveActualSpeed || 0)
-      : ((typeof window._currentWorldSpeed === 'function') ? Math.abs(window._currentWorldSpeed()) : Math.abs(this._vehicleSpeed || 0));
+    const speed = (typeof this._vehicleSpeed === 'number')
+      ? Math.abs(this._vehicleSpeed)
+      : ((typeof window._currentWorldSpeed === 'function') ? Math.abs(window._currentWorldSpeed()) : 0);
     if(this._updateEngagementTarget() && speed > this._movingFireSpeed()) return;
     const _ready = [];
     for(const m of this.muzzles){ if(now >= m.nextFireAt) _ready.push(m); }
