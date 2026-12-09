@@ -358,7 +358,7 @@ var sig = plane/tf;
 return { sx:0, sy:_gaussRand()*sig, sz:_gaussRand()*sig,
 baseScatter:sig, sigmaPlane:plane, sigmaTheta:th, sigmaAim:aim,
 sigmaShooter:sg, sigmaGun:gun, sigmaRecoil:rec, sigmaMove:mv, accum:1,
-platform:plat, rangeErr:P.rangeErr*M.rangeErr };
+platform:plat, rangeErr:(typeof opts.rangeErr==='number' ? opts.rangeErr : P.rangeErr)*M.rangeErr };
 };
 /* ===== rev-aim-model:end ===== */
 
@@ -455,7 +455,7 @@ var _close0 = _spd - _sgn0*_tvx0;
 var _flightSec = (_close0>1) ? Math.max(0.016, Math.abs(_dx0)/_close0) : Math.max(0.016, _dist/_spd);
 var _bf = (typeof cfg.burstFactor==='number') ? cfg.burstFactor : window._getWeaponBurstFactor(cfg.weaponId, cfg.vid);
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,
-mode:cfg.mode, platform:cfg.platform, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist };
+mode:cfg.mode, platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist };
 if((!_o.weaponType||!_o.scope||!_o.grip) && typeof itemDef==='function'){
 var _d = itemDef(cfg.weaponId);
 if(_d){ if(!_o.weaponType) _o.weaponType=_d.type;
@@ -463,6 +463,7 @@ if(!_o.scope) _o.scope=_d.scope; if(!_o.grip) _o.grip=_d.grip; } }
 if(cfg.vid && typeof window._vehFcs==='function'){
 var _f = window._vehFcs(cfg.vid);
 if(_f){ if(!_o.platform) _o.platform=_f.platform;
+if(_o.rangeErr==null && typeof _f.rangeErr==='number') _o.rangeErr=_f.rangeErr;
 if(_o.stabMrad==null) _o.stabMrad=_f.stabMrad; } }
 if(!_o.platform) _o.platform='handheld';
 if(_o.shooterSpeed==null){

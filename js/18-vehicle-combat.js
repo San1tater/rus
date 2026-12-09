@@ -476,7 +476,7 @@ function _vehicleCombatFeedback(absWorldX, text, cls){
 
 }
 
-window._onBTRFire = function(wid, now, syncGroup, preselectedTarget){
+window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount){
   const c = window._combat;
   if(!c || !c.active || c.resolved || c.sceneType !== 'vehicle') return false;
   const p = c.allies[0];
@@ -710,7 +710,7 @@ const _bulletRef = window._weaponFire({
       hr: hr,
       /* 穿深必須跟著這一發實彈走，否則掩體會把車載武器誤當成 0mm。 */
       penMM: penMM,
-      burstCount: 1,
+      burstCount: Math.max(1, burstCount || 1),
       weaponRange: _weaponRangeW,
       guidanceMode: _guideMode,
       guidanceUpdateMs: _guideMs,

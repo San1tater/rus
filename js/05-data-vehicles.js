@@ -644,17 +644,17 @@ function calcAmmoBoxWeight(aid){
 /* ===== rev-fcs-data:start ===== */
 /* 載具火控／觀瞄／炮架 —— 平台品質不是事後乘數，而是標定基準本身。
    platform 決定 R_ref 與 σ_aim（見 09）；
-   rangeErr = 測距相對誤差（無測距 0.20 / 光學 0.10 / 雷射 0.02）；
+   rangeErr = 測距相對誤差（無測距 0.20 / 光學 0.10 / 雷射 0.02；T-80U 系 1A45 取 0.01，BMP-1M 按 Shkval 取 0.02）；
    stabMrad = 滿速行進間炮口擾動（無穩定 8 / 單軸 3 / 雙軸 0.8）。
    BTR-80/80A 為手動槍塔 → 三腳檔；其餘為炮塔式車載。 */
 const VEHICLE_FCS = {
   btr80:  { platform:'tripod',  rangeErr:0.20, stabMrad:8.0, computer:false, sightMag:2.5 },
-  btr80a: { platform:'tripod',  rangeErr:0.20, stabMrad:8.0, computer:false, sightMag:2.5 },
-  btr82:  { platform:'vehicle', rangeErr:0.10, stabMrad:3.0, computer:true,  sightMag:4 },
-  btr82a: { platform:'vehicle', rangeErr:0.10, stabMrad:3.0, computer:true,  sightMag:4 },
+  btr80a: { platform:'tripod',  rangeErr:0.10, stabMrad:8.0, computer:false, sightMag:2.5 },
+  btr82:  { platform:'vehicle', rangeErr:0.02, stabMrad:3.0, computer:true,  sightMag:4 },
+  btr82a: { platform:'vehicle', rangeErr:0.02, stabMrad:3.0, computer:true,  sightMag:4 },
   btr90:  { platform:'vehicle', rangeErr:0.10, stabMrad:3.0, computer:true,  sightMag:4 },
-  bmp1:   { platform:'vehicle', rangeErr:0.20, stabMrad:8.0, computer:false, sightMag:2.5 },
-  bmp1m:  { platform:'vehicle', rangeErr:0.20, stabMrad:8.0, computer:false, sightMag:2.5 },
+  bmp1:   { platform:'vehicle', rangeErr:0.10, stabMrad:8.0, computer:false, sightMag:2.5 },
+  bmp1m:  { platform:'vehicle', rangeErr:0.02, stabMrad:8.0, computer:false, sightMag:2.5 },
   bmp2:   { platform:'vehicle', rangeErr:0.10, stabMrad:3.0, computer:false, sightMag:4 },
   bmp3:   { platform:'vehicle', rangeErr:0.02, stabMrad:0.8, computer:true,  sightMag:4 },
   bmp3m:  { platform:'vehicle', rangeErr:0.02, stabMrad:0.8, computer:true,  sightMag:8 },

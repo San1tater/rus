@@ -1720,7 +1720,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     }
     const _isAtgm = (m.weaponId === 'atgm');
     const _fireRes = (typeof window._onBTRFire === 'function')
-      ? window._onBTRFire(m.weaponId, now, m._syncGroup, m._preselectedTarget)
+      ? window._onBTRFire(m.weaponId, now, m._syncGroup, m._preselectedTarget, m.profile.burst - m.shotsLeft + 1)
       : false;
     const _fired = (_fireRes === true) || (_fireRes && _fireRes.ok);
     m._preselectedTarget = null;
