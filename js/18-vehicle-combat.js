@@ -1239,7 +1239,7 @@ window._vVehiclePenChain = function(veh, R0, eff){
   var twx = (typeof veh.worldX === 'number') ? veh.worldX : 0;
   var foot = (typeof box.yFoot === 'number') ? box.yFoot : 0;
   var cy = (typeof ctx.y === 'number') ? ctx.y : (foot + box.H*0.4);
-  var cz = (typeof ctx.z === 'number') ? ctx.z : 0;
+  var cz = ((typeof ctx.z === 'number') ? ctx.z : 0) - ((typeof box.zCenter === 'number') ? box.zCenter : 0);
   var cx = (typeof ctx.x === 'number') ? ctx.x : (twx + box.L/2);
   var dx, dy, dz;
   if(ctx.isDirect === false){
@@ -2041,7 +2041,7 @@ function _vPartKeyFromCtx(veh){
     var pb = (typeof window._vehPartBoxes === 'function') ? window._vehPartBoxes(vid) : null;
     var inTurret = false;
     if(pb && typeof ctx.x === 'number'){
-      var lx = ctx.x - twx, lz = (typeof ctx.z === 'number') ? ctx.z : 0;
+      var lx = ctx.x - twx, lz = ((typeof ctx.z === 'number') ? ctx.z : 0) - ((typeof box.zCenter === 'number') ? box.zCenter : 0);
       for(var ti=0;ti<pb.length;ti++){
         var tb = pb[ti];
         if(tb.comp !== 'turret' || tb.ring) continue;

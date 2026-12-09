@@ -922,6 +922,7 @@ const BTRSupport = {
   active: false, vehicleId: 'btr80', startTime: 0,
   phase: 'enter', phaseT: 0, x: -1.5, yOffset: 0,
   _vehicleSpeed: 0, _xSpeed: 0, _zSpeed: 0, _driveActualSpeed: 0,
+  vehicleWorldZ: null, _vehicleZOrigin: null, _vehicleVz: 0,
   doorX: -0.735, centerPX: -0.525, doorOffsetRatio: 0.48,
   targetH: 0, targetW: 0, sinkOffset: 0, canvas: null, ctx: null,
   width: 0, height: 0, dpr: 1, raf: null,
@@ -1057,6 +1058,9 @@ const BTRSupport = {
     /* 行走裝置由實際位移累積相位；靜止接人、登車及停車不消耗動畫時間。 */
     this._driveAnimTime = 0;
     this.vehicleWorldX = null;
+    this.vehicleWorldZ = null;
+    this._vehicleZOrigin = null;
+    this._vehicleVz = 0;
     this._driveLastAt = null;
     this._driveLastX = this.x;
     this._driveMotionRatio = 0;
@@ -1483,7 +1487,10 @@ const BTRSupport = {
     };
     const _toVehicle = function(c){
       c.sceneType = 'vehicle';
-      c.allies = [{ isVehicle:true, vehicleId:_vid, hp:_vh, maxHp:_vh, armorGrid:[30,20,15], armorLevel:5, worldX:_leadWX(c) }];
+      const _wz = (typeof BTRSupport.vehicleWorldZ === 'number') ? BTRSupport.vehicleWorldZ : 0;
+      const _zo = (typeof BTRSupport._vehicleZOrigin === 'number') ? BTRSupport._vehicleZOrigin : _wz;
+      c.allies = [{ isVehicle:true, vehicleId:_vid, hp:_vh, maxHp:_vh, armorGrid:[30,20,15], armorLevel:5,
+        worldX:_leadWX(c), worldZ:_wz, _ballisticZ:_wz - _zo, _vz:0 }];
       /* rev-refund-mag: 上車前已裝填的彈匣退回庫存，不憑空消失 */
 if(c._playerMag && c._playerMag.inMag > 0 && c._playerMag.ammoRef && typeof invAdd === 'function'){
 invAdd(c._playerMag.ammoRef.id, c._playerMag.ammoRef.rarity || '一般', c._playerMag.inMag);
@@ -2019,6 +2026,10 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     const cameraSpeed = _spd;
     const heroRatio = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : .25;
     const cameraWorldX = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle.playerWorldX : ((window._explore && window._explore.worldX) || 0);
+    if(this.vehicleWorldZ == null){
+      this.vehicleWorldZ = window.SceneModel.groundZFromOffset(this.yOffset || 0, ppm);
+      this._vehicleZOrigin = this.vehicleWorldZ;
+    }
     if(this.vehicleWorldX == null) this.vehicleWorldX = cameraWorldX + (this.x - heroRatio) * this.width / Math.max(ppm, .0001);
     const previousYOffset = this._driveLastYOffset == null ? this.yOffset : this._driveLastYOffset;
     const motion = window.SceneModel.motionStep({
@@ -2028,6 +2039,12 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       depthDelta: (this.yOffset - previousYOffset) / Math.max(.0001, ppm)
     });
     this.vehicleWorldX += motion.worldDelta;
+    if(window._combat && window._combat.sceneType === 'vehicle' && window._combat.allies && window._combat.allies[0]){
+      const _targetZ = window._combat.allies[0];
+      _targetZ.worldZ = this.vehicleWorldZ;
+      _targetZ._vz = this._vehicleVz;
+      _targetZ._ballisticZ = this.vehicleWorldZ - this._vehicleZOrigin;
+    }
     const motionRatio = motion.ratio;
     this._driveActualSpeed = motion.travelVelocity;
     this._driveAnimTime = (this._driveAnimTime || 0) + motion.travelDelta;
@@ -2264,6 +2281,7 @@ _suspend(){
       x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen,
       _vehicleSpeed: this._vehicleSpeed, _xSpeed: this._xSpeed, _zSpeed: this._zSpeed,
       _driveAnimTime: this._driveAnimTime, vehicleWorldX: this.vehicleWorldX,
+      vehicleWorldZ: this.vehicleWorldZ, _vehicleZOrigin: this._vehicleZOrigin, _vehicleVz: this._vehicleVz,
       _engagementTarget: this._engagementTarget, _engagementRange: this._engagementRange, _engagedBraking: this._engagedBraking,
       playerClipH: this.playerClipH, playerXOffset: this.playerXOffset,
       shakeX: this.shakeX, shakeY: this.shakeY,
@@ -2304,6 +2322,9 @@ _suspend(){
     this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen;
     this._vehicleSpeed = s._vehicleSpeed || 0; this._xSpeed = s._xSpeed || 0; this._zSpeed = s._zSpeed || 0;
     this._driveAnimTime = s._driveAnimTime || 0; this.vehicleWorldX = s.vehicleWorldX;
+    this.vehicleWorldZ = (typeof s.vehicleWorldZ === 'number') ? s.vehicleWorldZ : null;
+    this._vehicleZOrigin = (typeof s._vehicleZOrigin === 'number') ? s._vehicleZOrigin : null;
+    this._vehicleVz = s._vehicleVz || 0;
     this._engagementTarget = s._engagementTarget || null; this._engagementRange = s._engagementRange || 0;
     this._engagedBraking = !!s._engagedBraking;
     this._dynamicsLastAt = null; this._driveLastAt = null; this._driveLastX = this.x; this._driveLastYOffset = this.yOffset;

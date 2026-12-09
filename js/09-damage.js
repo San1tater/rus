@@ -229,7 +229,9 @@ window._getTargetBox = function(tgt){
   } else {
     if(!(D > 0)) D = L;
   }
-  return { L:L, H:H, D:D, yFoot:(typeof tgt.y === 'number' ? tgt.y : 0) };
+  return { L:L, H:H, D:D, yFoot:(typeof tgt.y === 'number' ? tgt.y : 0),
+    /* 未啟用機動時 _ballisticZ 為 0；一般步兵與舊資料也維持原基準。 */
+    zCenter:(typeof tgt._ballisticZ === 'number' && isFinite(tgt._ballisticZ)) ? tgt._ballisticZ : 0 };
 };
 /* 標準正態反函數（Acklam 有理近似），取代舊分檔表 */
 /* 3D 散佈：Y / Z 雙軸獨立，聯合通過率 ≈ hr（P_y = P_z = √hr）
@@ -477,6 +479,9 @@ var _re = (typeof _scat.rangeErr==='number') ? _scat.rangeErr : 0;
 var _dR = (_re>0) ? (_gaussRand()*_re*_dist) : 0;
 var _flightEst = (_close0>1) ? Math.max(0.016, Math.abs(_dx0+_dR)/_close0) : _flightSec;
 var _predictX = window._predictTargetPoint(_twx, _tvx0, _flightEst);
+var _tz = (typeof cfg.targetWorldZ==='number') ? cfg.targetWorldZ : ((typeof _t._ballisticZ==='number') ? _t._ballisticZ : 0);
+var _tvz = (typeof cfg.targetVz==='number') ? cfg.targetVz : ((typeof _t._vz==='number') ? _t._vz : 0);
+var _predictZ = window._predictTargetPoint(_tz, _tvz, _flightEst);
 var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid);
 /* 手動抬高只修正「估計距離／分劃」與實際距離之間的落點差。
    主炮自動抬高不在此路徑內；這裡使用本次射擊的同一個測距樣本，避免 X／Y 各自抽一個距離。 */
@@ -505,12 +510,14 @@ baseToY: (typeof cfg.baseToY==='number') ? cfg.baseToY : undefined,
 impactX: _predictX,
 impactY: _ty + _aimYLocal + _scat.sy + _manualDropError,
 manualDropError: _manualDropError,
-impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : 0) + _scat.sz,
+impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : _predictZ) + _scat.sz,
 flightTimeSec: _flightSec,
 startTime: performance.now(),
 targetSnapshotX: _twx,
 targetSnapshotVx: _tvx0,
 targetSnapshotY: _ty,
+targetSnapshotZ: _tz,
+targetSnapshotVz: _tvz,
 guidanceMode: cfg.guidanceMode || 'none',
 guidanceUpdateMs: cfg.guidanceUpdateMs || 0,
 lastGuidanceAt: performance.now(),
@@ -555,6 +562,9 @@ var _elapsed=(now-b.startTime)/1000;
 var _remain=Math.max(0, b.flightTimeSec-_elapsed);
 var _curVx=(typeof _t._vx==='number')?_t._vx:b.targetSnapshotVx;
 var _predictX=window._predictTargetPoint(_t.worldX,_curVx,_remain);
+var _curZ=(typeof _t._ballisticZ==='number')?_t._ballisticZ:(b.targetSnapshotZ||0);
+var _curVz=(typeof _t._vz==='number')?_t._vz:(b.targetSnapshotVz||0);
+var _predictZ=window._predictTargetPoint(_curZ,_curVz,_remain);
 var _box=window._getTargetBox(_t)||b.targetBox;
 var _dist=Math.abs((_t.worldX||0)-(b.startX||0));
 var _tFace=1;
@@ -566,7 +576,7 @@ var _ty=(typeof _t.y==='number')?_t.y:b.targetSnapshotY;
 b.targetBox=_box;
 b.impactX=_predictX;
 b.impactY=_ty+_aimYLocal+_scat.sy;
-b.impactZ=_scat.sz;
+b.impactZ=_predictZ+_scat.sz;
 };
 /* ===== rev-guid-aim:end ===== */
 
@@ -635,7 +645,8 @@ for(var i=0;i<B.length;i++){ var b=B[i];
 take(_raySlab(sx,sy,sz,dx,dy,dz, twx-L/2,twx+L/2, foot+b.y0*k,foot+b.y1*k, -b.hw*k,b.hw*k)); }
 } else {
 var f0=(typeof box.yFoot==='number')?box.yFoot:0;
-take(_raySlab(sx,sy,sz,dx,dy,dz, twx-box.L/2,twx+box.L/2, f0,f0+box.H, -box.D/2,box.D/2)); }
+var zc=(typeof box.zCenter==='number')?box.zCenter:0;
+take(_raySlab(sx,sy,sz,dx,dy,dz, twx-box.L/2,twx+box.L/2, f0,f0+box.H, zc-box.D/2,zc+box.D/2)); }
 return best; };
 /* ===== rev-ray-slab:end ===== */
 
