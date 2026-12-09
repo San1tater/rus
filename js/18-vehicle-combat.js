@@ -1322,6 +1322,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
       if(rr.srv.hp <= 0){
         rr.srv.injuredUntil = now + REPAIR;
         rr.srv._injuredDown = true;
+        if(typeof _notePassengerDown === 'function') _notePassengerDown(rr);
         var sName = (typeof servantLabel === 'function') ? servantLabel(rr.srv) : '載員';
         var sCls = (typeof rarityClass === 'function') ? rarityClass(rr.srv.rarity || '一般') : '';
         _vComponentLog(d, sName, sCls, '擊倒', '');
@@ -1343,7 +1344,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
       var ROLE = { driver:'駕駛', gunner:'炮手', commander:'車長' };
       var rCls = (typeof rarityClass === 'function') ? rarityClass((srv && srv.rarity) || '一般') : '';
       _vComponentLog(d, ROLE[seat] || seat, rCls, '擊倒', '');
-      if(srv){ srv.hp = 0; srv.injuredUntil = now + REPAIR; srv._injuredDown = true; }
+      if(srv){ srv.hp = 0; srv.injuredUntil = now + REPAIR; srv._injuredDown = true; if(typeof _notePassengerDown === 'function') _notePassengerDown({srv:srv}); }
       out.destroyed = true;
       if(seat === 'driver'){
         d.repairUntil = now + REPAIR;
@@ -1578,7 +1579,7 @@ function _detonate(vid, veh, hitPart){
   var _rosterD = (typeof window._vehicleRosterMap === 'function') ? window._vehicleRosterMap() : [];
 for(var _rd = 0; _rd < _rosterD.length; _rd++){
 var _srvD = _rosterD[_rd].srv;
-if(_srvD){ _srvD.hp = 0; _srvD.injuredUntil = _now + 4 * 3600 * 1000; _srvD._injuredDown = true; }
+if(_srvD){ _srvD.hp = 0; _srvD.injuredUntil = _now + 4 * 3600 * 1000; _srvD._injuredDown = true; if(typeof _notePassengerDown === 'function') _notePassengerDown({srv:_srvD}); }
 }state.player.hp = 0;
   state.player.deadUntil = _now + 60000;
   const _ex = window._explore;

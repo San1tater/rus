@@ -31,6 +31,17 @@ const DEATH_CD_MS = 60000;
 
 const FOOT_RANGE_DEFAULT = 15;
 
+function _notePassengerDown(unit, now){
+  if(!unit) return;
+  const at = (typeof now === 'number') ? now : performance.now();
+  unit._injuredDown = true;
+  if(!unit._deathStart) unit._deathStart = at;
+  if(unit.srv){
+    unit.srv._injuredDown = true;
+    if(!unit.srv._deathStart) unit.srv._deathStart = at;
+  }
+}
+
 /* rev-fix-fire-chain-unify: 連射鏈統一 — 點射→短→長→掃射 */
 function _getFireChainMode(unit, nowMs){
   if(!unit) return '點射';
@@ -2249,6 +2260,7 @@ if(w){
             p.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
             p.srv._injuredDown = true;
             p._injuredDown = true;
+            _notePassengerDown(p);
             if(typeof pushLog === 'function'){
               const _eNameNm = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
               const _eClsNm = (typeof rarityClass === 'function') ? rarityClass(e.rarity || '一般') : '';
@@ -2386,6 +2398,7 @@ if(w){
             tgt.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
             tgt.srv._injuredDown = true;
             tgt._injuredDown = true;
+            _notePassengerDown(tgt);
             if(typeof pushLog === 'function'){
               const _eNameCK2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
               const _eClsCK2 = (typeof rarityClass === 'function') ? rarityClass(e.rarity || '一般') : '';
@@ -2549,6 +2562,7 @@ if(w){
           p.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
           p.srv._injuredDown = true;
           p._injuredDown = true;
+            _notePassengerDown(p);
           if(typeof pushLog === 'function'){
             /* rev-fix-passenger-killer-rifle: 载员被枪械打死 → 显示敌人名+武器名 */
             const _eNameCK = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
@@ -2733,6 +2747,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
             tgt.hp = 0;
             if(tgt.srv){ tgt.srv.hp = 0; tgt.srv.injuredUntil = Date.now() + 4 * 3600 * 1000; tgt.srv._injuredDown = true; }
             tgt._injuredDown = true;
+            _notePassengerDown(tgt);
             if(typeof pushLog === 'function'){
               const _eNameR2b = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
               const _wClsR2 = (typeof rarityClass === 'function') ? rarityClass(rarR2 || '一般') : '';
@@ -2793,6 +2808,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
               tgS.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
               tgS._retreating = true;
               tgS._injuredDown = true;
+              _notePassengerDown(tgS);
               if(typeof pushLog === 'function'){
                 const _eNameSP2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
                 const _eClsSP2 = (typeof rarityClass === 'function') ? rarityClass(e.rarity || '一般') : '';
@@ -3190,6 +3206,7 @@ function _enemyThrowGrenade(e, p, now){
           r.target.srv.hp = 0;
           r.target.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
           r.target._injuredDown = true;
+          _notePassengerDown(r.target);
           r.target._retreating = true;
           if(typeof pushLog === 'function'){
             /* rev-fix-passenger-killer-grenade: 载员被手雷炸死 → 完整来源日志 */
@@ -3931,6 +3948,7 @@ a.srv.hp = 0;
 a.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
 a.srv._injuredDown = true;
 a._injuredDown = true;
+_notePassengerDown(a);
 a._retreating = true;
 if(typeof pushLog === 'function'){
 var eCls = (typeof rarityClass === 'function') ? rarityClass((e && e.rarity) || '一般') : '';

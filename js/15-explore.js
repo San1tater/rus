@@ -708,13 +708,14 @@ const _nowRp = Date.now();
     if(it.screenX > 1.3 || it.screenX < -0.6) continue;
     const _isDown = _checkDown(it);
     if(_isDown){
-      /* rev-fix-passenger-death-track: 首次进入倒地记录 _deathStart，350ms 内 fallProgress 0→1 */
-      if(!it._deathStart) it._deathStart = now;
+      /* 倒地時間在實際傷亡時記錄；進入鏡頭只讀取，不重新播放。 */
+      const _allyDeath = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) ? _alliesBySrvId[it.srv.id]._deathStart : null;
+      if(!it._deathStart) it._deathStart = _allyDeath || (it.srv && it.srv._deathStart) || now;
       const _fpD = Math.min(1, (now - it._deathStart) / 350);
       _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD, it._flipX);
       continue;
     }
-    if(it._deathStart){ it._deathStart = null; }
+    if(it._deathStart){ it._deathStart = null; if(it.srv) it.srv._deathStart = null; }
     let _animO = null;
     let _legO = null;
     let _animStartOverride = null;
