@@ -364,6 +364,7 @@ const DISEMBARK_INTERVAL_MS = 200;
 const DISEMBARK_SLOT_GAP = 0.6;
 /* 載員一般前進與出艙赴位共用既有步行速度；與上下車淡入時間無關。 */
 const PASSENGER_ADVANCE_SPEED = 1.4;
+const PASSENGER_RUN_SPEED = 2.8;
 /* 乘客屏幕位置只有一條世界投影；出艙裁切不得另換錨點。 */
 function _passengerProjectX(worldX, ex, sm){
   const range = (sm && sm.screenRightWorld) || 1;
@@ -679,11 +680,11 @@ if(s._retreating){
 const diff = s.targetX - s.screenX;
 if(diff > 0){
 const _dtS = Math.min(0.1, dtS);
-const _nextWX = (typeof s.worldX === 'number' ? s.worldX : ex.worldX) + 0.3 * _dtS;
+const _nextWX = (typeof s.worldX === 'number' ? s.worldX : ex.worldX) + PASSENGER_RUN_SPEED * _dtS;
 s.worldX = _nextWX;
 s._renderWorldX = _nextWX;
 if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]) _alliesBySrvId[s.srv.id].worldX = _nextWX;
-s.screenX += (0.3 * _dtS) + _worldStep;
+s.screenX = _passengerProjectX(_nextWX, ex, sm);
 }
 continue;
 }
@@ -1343,8 +1344,8 @@ function _tickAlliesPositions(now){
        - following：载员略超前玩家（_dxF181d < 0）→ 不后退，保持原位 */
     let _handled = false;
     if(window.CoverSystem && window.CoverSystem.shouldAdvance(a) && _nearest && !_followDoctrine){
-      a._mode = 'advancing';
-      a.worldX += PASSENGER_ADVANCE_SPEED * dt;
+      a._mode = _autonomousDoctrine ? 'chasing' : 'advancing';
+      a.worldX += (_autonomousDoctrine ? PASSENGER_RUN_SPEED : PASSENGER_ADVANCE_SPEED) * dt;
       _handled = true;
     }
     /* rev-fix-allies-busy-stationary: 换弹 / 射击动画期间，载员相对世界静止。
@@ -1384,20 +1385,18 @@ function _tickAlliesPositions(now){
         a._mode = 'firing';
         _handled = true;
       } else if(_nearest.worldX > a.worldX && !_followDoctrine){
-        a._mode = 'advancing';
+        a._mode = _autonomousDoctrine ? 'chasing' : 'advancing';
         const advanceRange = window.CoverSystem ? window.CoverSystem.coverRange(a, _r, _nearest) : _r;
-        const step = Math.max(0, Math.min(PASSENGER_ADVANCE_SPEED * dt, _nearestDist - advanceRange));
+        const advanceSpeed = _autonomousDoctrine ? PASSENGER_RUN_SPEED : PASSENGER_ADVANCE_SPEED;
+        const step = Math.max(0, Math.min(advanceSpeed * dt, _nearestDist - advanceRange));
         a.worldX += step;
         _handled = true;
       }
     }
     if(!_handled && _autonomousDoctrine && !(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a))){
-      const next = (typeof _passengerNextEvent === 'function') ? _passengerNextEvent(a) : null;
-      if(next && next.worldX > a.worldX + 0.001){
-        a._mode = 'advancing';
-        a.worldX = Math.min(next.worldX, a.worldX + PASSENGER_ADVANCE_SPEED * dt);
-        _handled = true;
-      }
+      a.worldX += PASSENGER_RUN_SPEED * dt;
+      a._mode = 'chasing';
+      _handled = true;
     }
     if(_handled){
       if(a.srv && ex.passengersFollowing){
@@ -1625,7 +1624,13 @@ return;
       if(_newR && ROUTES[_newR]){
         const _newRi = Math.floor(Math.random() * ROUTES[_newR].length);
         const _m = _genMap(_newR, _newRi);
-        const _off = ex.worldX + 5;
+        let _mapLeadX = ex.worldX;
+        if(typeof hasSkill === 'function' && hasSkill('passengerAutonomous')){
+          for(const follower of ex.passengersFollowing || []){
+            if(follower && !follower._retreating && typeof follower.worldX === 'number') _mapLeadX = Math.max(_mapLeadX, follower.worldX);
+          }
+        }
+        const _off = _mapLeadX + 5;
         for(let ni = 0; ni < _m.nodes.length; ni++){
           _m.nodes[ni].startX += _off;
           _m.nodes[ni].endX += _off;
@@ -1659,6 +1664,7 @@ return;
     for(let _ai = 1; _ai < window._combat.allies.length; _ai++){
       const _a = window._combat.allies[_ai];
       if(_a.hp <= 0 || _a._retreating) continue;
+      if(typeof hasSkill === 'function' && hasSkill('passengerAutonomous')) continue;
       if(!_a._mode){
 const _aTgt = ex.worldX + (typeof _a._slotDX === 'number' ? _a._slotDX : 0);
 if(_a.worldX < _aTgt - 0.5){ _a._mode = 'chasing'; _a.worldX = Math.min(_aTgt, _a.worldX + 2.8 * dt); }
@@ -1683,6 +1689,12 @@ else if(_a.worldX < _aTgt){ _a.worldX = Math.min(_aTgt, _a.worldX + Math.max(0, 
         if(_advanceDisembarkUnit(_itNC, ex, _dtNC, now)){
           _itNC._standingWait = false;
           _itNC._forceRunAnim = false;
+          continue;
+        }
+        if(typeof hasSkill === 'function' && hasSkill('passengerAutonomous') && !(typeof _isAmmoHandler === 'function' && _isAmmoHandler(_itNC))){
+          _itNC.worldX += PASSENGER_RUN_SPEED * _dtNC;
+          _itNC._standingWait = false;
+          _itNC._forceRunAnim = true;
           continue;
         }
         const _slotTgtNC = ex.worldX + (typeof _itNC._slotDX === 'number' ? _itNC._slotDX : 0);

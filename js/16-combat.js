@@ -1305,20 +1305,6 @@ function _getVehicleHitScreenY(){
   return Math.max(0.30, Math.min(0.60, centerY));
 }
 
-function _passengerNextEvent(unit){
-  const ex = window._explore;
-  if(!unit || !ex || !Array.isArray(ex.nodes)) return null;
-  let next = null;
-  for(const node of ex.nodes){
-    for(const ev of node.events || []){
-      if(!ev || ev.cleared || ev.type !== 'combat' || ev.worldX < unit.worldX - 0.001) continue;
-      let alive = false;
-      for(const en of ev.content || []){ if(en && en.hp > 0){ alive = true; break; } }
-      if(alive && (!next || ev.worldX < next.worldX)) next = ev;
-    }
-  }
-  return next;
-}
 function _passengerAutonomousActive(c){
   if(!c || typeof hasSkill !== 'function' || !hasSkill('passengerAutonomous')) return false;
   const player = c.allies && c.allies[0];
@@ -1327,7 +1313,7 @@ function _passengerAutonomousActive(c){
     const a = c.allies[i];
     if(!a || !a.isPassenger || a.hp <= 0 || a._retreating || a._spawnAt) continue;
     if(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a)) continue;
-    if(_passengerNextEvent(a)) return true;
+    return true;
   }
   return false;
 }
