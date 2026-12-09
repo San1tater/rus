@@ -55,7 +55,9 @@
     a.armor=Math.round(headArmor+bodyArmor); a.maxArmor=a.armor;
     a.armorLevel=Math.max(a.helmet ? getHelmetTotalLevel(a.helmet) : 0, a.body && ARMOR[a.body] ? ARMOR[a.body].level : 0);
     a._aabbOverride=Object.assign({},HUMAN_BOX);
-    a.worldZ=0; a._vx=0; a._lastWorldX=a.worldX;
+    a.worldZ=0;
+    Object.defineProperty(a,'_ballisticZ',{ configurable:true, get:function(){return this.worldZ||0;}, set:function(v){this.worldZ=v;} });
+    a._vx=0; a._lastWorldX=a.worldX;
     a._nextFireAt=performance.now()+600+index*170;
     a._moveAnimName='idle'; a._moveAnimStart=performance.now();
     a._behavior=Object.assign({},source.behavior);
@@ -69,6 +71,10 @@
       isPlayer:true, y:0, _known:true, detectableR:b.engagedRange,
       get worldX(){ return battle ? battle.playerWorldX : 0; },
       set worldX(v){ if(battle)battle.playerWorldX=v; },
+      get worldZ(){ return battle ? (battle.playerWorldZ || 0) : 0; },
+      set worldZ(v){ if(battle)battle.playerWorldZ=v; },
+      get _ballisticZ(){ return battle ? (battle.playerWorldZ || 0) : 0; },
+      set _ballisticZ(v){ if(battle)battle.playerWorldZ=v; },
       get hp(){ return battle ? battle.playerHp : 0; },
       set hp(v){ if(battle){battle.playerHp=Math.max(0,v);state.player.hp=battle.playerHp;} },
       get armor(){ return battle ? battle.playerArmor : 0; },
@@ -96,6 +102,13 @@
     if(!keepAim){ b.aimPart='top'; b.aimLocal={part:'top',u:.5,v:.65}; }
     syncSelected(b);
   }
+  function syncPlayerDepth(b){
+    const sprite=document.querySelector('.hero-f .sprite'),fx=document.getElementById('battle-fx');
+    if(!sprite||!fx||!window.SceneModel||!SceneModel.groundYRatio)return;
+    const ppm=b.bgPixelsPerMeter||fx.clientHeight*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
+    const offset=(SceneModel.groundYRatio(b.playerWorldZ||0,.95,ppm,fx.clientHeight)-.95)*fx.clientHeight;
+    sprite.style.transform='translateX(-50%) translateY('+offset+'px)';
+  }
   function syncSelected(b){
     const s=squadOf(b); if(!s) return;
     const a=selected(b); if(!a) return;
@@ -105,6 +118,7 @@
     b.bossWorldX=a.worldX;
     b.shieldMaxHp=0; b.shieldHp=0;
     if(s.combat) s.combat.sm=b.sm;
+    syncPlayerDepth(b);
   }
   function mountSquadCanvas(b){
     const fx=document.getElementById('battle-fx'); if(!fx) return null;
@@ -145,8 +159,9 @@
     const m=window._bossScreenMetrics();
     const xN=m.px+(a.worldX-b.playerWorldX)/m.srw*(1-m.px);
     const spriteH=m.H*CHAR_HEIGHT_FACTOR*(455.74/386);
+    const groundY=window.SceneModel&&SceneModel.groundYRatio?SceneModel.groundYRatio(a.worldZ||0,.95,m.ppm,m.H)*m.H:m.H*.95;
     const w=Math.max(24,HUMAN_BOX.width*m.ppm), h=spriteH;
-    return { x:xN*m.W-w/2, y:m.H*.95-h, w:w, h:h, xN:xN };
+    return { x:xN*m.W-w/2, y:groundY-h, w:w, h:h, xN:xN, groundY:groundY };
   }
   function actorAnim(a,now){
     if(a.hp<=0) return {name:'dead',start:a._deathStart||now};
@@ -169,7 +184,7 @@
       const W=ctx.canvas.clientWidth,H=ctx.canvas.clientHeight;
       _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
     } else {
-      _raidDrawHuman(ctx,r.x+r.w/2,m.H*.95,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
+      _raidDrawHuman(ctx,r.x+r.w/2,r.groundY,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
     }
   }
 
@@ -279,8 +294,8 @@
     if(!battle)return{aimY:.85,aimZ:0,aimWX:0};
     const a=selected(battle);if(!a)return{aimY:.85,aimZ:0,aimWX:battle.playerWorldX};
     const local=battle.aimLocal||{u:.5,v:.65};
-    const aimZ=(local.u-.5)*HUMAN_BOX.width;
-    return{aimY:Math.max(0,Math.min(HUMAN_BOX.height,local.v*HUMAN_BOX.height)),aimZ:aimZ,aimWX:a.worldX+aimZ};
+    const aimZ=(a.worldZ||0)+(local.u-.5)*HUMAN_BOX.width;
+    return{aimY:Math.max(0,Math.min(HUMAN_BOX.height,local.v*HUMAN_BOX.height)),aimZ:aimZ,aimWX:a.worldX+(local.u-.5)*HUMAN_BOX.width};
   };
   window._bossOffscreenMount=function(){
     const scene=document.querySelector('.battle-scene');if(!scene)return null;
@@ -407,7 +422,7 @@
     const chain=(b._chainShots||1),range=b.playerWeaponRangeM||30,aim=(typeof window._bossAimMeters==='function')?window._bossAimMeters():{aimY:.85,aimZ:0};
     for(let pi=0;pi<pellets;pi++){
       window._weaponFire({owner:b,weaponId:weaponId,ammoId:ammoId,target:b.bossTarget,attacker:b,
-        startX:b.playerWorldX,startY:1.3,targetWorldX:b.bossTarget.worldX,targetVx:0,targetY:0,
+        startX:b.playerWorldX,startY:1.3,startZ:b.playerWorldZ||0,targetWorldX:b.bossTarget.worldX,targetVx:0,targetY:0,
         flightSpeed:spd,hr:hitRate,burstCount:chain,weaponRange:range,aimY:aim.aimY,aimZ:aim.aimZ,
         guidanceMode:'none',isEnemyBullet:false,
         onHit:function(hx,hy,tgt,part){
@@ -450,7 +465,7 @@
     const ammo=ammoFor(w.ammoId,w.rarity),hr=Math.round(a._behavior.hitBase*100*.8),muzzle=_getEnemyMuzzlePos(a,p);
     if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(document.getElementById('battle-fx').clientWidth||400),muzzle.y*(document.getElementById('battle-fx').clientHeight||500),wd.type==='機槍'?1.2:1,true,'boss');
     if(window.CoverSystem)window.CoverSystem.noteShot(a,p,(w.ammoInMag||0)+1);
-    window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,target:p,attacker:a,startX:a.worldX,startY:1.3,
+    window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,target:p,attacker:a,startX:a.worldX,startY:1.3,startZ:a.worldZ||0,
       flightSpeed:_ammoSpeedForCal(wd.cal),hr:hr,burstCount:(a._chainShots||1),weaponRange:_rangeOfWeaponDef(wd),guidanceMode:'none',isEnemyBullet:true,muzzleN:muzzle,tracerColor:'#ff8060',
       onHit:function(hx,hy,tgt){
         if(!battle||battle.settling||!tgt||tgt.hp<=0)return;

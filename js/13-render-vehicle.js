@@ -1073,7 +1073,6 @@ const BTRSupport = {
     this.phaseT = 0;
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
     this._maneuverDistance = 0;
-    this._sAmplitude = 0;
     this._vehicleZBaseYOffset = this.yOffset;
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
@@ -1560,7 +1559,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     const speed = (typeof this._vehicleSpeed === 'number')
       ? Math.abs(this._vehicleSpeed)
       : ((typeof window._currentWorldSpeed === 'function') ? Math.abs(window._currentWorldSpeed()) : 0);
-    if(this._updateEngagementTarget() && speed > this._movingFireSpeed()) return;
+    if(this._updateEngagementTarget() && speed > .35 && (typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire'))) return;
     const _ready = [];
     for(const m of this.muzzles){ if(now >= m.nextFireAt) _ready.push(m); }
     if(!_ready.length) return;
@@ -1921,17 +1920,14 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     return (isFinite(kmh) && kmh > 0 ? kmh : 80) / 3.6;
   },
 
-  /* 只在支援交戰且近期不需開火時進行 S 機動；不讀取敵方彈道。 */
-  _sManeuverReady(now){
-    if(this.phase !== 'support' || !this._engagedBraking) return false;
-    if(typeof hasSkill !== 'function' || !hasSkill('vehicleSManeuver')) return false;
-    for(const m of this.muzzles){
-      if(m && (m.nextFireAt || 0) <= now) return false;
-    }
-    return true;
+  /* S 機動只取決於支援階段與技能，不讀取槍口或敵方狀態。 */
+  _sManeuverReady(){
+    return this.phase === 'support' &&
+      (typeof hasSkill === 'function' && hasSkill('vehicleSManeuver'));
   },
 
   _updateSManeuver(now, motion, elapsed, ppm){
+    if(typeof hasSkill !== 'function' || !hasSkill('vehicleSManeuver')) return;
     if(this.phase !== 'support'){
       /* 下車與其他相位仍由 driveStep 決定垂直定位，S 不得接管。 */
       this._vehicleVz = 0;
@@ -1941,11 +1937,11 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     const dim = (typeof VEHICLE_DIM !== 'undefined' && VEHICLE_DIM[this.vehicleId]) ? VEHICLE_DIM[this.vehicleId] : { frontWidth:3.0 };
     const fullLength = (typeof window.getVehicleHalfLengthWorld === 'function') ? 2 * window.getVehicleHalfLengthWorld(this.vehicleId) : 7.7;
     const active = this._sManeuverReady(now);
-    const targetAmp = active ? Math.min(dim.frontWidth * 0.25, this.height * 0.10 / ppm) : 0;
-    this._sAmplitude = window.SceneModel.speedStep(this._sAmplitude || 0, targetAmp, elapsed, { accel:1.2, brake:2.4 });
+    const amplitude = Math.min(dim.frontWidth * 0.25, this.height * 0.10 / ppm);
     if(active) this._maneuverDistance += Math.abs(motion.worldDelta || 0);
+    /* 開火時只暫停路徑，不重置振幅或目前位置，避免反覆上下跳動。 */
     const phase = (fullLength > 0) ? (this._maneuverDistance / (4 * fullLength)) * Math.PI * 2 : 0;
-    const nextZ = this._vehicleZOrigin + this._sAmplitude * Math.sin(phase);
+    const nextZ = this._vehicleZOrigin + amplitude * Math.sin(phase);
     this._vehicleVz = elapsed > 0 ? (nextZ - this.vehicleWorldZ) / elapsed : 0;
     this.vehicleWorldZ = nextZ;
     this.yOffset = this._vehicleZBaseYOffset + (nextZ - this._vehicleZOrigin) * ppm;

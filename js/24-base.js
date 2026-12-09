@@ -91,7 +91,9 @@ function skillTreeHTML(){
       + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
       + '<div class="skill-node-name">' + def.name + '</div>'
       + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
-      + (unlocked ? '' : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
+      + (unlocked
+        ? '<button class="btn ghost skill-refund" data-skill-refund="' + id + '">取消</button>'
+        : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
       + '</div>';
   }
   html += '</div></div>';
@@ -144,6 +146,11 @@ function _renderControlCenterPage(page){
   page.querySelectorAll('[data-skill-id]').forEach(function(btn){
     btn.onclick = function(){
       if(unlockSkill(btn.getAttribute('data-skill-id'))) _renderControlCenterPage(page);
+    };
+  });
+  page.querySelectorAll('[data-skill-refund]').forEach(function(btn){
+    btn.onclick = function(){
+      if(refundSkill(btn.getAttribute('data-skill-refund'))) _renderControlCenterPage(page);
     };
   });
 }

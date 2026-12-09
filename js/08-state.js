@@ -48,6 +48,26 @@ function unlockSkill(id){
   save();
   return true;
 }
+function refundSkill(id){
+  if(!hasSkill(id)) return false;
+  const remove = new Set([id]);
+  let changed = true;
+  while(changed){
+    changed = false;
+    for(const sid of state.player.skills){
+      const def = SKILL_DEFS[sid];
+      if(!def) continue;
+      for(const req of def.requires || []){
+        if(remove.has(req) && !remove.has(sid)){ remove.add(sid); changed = true; }
+      }
+    }
+  }
+  const before = state.player.skills.length;
+  state.player.skills = state.player.skills.filter(function(sid){ return !remove.has(sid); });
+  if(state.player.skills.length === before) return false;
+  save();
+  return true;
+}
 
 function defaultState(){
   return {
