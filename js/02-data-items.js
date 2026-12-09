@@ -167,6 +167,18 @@ const RPG_TIERS = {
 '具名': { w:'rpg27',  a:'pg27'  }
 };
 window.RPG_TIERS = RPG_TIERS;
+
+/* 火箭筒操作時間：備便 → 測距 → 瞄準 → 擊發。
+   每名火箭筒手只有 rpgAmmo = 1 的一次射擊；沒有後續準備或第二次發射。 */
+const RPG_HANDLING = {
+  _default:{ readyMs:1800, rangeMs:1500, aimMs:2000 },
+  rpg18:    { readyMs:1800, rangeMs:1500, aimMs:2000 },
+  rpg22:    { readyMs:1800, rangeMs:1500, aimMs:2000 },
+  rpg26:    { readyMs:1800, rangeMs:1500, aimMs:2000 },
+  rpg27:    { readyMs:1800, rangeMs:1500, aimMs:2000 },
+  rpg7v2:   { readyMs:2000, rangeMs:1800, aimMs:2200 }
+};
+window.RPG_HANDLING = RPG_HANDLING;
 ;
 
 const CONSUMABLES={bandage:{name:'繃帶',heal:25,healPct:0.10},water:{name:'瓶裝水',heal:15,healPct:0.05},painkiller:{name:'止痛藥',heal:20,healPct:0.08},splint:{name:'夾板',heal:20,healPct:0.08},tushonka:{name:'燉肉罐頭',heal:30,healPct:0.12},ai2:{name:'AI-2 急救包',heal:70,healPct:0.25},ifak:{name:'IFAK 急救包',heal:120,healPct:0.35},salewa:{name:'Salewa 急救包',heal:180,healPct:0.50},surv12:{name:'Surv12 野戰包',heal:250,healPct:0.70}};

@@ -172,6 +172,44 @@ function _eRange(e){
   if(wd.slot === 'melee') return 0.75;
   return _rangeOfWeaponDef(wd);
 }
+
+/* RPG 首次接戰的準備流程，不改索敵、選靶或彈道。
+   實際敵人只有一次射擊；目標在擊發前失效時取消本次準備。 */
+function _rpgHandlingFor(e){
+  const loadout = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(e) : null;
+  const table = (typeof RPG_HANDLING !== 'undefined') ? RPG_HANDLING : null;
+  return (table && table[loadout && loadout.w]) || (table && table._default) || { readyMs:1800, rangeMs:1500, aimMs:2000 };
+}
+function _clearRpgPreparation(e){
+  e._rpgTarget = null;
+  e._rpgStage = null;
+  e._rpgStageStartedAt = 0;
+  e._rpgStageUntil = 0;
+}
+function _tickRpgPreparation(e, p, now){
+  const handling = _rpgHandlingFor(e);
+  if(e._rpgTarget !== p || !e._rpgStage){
+    e._rpgTarget = p;
+    e._rpgStage = 'ready';
+    e._rpgStageStartedAt = now;
+    e._rpgStageUntil = now + handling.readyMs;
+    return false;
+  }
+  if(now < e._rpgStageUntil) return false;
+  if(e._rpgStage === 'ready'){
+    e._rpgStage = 'range';
+    e._rpgStageStartedAt = now;
+    e._rpgStageUntil = now + handling.rangeMs;
+    return false;
+  }
+  if(e._rpgStage === 'range'){
+    e._rpgStage = 'aim';
+    e._rpgStageStartedAt = now;
+    e._rpgStageUntil = now + handling.aimMs;
+    return false;
+  }
+  return e._rpgStage === 'aim';
+}
 /* ═══════════════════════════════════════════════════════════
  * rev-fix-ammo-handler: 弹药手（主武器栏装备弹药箱，weapon.id 是 AMMO key）
  * - 无攻击能力（不开火）
@@ -2045,7 +2083,10 @@ function _enemyFire(e, now){
     if((_btrProtect || _playerExitPending) && _a142.isPlayer) continue;
     if(window.canEngage(_eRange142, _a142, Math.abs(_a142.worldX - e.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, _eRange142) || window.CoverSystem.hasExplosiveTarget(e, _a142))) aliveAllies.push(_a142);
   }
-  if(!aliveAllies.length) return;
+  if(!aliveAllies.length){
+    if(e._rpgTarget) _clearRpgPreparation(e);
+    return;
+  }
   aliveAllies.sort(function(a,b){
     if(window.CoverSystem){
       const ae = window.CoverSystem.hasExplosiveTarget(e, a) ? 0 : 1;
@@ -2058,7 +2099,8 @@ function _enemyFire(e, now){
   window._unitSetAttackTarget(e, p);
 
   const _enemyCoverGrenade = !!(window.CoverSystem && window.CoverSystem.protectingCover(p, e));
-  if(e.grenade && e.grenade.count > 0 && (_enemyCoverGrenade || Math.random() < 0.15)){
+  const _rpgPreparing = !!e._rpgTarget;
+  if(!_rpgPreparing && e.grenade && e.grenade.count > 0 && (_enemyCoverGrenade || Math.random() < 0.15)){
     const _gDef = (typeof WEAPONS !== 'undefined' && e.grenade.id) ? WEAPONS[e.grenade.id] : null;
     const _gRange = _getGrenadePhysics(e.grenade.id).maxRange;
     if(window.canEngage(_gRange, p, Math.abs(e.worldX - p.worldX))){
@@ -2070,10 +2112,14 @@ function _enemyFire(e, now){
   }
 
   const _rpgRange144 = (typeof RPG_COMBAT_RANGE !== 'undefined') ? RPG_COMBAT_RANGE : 150;
-  if(e.hasRPG && e.rpgAmmo > 0 && window.canEngage(_rpgRange144, p, Math.abs(e.worldX - p.worldX))){
+  const _rpgValid = e.hasRPG && e.rpgAmmo > 0 && window.canEngage(_rpgRange144, p, Math.abs(e.worldX - p.worldX));
+  if(!_rpgValid && e._rpgTarget) _clearRpgPreparation(e);
+  if(_rpgValid){
+    if(!_tickRpgPreparation(e, p, now)) return;
     e.rpgAmmo--;
     _enemyFireRPG(e, p, now);
     e._nextFireAt = now + 5000;
+    _clearRpgPreparation(e);
     return;
   }
 
