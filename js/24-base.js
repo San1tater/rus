@@ -79,6 +79,25 @@ function _bindPrefEvents(container){
   });
 }
 
+function skillTreeHTML(){
+  let html = '<div class="st-section skill-tech"><div class="st-sec-title">技能樹</div><div class="skill-tech-track">';
+  html += '<div class="skill-tech-root">載具支援</div>';
+  for(const id in SKILL_DEFS){
+    const def = SKILL_DEFS[id];
+    const unlocked = hasSkill(id), available = canUnlockSkill(id);
+    const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
+    html += '<div class="skill-tech-link" aria-hidden="true"></div>';
+    html += '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '">'
+      + '<div class="skill-node-main"><div class="skill-node-name">' + def.name + '</div>'
+      + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
+      + '<div class="skill-node-desc">' + def.desc + '</div>'
+      + (unlocked ? '' : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
+      + '</div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
 function getControlCenterBody(){
   const p = state.proficiency;
   const types = ['突擊步槍','機槍','衝鋒槍','狙擊槍','手槍','霰彈槍','刀','手榴彈'];
@@ -86,7 +105,8 @@ function getControlCenterBody(){
     const collapsed = _ccFolded[id];
     return '<div class="cc-sec-head" data-cc-sec="' + id + '" style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#1a1510;border:1px solid #2a231c;border-radius:5px;margin:8px 0 4px;cursor:pointer;user-select:none"><span style="font-size:11px;color:#e8a33d;font-weight:bold">' + title + '</span><span id="cc-arrow-' + id + '" style="color:#7a6f60;font-size:11px">' + (collapsed ? '▶' : '▼') + '</span></div>';
   }
-  let html = '<div class="detail-sub" style="margin-bottom:6px">基地核心 · 熟練度與技能</div>';
+  let html = skillTreeHTML();
+  html += '<div class="detail-sub" style="margin-bottom:6px">基地核心 · 熟練度與技能</div>';
   html += secHead('weapons', '🔫 熟練度（欄位）');
   html += '<div id="cc-body-weapons" style="display:' + (_ccFolded.weapons ? 'none' : 'block') + '">';
   html += '<div class="prof-line"><span>主武器</span><span class="v">' + profDisplay(p.primary) + '</span></div>';
@@ -104,42 +124,47 @@ function getControlCenterBody(){
   html += '<div class="prof-line"><span>物品拆解</span><span class="v">' + profDisplay(p.salvage) + '</span></div>';
   html += '<div class="prof-line"><span>物品掉落</span><span class="v">' + profDisplay(p.drop) + '</span></div>';
   html += '</div>';
-  html += secHead('skills', '🎖️ 技能');
-  html += '<div id="cc-body-skills" style="display:' + (_ccFolded.skills ? 'none' : 'block') + '">';
-  html += '<div class="skill-points">可用技能點：<b>' + getSkillPoints() + '</b></div>';
-  html += '<div class="skill-tree">';
-  for(const id in SKILL_DEFS){
-    const def = SKILL_DEFS[id];
-    const unlocked = hasSkill(id), available = canUnlockSkill(id);
-    const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
-    html += '<div class="skill-node ' + stateClass + '">'
-      + '<div class="skill-node-main"><div class="skill-node-name">' + def.name + '</div>'
-      + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
-      + '<div class="skill-node-desc">' + def.desc + '</div>'
-      + (unlocked ? '' : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
-      + '</div>';
-  }
-  html += '</div></div>';
   return html;
 }
 
-function openControlCenter(){
-  const ft = el('div','modal-ft');
-  ft.innerHTML = '<button class="btn ghost" id="m-close-cc">關閉</button>';
-  const bd = openModal({title:'控制中心', body:getControlCenterBody(), footer:ft});
-  const _heads = bd.querySelectorAll('[data-cc-sec]');
-  Array.from(_heads).forEach(function(h, _i){
-      h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
-    });
-  bd.querySelectorAll('[data-skill-id]').forEach(function(btn){
+function _renderControlCenterPage(page){
+  const previous = document.getElementById('cc-body-scroll');
+  const scrollTop = previous ? previous.scrollTop : 0;
+  let html = '<div class="st-header"><div class="st-title">控制中心</div>'
+    + '<div class="st-veh"><span class="skill-points">可用技能點：<b>' + getSkillPoints() + '</b></span>'
+    + '<div class="st-x" id="cc-close">✕</div></div></div>'
+    + '<div class="st-body" id="cc-body-scroll">' + getControlCenterBody() + '</div>';
+  page.innerHTML = html;
+  const next = document.getElementById('cc-body-scroll');
+  if(next) next.scrollTop = scrollTop;
+  page.querySelector('#cc-close').onclick = closeControlCenter;
+  page.querySelectorAll('[data-cc-sec]').forEach(function(h){
+    h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
+  });
+  page.querySelectorAll('[data-skill-id]').forEach(function(btn){
     btn.onclick = function(){
-      if(unlockSkill(btn.getAttribute('data-skill-id'))){
-        closeModal();
-        openControlCenter();
-      }
+      if(unlockSkill(btn.getAttribute('data-skill-id'))) _renderControlCenterPage(page);
     };
   });
-  ft.querySelector('#m-close-cc').onclick = closeModal;
+}
+
+function openControlCenter(){
+  if(typeof closeModal === 'function') closeModal();
+  if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
+  let page = document.getElementById('skill-page');
+  if(!page){
+    page = document.createElement('div');
+    page.id = 'skill-page';
+    (document.getElementById('content') || document.body).appendChild(page);
+  }
+  _renderControlCenterPage(page);
+  page.classList.add('on');
+}
+
+function closeControlCenter(){
+  const page = document.getElementById('skill-page');
+  if(page) page.classList.remove('on');
+  if(typeof renderBase === 'function' && typeof currentTab !== 'undefined' && currentTab === 'base') renderBase();
 }
 
 function openPreference(){
