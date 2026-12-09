@@ -45,6 +45,15 @@ function _getFireChainMode(unit, nowMs){
   return '掃射';
 }
 
+function _playerPointCap(def, target, player){
+  if(typeof hasSkill !== 'function' || !hasSkill('shootControlledBurst')) return 0;
+  if(hasSkill('shootEmergency') && !hasSkill('shootPrecision') && target && player && Math.abs(target.worldX - player.worldX) <= 15) return 0;
+  if(hasSkill('shootPrecision')) return 1;
+  if(def && Array.isArray(def.modes) && def.modes.indexOf('短點射') !== -1) return 3;
+  if(def && Array.isArray(def.modes) && def.modes.indexOf('長點射') !== -1) return 7;
+  return 1;
+}
+
 /* rev-fix-anim-state-unified: 通用动画状态查询（探索 + 后院共用）
  * unit: 任何带 _hurtUntil / _reloadEnd / _fireAnimUntil 字段的单位
  * 返回: { name, startTime }
@@ -1515,9 +1524,19 @@ function _autoFireFoot(now){
         }
         if(ir.length){
           ir.sort(function(x, y){ return Math.abs(x.worldX - p.worldX) - Math.abs(y.worldX - p.worldX); });
+          const cap = _playerPointCap(w.def, ir[0], p);
+          if(cap && (c._chainShots || 0) >= cap){
+            const resetAt = (c._chainLast || 0) + (c._chainResetMs || 600);
+            if(now < resetAt){ p._nextFireAt = resetAt; return; }
+            c._chainShots = 0;
+          }
           const ok = _firePlayer(p, ir[0], now, w);
           if(ok) _playerTarget = ir[0];
-          p._nextFireAt = now + (ok ? Math.max(120, 60000 / (w.def.rpm || 600)) : 800);
+          if(ok && cap && (c._chainShots || 0) >= cap){
+            p._nextFireAt = (c._chainLast || now) + (c._chainResetMs || 600);
+          } else {
+            p._nextFireAt = now + (ok ? Math.max(120, 60000 / (w.def.rpm || 600)) : 800);
+          }
         }
       }
     }
@@ -1751,7 +1770,7 @@ function _firePlayer(p, t, now, w){
   }
 
   /* rev-fix-fire-chain-unify: 改用 _getFireChainMode */
-  const _effMode = _getFireChainMode(c);
+  const _effMode = _getFireChainMode(c, now);
 
   let hr = (typeof getHitRate === 'function') ? getHitRate(w.def.type) : 30;
   if(!c.playerFirst) hr *= SECOND_HIT_RATE;
@@ -1771,6 +1790,7 @@ function _firePlayer(p, t, now, w){
     if(window.CoverSystem) window.CoverSystem.noteShot(p, t, c._playerMag.inMag + 1);
     window._weaponFire({
       owner: c,
+      skillOwner: 'player',
       weaponId: w.id,
       ammoId: (c._playerMag && c._playerMag.ammoRef) ? c._playerMag.ammoRef.id : null,
       target: t,

@@ -18,7 +18,7 @@ window.BUILDINGS = {
 const SAVE_KEY = 'wasteland_save_v17_5';
 
 /* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
-const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動' };
+const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動', shooting:'射擊' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
     name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[], group:'mobility'
@@ -34,6 +34,21 @@ const SKILL_DEFS = {
   },
   passengerAutonomous:{
     name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger'
+  },
+  shootBurstMastery:{
+    name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:[], group:'shooting'
+  },
+  shootBurstMasteryII:{
+    name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:1, requires:['shootBurstMastery'], excludes:[], group:'shooting'
+  },
+  shootControlledBurst:{
+    name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:[], group:'shooting'
+  },
+  shootEmergency:{
+    name:'應急射擊', icon:'emergency-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting'
+  },
+  shootPrecision:{
+    name:'精確射擊', icon:'precision-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting'
   }
 };
 function hasSkill(id){

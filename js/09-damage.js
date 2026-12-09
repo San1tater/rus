@@ -456,6 +456,9 @@ var _tvx0 = (typeof _tvx==='number'&&isFinite(_tvx)) ? _tvx : 0;
 var _close0 = _spd - _sgn0*_tvx0;
 var _flightSec = (_close0>1) ? Math.max(0.016, Math.abs(_dx0)/_close0) : Math.max(0.016, _dist/_spd);
 var _bf = (typeof cfg.burstFactor==='number') ? cfg.burstFactor : window._getWeaponBurstFactor(cfg.weaponId, cfg.vid);
+if(cfg.skillOwner === 'player' && (cfg.burstCount || 1) > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')){
+  _bf *= hasSkill('shootBurstMasteryII') ? 0.60 : 0.75;
+}
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,
 mode:cfg.mode, platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist };
 if((!_o.weaponType||!_o.scope||!_o.grip) && typeof itemDef==='function'){
@@ -641,8 +644,9 @@ if(isHuman){
 var B=window._humanSilhouetteBands();
 var foot=(typeof box.yFoot==='number')?box.yFoot:0;
 var H=(box.H>0)?box.H:1.7, L=(box.L>0)?box.L:0.5, k=H/1.7;
+var zc=(typeof box.zCenter==='number')?box.zCenter:0;
 for(var i=0;i<B.length;i++){ var b=B[i];
-take(_raySlab(sx,sy,sz,dx,dy,dz, twx-L/2,twx+L/2, foot+b.y0*k,foot+b.y1*k, -b.hw*k,b.hw*k)); }
+take(_raySlab(sx,sy,sz,dx,dy,dz, twx-L/2,twx+L/2, foot+b.y0*k,foot+b.y1*k, zc-b.hw*k,zc+b.hw*k)); }
 } else {
 var f0=(typeof box.yFoot==='number')?box.yFoot:0;
 var zc=(typeof box.zCenter==='number')?box.zCenter:0;
