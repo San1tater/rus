@@ -1497,6 +1497,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .st-veh .skill-points{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .skill-tech{flex:0 0 auto}
 .skill-tech-track{display:flex;align-items:stretch;gap:0;min-width:0}
+.skill-tech-track + .skill-tech-track{margin-top:10px}
 .skill-tech-root{flex:0 0 104px;display:flex;align-items:center;justify-content:center;padding:8px 6px;border:1px solid #8a5f18;border-radius:5px;background:#241d16;color:#e8a33d;font-size:11px;font-weight:bold;text-align:center}
 .skill-tech-link{position:relative;flex:0 0 34px;align-self:center;height:2px;background:#8a5f18}
 .skill-tech-link::after{content:'';position:absolute;right:-1px;top:-4px;border-left:6px solid #8a5f18;border-top:5px solid transparent;border-bottom:5px solid transparent}

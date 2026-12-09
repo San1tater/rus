@@ -1286,6 +1286,8 @@ window._vVehiclePenChain = function(veh, R0, eff){
 function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   var wx = (veh && typeof veh.worldX === 'number') ? veh.worldX : 0;
   var dmg = Math.max(0, Math.round(hit.dmg || 0));
+  /* 防崩落內襯：穿透後的內部後果統一減傷，所有部件一致，不改外層穿透。 */
+  if(typeof hasSkill === 'function' && hasSkill('vehicleSpallLiner')) dmg = Math.max(0, Math.round(dmg * 0.75));
   var out = { component:hit.comp, internal:hit.internal, seat:hit.seat || null,
     weaponId:hit.weaponId || null, dmg:dmg, destroyed:false, decisive:false, detonated:false };
   if(hit.comp === 'obstacle' || dmg <= 0){ out.dmg = 0; return out; }

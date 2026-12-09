@@ -79,24 +79,31 @@ function _bindPrefEvents(container){
   });
 }
 
+function skillNodeHTML(id){
+  const def = SKILL_DEFS[id];
+  const unlocked = hasSkill(id), available = canUnlockSkill(id);
+  const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
+  return '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '">'
+    + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
+    + '<div class="skill-node-name">' + def.name + '</div>'
+    + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
+    + (unlocked
+      ? '<button class="btn ghost skill-refund" data-skill-refund="' + id + '">取消</button>'
+      : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
+    + '</div>';
+}
+
 function skillTreeHTML(){
-  let html = '<div class="st-section skill-tech"><div class="st-sec-title">技能樹</div><div class="skill-tech-track">';
-  html += '<div class="skill-tech-root">載具支援</div>';
-  for(const id in SKILL_DEFS){
-    const def = SKILL_DEFS[id];
-    const unlocked = hasSkill(id), available = canUnlockSkill(id);
-    const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
-    html += '<div class="skill-tech-link" aria-hidden="true"></div>';
-    html += '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '">'
-      + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
-      + '<div class="skill-node-name">' + def.name + '</div>'
-      + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
-      + (unlocked
-        ? '<button class="btn ghost skill-refund" data-skill-refund="' + id + '">取消</button>'
-        : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
-      + '</div>';
+  let html = '<div class="st-section skill-tech"><div class="st-sec-title">技能樹</div>';
+  for(const group in SKILL_GROUPS){
+    html += '<div class="skill-tech-track"><div class="skill-tech-root">' + SKILL_GROUPS[group] + '</div>';
+    for(const id in SKILL_DEFS){
+      if(SKILL_DEFS[id].group !== group) continue;
+      html += '<div class="skill-tech-link" aria-hidden="true"></div>' + skillNodeHTML(id);
+    }
+    html += '</div>';
   }
-  html += '</div></div>';
+  html += '</div>';
   return html;
 }
 

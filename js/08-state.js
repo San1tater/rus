@@ -18,12 +18,16 @@ window.BUILDINGS = {
 const SAVE_KEY = 'wasteland_save_v17_5';
 
 /* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
+const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[]
+    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[], group:'mobility'
   },
   vehicleSManeuver:{
-    name:'S形機動', icon:'s-maneuver.png', cost:1, requires:['vehicleLowSpeedFire'], excludes:[]
+    name:'S形機動', icon:'s-maneuver.png', cost:1, requires:['vehicleLowSpeedFire'], excludes:[], group:'mobility'
+  },
+  vehicleSpallLiner:{
+    name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'protection'
   }
 };
 function hasSkill(id){
