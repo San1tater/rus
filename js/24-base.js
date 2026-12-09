@@ -88,9 +88,9 @@ function skillTreeHTML(){
     const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
     html += '<div class="skill-tech-link" aria-hidden="true"></div>';
     html += '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '">'
-      + '<div class="skill-node-main"><div class="skill-node-name">' + def.name + '</div>'
+      + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
+      + '<div class="skill-node-name">' + def.name + '</div>'
       + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
-      + '<div class="skill-node-desc">' + def.desc + '</div>'
       + (unlocked ? '' : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
       + '</div>';
   }

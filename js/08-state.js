@@ -20,8 +20,7 @@ const SAVE_KEY = 'wasteland_save_v17_5';
 /* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', cost:1, requires:[], excludes:[],
-    desc:'接敵時可在低速移動狀態下開火；目標速度與火控散佈仍按實際狀態計算。'
+    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[]
   }
 };
 function hasSkill(id){
