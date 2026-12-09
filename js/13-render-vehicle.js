@@ -1926,16 +1926,22 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     if(this.phase !== 'support' || !this._engagedBraking) return false;
     if(typeof hasSkill !== 'function' || !hasSkill('vehicleSManeuver')) return false;
     for(const m of this.muzzles){
-      if(m && (m.nextFireAt || 0) <= now + 500) return false;
+      if(m && (m.nextFireAt || 0) <= now) return false;
     }
     return true;
   },
 
   _updateSManeuver(now, motion, elapsed, ppm){
+    if(this.phase !== 'support'){
+      /* 下車與其他相位仍由 driveStep 決定垂直定位，S 不得接管。 */
+      this._vehicleVz = 0;
+      this.vehicleWorldZ = this._vehicleZOrigin + (this.yOffset - this._vehicleZBaseYOffset) / ppm;
+      return;
+    }
     const dim = (typeof VEHICLE_DIM !== 'undefined' && VEHICLE_DIM[this.vehicleId]) ? VEHICLE_DIM[this.vehicleId] : { frontWidth:3.0 };
     const fullLength = (typeof window.getVehicleHalfLengthWorld === 'function') ? 2 * window.getVehicleHalfLengthWorld(this.vehicleId) : 7.7;
     const active = this._sManeuverReady(now);
-    const targetAmp = active ? dim.frontWidth * 0.25 : 0;
+    const targetAmp = active ? Math.min(dim.frontWidth * 0.25, this.height * 0.10 / ppm) : 0;
     this._sAmplitude = window.SceneModel.speedStep(this._sAmplitude || 0, targetAmp, elapsed, { accel:1.2, brake:2.4 });
     if(active) this._maneuverDistance += Math.abs(motion.worldDelta || 0);
     const phase = (fullLength > 0) ? (this._maneuverDistance / (4 * fullLength)) * Math.PI * 2 : 0;
