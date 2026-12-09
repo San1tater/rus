@@ -1074,6 +1074,8 @@ const BTRSupport = {
     this.phase = 'enter';
     this.phaseT = 0;
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
+    this._driveYOffset = 0;
+    this._sVisualOffset = 0;
     this._maneuverDistance = 0;
     this._vehicleZBaseYOffset = this.yOffset;
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
@@ -1218,7 +1220,7 @@ const BTRSupport = {
       phase: this.phase,
       phaseT: this.phaseT,
       x: this.x,
-      yOffset: this.yOffset,
+      yOffset: this._driveYOffset,
       vehicleSpeed: this._vehicleSpeed,
       xSpeed: this._xSpeed,
       zSpeed: this._zSpeed
@@ -1233,7 +1235,7 @@ const BTRSupport = {
       width: this.width,
       doorX: this.doorX,
       centerPX: this.centerPX,
-      sinkOffset: this._sManeuverSink(ppm),
+      sinkOffset: this.sinkOffset,
       arriveDur: BTR_TIMELINE.arriveDur,
       supportDur: BTR_TIMELINE.supportDur,
       exitDur: BTR_TIMELINE.exitDur
@@ -1241,7 +1243,8 @@ const BTRSupport = {
     this.phase = frame.state.phase;
     this.phaseT = frame.state.phaseT;
     this.x = frame.state.x;
-    this.yOffset = frame.state.yOffset;
+    this._driveYOffset = frame.state.yOffset;
+    this.yOffset = this._driveYOffset + this._sVisualOffset;
     this._vehicleSpeed = frame.state.vehicleSpeed;
     this._xSpeed = frame.state.xSpeed;
     this._zSpeed = frame.state.zSpeed;
@@ -1922,33 +1925,36 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     return (isFinite(kmh) && kmh > 0 ? kmh : 80) / 3.6;
   },
 
-  /* S 機動只取決於支援階段與技能，不讀取槍口或敵方狀態。 */
-  _sManeuverSink(ppm){
-    if(!this._sManeuverReady()) return this.sinkOffset;
-    const dynamics = window.SceneModel.vehicleDynamics((typeof VEHICLES !== 'undefined') ? VEHICLES[this.vehicleId] : null);
-    const speed = this._offroadSpeed();
-    const turnRadius = dynamics.accel > 0 ? (speed * speed) / dynamics.accel : Infinity;
-    const groundDepth = window.SceneModel.groundDepthM;
-    const amplitude = Math.min(turnRadius, groundDepth / 2);
-    const wavelength = turnRadius > 0 ? 2 * Math.PI * turnRadius : Infinity;
-    const phase = wavelength > 0 ? (this._maneuverDistance / wavelength) * Math.PI * 2 : 0;
-    const target = this.sinkOffset + amplitude * Math.sin(phase);
-    /* 雙向機動，但上浮不超過 1%、下沉不超過 4% 的畫面高度。 */
-    return Math.max(this.sinkOffset - this.height * 0.01,
-      Math.min(this.sinkOffset + this.height * 0.04, target));
-  },
-
   _sManeuverReady(){
     return this.phase === 'support' &&
       (typeof hasSkill === 'function' && hasSkill('vehicleSManeuver'));
   },
 
   _updateSManeuver(now, motion, elapsed, ppm){
-    if(typeof hasSkill !== 'function' || !hasSkill('vehicleSManeuver')) return;
-    if(this._sManeuverReady(now)) this._maneuverDistance += Math.abs(motion.worldDelta || 0);
-    /* z 速度與垂直位置都由 driveStep 的實際動力學結果提供。 */
-    this._vehicleVz = this._zSpeed / ppm;
-    this.vehicleWorldZ = this._vehicleZOrigin + (this.yOffset - this._vehicleZBaseYOffset) / ppm;
+    const active = this._sManeuverReady();
+    if(!active){
+      this._sVisualOffset = 0;
+      this.yOffset = this._driveYOffset;
+      this._vehicleVz = 0;
+      this.vehicleWorldZ = this._vehicleZOrigin;
+      return;
+    }
+    const geo = window.STRATA_CONST && window.STRATA_CONST.GEO;
+    if(!geo) return;
+    this._maneuverDistance += Math.abs(motion.worldDelta || 0);
+    const dynamics = window.SceneModel.vehicleDynamics((typeof VEHICLES !== 'undefined') ? VEHICLES[this.vehicleId] : null);
+    const speed = this._offroadSpeed();
+    const turnRadius = dynamics.accel > 0 ? (speed * speed) / dynamics.accel : Infinity;
+    const wavelength = turnRadius > 0 ? 2 * Math.PI * turnRadius : Infinity;
+    const phase = wavelength > 0 ? (this._maneuverDistance / wavelength) * Math.PI * 2 : 0;
+    /* S 偏移獨立於 sinkOffset；深度直接沿用 GEO.yOf，不把防切邊校正算成 z。 */
+    const amplitude = Math.min(geo.D_VEH, 1 - geo.D_VEH);
+    const depth = geo.D_VEH + amplitude * Math.sin(phase);
+    const offset = (geo.yOf(depth) - geo.yOf(geo.D_VEH)) * this.height;
+    this._vehicleVz = elapsed > 0 ? (offset - this._sVisualOffset) / elapsed / ppm : 0;
+    this._sVisualOffset = offset;
+    this.yOffset = this._driveYOffset + offset;
+    this.vehicleWorldZ = this._vehicleZOrigin + offset / ppm;
   },
 
   _movingFireSpeed(){
@@ -2335,6 +2341,7 @@ _suspend(){
       vehicleId: this.vehicleId, startTime: this.startTime,
       phase: this.phase, phaseT: this.phaseT,
       x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen,
+      _driveYOffset: this._driveYOffset, _sVisualOffset: this._sVisualOffset,
       _vehicleSpeed: this._vehicleSpeed, _xSpeed: this._xSpeed, _zSpeed: this._zSpeed,
       _driveAnimTime: this._driveAnimTime, vehicleWorldX: this.vehicleWorldX,
       vehicleWorldZ: this.vehicleWorldZ, _vehicleZOrigin: this._vehicleZOrigin, _vehicleVz: this._vehicleVz,
@@ -2377,6 +2384,8 @@ _suspend(){
     this.startTime = s.startTime + gap;
     this.phase = s.phase; this.phaseT = s.phaseT;
     this.x = s.x; this.yOffset = s.yOffset; this.doorOpen = s.doorOpen;
+    this._driveYOffset = s._driveYOffset || 0;
+    this._sVisualOffset = s._sVisualOffset || 0;
     this._vehicleSpeed = s._vehicleSpeed || 0; this._xSpeed = s._xSpeed || 0; this._zSpeed = s._zSpeed || 0;
     this._driveAnimTime = s._driveAnimTime || 0; this.vehicleWorldX = s.vehicleWorldX;
     this.vehicleWorldZ = (typeof s.vehicleWorldZ === 'number') ? s.vehicleWorldZ : null;
