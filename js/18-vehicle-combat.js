@@ -696,6 +696,7 @@ if(isFinite(_sxW) && isFinite(_syW)){ _mzStartX = _sxW; _mzStartY = _syW; }
 /* rev-muzzle-finite: 最後護欄 —— 任何情況下都不讓 NaN 進入彈道核心 */
 if(!isFinite(_mzStartX)) _mzStartX = p.worldX;
 if(!isFinite(_mzStartY)) _mzStartY = 1.5;
+const _sightW = (typeof VEHICLE_WEAPON_SIGHT !== 'undefined' && VEHICLE_WEAPON_SIGHT[wid]) ? VEHICLE_WEAPON_SIGHT[wid] : null;
 const _bulletRef = window._weaponFire({
       owner: c,
       /* 火控、炮架、連發係數與行進散佈都依車型查表；缺少 vid 會誤降為手持平台。 */
@@ -712,6 +713,10 @@ const _bulletRef = window._weaponFire({
       penMM: penMM,
       burstCount: Math.max(1, burstCount || 1),
       weaponRange: _weaponRangeW,
+      platform: (_sightW && _sightW.platform) || undefined,
+      stabMrad: (_sightW && typeof _sightW.stabMrad === 'number') ? _sightW.stabMrad : undefined,
+      manualElevation: !!_sightW,
+      elevationStepM: _sightW ? _sightW.stepM : 0,
       guidanceMode: _guideMode,
       guidanceUpdateMs: _guideMs,
       isEnemyBullet: false,

@@ -671,9 +671,25 @@ const VEHICLE_WEAPON_DISPERSION_MRAD = {
   pkt:0.6, pkt_t46m:0.6, kpvt:0.6, nsvt:0.6, nsvt_md:0.6,
   '2a42':1.0, '2a72':1.0, '2a28':0.5, '2a70':0.3, '2a46':0.3, '2a46m1':0.3, atgm:0.3, rpg:5.0
 };
+/* 武器射擊通道的測距差異：車頂高射機槍不使用主炮測距。
+   同軸武器可共享車輛測距，但只用於距離估計與 X 提前量；主炮表尺不得自動套用到機槍。 */
+const VEHICLE_WEAPON_RANGE_ERR = { nsvt:0.20 };
+/* 手動抬高：PKT 使用 100m 彈道分劃；NSVT 使用獨立、非穩定瞄具，按估計距離手動修正。
+   stepM > 0 時取最近分劃；stepM = 0 時按估計距離連續修正。 */
+const VEHICLE_WEAPON_SIGHT = {
+  pkt:  { stepM:100 },
+  nsvt: { stepM:0, platform:'tripod', stabMrad:8.0 }
+};
 window.VEHICLE_FCS = VEHICLE_FCS;
+window.VEHICLE_WEAPON_RANGE_ERR = VEHICLE_WEAPON_RANGE_ERR;
+window.VEHICLE_WEAPON_SIGHT = VEHICLE_WEAPON_SIGHT;
 window.VEHICLE_WEAPON_DISPERSION_MRAD = VEHICLE_WEAPON_DISPERSION_MRAD;
 window._vehFcs = function(vid){ return (vid && VEHICLE_FCS[vid]) ? VEHICLE_FCS[vid] : null; };
+window._vehRangeErr = function(vid, wid){
+  if(wid && Object.prototype.hasOwnProperty.call(VEHICLE_WEAPON_RANGE_ERR, wid)) return VEHICLE_WEAPON_RANGE_ERR[wid];
+  const f = window._vehFcs(vid);
+  return (f && typeof f.rangeErr === 'number') ? f.rangeErr : null;
+};
 /* ===== rev-fcs-data:end ===== */
 
 /* ===== rev-part-boxes:start ===== */

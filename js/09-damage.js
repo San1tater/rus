@@ -463,7 +463,9 @@ if(!_o.scope) _o.scope=_d.scope; if(!_o.grip) _o.grip=_d.grip; } }
 if(cfg.vid && typeof window._vehFcs==='function'){
 var _f = window._vehFcs(cfg.vid);
 if(_f){ if(!_o.platform) _o.platform=_f.platform;
-if(_o.rangeErr==null && typeof _f.rangeErr==='number') _o.rangeErr=_f.rangeErr;
+if(_o.rangeErr==null){
+var _wr = (typeof window._vehRangeErr==='function') ? window._vehRangeErr(cfg.vid, cfg.weaponId) : _f.rangeErr;
+if(typeof _wr==='number') _o.rangeErr=_wr; }
 if(_o.stabMrad==null) _o.stabMrad=_f.stabMrad; } }
 if(!_o.platform) _o.platform='handheld';
 if(_o.shooterSpeed==null){
@@ -476,6 +478,15 @@ var _dR = (_re>0) ? (_gaussRand()*_re*_dist) : 0;
 var _flightEst = (_close0>1) ? Math.max(0.016, Math.abs(_dx0+_dR)/_close0) : _flightSec;
 var _predictX = window._predictTargetPoint(_twx, _tvx0, _flightEst);
 var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid);
+/* 手動抬高只修正「估計距離／分劃」與實際距離之間的落點差。
+   主炮自動抬高不在此路徑內；這裡使用本次射擊的同一個測距樣本，避免 X／Y 各自抽一個距離。 */
+var _manualDropError = 0;
+if(cfg.manualElevation && _dist > 0 && _spd > 0){
+  var _estimatedRange = Math.max(0, _dist + _dR);
+  var _stepM = (typeof cfg.elevationStepM === 'number' && cfg.elevationStepM > 0) ? cfg.elevationStepM : 0;
+  var _sightRange = _stepM > 0 ? Math.max(0, Math.round(_estimatedRange / _stepM) * _stepM) : _estimatedRange;
+  _manualDropError = 0.5 * 9.81 * (Math.pow(_sightRange / _spd, 2) - Math.pow(_dist / _spd, 2));
+}
 var _bullet = {
 owner: cfg.owner,
 attacker: cfg.attacker || null,
@@ -492,7 +503,8 @@ startZ: (typeof cfg.startZ==='number') ? cfg.startZ : 0,
 baseFromY: (typeof cfg.baseFromY==='number') ? cfg.baseFromY : undefined,
 baseToY: (typeof cfg.baseToY==='number') ? cfg.baseToY : undefined,
 impactX: _predictX,
-impactY: _ty + _aimYLocal + _scat.sy,
+impactY: _ty + _aimYLocal + _scat.sy + _manualDropError,
+manualDropError: _manualDropError,
 impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : 0) + _scat.sz,
 flightTimeSec: _flightSec,
 startTime: performance.now(),
