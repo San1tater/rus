@@ -1072,6 +1072,9 @@ const BTRSupport = {
     this.phase = 'enter';
     this.phaseT = 0;
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
+    this._maneuverDistance = 0;
+    this._sAmplitude = 0;
+    this._vehicleZBaseYOffset = this.yOffset;
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
     this.recoilStates = {}; this.fireShakes = []; this.cameraShakes = []; this._resetCameraShake(); this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
@@ -1911,15 +1914,47 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     m.smokeDur = isMG ? 200 : rcDur;
   },
 
+  _offroadSpeed(){
+    const def = (typeof VEHICLES !== 'undefined') ? VEHICLES[this.vehicleId] : null;
+    const raw = def && def.speedOffroad != null ? def.speedOffroad : (def && def.speedRoad) || 80;
+    const kmh = parseFloat(raw);
+    return (isFinite(kmh) && kmh > 0 ? kmh : 80) / 3.6;
+  },
+
+  /* 只在支援交戰且近期不需開火時進行 S 機動；不讀取敵方彈道。 */
+  _sManeuverReady(now){
+    if(this.phase !== 'support' || !this._engagedBraking) return false;
+    if(typeof hasSkill !== 'function' || !hasSkill('vehicleSManeuver')) return false;
+    for(const m of this.muzzles){
+      if(m && (m.nextFireAt || 0) <= now + 500) return false;
+    }
+    return true;
+  },
+
+  _updateSManeuver(now, motion, elapsed, ppm){
+    const dim = (typeof VEHICLE_DIM !== 'undefined' && VEHICLE_DIM[this.vehicleId]) ? VEHICLE_DIM[this.vehicleId] : { frontWidth:3.0 };
+    const fullLength = (typeof window.getVehicleHalfLengthWorld === 'function') ? 2 * window.getVehicleHalfLengthWorld(this.vehicleId) : 7.7;
+    const active = this._sManeuverReady(now);
+    const targetAmp = active ? dim.frontWidth * 0.25 : 0;
+    this._sAmplitude = window.SceneModel.speedStep(this._sAmplitude || 0, targetAmp, elapsed, { accel:1.2, brake:2.4 });
+    if(active) this._maneuverDistance += Math.abs(motion.worldDelta || 0);
+    const phase = (fullLength > 0) ? (this._maneuverDistance / (4 * fullLength)) * Math.PI * 2 : 0;
+    const nextZ = this._vehicleZOrigin + this._sAmplitude * Math.sin(phase);
+    this._vehicleVz = elapsed > 0 ? (nextZ - this.vehicleWorldZ) / elapsed : 0;
+    this.vehicleWorldZ = nextZ;
+    this.yOffset = this._vehicleZBaseYOffset + (nextZ - this._vehicleZOrigin) * ppm;
+  },
+
   _movingFireSpeed(){
     if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return .35;
     return (typeof _getPlayerWalkSpeed === 'function') ? Math.max(.35, _getPlayerWalkSpeed()) : 1.4;
   },
 
   _engagementSpeedFactor(){
+    const road = this._vehicleRoadSpeed();
+    if(this._sManeuverReady(performance.now())) return road > 0 ? Math.min(1, this._offroadSpeed() / road) : 1;
     if(!this._engagedBraking) return 1;
     if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return 0;
-    const road = this._vehicleRoadSpeed();
     return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
   },
 
@@ -2047,6 +2082,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       depthDelta: (this.yOffset - previousYOffset) / Math.max(.0001, ppm)
     });
     this.vehicleWorldX += motion.worldDelta;
+    this._updateSManeuver(now, motion, driveElapsed, ppm);
     if(window._combat && window._combat.sceneType === 'vehicle' && window._combat.allies && window._combat.allies[0]){
       const _targetZ = window._combat.allies[0];
       _targetZ.worldZ = this.vehicleWorldZ;

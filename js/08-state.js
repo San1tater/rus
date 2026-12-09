@@ -21,6 +21,9 @@ const SAVE_KEY = 'wasteland_save_v17_5';
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
     name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[]
+  },
+  vehicleSManeuver:{
+    name:'S形機動', icon:'s-maneuver.png', cost:1, requires:['vehicleLowSpeedFire'], excludes:[]
   }
 };
 function hasSkill(id){
