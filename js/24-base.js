@@ -149,7 +149,6 @@ function _renderControlCenterPage(page){
 }
 
 function openControlCenter(){
-  if(typeof closeModal === 'function') closeModal();
   if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
   let page = document.getElementById('skill-page');
   if(!page){

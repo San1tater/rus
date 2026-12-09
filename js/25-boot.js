@@ -42,6 +42,7 @@ $$('.tab').forEach(t=>{
     if(window._sweepLock) return;
 if(BossModule.isActive()){
       if(!confirm('戰鬥尚未結束，確定要離開嗎？')) return;
+      if(window._bossSquadAbort) window._bossSquadAbort();
       BossModule.battle.active = false;
       BossModule.battle.settling = false;
       if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
@@ -54,6 +55,7 @@ if(BossModule.isActive()){
     }
     if(typeof closeGaragePage === 'function'){ closeGaragePage(); }
     if(typeof closeStationPage === 'function'){ closeStationPage(); }
+    if(typeof closeControlCenter === 'function'){ closeControlCenter(); }
     if(typeof closeWorkbenchPage === 'function'){ closeWorkbenchPage(); }
     currentTab = _nextTab;
     if(currentTab === 'base') _regionScrollPos = 0;
@@ -79,7 +81,7 @@ function initializeMainTabSwipe(){
        * （workbench 內部有 _wkScrollBound 處理隊列橫向滾動，不能讓主 swipe 攔截後再切 tab） */
       if(tgt.closest('#joystick') || tgt.closest('#fire-btn') || tgt.closest('#heal-btn') ||
          tgt.closest('#modal-layer') || tgt.closest('#workbench-page') ||
-         tgt.closest('#station-page') || tgt.closest('#garage-page')){
+         tgt.closest('#station-page') || tgt.closest('#garage-page') || tgt.closest('#skill-page')){
         active = false; return;
       }
     }
@@ -102,6 +104,8 @@ function initializeMainTabSwipe(){
     if(typeof BossModule !== 'undefined' && BossModule.isActive() && !window._sweepLock) return; /* rev-sweep-ux-swipe */
     const _gp = document.getElementById('garage-page');
     if(_gp && _gp.classList.contains('on')) return;
+    const _sp = document.getElementById('skill-page');
+    if(_sp && _sp.classList.contains('on')) return;
     if(typeof currentTab !== 'string') return;
     if(window._sweepLock) return;
 const curIdx = TABS.indexOf(currentTab);
