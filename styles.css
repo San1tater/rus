@@ -1497,7 +1497,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .st-veh .skill-points{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .skill-tech{flex:0 0 auto;overflow-x:auto}
 .skill-tech-track{display:flex;flex-direction:column;align-items:stretch;min-width:0}
-.skill-tech-track[data-group="shooting"]{min-width:560px}
+.skill-tech-track[data-group="shooting"],.skill-tech-track[data-group="logistics"]{min-width:560px}
 .skill-tech-track + .skill-tech-track{margin-top:14px}
 .skill-tech-root{align-self:center;width:104px;padding:8px 6px;border:1px solid #8a5f18;border-radius:5px;background:#241d16;color:#e8a33d;font-size:11px;font-weight:bold;text-align:center}
 .skill-branch,.skill-branch-child{min-width:0}
