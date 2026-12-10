@@ -2088,6 +2088,7 @@ function _radioShowConfirm(opts){
 
 /* ============== 頁面渲染 ============== */
 function renderZone3Log(){
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
   const box = document.getElementById('logbox');
   if(!box) return;
   box.innerHTML = '';

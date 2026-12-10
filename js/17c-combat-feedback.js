@@ -270,6 +270,8 @@ function cfSnapshot(){
 }
 
 function cfMount(){
+  const scene = CF_STATE.current ? CF_STATE.current.scene : 'explore';
+  if(!cfSceneVisible(scene)) return;
   const zone = document.getElementById('zone1');
   if(!zone) return;
   if(CF_STATE.root && CF_STATE.root.isConnected && CF_STATE.zone === zone){
