@@ -69,7 +69,7 @@ function _bindPrefEvents(container){
 function skillNodeHTML(id){
   const def = SKILL_DEFS[id];
   const unlocked = hasSkill(id), available = canUnlockSkill(id);
-  const excluded = !unlocked && !def.choice && (def.excludes || []).some(function(sid){ return hasSkill(sid); });
+  const excluded = !unlocked && (def.excludes || []).some(function(sid){ return hasSkill(sid); });
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
   const actionable = unlocked || available;
   const stateText = unlocked ? '已解鎖' : (excluded ? '路線互斥' : (available ? '可解鎖' : '尚未解鎖'));
@@ -147,7 +147,7 @@ function skillGroupTreeHTML(group){
   let html = '<div class="skill-tech-track" data-group="' + group + '">';
   for(const tier of Object.keys(tiers).sort(function(a,b){ return Number(a) - Number(b); })){
     const ids = tiers[tier];
-    html += '<div class="skill-tier-row" data-tier="' + tier + '" style="grid-template-columns:repeat(' + ids.length + ',minmax(0,1fr))">';
+    html += '<div class="skill-tier-row" data-tier="' + tier + '">';
     for(const id of ids) html += '<div class="skill-tier-node">' + skillNodeHTML(id) + '</div>';
     html += '</div>';
   }
@@ -190,9 +190,46 @@ function getControlCenterBody(){
   return html + '</div>';
 }
 
+function _layoutSkillTree(page){
+  const track = page.querySelector('.skill-tech-track');
+  if(!track || !(track.clientWidth > 0)) return;
+  const width = track.clientWidth;
+  const size = parseFloat(getComputedStyle(track).getPropertyValue('--skill-size')) || 72;
+  const minGap = (size + 8) / width * 100;
+  const minCenter = size / (2 * width) * 100, maxCenter = 100 - minCenter;
+  const rows = Array.from(track.querySelectorAll('.skill-tier-row'));
+  for(const row of rows){
+    const nodes = Array.from(row.querySelectorAll('.skill-tier-node'));
+    const tier = Number(row.dataset.tier);
+    const items = nodes.map(function(el, index){
+      let x;
+      if(tier === 1) x = (index + 0.5) / nodes.length * 100;
+      else {
+        const def = SKILL_DEFS[el.querySelector('[data-skill-node]').getAttribute('data-skill-node')];
+        const parents = (def.requires || []).concat(def.requiresAny || []);
+        const xs = parents.map(function(id){ const p = track.querySelector('[data-skill-node="' + id + '"]'); const holder = p && p.closest('.skill-tier-node'); return holder && typeof holder._treeX === 'number' ? holder._treeX : null; }).filter(function(x){ return x !== null; });
+        x = xs.length ? xs.reduce(function(a,b){ return a+b; },0) / xs.length : width / 2;
+      }
+      return { el:el, x:x };
+    });
+    items.sort(function(a,b){ return a.x - b.x; });
+    for(const item of items) item.x = Math.max(minCenter, Math.min(maxCenter, item.x));
+    for(let i = 1; i < items.length; i++) items[i].x = Math.max(items[i].x, items[i-1].x + minGap);
+    if(items.length && items[items.length-1].x > maxCenter){
+      items[items.length-1].x = maxCenter;
+      for(let i = items.length - 2; i >= 0; i--) items[i].x = Math.min(items[i].x, items[i+1].x - minGap);
+    }
+    for(const item of items){
+      item.el._treeX = item.x;
+      item.el.style.left = item.x + '%';
+    }
+  }
+}
+
 function _drawSkillTreeLinks(page){
   const track = page.querySelector('.skill-tech-track');
   if(!track) return;
+  _layoutSkillTree(page);
   const old = track.querySelector('.skill-tree-links');
   if(old) old.remove();
   const nodes = Array.from(track.querySelectorAll('.skill-tier-node [data-skill-node]'));
@@ -210,6 +247,8 @@ function _drawSkillTreeLinks(page){
       const parent = track.querySelector('[data-skill-node="' + parentId + '"]');
       if(!parent) continue;
       const source = parent.getBoundingClientRect();
+      const inactive = parent.classList.contains('locked') || node.classList.contains('locked');
+      const linkColor = inactive ? '#3a2f25' : color;
       const x1 = source.left + source.width / 2 - rect.left;
       const y1 = source.bottom - rect.top;
       const x2 = target.left + target.width / 2 - rect.left;
@@ -218,7 +257,7 @@ function _drawSkillTreeLinks(page){
       const path = document.createElementNS('http://www.w3.org/2000/svg','path');
       path.setAttribute('d','M ' + x1 + ' ' + y1 + ' V ' + midY + ' H ' + x2 + ' V ' + y2);
       path.setAttribute('fill','none');
-      path.setAttribute('stroke',color);
+      path.setAttribute('stroke',linkColor);
       path.setAttribute('stroke-width','2');
       path.dataset.from = parentId;
       path.dataset.to = node.getAttribute('data-skill-node');

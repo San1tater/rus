@@ -126,10 +126,6 @@ function getSkillPoints(){
   for(const id of state.player.skills) spent += (SKILL_DEFS[id] ? SKILL_DEFS[id].cost : 0);
   return Math.max(0, (state.player.level || 1) - 1 - spent);
 }
-function _activeChoiceSkill(choice){
-  if(!state.player || !Array.isArray(state.player.skills)) return null;
-  return state.player.skills.find(function(id){ return SKILL_DEFS[id] && SKILL_DEFS[id].choice === choice; }) || null;
-}
 function _skillRemovalSet(id){
   const remove = new Set([id]);
   let changed = true;
@@ -148,12 +144,6 @@ function _skillRemovalSet(id){
 function canUnlockSkill(id){
   const def = SKILL_DEFS[id];
   if(!def || hasSkill(id)) return false;
-  if(def.choice){
-    let points = getSkillPoints();
-    const current = _activeChoiceSkill(def.choice);
-    if(current) points += SKILL_DEFS[current].cost;
-    return points >= def.cost;
-  }
   if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return hasSkill(req); })) return false;
   if(getSkillPoints() < def.cost) return false;
   for(const req of def.requires || []) if(!hasSkill(req)) return false;
@@ -163,29 +153,14 @@ function canUnlockSkill(id){
 function unlockSkill(id){
   if(!canUnlockSkill(id)) return false;
   const def = SKILL_DEFS[id];
-  if(def.choice){
-    const current = _activeChoiceSkill(def.choice);
-    const remove = current ? _skillRemovalSet(current) : new Set();
-    state.player.skills = state.player.skills.filter(function(sid){
-      return !remove.has(sid) && (!SKILL_DEFS[sid] || SKILL_DEFS[sid].choice !== def.choice);
-    });
-  }
   state.player.skills.push(id);
   save();
   return true;
 }
 function refundSkill(id){
   if(!hasSkill(id)) return false;
-  const skillDef = SKILL_DEFS[id];
-  if(skillDef && skillDef.default) return false;
   const remove = _skillRemovalSet(id);
   state.player.skills = state.player.skills.filter(function(sid){ return !remove.has(sid); });
-  if(skillDef && skillDef.choice){
-    for(const defaultId in SKILL_DEFS){
-      const def = SKILL_DEFS[defaultId];
-      if(def.default && def.choice === skillDef.choice){ state.player.skills.push(defaultId); break; }
-    }
-  }
   save();
   return true;
 }
