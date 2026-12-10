@@ -62,15 +62,15 @@ const SKILL_DEFS = {
   },
   logisticsElite:{
     name:'精銳後勤', icon:'logistics-elite.png', cost:1, requires:[], excludes:['logisticsFrugal','logisticsReady'], group:'logistics',
-    detail:'彈藥與投擲物在探索、戰鬥均為傳奇優先、降序遞補，不排除稀有度。'
+    detail:'自動選擇時傳奇優先、降序遞補，不排除稀有度；Boss 手動順序優先，留空由本策略分配。'
   },
   logisticsFrugal:{
     name:'節約後勤', icon:'logistics-frugal.png', cost:0, requires:[], excludes:['logisticsElite','logisticsReady'], group:'logistics',
-    detail:'免費預設策略；彈藥與投擲物均為破舊優先、升序遞補，自動使用時排除精品與傳奇。'
+    detail:'免費預設策略；自動選擇時破舊優先、升序遞補，並排除精品與傳奇；Boss 手動順序優先，留空由本策略分配。'
   },
   logisticsReady:{
     name:'戰備後勤', icon:'logistics-ready.png', cost:1, requires:[], excludes:['logisticsElite','logisticsFrugal'], group:'logistics',
-    detail:'探索使用節約策略，戰鬥使用精銳策略；彈藥與投擲物同時生效。'
+    detail:'保留傳奇彈藥與投擲物，其餘自動選擇按精品、庫存、一般、破舊順序使用；Boss 手動順序優先，留空由本策略分配。'
   }
 };
 function hasSkill(id){
@@ -1466,6 +1466,10 @@ function setThrowableOrder(order){
   delete o['throwable'];
   save();
 }
+function _bossAmmoManualContext(){
+  const bossBattle = (typeof battle !== 'undefined' && battle) ? battle : (window.BossModule ? window.BossModule.battle : null);
+  return !!(bossBattle && (bossBattle.active || (typeof currentTab !== 'undefined' && currentTab === 'combat')));
+}
 function _skillLogisticsPolicy(context, throwable){
   const combat = context === 'combat';
   let base;
@@ -1478,18 +1482,18 @@ function _skillLogisticsPolicy(context, throwable){
       ? (state.preferences.ammoCombat || {priority:'傳奇',fallback:'desc',exclude:[]})
       : (state.preferences.ammoExplore || {priority:'一般',fallback:'desc',exclude:[]});
   }
-  let mode = hasSkill('logisticsElite') ? 'elite' : (hasSkill('logisticsFrugal') ? 'frugal' : (hasSkill('logisticsReady') ? 'ready' : null));
-  if(!mode) return base;
-  if(mode === 'ready') mode = combat ? 'elite' : 'frugal';
-  return mode === 'elite'
-    ? {priority:'傳奇',fallback:'desc',exclude:[]}
-    : {priority:'破舊',fallback:'asc',exclude:['精品','傳奇']};
+  const mode = hasSkill('logisticsElite') ? 'elite' : (hasSkill('logisticsReady') ? 'ready' : 'frugal');
+  if(mode === 'elite') return {priority:'傳奇',fallback:'desc',exclude:[]};
+  if(mode === 'ready') return {priority:'精品',fallback:'desc',exclude:['傳奇']};
+  return {priority:'破舊',fallback:'asc',exclude:['精品','傳奇']};
 }
 
 function pickAmmoByPreferenceOrOrder(cal, context){
   var allOrders = state.preferences.ammoOrder || {};
   var _ctx = _skillLogisticsPolicy(context, false);
-  var _ex = _ctx.exclude || [];
+  var _ex = _bossAmmoManualContext()
+    ? ((state.preferences.ammoCombat && state.preferences.ammoCombat.exclude) || [])
+    : (_ctx.exclude || []);
   var slots = ['primary','secondary'];
   for(var i = 0; i < slots.length; i++){
     var s = slots[i];
@@ -1511,7 +1515,9 @@ function pickAmmoByPreferenceOrOrder(cal, context){
 function pickThrowableByPreferenceOrOrder(context){
   var order = getThrowableOrder();
   var _ctx = _skillLogisticsPolicy(context, true);
-  var _ex = _ctx.exclude || [];
+  var _ex = _bossAmmoManualContext()
+    ? ((state.preferences.throwableCombat && state.preferences.throwableCombat.exclude) || [])
+    : (_ctx.exclude || []);
   if(order.length){
     for(var i = 0; i < order.length; i++){
       var tid = order[i];
