@@ -3489,12 +3489,8 @@ function _render(){
   for(let i = 0; i < c.enemies.length; i++){
     const e = c.enemies[i];
     if(e.isBoss) continue;
-const rel = e.worldX - px;
-    if(rel > sm.screenRightWorld + 2) continue;
+    const rel = e.worldX - px;
     const sx = (EXPLORE_HERO_X_RATIO + (rel / sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO)) * W;
-    if(sx < -200 || sx > W + 200){
-      continue;
-    }
     const eh = H * CHAR_HEIGHT_FACTOR;
     const fy = H * 0.95;
 

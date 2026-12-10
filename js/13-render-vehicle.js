@@ -1178,6 +1178,7 @@ const BTRSupport = {
     const now = performance.now();
     const el = (now - this.startTime) / 1000;
     this._update(el, now);
+    this._updateWorldMotion(now);
     this._render(now);
     if(this.active){
       const self = this;
@@ -2057,19 +2058,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     }
   },
 
-  _render(now){
-    return this._renderFrame(now);
-  },
-
-  _renderFrame(now){
-    this._syncActorLayer();
-    this._updateCameraShake(now);
-    /* 圖片晚到時，在權威渲染入口重算一次邊界；準備完成後不再重複量測。 */
-    try{
-      if(this.active && !this._boundsReady && this.width > 0){
-        window._vehApplyBounds(this, this.width, this.height);
-      }
-    }catch(e){}
+  _updateWorldMotion(now){
     const _spd = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : ((window._explore && window._explore._currentSpeed) || 0);
     const _vid = window._activeVehicleId();
     let _maxSpd = 80 / 3.6;
@@ -2113,6 +2102,21 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     this._driveLastAt = now;
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
+  },
+
+  _render(now){
+    return this._renderFrame(now);
+  },
+
+  _renderFrame(now){
+    this._syncActorLayer();
+    this._updateCameraShake(now);
+    /* 圖片晚到時，在權威渲染入口重算一次邊界；準備完成後不再重複量測。 */
+    try{
+      if(this.active && !this._boundsReady && this.width > 0){
+        window._vehApplyBounds(this, this.width, this.height);
+      }
+    }catch(e){}
     const _sSX = this.shakeX, _sSY = this.shakeY;
     const _fireShake = this._fireShakeOffset(now);
     /* 行進晃動仍受實際位移控制；開火衝量在停車時也必須可見，兩者只在繪製階段疊加。 */

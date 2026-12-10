@@ -30,16 +30,20 @@ var eq={head:en.helmet||_pickR(pool.head),top:en.body||_pickR(pool.top)};
 if(aw)eq[aw.slot]=aw.id;else eq.primary=_pickR(pool.primary);
 en._corpseEquip=eq;en._corpseSlot=aw?aw.slot:'primary';}return en._corpseEquip;}
 /* 屍體畫布＝完整動畫窗格，錨點 0.98 與活體同線；低于窗格底自然裁切 */
-function _renderEnemyCorpseCanvas(enemy,fxH){var R=window.PuppetRig;
+function _renderEnemyCorpseCanvas(enemy,fxH,frame){var R=window.PuppetRig;
 if(!R||!enemy||!(fxH>0))return null;var eid=enemy.eid||enemy.id;if(!eid)return null;
 var r=_resolveEnemyDef(eid);var eq=_pmEquip(enemy,r?r.resolvedId:'human_raider');
 var slot=enemy._corpseSlot||'primary',id=eq[slot]||null;
 var dW=fxH*2.0,dH=fxH,ax=dW/2,ay=dH*0.98;
 var cvs=document.createElement('canvas');
 cvs.width=Math.max(2,Math.round(dW*2));cvs.height=Math.max(2,Math.round(dH*2));
-var g=cvs.getContext('2d');g.setTransform(2,0,0,2,0,0);
-R.draw(g,ax,ay,(fxH*CHAR_HEIGHT_FACTOR)/386,{anim:'dead',frame:9999,flip:true,slot:slot,weaponId:id,head:eq.head,top:eq.top,colors:_pmCol('enemy'),ammoBox:_pmAmmo(id)});
-return{canvas:cvs,drawW:dW,drawH:dH,footX:ax,footY:ay};}
+var g=cvs.getContext('2d');
+function draw(fi){
+g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,dW,dH);
+R.draw(g,ax,ay,(fxH*CHAR_HEIGHT_FACTOR)/386,{anim:'dead',frame:fi==null?9999:fi,flip:true,slot:slot,weaponId:id,head:eq.head,top:eq.top,colors:_pmCol('enemy'),ammoBox:_pmAmmo(id)});
+}
+draw(frame);
+return{canvas:cvs,drawW:dW,drawH:dH,footX:ax,footY:ay,draw:draw};}
 function _pmCorpseAt(ctx,x,y,sc,eid,fi,unit){var R=window.PuppetRig;if(!R||!ctx||!(sc>0))return;
 var r=_resolveEnemyDef(eid),eq=null,slot=null,id=null;
 if(unit){var aw=_pmWeapon(unit);eq={head:unit.helmet||null,top:unit.body||null};if(aw){eq[aw.slot]=aw.id;slot=aw.slot;id=aw.id;}}

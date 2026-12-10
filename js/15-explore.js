@@ -552,6 +552,74 @@ function _evac(){
   }
 }
 
+function _passengerState(){
+  const c = window._combat;
+  const inCombat = !!(c && c.active);
+  const allies = {};
+  if(inCombat && Array.isArray(c.allies)){
+    for(let i = 1; i < c.allies.length; i++){
+      const a = c.allies[i];
+      if(a && a.isPassenger && a.srv) allies[a.srv.id] = a;
+    }
+  }
+  return { combat: c, inCombat: inCombat, allies: allies };
+}
+
+function _passengerDown(it, state, nowWall){
+  if(!it || !it.srv) return false;
+  if(it.srv._injuredDown) return true;
+  if(typeof it.srv.hp === 'number' && it.srv.hp <= 0) return true;
+  if(it.srv.injuredUntil && it.srv.injuredUntil > nowWall) return true;
+  const a = state && state.allies ? state.allies[it.srv.id] : null;
+  return !!(a && (a._injuredDown || a.hp <= 0));
+}
+
+function _tickPassengerWorld(now){
+  const ex = window._explore;
+  if(!ex.passengersFollowing) ex.passengersFollowing = [];
+  const stationPass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
+  ex.passengersFollowing = ex.passengersFollowing.filter(function(it){
+    if(!it || !it.srv) return false;
+    if(!(state.servants || []).some(function(s){ return s.id === it.srv.id; })) return false;
+    return stationPass.some(function(p){ return p.srvId === it.srv.id; });
+  });
+  const dt = Math.min(0.1, Math.max(0, (now - (ex._lastPassengerWorldTick || now)) / 1000));
+  ex._lastPassengerWorldTick = now;
+  if(!ex.passengersFollowing.length){ _updatePT(); return; }
+  const ps = _passengerState();
+  const fx = document.getElementById('explore-fx');
+  const sm = fx ? computeScreenMetrics(fx.clientWidth, fx.clientHeight) :
+    (ps.combat && ps.combat.sm ? ps.combat.sm : computeScreenMetrics(400, 500));
+  const nowWall = Date.now();
+  for(const it of ex.passengersFollowing){
+    const ally = it.srv ? ps.allies[it.srv.id] : null;
+    const down = _passengerDown(it, ps, nowWall);
+    if(down){
+      const stamp = (ally && ally._deathStart) || it.srv._deathStart || it._deathStart || now;
+      it._deathStart = stamp;
+      it.srv._deathStart = stamp;
+      if(ally) ally._deathStart = stamp;
+    } else {
+      it._deathStart = null;
+      if(it.srv.hp > 0 && !it.srv._injuredDown) it.srv._deathStart = null;
+    }
+    if(!down && it._retreating){
+      const currentX = (typeof it.worldX === 'number') ? it.worldX : ex.worldX;
+      const screenX = _passengerProjectX(currentX, ex, sm);
+      if((typeof it.targetX !== 'number' || it.targetX > screenX)){
+        it.worldX = currentX + PASSENGER_RUN_SPEED * dt;
+        if(ally) ally.worldX = it.worldX;
+      }
+    }
+    const worldX = ally && typeof ally.worldX === 'number' ? ally.worldX :
+      ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
+    it._renderWorldX = worldX;
+    it.screenX = _passengerProjectX(worldX, ex, sm);
+  }
+  _updatePT();
+  window._ptSyncSlots(ex);
+}
+
 function _cleanPC(){
   const fx = document.getElementById('explore-fx');
   if(fx && fx._pc){
@@ -593,8 +661,9 @@ var animN=animOverride||'idle';
 if(!item.animStart||item._lastAnimN!==animN){item.animStart=now;item._lastAnimN=animN;}
 var fi=(typeof computeAnimFrame==='function')?computeAnimFrame(animN,item.animStart,now):0;
 if(isDead){var da=(typeof GAME_ANIMS!=='undefined'&&GAME_ANIMS.dead)?GAME_ANIMS.dead:{frameCount:12,fps:12};
-var st=item._deathStart||item.animStart||now;
-fi=Math.min(da.frameCount-1,Math.floor(Math.max(0,now-st)/(1000/da.fps)));}
+var st=item._deathStart||(item.srv&&item.srv._deathStart);
+if(typeof st==='number')fi=Math.min(da.frameCount-1,Math.floor(Math.max(0,now-st)/(1000/da.fps)));
+else fi=da.frameCount-1;}
 item.animFrame=fi;
 var _g=window._passengerSpriteGeom(chh,cw/2),sc=_g.s;
 if(item.fadeIn<1)item.fadeIn=Math.min(1,(item.fadeIn||0)+0.03);
@@ -610,57 +679,20 @@ function _renderPass(now){
   const _legacyLeft = document.getElementById('passenger-left-explore');
   if(_legacyLeft) _legacyLeft.remove();
   if(!ex.passengersFollowing) ex.passengersFollowing = [];
-  const _c = window._combat;
-  const _inCombat = !!(_c && _c.active);
-  const _alliesBySrvId = {};
-  if(_inCombat){
-    for(let i = 1; i < _c.allies.length; i++){
-      const a = _c.allies[i];
-      if(a.isPassenger && a.srv) _alliesBySrvId[a.srv.id] = a;
-    }
-  }
+  const ps = _passengerState();
+  const _c = ps.combat;
+  const _inCombat = ps.inCombat;
+  const _alliesBySrvId = ps.allies;
   const _nowMsCheck = Date.now();
-  const _checkDown = function(it){
-    if(!it.srv) return false;
-    if(it.srv._injuredDown) return true;
-    if(typeof it.srv.hp === 'number' && it.srv.hp <= 0) return true;
-    if(it.srv.injuredUntil && it.srv.injuredUntil > _nowMsCheck) return true;
-    if(_inCombat && _alliesBySrvId[it.srv.id]){
-      const a = _alliesBySrvId[it.srv.id];
-      if(a._injuredDown || a.hp <= 0) return true;
-    }
-    return false;
-  };
+  const _checkDown = function(it){ return _passengerDown(it, ps, _nowMsCheck); };
   window._checkDownFn = _checkDown;
-  const _stationPass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
-  ex.passengersFollowing = ex.passengersFollowing.filter(function(item){
-    if(!item.srv) return false;
-    const _s = state.servants.find(function(s){ return s.id === item.srv.id; });
-    if(!_s) return false;
-    const _hasP = _stationPass.some(function(p){ return p.srvId === item.srv.id; });
-    if(!_hasP) return false;
-    const _down = _checkDown(item);
-    if(_down){ if(item.screenX < -0.3) return false; return true; }
-    if(item._retreating){ if(item.screenX > 1.2) return false; return true; }
-    return true;
-  });
   const list = ex.passengersFollowing;
   const fx = document.getElementById('explore-fx');
   if(!fx) return;
   if(!list.length){ _cleanPC(); return; }
   const fxW = fx.clientWidth, fxH = fx.clientHeight;
   if(!fx._pc) fx._pc = {};
-_updatePT();
-window._ptSyncSlots(ex);
   const sm = computeScreenMetrics(fxW, fxH);
-  const dtS = (now - (ex._lastPR || now)) / 1000;
-  ex._lastPR = now;
-  const _walkStep = _getPlayerWalkSpeed() * sm.bgPixelsPerMeter / fxW * dtS;
-  const _worldStep = (ex._currentSpeed || 0) * sm.bgPixelsPerMeter / fxW * dtS;
-  /* [v178 R6] 載具高速時用世界速度跟隨，避免載員被甩在後方 */
-  const _followStep = Math.max(_walkStep, _worldStep);
-  const _looting = (ex._lootingUntil > 0 && now < ex._lootingUntil);
-  const _nowWall = Date.now();
   for(let k = 0; k < list.length; k++){
     const s = list[k];
     /* rev-fix-allies-flag-mode-sync: 交战中按 _mode 每帧校正 _forceRunAnim / _standingWait。
@@ -674,51 +706,26 @@ window._ptSyncSlots(ex);
       s._forceRunAnim = (_aModeS === 'chasing');
       s._standingWait = (_aModeS === 'waiting' || _aModeS === 'firing');
     }
-    /* [v185 H23] 撤退载员：0.3 * dtS + _worldStep（原始值）。
-       v182d H11 我改成 1.5 * dtS 是误判——用户没抱怨速度慢，
-       「换弹时冻结」是 _tick healing 分支 return 导致 _renderPass 不跑，
-       已由 v184b H18b 修复。0.3/秒 = 3.3 秒出屏，符合「跑出屏幕」的视觉。 */
-    if(_checkDown(s)){ s.screenX -= _worldStep; continue; }
-if(s._retreating){
-const diff = s.targetX - s.screenX;
-if(diff > 0){
-const _dtS = Math.min(0.1, dtS);
-const _nextWX = (typeof s.worldX === 'number' ? s.worldX : ex.worldX) + PASSENGER_RUN_SPEED * _dtS;
-s.worldX = _nextWX;
-s._renderWorldX = _nextWX;
-if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]) _alliesBySrvId[s.srv.id].worldX = _nextWX;
-s.screenX = _passengerProjectX(_nextWX, ex, sm);
-}
-continue;
-}
-/* rev-screen-projection: screenX 是 worldX 的純投影，不做二次平滑。
-   worldX 已由狀態機平滑（追趕 2.8m/s、跟隨 _delta、補位 >=1.6m/s），
-   再對 screenX 追 target 會殘留差值：worldX 停下後畫面仍在補差 →
-   動畫判 idle 但精靈持續平移。索敵 / 補位切換時差值最大，最易察覺。
-   投影後：畫面位移 ⟺ 世界相對位移，與動畫判定同一真相源。 */
-var _wxS = (typeof s.worldX === 'number') ? s.worldX : ex.worldX;
-if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]){
-_wxS = _alliesBySrvId[s.srv.id].worldX;
-}
-s._renderWorldX = _wxS;
-s.screenX = _passengerProjectX(_wxS, ex, sm);
+    /* 世界位置與倒地時間已由 _tickPassengerWorld 推進；這裡只做投影。 */
+    var _wxS = (typeof s.worldX === 'number') ? s.worldX : ex.worldX;
+    if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]){
+      _wxS = _alliesBySrvId[s.srv.id].worldX;
+    }
+    s._renderWorldX = _wxS;
+    s.screenX = _passengerProjectX(_wxS, ex, sm);
 }
 const _nowRp = Date.now();
   for(let d = 0; d < list.length; d++){
     const it = list[d];
-    /* [v182 G17] 放宽阈值——原 -0.3 / 1.15 在边界抖动导致 canvas 反复删建，
-       玩家看到「载员闪烁」。载员稍出画面仍渲染（部分可见），超出才跳过。 */
-    if(it.screenX > 1.3 || it.screenX < -0.6) continue;
     const _isDown = _checkDown(it);
     if(_isDown){
       /* 倒地時間在實際傷亡時記錄；進入鏡頭只讀取，不重新播放。 */
       const _allyDeath = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) ? _alliesBySrvId[it.srv.id]._deathStart : null;
-      if(!it._deathStart) it._deathStart = _allyDeath || (it.srv && it.srv._deathStart) || now;
-      const _fpD = Math.min(1, (now - it._deathStart) / 350);
+      const _deathAt = it._deathStart || _allyDeath || (it.srv && it.srv._deathStart);
+      const _fpD = (typeof _deathAt === 'number') ? Math.min(1, (now - _deathAt) / 350) : 1;
       _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD, it._flipX);
       continue;
     }
-    if(it._deathStart){ it._deathStart = null; if(it.srv) it.srv._deathStart = null; }
     let _animO = null;
     let _legO = null;
     let _animStartOverride = null;
@@ -760,8 +767,7 @@ const _nowRp = Date.now();
   }
   for(const kk in fx._pc){
     const idx = parseInt(kk.substring(1), 10);
-    /* [v182 G17] 删除阈值放宽到 -0.6 / 1.3，与 _drawP 一致。 */
-    if(isNaN(idx) || idx >= list.length || list[idx].screenX > 1.3 || list[idx].screenX < -0.6){
+    if(isNaN(idx) || idx >= list.length){
       try { fx._pc[kk].remove(); } catch(e){}
       delete fx._pc[kk];
     }
@@ -864,41 +870,57 @@ window._passengerSpriteGeom = function(h, cx){
   return { ox: cx, oy: h * 0.98, s: h * chf / 386 };
 };
 
-function _startCorpses(enemies, enemyWX, region){
-/* 每具屍體保存自己的敵人、世界座標與區域；事件不參與搜刮。 */
-const ex = window._explore;
-const fx = document.getElementById('explore-fx');
-const layer = (typeof _getCorpseLayer === 'function') ? _getCorpseLayer() : null;
-if(!ex || !fx || !layer || !enemies) return 0;
-const pxNow = (typeof ex.worldX === 'number') ? ex.worldX : 0;
-let made = 0;
-for(let i = 0; i < enemies.length; i++){
-const en = enemies[i];
-if(!en || en._corpseRendered || en.gone || en._lootDone) continue;
-const off = (enemyWX && typeof enemyWX[i] === 'number') ? enemyWX[i] : NaN;
-if(!isFinite(off)) continue;
-const wx = pxNow + off;
-let r = null;
-try { r = (typeof _renderEnemyCorpseCanvas === 'function') ? _renderEnemyCorpseCanvas(en, fx.clientHeight) : null; }
-catch(e){ r = null; }
-if(!r) continue;
-en._corpseRendered = true;
-const w = document.createElement('div');
-w.style.cssText = 'position:absolute;bottom:0;pointer-events:none;will-change:left;width:' + r.drawW + 'px;height:' + r.drawH + 'px;';
-r.canvas.style.cssText = 'width:100%;height:100%;display:block;';
-w.appendChild(r.canvas);
-layer.appendChild(w);
-ex.corpses.push({ wrap: w, drawW: r.drawW, drawH: r.drawH, footX: (typeof r.footX === 'number' ? r.footX : r.drawW / 2), worldX: wx, enemy: en, looted: false, region: region || ex.region });
-made++;
+function _corpseDeathFrame(corpse, now){
+  const anim = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.dead) ? GAME_ANIMS.dead : { frameCount:12, fps:12 };
+  const last = Math.max(0, anim.frameCount - 1);
+  const at = corpse && typeof corpse.deathAt === 'number' ? corpse.deathAt : null;
+  if(at === null) return last;
+  return Math.min(last, Math.floor(Math.max(0, now - at) / (1000 / anim.fps)));
 }
-return made;
+
+function _ensureCorpseVisual(corpse){
+  if(!corpse || !corpse.enemy) return false;
+  const fx = document.getElementById('explore-fx');
+  const layer = (typeof _getCorpseLayer === 'function') ? _getCorpseLayer() : null;
+  if(!fx || !layer) return false;
+  if(corpse.wrap){
+    if(!corpse.wrap.isConnected) layer.appendChild(corpse.wrap);
+    return true;
+  }
+  let r = null;
+  const frame = _corpseDeathFrame(corpse, performance.now());
+  try { r = (typeof _renderEnemyCorpseCanvas === 'function') ? _renderEnemyCorpseCanvas(corpse.enemy, fx.clientHeight, frame) : null; }
+  catch(e){ r = null; }
+  if(!r) return false;
+  corpse.drawW = r.drawW;
+  corpse.drawH = r.drawH;
+  corpse.footX = (typeof r.footX === 'number' ? r.footX : r.drawW / 2);
+  corpse._drawDeathFrame = r.draw || null;
+  corpse._lastDeathFrame = frame;
+  const w = document.createElement('div');
+  w.style.cssText = 'position:absolute;bottom:0;pointer-events:none;will-change:left;width:' + r.drawW + 'px;height:' + r.drawH + 'px;';
+  r.canvas.style.cssText = 'width:100%;height:100%;display:block;';
+  w.appendChild(r.canvas);
+  layer.appendChild(w);
+  corpse.wrap = w;
+  corpse.enemy._corpseRendered = true;
+  return true;
 }
 
 function _generateEnemyCorpse(en, ev){
   const ex = window._explore;
-  if(!ex || !en || en.hp > 0 || en.gone || en._lootDone || en._corpseRendered) return;
-  if(typeof en.worldX !== 'number') return;
-  _startCorpses([en], [en.worldX - ex.worldX], ev && ev.region ? ev.region : ex.region);
+  if(!ex || !en || en.hp > 0 || en.gone || en._corpseCreated) return;
+  if(typeof en.worldX !== 'number' || !isFinite(en.worldX)) return;
+  if(typeof en._deathStart !== 'number') en._deathStart = performance.now();
+  en._corpseCreated = true;
+  const corpse = {
+    worldX: en.worldX, enemy: en, looted: !!en._lootDone, deathAt: en._deathStart,
+    region: ev && ev.region ? ev.region : ex.region,
+    wrap: null, drawW: 0, drawH: 0, footX: 0
+  };
+  ex.corpses.push(corpse);
+  /* 視覺可立即建立，但建立失敗不影響世界屍體與後續搜刮。 */
+  _ensureCorpseVisual(corpse);
 }
 
 function _updateCorpsesLayout(){
@@ -909,9 +931,16 @@ function _updateCorpsesLayout(){
   const sm = computeScreenMetrics(z1.clientWidth, z1.clientHeight);
   const ppm = sm.bgPixelsPerMeter;
   const px = fx.clientWidth * EXPLORE_HERO_X_RATIO;
+  const now = performance.now();
   for(let i = ex.corpses.length - 1; i >= 0; i--){
     const c = ex.corpses[i];
-    const left = px + (c.worldX - ex.worldX) * ppm - (typeof c.footX === 'number' ? c.footX : c.drawW / 2);
+    if(!_ensureCorpseVisual(c)) continue;
+    const frame = _corpseDeathFrame(c, now);
+    if(c._drawDeathFrame && c._lastDeathFrame !== frame){
+      c._drawDeathFrame(frame);
+      c._lastDeathFrame = frame;
+    }
+    const left = px + (c.worldX - ex.worldX) * ppm - c.footX;
     c.wrap.style.left = left + 'px';
     if((!c.enemy || c.looted || c.enemy._lootDone) && left + c.drawW < -50){
       try { c.wrap.remove(); } catch(e){}
@@ -1439,6 +1468,7 @@ function _tick(now){
 if(window._sweepLock) return; /* rev-sweep-freeze */
 if(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep) return; /* rev-sweep-bossfix2 */
   const _fg = (typeof currentTab === 'undefined') || currentTab === 'explore';
+  _tickPassengerWorld(now);
   if(typeof _cleanupDeadEvents === 'function') _cleanupDeadEvents();
   /* 治療期間完全停止，不執行任何移動/載員邏輯 */
   if(ex.mode === 'healing'){

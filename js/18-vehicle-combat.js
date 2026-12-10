@@ -839,26 +839,9 @@ var loot = (typeof rollEnemyLoot === 'function') ? rollEnemyLoot(target) : [];
       window.BTRSupport.loot.push(loot[li]);
     }
   }
-  try {
-    if(window._explore && typeof window._renderEnemyCorpseCanvas === 'function'){
-      var fx = document.getElementById('explore-fx');
-      var layer = (typeof window._getCorpseLayer === 'function') ? window._getCorpseLayer() : null;
-      if(fx && layer){
-        var rc = window._renderEnemyCorpseCanvas(target, fx.clientHeight);
-        if(rc){
-          var wEl = document.createElement('div');
-          wEl.style.cssText = 'position:absolute;bottom:0;pointer-events:none;will-change:left;width:' + rc.drawW + 'px;height:' + rc.drawH + 'px;';
-          rc.canvas.style.cssText = 'width:100%;height:100%;display:block;';
-          wEl.appendChild(rc.canvas);
-          layer.appendChild(wEl);
-          var _playerX = (c && c.allies && c.allies[0]) ? c.allies[0].worldX : 0;
-          /* 車戰掉落已直接結算；這裡只保留已搜刮屍體的世界視覺。 */
-          target._corpseRendered = true;
-          window._explore.corpses.push({ wrap:wEl, drawW:rc.drawW, drawH:rc.drawH, worldX:window._explore.worldX + (target.worldX - _playerX), enemy:target, looted:true, region:window._explore.region });
-        }
-      }
-    }
-  } catch(e){}
+  if(window._explore && typeof _generateEnemyCorpse === 'function'){
+    _generateEnemyCorpse(target, window._getEnemyEvent(target));
+  }
 }
 
 const VEHICLE_WEAPON_NAMES = { '2a46':'125mm 2A46','2a46m1':'125mm 2A46M-1','2a70':'100mm 2A70','2a28':'73mm 2A28','2a42':'30mm 2A42','2a72':'30mm 2A72','kpvt':'14.5mm KPVT','nsvt':'12.7mm NSVT','pkt':'7.62mm PKT','atgm':'ATGM' };
