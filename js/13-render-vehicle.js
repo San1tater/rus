@@ -1321,7 +1321,6 @@ const BTRSupport = {
     if(this.active && window._isPlayerMounted() && !inSweep && window._explore && window._explore._lootingUntil > 0){
       window._explore._lootingUntil = 0;
       window._explore._corpseLootTriggered = false;
-      if(window._explore._pendingLootEvents) window._explore._pendingLootEvents = null;
     }
 
     /* 門與玩家動畫只讀相位時間；x／z／速度已在 driveStep 中完成，不在此重寫。 */
@@ -2481,7 +2480,6 @@ _suspend(){
     if(!_inSweep && window._explore){
       window._explore._lootingUntil = 0;
       window._explore._corpseLootTriggered = false;
-      window._explore._pendingLootEvents = null;
       if(window._explore.mode === 'combat') window._explore.mode = 'walk';
     }
     if(!window._combat || !window._combat.active || window._combat.sceneType === 'vehicle'){

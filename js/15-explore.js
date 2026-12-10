@@ -17,7 +17,7 @@ window._explore = {
   _slot0: 0, _slot1: 1, _lastRotate: 0,
   evacuatingPassengers: false, evacuateStartAt: 0,
   _currentSpeed: 0, corpses: [], _lootingUntil: 0, _corpseLootTriggered: false,
-  _pendingLootEvents: null, _lastSaveAt: 0
+  _lastSaveAt: 0
 };
 
 const RADIO_COOLDOWN_MS = 1 * 60 * 1000;
@@ -117,7 +117,7 @@ function _ensureES(region, ri){
     ex = { nodes: m.nodes, covers: m.covers, totalLen: m.totalLen, worldX: 0, routeIdx: ri, mapRevision: m.mapRevision };
     state.explore[k] = ex;
   }
-  /* 舊存檔的事件沒有 region → _lootVictory / _settleVehicleEventIfCleared 讀不到，信物永不掉落。回填。 */
+  /* 舊存檔事件補回地圖所屬區域，供地區掉落與載具信物判定使用。 */
   if(ex && Array.isArray(ex.nodes)){
     for(var _ni = 0; _ni < ex.nodes.length; _ni++){
       var _nd = ex.nodes[_ni];
@@ -194,7 +194,10 @@ function _cleanupDeadEvents(){
       for(let _k = 0; _k < _ev.content.length; _k++){
         if(_ev.content[_k] && _ev.content[_k].hp > 0){ _anyAlive = true; break; }
       }
-      if(!_anyAlive) _ev.cleared = true;
+      if(!_anyAlive){
+        _ev.cleared = true;
+        if(typeof _settleCombatEvent === 'function') _settleCombatEvent(_ev);
+      }
     }
   }
 }
@@ -861,37 +864,20 @@ window._passengerSpriteGeom = function(h, cx){
   return { ox: cx, oy: h * 0.98, s: h * chf / 386 };
 };
 
-function _startCorpses(enemies, enemyWX, ev){
-/* rev-corpse-behind: 屍體只在「玩家前方或腳下」生成。
-   根因：_startCombat.onVictoryStart 每次勝利都全域掃描 cleared 事件，
-   舊的載具撞擊 / 已拾取事件沒有 _corpsesGenerated 標記，於是在下一次步戰勝利時
-   被補生成，而 en.worldX 仍是當時的舊值 → 屍體突然刷在玩家身後。
-   閘門：跳過 gone（載具撞飛）/ 已結算 / 已拾取 / 非有限偏移 / 落後玩家 2m 以上。 */
+function _startCorpses(enemies, enemyWX, region){
+/* 每具屍體保存自己的敵人、世界座標與區域；事件不參與搜刮。 */
 const ex = window._explore;
 const fx = document.getElementById('explore-fx');
 const layer = (typeof _getCorpseLayer === 'function') ? _getCorpseLayer() : null;
 if(!ex || !fx || !layer || !enemies) return 0;
-if(ev && (ev._corpseLooted || ev._settled)){
-ev._corpsesGenerated = true;
-return 0;
-}
 const pxNow = (typeof ex.worldX === 'number') ? ex.worldX : 0;
 let made = 0;
 for(let i = 0; i < enemies.length; i++){
 const en = enemies[i];
-if(!en || en._corpseRendered || en.gone) continue;
+if(!en || en._corpseRendered || en.gone || en._lootDone) continue;
 const off = (enemyWX && typeof enemyWX[i] === 'number') ? enemyWX[i] : NaN;
 if(!isFinite(off)) continue;
-if(off > 60) continue;
 const wx = pxNow + off;
-if(wx < pxNow - 2){
-/* 已在身後的戰利品不再補畫屍體，但仍排入待拾取，避免漏掉掉落 */
-if(ev && !ev._settled && !ev._corpseLooted){
-if(!ex._pendingLootEvents) ex._pendingLootEvents = [];
-if(ex._pendingLootEvents.indexOf(ev) === -1) ex._pendingLootEvents.push(ev);
-}
-continue;
-}
 let r = null;
 try { r = (typeof _renderEnemyCorpseCanvas === 'function') ? _renderEnemyCorpseCanvas(en, fx.clientHeight) : null; }
 catch(e){ r = null; }
@@ -902,10 +888,17 @@ w.style.cssText = 'position:absolute;bottom:0;pointer-events:none;will-change:le
 r.canvas.style.cssText = 'width:100%;height:100%;display:block;';
 w.appendChild(r.canvas);
 layer.appendChild(w);
-ex.corpses.push({ wrap: w, drawW: r.drawW, drawH: r.drawH, footX: (typeof r.footX === 'number' ? r.footX : r.drawW / 2), worldX: wx, ev: ev });
+ex.corpses.push({ wrap: w, drawW: r.drawW, drawH: r.drawH, footX: (typeof r.footX === 'number' ? r.footX : r.drawW / 2), worldX: wx, enemy: en, looted: false, region: region || ex.region });
 made++;
 }
 return made;
+}
+
+function _generateEnemyCorpse(en, ev){
+  const ex = window._explore;
+  if(!ex || !en || en.hp > 0 || en.gone || en._lootDone || en._corpseRendered) return;
+  if(typeof en.worldX !== 'number') return;
+  _startCorpses([en], [en.worldX - ex.worldX], ev && ev.region ? ev.region : ex.region);
 }
 
 function _updateCorpsesLayout(){
@@ -920,7 +913,7 @@ function _updateCorpsesLayout(){
     const c = ex.corpses[i];
     const left = px + (c.worldX - ex.worldX) * ppm - (typeof c.footX === 'number' ? c.footX : c.drawW / 2);
     c.wrap.style.left = left + 'px';
-    if(left + c.drawW < -50){
+    if((!c.enemy || c.looted || c.enemy._lootDone) && left + c.drawW < -50){
       try { c.wrap.remove(); } catch(e){}
       ex.corpses.splice(i, 1);
     }
@@ -933,44 +926,50 @@ function _lootSearch(ev){
   if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 搜獲 '+ev.content.map(function(l){return fmtItemSpan(l.id,l.rarity,l.count);}).join('、'),ev.content,'explore');
 }
 
-function _lootVictory(events){
-  /* rev-sweep-bossfix2: 車戰已結算事件整體跳過（撞擊不掉落 / 直擊已 roll）；
-     未結算事件逐敵 _lootDone 去重，信物每事件一次。 */
-  if(!events) return;
-  if(!Array.isArray(events)) events = [events];
+const CORPSE_LOOT_BATCH_RADIUS = 3;
+
+function _lootCorpses(corpses){
+  if(!corpses || !corpses.length) return 0;
+  const ex = window._explore;
   const got = [];
-  const _sealsGot = {};
-  const _sealsRegion = {};
-  for(const ev of events){
-    if(!ev || !ev.content) continue;
-    if(ev._settled) continue;
-    for(let i = 0; i < ev.content.length; i++){
-      const en = ev.content[i];
-      if(!en || en._lootDone) continue;
-      en._lootDone = true;
-      const lo = (typeof rollEnemyLoot === 'function') ? rollEnemyLoot(en) : [];
-      for(let j = 0; j < lo.length; j++){
-        invAdd(lo[j].id, lo[j].rarity, lo[j].count);
-        got.push(lo[j]);
-      }
-      if(typeof addExp === 'function') addExp(3);
+  const regions = {};
+  const sealsGot = {};
+  const sealsRegion = {};
+  let looted = 0;
+  for(let i = 0; i < corpses.length; i++){
+    const corpse = corpses[i];
+    const en = corpse && corpse.enemy;
+    if(!en || en._lootDone){ if(corpse) corpse.looted = true; continue; }
+    en._lootDone = true;
+    corpse.looted = true;
+    looted++;
+    const drops = (typeof rollEnemyLoot === 'function') ? rollEnemyLoot(en) : [];
+    for(let j = 0; j < drops.length; j++){
+      invAdd(drops[j].id, drops[j].rarity, drops[j].count);
+      got.push(drops[j]);
     }
-    ev._settled = true;
-    const _R = (ev.region && typeof REGIONS !== 'undefined') ? REGIONS[ev.region] : null;
-    if(_R && _R.sealRate && _R.seal && Math.random() < _R.sealRate){
-      state.seals[_R.seal] = Math.max(0, parseInt(state.seals[_R.seal] || 0, 10)) + 1;
-      _sealsGot[_R.seal] = (_sealsGot[_R.seal] || 0) + 1;
-      _sealsRegion[_R.seal] = _R.name || ev.region;
+    if(typeof addExp === 'function') addExp(3);
+    const region = corpse.region || (ex && ex.region);
+    if(region) regions[region] = true;
+  }
+  /* 信物沿用地區掉落，但每次搜刮、每個地區只判定一次，不再按事件結算。 */
+  for(const region in regions){
+    const R = (typeof REGIONS !== 'undefined') ? REGIONS[region] : null;
+    if(R && R.sealRate && R.seal && Math.random() < R.sealRate){
+      state.seals[R.seal] = Math.max(0, parseInt(state.seals[R.seal] || 0, 10)) + 1;
+      sealsGot[R.seal] = (sealsGot[R.seal] || 0) + 1;
+      sealsRegion[R.seal] = R.name || region;
     }
   }
   if(got.length && typeof pushLog === 'function'){
     pushLog('<span class="pl">玩家</span> 拾取 ' + got.map(function(l){ return fmtItemSpan(l.id, l.rarity, l.count); }).join('、'), got, 'explore');
   }
-  for(const _sk in _sealsGot){
+  for(const seal in sealsGot){
     if(typeof pushLog === 'function'){
-      pushLog('<span class="win">獲得 ' + (_sealsRegion[_sk] || _sk) + ' 信物 ×' + _sealsGot[_sk] + '</span>', [], 'explore');
+      pushLog('<span class="win">獲得 ' + (sealsRegion[seal] || seal) + ' 信物 ×' + sealsGot[seal] + '</span>', [], 'explore');
     }
   }
+  return looted;
 }
 
 /* ============== 死亡洗牌 ============== */
@@ -1163,30 +1162,6 @@ grenades: passengerGrenadeRefs(p)
     firstSide: first,
     allies: allies,
     enemies: enemies,
-      onVictoryStart: function(){
-      const _cNow = window._combat;
-      const _isFootNow = !!(_cNow && _cNow.sceneType === 'foot');
-      if(!isV || _isFootNow){
-        const _clearedEvents = [];
-        for(const _cnode of ex.nodes){
-          for(const _cev of _cnode.events){
-            if(!_cev.cleared) continue;
-            if(_cev.type !== 'combat') continue;
-            if(!_cev.content || !_cev.content.length) continue;
-            if(!_cev.content.every(function(en){ return en.hp <= 0; })) continue;
-            if(_cev._corpsesGenerated) continue;
-            _cev._corpsesGenerated = true;
-            _clearedEvents.push(_cev);
-            const _curOffs = _cev.content.map(function(en){ return en.worldX - ex.worldX; });
-            _startCorpses(_cev.content, _curOffs, _cev);
-          }
-        }
-        if(!ex._pendingLootEvents) ex._pendingLootEvents = [];
-        for(const _ce of _clearedEvents){
-          if(ex._pendingLootEvents.indexOf(_ce) === -1) ex._pendingLootEvents.push(_ce);
-        }
-      }
-    },
     onResolve: function(win){
     /* [v240] 殉爆时 state.player.hp 已为 0，不覆盖失败 */
     if(!win && isV && window._isPlayerMounted() && state.player.hp > 0){ win = true; }
@@ -1227,7 +1202,6 @@ pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無�
     ex.deadUntil = performance.now() + 60000;
     for(var ci2 = ex.corpses.length - 1; ci2 >= 0; ci2--){ try{ ex.corpses[ci2].wrap.remove(); }catch(e){} }
     ex.corpses = [];
-    ex._pendingLootEvents = null;
     ex._corpseLootTriggered = false;
     if(ex.passengersFollowing && ex.passengersFollowing.length && typeof _evac === 'function' && !ex.evacuatingPassengers){
       try { _evac(); } catch(e){}
@@ -1724,32 +1698,22 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     }
   }
 
-  /* [v181 G5] 拾取改为「逐 corpse 逐 event」：玩家经过尸体时拾取它对应的 event。
-     同一 event 的多个 corpse 共享一份掉落，玩家第一次经过时全部拾取。
-     原逻辑是 _pendingLootEvents 累积全部、一次拾完——变成「很久后一次拾一大批」。 */
+  /* 玩家抵達一具屍體後，一次搜刮身邊 3m 內的其他屍體。
+     每具屍體只結算自己的敵人；事件、勝利與頁面切換均不參與。 */
   if(!_inVehCombat && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
+    let reachedCorpse = false;
     for(let ci = 0; ci < ex.corpses.length; ci++){
       const corpse = ex.corpses[ci];
-      if(!corpse.ev || corpse.ev._corpseLooted) continue;
+      if(!corpse.enemy || corpse.looted || corpse.enemy._lootDone) continue;
       const rel = corpse.worldX - ex.worldX;
-      if(rel <= 0 && Math.abs(rel) <= 0.5){
-        const ev = corpse.ev;
-        ev._corpseLooted = true;
-        ev.cleared = true;
-        _lootVictory([ev]);
-        /* 从 _pendingLootEvents 移除该事件，防止后续被处理 */
-        if(ex._pendingLootEvents){
-          ex._pendingLootEvents = ex._pendingLootEvents.filter(function(e){ return e !== ev; });
-          if(ex._pendingLootEvents.length === 0) ex._pendingLootEvents = null;
-        }
-        /* 暂停 1 秒模拟搜尸（原 2s → 1s，因为现在是逐次拾取而非一次一大批） */
-        ex._lootingUntil = now + 1000;
-        /* [v182 G12] 拾取后不删除 corpse DOM——尸体继续随背景左移，
-           由 _updateCorpsesLayout 在 left + drawW < -50 时自然移除。
-           用户明确要求：拾取后尸体保持世界位置，正常滚出屏幕。
-           ev._corpseLooted = true 已保证同一事件不会被重复拾取。 */
-        break;
-      }
+      if(rel <= 0 && Math.abs(rel) <= 0.5){ reachedCorpse = true; break; }
+    }
+    if(reachedCorpse){
+      const batch = ex.corpses.filter(function(corpse){
+        return corpse.enemy && !corpse.looted && !corpse.enemy._lootDone &&
+          Math.abs(corpse.worldX - ex.worldX) <= CORPSE_LOOT_BATCH_RADIUS;
+      });
+      if(_lootCorpses(batch) > 0) ex._lootingUntil = now + 1000;
     }
   }
 
@@ -1839,27 +1803,7 @@ ex.combatEvent = null;
   if(!_sameRegion){
     ex.corpses = [];
     ex._lootingUntil = 0;
-    ex._pendingLootEvents = null;
     ex._corpseLootTriggered = false;
-  } else {
-    /* rev-fix-explore-resume: 同區域返回，若有待拾取戰利品立即結算 */
-    if(ex._pendingLootEvents && ex._pendingLootEvents.length){
-      for(const _ev of ex._pendingLootEvents){
-        if(!_ev.cleared) _ev.cleared = true;
-      }
-      if(typeof _lootVictory === 'function') _lootVictory(ex._pendingLootEvents);
-      ex._pendingLootEvents = null;
-      /* [v181b G5c] 清 corpses 前先移除所有 DOM，避免残留 */
-      for(let _ci = 0; _ci < ex.corpses.length; _ci++){
-        try { ex.corpses[_ci].wrap.remove(); } catch(e){}
-      }
-      ex.corpses = [];
-      /* rev-fix-corpse-layer-cleanup: 清空层内残留 DOM */
-      const _cl = document.getElementById('explore-corpses-layer');
-      if(_cl) _cl.innerHTML = '';
-      ex._lootingUntil = 0;
-      ex._corpseLootTriggered = false;
-    }
   }
   if(!ex.passengersFollowing) ex.passengersFollowing = [];
   const _n = ex.passengersFollowing.length;

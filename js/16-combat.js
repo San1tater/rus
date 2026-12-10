@@ -65,6 +65,15 @@ function _playerPointCap(def, target, player){
   return 1;
 }
 
+function _playerPointMode(def, target, player){
+  const cap = _playerPointCap(def, target, player);
+  if(!cap) return null;
+  if(cap === 1) return '點射';
+  if(cap === 3 && def && def.modes && def.modes.indexOf('短點射') !== -1) return '短點射';
+  if(cap === 7 && def && def.modes && def.modes.indexOf('長點射') !== -1) return '長點射';
+  return '點射';
+}
+
 /* rev-fix-anim-state-unified: 通用动画状态查询（探索 + 后院共用）
  * unit: 任何带 _hurtUntil / _reloadEnd / _fireAnimUntil 字段的单位
  * 返回: { name, startTime }
@@ -3311,6 +3320,9 @@ window._tickWeaponBullets(c, dt, c.allies);
 function _reportCombatOutcome(t, text, cls, opts){
   var c = window._combat;
   if(!c) return;
+  if(t && t.hp <= 0 && !t.isBoss && typeof _generateEnemyCorpse === 'function' && typeof window._getEnemyEvent === 'function'){
+    _generateEnemyCorpse(t, window._getEnemyEvent(t));
+  }
   if(window.CombatFeedback) window.CombatFeedback.legacyOutcome(t, cls, opts);
   var sm = c.sm;
   /* 火花像素讀畫布邏輯尺寸；事件回報由 CombatFeedback 統一處理。 */
@@ -3486,19 +3498,7 @@ const rel = e.worldX - px;
     const eh = H * CHAR_HEIGHT_FACTOR;
     const fy = H * 0.95;
 
-    if(e.hp <= 0){
-      /* 戰鬥中死敵立即進入屍體層：高於所有活載員與玩家，低於實體前景。
-       * 不再在 combat-overlay 裡繪製，確保戰鬥中與戰鬥後使用同一層級。 */
-      if(!e._corpseRendered && !e._corpseFailed){
-        try {
-          if(typeof _startCorpses === 'function' && window._explore){
-            const _px = c.allies[0] ? c.allies[0].worldX : 0;
-            _startCorpses([e], [e.worldX - _px], window._getEnemyEvent(e));
-          } else { e._corpseFailed = true; }
-        } catch(err){ e._corpseFailed = true; }
-      }
-      continue;
-    }
+    if(e.hp <= 0) continue;
 
     /* rev-fix-anim-state-unified: 调 getUnitAnimState */
     const _as = (typeof getUnitAnimState === 'function') ? getUnitAnimState(e, _renderNow) : { name: 'idle', startTime: _renderNow };

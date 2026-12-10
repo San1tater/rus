@@ -852,9 +852,9 @@ var loot = (typeof rollEnemyLoot === 'function') ? rollEnemyLoot(target) : [];
           wEl.appendChild(rc.canvas);
           layer.appendChild(wEl);
           var _playerX = (c && c.allies && c.allies[0]) ? c.allies[0].worldX : 0;
-          /* [v182 G14b] 标记已渲染，避免步战胜利时 onVictoryStart 重复生成 corpse */
+          /* 車戰掉落已直接結算；這裡只保留已搜刮屍體的世界視覺。 */
           target._corpseRendered = true;
-          window._explore.corpses.push({ wrap:wEl, drawW:rc.drawW, drawH:rc.drawH, worldX:window._explore.worldX + (target.worldX - _playerX) });
+          window._explore.corpses.push({ wrap:wEl, drawW:rc.drawW, drawH:rc.drawH, worldX:window._explore.worldX + (target.worldX - _playerX), enemy:target, looted:true, region:window._explore.region });
         }
       }
     }
@@ -1809,7 +1809,6 @@ window._resetExploreAfterCombat = function(){
   if(!window._explore) return;
   window._explore.mode = 'walk';
   window._explore.combatEvent = null;
-  window._explore._pendingLootEvents = null;
 };
 
 /* ===== rev-part-label: 裝甲部位顯示名唯一表 =====
@@ -1929,7 +1928,6 @@ window._forceEndVehicleCombat = function(){
       ex.mode = 'walk';
     }
     ex.combatEvent = null;
-    ex._pendingLootEvents = null;
   }
   if(typeof window._exploreSetVehicleMode === 'function'){
     try{ window._exploreSetVehicleMode(false); }catch(e){}

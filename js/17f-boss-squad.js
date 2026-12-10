@@ -437,9 +437,18 @@
   };
 
   /* ===== 敵方實彈 → 玩家 ===== */
+  function selectWeaponForRange(a,dist){
+    const primary=a.primaryWeapon,secondary=a.secondaryWeapon;
+    if(!primary||!secondary||!WEAPONS[secondary.id]||WEAPONS[secondary.id].type!=='霰彈槍')return;
+    const usable=function(w){return w&&((w.ammoInMag||0)>0||(w.magsLeft||0)>0)&&!(a._exhaustedWeapons&&a._exhaustedWeapons[w.id]);};
+    if(!usable(primary)||!usable(secondary))return;
+    a._activeWeapon=dist<=12?secondary:primary;
+  }
   function squadEnemyFire(a,now){
     const b=battle;if(!b||!squadOf(b))return;
-    const c=b._squad.combat,p=c.allies[0],dist=Math.abs(a.worldX-p.worldX),range=_eRange(a);
+    const c=b._squad.combat,p=c.allies[0],dist=Math.abs(a.worldX-p.worldX);
+    selectWeaponForRange(a,dist);
+    const range=_eRange(a);
     const shared=!!b._squad.sharedPlayerSeen;
     const scoped=dist<=b.engagedRange||(shared&&(a.role==='sniper'||a._behavior.recon));
     if(a._healUntil||a._reloadEnd&&now<a._reloadEnd||!scoped||dist>range)return;
@@ -546,6 +555,7 @@
       if(window.BossDoorways&&window.BossDoorways.hasActorPlan(b,a)){a._vx=0;continue;}
       const detected=dist<=b.engagedRange||(s.sharedPlayerSeen&&(a.role==='sniper'||a._behavior.recon));
       if(detected)b.engaged=true;
+      if(detected&&b._doorwayGraph&&b.playerRouteId&&(a.routeId||'main')!==b.playerRouteId)a._routeTarget=b.playerRouteId;
       if(tickHeal(a,now)){a._vx=0;continue;}
       if(!perhapsHeal(a,now,dist)&&detected){
         const behavior=a._behavior,binding=a._coverBinding;
@@ -555,7 +565,7 @@
         if(!binding&&!a._reloadEnd){
           const preferred=behavior.preferred||16;
           if(dist>preferred+1.5)moveActor(a,b.playerWorldX+(a.worldX<b.playerWorldX?-preferred:preferred),behavior.advance||1.4,dt);
-          else if(dist<preferred*.48&&a.role!=='shotgun')moveActor(a,b.playerWorldX+(a.worldX<b.playerWorldX?preferred:-preferred),behavior.advance||1.4,dt);
+          else if(dist<preferred*.48)moveActor(a,b.playerWorldX+(a.worldX<b.playerWorldX?preferred:-preferred),behavior.advance||1.4,dt);
         }
         const anchor=aliveActors(b).find(function(x){return x.id==='leader';})||aliveActors(b)[0];
         if(anchor&&anchor!==a&&Math.abs(a.worldX-anchor.worldX)>(behavior.support||12)){
