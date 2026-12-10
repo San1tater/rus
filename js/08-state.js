@@ -18,7 +18,7 @@ window.BUILDINGS = {
 const SAVE_KEY = 'wasteland_save_v17_5';
 
 /* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
-const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', vehicle:'載具', passenger:'載員行動' };
+const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', vehicle:'載具', passenger:'載員' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
     name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',

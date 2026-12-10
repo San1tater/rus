@@ -495,6 +495,9 @@ sweep: !!cfg.sweep,
 }
 
 function _setupCanvas(){
+  const ownsScene = (typeof currentTab === 'undefined' || currentTab === 'explore') ||
+    (currentTab === 'combat' && window._combat && window._combat.sweep);
+  if(!ownsScene) return;
   const z1 = document.getElementById('zone1');
   if(!z1) return;
   /* rev-fx-dpr: 戰鬥 FX 畫布補 devicePixelRatio —— 與載具畫布一致。

@@ -124,40 +124,31 @@ function _bindSkillNode(node, page){
   };
 }
 
-function skillBranchHTML(id, children){
-  let html = '<div class="skill-branch">' + skillNodeHTML(id);
-  const ids = children[id] || [];
-  if(ids.length){
-    html += '<div class="skill-branch-down" aria-hidden="true"></div>'
-      + '<div class="skill-branch-children ' + (ids.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + ids.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * ids.length)) + '%">';
-    for(const child of ids) html += '<div class="skill-branch-child">' + skillBranchHTML(child, children) + '</div>';
-    html += '</div>';
-  }
-  return html + '</div>';
+function _skillTierOf(id, seen){
+  seen = seen || new Set();
+  if(seen.has(id)) return 1;
+  seen.add(id);
+  const def = SKILL_DEFS[id];
+  const parents = (def.requires || []).concat(def.requiresAny || []);
+  if(!parents.length) return 1;
+  return 1 + Math.max.apply(null, parents.map(function(parent){ return _skillTierOf(parent, new Set(seen)); }));
 }
 
 let _skillActiveGroup = 'shooting';
 
 function skillGroupTreeHTML(group){
-  const children = {}, roots = [], shared = [];
-  for(const id in SKILL_DEFS) if(SKILL_DEFS[id].group === group) children[id] = [];
-  for(const id in children){
-    if(SKILL_DEFS[id].requiresAny && SKILL_DEFS[id].requiresAny.length){ shared.push(id); continue; }
-    const requires = SKILL_DEFS[id].requires || [];
-    let parent = null;
-    for(const req of requires){ if(children[req]){ parent = req; break; } }
-    if(parent) children[parent].push(id); else roots.push(id);
+  const tiers = {};
+  for(const id in SKILL_DEFS){
+    if(SKILL_DEFS[id].group !== group) continue;
+    const tier = _skillTierOf(id);
+    if(!tiers[tier]) tiers[tier] = [];
+    tiers[tier].push(id);
   }
   let html = '<div class="skill-tech-track" data-group="' + group + '">';
-  if(roots.length){
-    html += '<div class="skill-branch-down" aria-hidden="true"></div>'
-      + '<div class="skill-branch-children skill-tech-roots ' + (roots.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + roots.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * roots.length)) + '%">';
-    for(const id of roots) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
-    html += '</div>';
-  }
-  if(shared.length){
-    html += '<div class="skill-branch-children skill-shared-tier ' + (shared.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + shared.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * shared.length)) + '%">';
-    for(const id of shared) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
+  for(const tier of Object.keys(tiers).sort(function(a,b){ return Number(a) - Number(b); })){
+    const ids = tiers[tier];
+    html += '<div class="skill-tier-row" data-tier="' + tier + '" style="grid-template-columns:repeat(' + ids.length + ',minmax(0,1fr))">';
+    for(const id of ids) html += '<div class="skill-tier-node">' + skillNodeHTML(id) + '</div>';
     html += '</div>';
   }
   return html + '</div>';
@@ -199,44 +190,52 @@ function getControlCenterBody(){
   return html + '</div>';
 }
 
-function _drawSkillSharedLinks(page){
+function _drawSkillTreeLinks(page){
   const track = page.querySelector('.skill-tech-track');
   if(!track) return;
-  const old = track.querySelector('.skill-shared-links');
+  const old = track.querySelector('.skill-tree-links');
   if(old) old.remove();
-  const nodes = Array.from(track.querySelectorAll('.skill-shared-tier [data-skill-node]'));
+  const nodes = Array.from(track.querySelectorAll('.skill-tier-node [data-skill-node]'));
   if(!nodes.length) return;
   const rect = track.getBoundingClientRect();
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('class','skill-shared-links');
+  svg.setAttribute('class','skill-tree-links');
   svg.setAttribute('viewBox','0 0 ' + rect.width + ' ' + rect.height);
   const color = getComputedStyle(track).getPropertyValue('--branch').trim() || '#8a5f18';
   for(const node of nodes){
     const def = SKILL_DEFS[node.getAttribute('data-skill-node')];
     const target = node.getBoundingClientRect();
-    for(const parentId of def.requiresAny || []){
+    const parents = (def.requires || []).concat(def.requiresAny || []);
+    for(const parentId of parents){
       const parent = track.querySelector('[data-skill-node="' + parentId + '"]');
       if(!parent) continue;
       const source = parent.getBoundingClientRect();
-      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
-      line.setAttribute('x1',source.left + source.width / 2 - rect.left);
-      line.setAttribute('y1',source.bottom - rect.top);
-      line.setAttribute('x2',target.left + target.width / 2 - rect.left);
-      line.setAttribute('y2',target.top - rect.top);
-      line.setAttribute('stroke',color);
-      line.setAttribute('stroke-width','2');
-      svg.appendChild(line);
+      const x1 = source.left + source.width / 2 - rect.left;
+      const y1 = source.bottom - rect.top;
+      const x2 = target.left + target.width / 2 - rect.left;
+      const y2 = target.top - rect.top;
+      const midY = y1 + (y2 - y1) / 2;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d','M ' + x1 + ' ' + y1 + ' V ' + midY + ' H ' + x2 + ' V ' + y2);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke',color);
+      path.setAttribute('stroke-width','2');
+      path.dataset.from = parentId;
+      path.dataset.to = node.getAttribute('data-skill-node');
+      path.dataset.x1 = x1; path.dataset.y1 = y1;
+      path.dataset.x2 = x2; path.dataset.y2 = y2;
+      svg.appendChild(path);
     }
   }
   track.appendChild(svg);
 }
 
-function _mountSkillSharedLinks(page){
+function _mountSkillTreeLinks(page){
   if(page._skillLinkObserver){ page._skillLinkObserver.disconnect(); page._skillLinkObserver = null; }
-  _drawSkillSharedLinks(page);
+  _drawSkillTreeLinks(page);
   const track = page.querySelector('.skill-tech-track');
   if(track && typeof ResizeObserver !== 'undefined'){
-    const observer = new ResizeObserver(function(){ _drawSkillSharedLinks(page); });
+    const observer = new ResizeObserver(function(){ _drawSkillTreeLinks(page); });
     observer.observe(track);
     page._skillLinkObserver = observer;
   }
@@ -267,7 +266,7 @@ function _renderControlCenterPage(page){
     };
   });
   page.querySelectorAll('[data-skill-node]').forEach(function(node){ _bindSkillNode(node, page); });
-  _mountSkillSharedLinks(page);
+  _mountSkillTreeLinks(page);
 }
 
 function openControlCenter(){

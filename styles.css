@@ -1477,7 +1477,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-points{padding:5px 2px;color:#a89a85;font-size:11px}
 .skill-points b{color:#e8a33d}
 .skill-tree{display:flex;flex-direction:column;gap:6px}
-.skill-tech{--skill-size:84px;flex:0 0 390px;height:390px;overflow:hidden}
+.skill-tech{--skill-size:84px;flex:0 0 250px;height:250px;overflow:hidden}
 .skill-node{position:relative;width:var(--skill-size);height:var(--skill-size);flex:0 0 var(--skill-size);border:1px solid #3a2f25;border-radius:6px;background:#17130f;padding:6px;cursor:pointer;user-select:none;touch-action:pan-y;box-sizing:border-box}
 .skill-node-main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%;min-width:0;pointer-events:none}
 .skill-node-name{color:#d7c6a5;font-size:11px;font-weight:bold;line-height:1.15;text-align:center;max-width:100%}
@@ -1512,7 +1512,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-category-tab{min-width:0;padding:8px 2px;border:0;border-bottom:2px solid #3a2f25;background:transparent;color:#8d806d;font-size:11px;font-weight:bold;text-align:center;cursor:pointer;user-select:none}
 .skill-category-tab.active{color:#e8a33d;border-bottom-color:#e8a33d;background:#1a1510}
 .skill-category-tab:focus-visible{outline:2px solid #e8a33d;outline-offset:2px}
-.skill-tech-track{position:relative;display:flex;flex-direction:column;align-items:stretch;min-width:0;padding-top:4px;--branch:#8a8f85}
+.skill-tech-track{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:36px;min-width:0;padding-top:4px;--branch:#8a8f85}
 .skill-tech-track[data-group="vehicle"]{--branch:#7f98a5}
 .skill-tech-track[data-group="passenger"]{--branch:#a8896c}
 .skill-tech-track[data-group="shooting"]{--branch:#a77b72}
@@ -1523,26 +1523,17 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-category-tab[data-skill-group="shooting"].active{color:#a77b72;border-bottom-color:#a77b72}
 .skill-category-tab[data-skill-group="aiming"].active{color:#9586a5;border-bottom-color:#9586a5}
 .skill-category-tab[data-skill-group="logistics"].active{color:#729a8f;border-bottom-color:#729a8f}
-.skill-branch{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
-.skill-branch-child{position:relative;min-width:0}
-.skill-branch-down{align-self:center;flex:0 0 14px;width:2px;background:var(--branch,#8a5f18)}
-.skill-branch-children{position:relative;display:grid;gap:0;padding-top:14px;width:100%;min-width:0}
-.skill-branch-child::before{content:'';position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:2px;height:14px;background:var(--branch,#8a5f18)}
-.skill-branch-children.parallel::before{content:'';position:absolute;top:0;left:var(--fork-inset);right:var(--fork-inset);height:2px;background:var(--branch,#8a5f18)}
-.skill-shared-tier{padding-top:16px}
-.skill-shared-tier .skill-branch-child::before{display:none}
-.skill-shared-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
-.skill-tech-track[data-group="vehicle"] .skill-branch-down{flex-basis:10px}
-.skill-tech-track[data-group="vehicle"] .skill-branch-children:not(.skill-shared-tier){padding-top:10px}
-.skill-tech-track[data-group="vehicle"] .skill-branch-child::before{top:-10px;height:10px}
+.skill-tier-row{position:relative;z-index:1;display:grid;width:100%;min-width:0}
+.skill-tier-node{display:flex;justify-content:center;min-width:0}
+.skill-tree-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
 @media(max-width:520px){
-  .skill-tech{--skill-size:72px;flex-basis:350px;height:350px}
+  .skill-tech{--skill-size:72px;flex-basis:250px;height:250px}
   .skill-node{padding:5px}
   .skill-node-icon{width:30px;height:30px;flex-basis:30px}
   .skill-node-name{font-size:10px}
 }
 @media(max-height:650px){
-  .skill-tech{--skill-size:56px;flex-basis:290px;height:290px}
+  .skill-tech{--skill-size:56px;flex-basis:220px;height:220px}
   .cc-proficiency{flex-basis:150px;height:150px}
   .skill-node-icon{width:26px;height:26px;flex-basis:26px}
 }
