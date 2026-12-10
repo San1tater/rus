@@ -1417,7 +1417,7 @@ const BTRSupport = {
     this.doorOpen = 1;
     this.playerClipH = p;
     this.playerXOffset = 0;
-    if(p >= 1 && (!ex || !ex._cameraTransition)) plan.playerDone = true;
+    if(p >= 1) plan.playerDone = true;
     if(frame && frame.nextPhase && !plan.playerDone) frame.nextPhase = null;
     if(plan.playerDone && plan.readyIds.size >= plan.ids.length && (this.phase === 'leave' || this.phase === 'wreck')) this._disembarkPlan = null;
   },

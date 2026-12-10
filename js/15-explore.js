@@ -9,6 +9,13 @@ window.computeScreenMetrics = function(W, H){
   return { metersPerPixel: mpp, canvasWidthWorld: cw, screenRightWorld: sr, bgPixelsPerMeter: 1 / mpp };
 };
 
+window._exploreViewX = function(ex){
+  ex = ex || window._explore;
+  if(!ex) return 0;
+  const tr = ex._cameraTransition;
+  return tr && typeof tr.viewX === 'number' ? tr.viewX : ex.worldX;
+};
+
 window._explore = {
   active: false, worldX: 0, mode: 'walk', nodes: [], covers: [], totalLen: 0,
   region: null, routeIdx: 0, lastTick: 0, deadUntil: 0,
@@ -238,7 +245,7 @@ function _renderBg(){
     const zone = document.getElementById('zone1');
     window.STRATA.mount(zone);
     window.STRATA.setRoute(_region, _ri);
-    window.STRATA.frameNode(zone, node, ex.worldX, _region, _ri);
+    window.STRATA.frameNode(zone, node, window._exploreViewX(ex), _region, _ri);
   } else {
     const _pathNodes = (ROUTES[_region] && ROUTES[_region][_ri]) ? ROUTES[_region][_ri].nodes : null;
     const _maxIdx = _pathNodes ? (_pathNodes.length - 1) : node.idx;
@@ -260,8 +267,8 @@ function _updateBgTransform(){
   const ex = window._explore;
   if(window.STRATA && window.STRATA.ready()){
     const node = ex.nodes[_curNodeIdx()];
-    window.STRATA.frameNode(z1, node, ex.worldX, ex.region, ex.routeIdx || 0);
-    if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, ex.worldX);
+    window.STRATA.frameNode(z1, node, window._exploreViewX(ex), ex.region, ex.routeIdx || 0);
+    if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
     return;
   }
   const track = z1.querySelector('.bg-track');
@@ -270,7 +277,7 @@ function _updateBgTransform(){
   const ppm = sm.bgPixelsPerMeter;
   const cw = z1.clientWidth;
   if(track.style.animation !== 'none') track.style.animation = 'none';
-  track.style.transform = 'translateX(' + (-((ex.worldX * ppm) % cw)) + 'px)';
+  track.style.transform = 'translateX(' + (-((window._exploreViewX(ex) * ppm) % cw)) + 'px)';
 }
 
 const _bgPreloadCache = new Set();
@@ -371,7 +378,7 @@ const PASSENGER_RUN_SPEED = 2.8;
 /* 乘客屏幕位置只有一條世界投影；出艙裁切不得另換錨點。 */
 function _passengerProjectX(worldX, ex, sm){
   const range = (sm && sm.screenRightWorld) || 1;
-  return EXPLORE_HERO_X_RATIO + ((worldX - ex.worldX) / range) * (1 - EXPLORE_HERO_X_RATIO);
+  return EXPLORE_HERO_X_RATIO + ((worldX - window._exploreViewX(ex)) / range) * (1 - EXPLORE_HERO_X_RATIO);
 }
 
 function _disembark(){/*PM-GATE*/if(window._isBossSweep&&window._isBossSweep())return;var _bG=window.BTRSupport;if(_bG&&_bG._disembarked)return;if(_bG)_bG._disembarked=true;
@@ -473,9 +480,13 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
       slots: _slotMap, playerStartAt: _disembarkBaseAt + _newList.length * DISEMBARK_INTERVAL_MS, playerDone: false
     };
     _btrD.playerClipH = 0;
-    /* 玩家位置固定於真實艙門；相機從舊世界座標平滑移過去，不做瞬間切換。 */
+    /* 玩家世界位置在出艙事件中確定；相機只從舊觀察位置平滑追蹤。 */
+    const _cameraFromX = ex.worldX;
+    ex.worldX = _hatchWorldX;
+    const _combatDisembark = window._combat;
+    if(_combatDisembark && _combatDisembark.allies && _combatDisembark.allies[0]) _combatDisembark.allies[0].worldX = _hatchWorldX;
     ex._cameraTransition = {
-      fromWorldX: ex.worldX, toWorldX: _hatchWorldX,
+      fromWorldX: _cameraFromX, toWorldX: _hatchWorldX, viewX: _cameraFromX,
       startAt: performance.now(), duration: DISEMBARK_CLIP_MS
     };
     if(typeof heroAnim !== 'undefined') heroAnim._motionWorldX = _hatchWorldX;
@@ -605,11 +616,8 @@ function _tickPassengerWorld(now){
     }
     if(!down && it._retreating){
       const currentX = (typeof it.worldX === 'number') ? it.worldX : ex.worldX;
-      const screenX = _passengerProjectX(currentX, ex, sm);
-      if((typeof it.targetX !== 'number' || it.targetX > screenX)){
-        it.worldX = currentX + PASSENGER_RUN_SPEED * dt;
-        if(ally) ally.worldX = it.worldX;
-      }
+      it.worldX = currentX + PASSENGER_RUN_SPEED * dt;
+      if(ally) ally.worldX = it.worldX;
     }
     const worldX = ally && typeof ally.worldX === 'number' ? ally.worldX :
       ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
@@ -940,7 +948,7 @@ function _updateCorpsesLayout(){
       c._drawDeathFrame(frame);
       c._lastDeathFrame = frame;
     }
-    const left = px + (c.worldX - ex.worldX) * ppm - c.footX;
+    const left = px + (c.worldX - window._exploreViewX(ex)) * ppm - c.footX;
     c.wrap.style.left = left + 'px';
     if((!c.enemy || c.looted || c.enemy._lootDone) && left + c.drawW < -50){
       try { c.wrap.remove(); } catch(e){}
@@ -1449,15 +1457,13 @@ function _updateExploreCameraTransition(now){
   const ex = window._explore, tr = ex && ex._cameraTransition;
   if(!tr) return;
   const p = Math.max(0, Math.min(1, (now - tr.startAt) / tr.duration));
-  /* smoothstep：起止速度均為 0，相機位移只改變觀察位置，不改玩家世界位置。 */
   const eased = p * p * (3 - 2 * p);
-  ex.worldX = tr.fromWorldX + (tr.toWorldX - tr.fromWorldX) * eased;
-  if(window._syncVehicleCameraProjection) window._syncVehicleCameraProjection(ex.worldX);
+  tr.viewX = tr.fromWorldX + (tr.toWorldX - tr.fromWorldX) * eased;
+  if(window._syncVehicleCameraProjection) window._syncVehicleCameraProjection(tr.viewX);
   if(p >= 1){
-    ex.worldX = tr.toWorldX;
+    tr.viewX = tr.toWorldX;
+    if(window._syncVehicleCameraProjection) window._syncVehicleCameraProjection(tr.viewX);
     ex._cameraTransition = null;
-    const c = window._combat;
-    if(c && c.allies && c.allies[0]) c.allies[0].worldX = tr.toWorldX;
   }
 }
 
@@ -1658,7 +1664,7 @@ return;
   const _delta = ex._currentSpeed * dt;
   ex.worldX += _delta;
   if(window._combat && window._combat.allies){
-    if(window._combat.allies[0] && !ex._cameraTransition){
+    if(window._combat.allies[0]){
       window._combat.allies[0].worldX = ex.worldX;
     }
     /* [v191 H38] 战斗结束后载员 worldX 不再强制 = ex.worldX。

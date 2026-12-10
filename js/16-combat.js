@@ -1690,7 +1690,10 @@ function _getEnemyMuzzlePos(e,p,isRPG){
 var R=window.PuppetRig,fx=document.getElementById('combat-overlay');
 var W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500,c=window._combat;
 if(!R||!c)return{x:1.05,y:0.55};
-var sm=c.sm||{screenRightWorld:2},rel=(e.worldX-p.worldX)+(isRPG?0.5:0);
+var sm=c.sm||{screenRightWorld:2};
+var cameraX=p.worldX;
+if((c.sceneType==='foot'||c.sceneType==='vehicle')&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')cameraX=window._exploreViewX();
+var rel=(e.worldX-cameraX)+(isRPG?0.5:0);
 var sx=(EXPLORE_HERO_X_RATIO+(rel/(sm.screenRightWorld||2))*(1-EXPLORE_HERO_X_RATIO))*W;
 if(rel<=0)sx=0.02*W;
 /* rev-rpg-real-id: rig 只定義 rpg18/22/26/27/7v2，無泛用 'rpg' —— 取真實型號。 */
@@ -2073,7 +2076,6 @@ taken++;
 
   const sm = c.sm;
   const mz = _getPassengerMuzzlePos(a);
-  if(!mz) return;
 
   /* rev-weapon-core-firePassenger: 載員枪械走统一武器核心（预判 + AABB 偏移 + 轨迹碰撞） */
   if(def.cal && typeof window._weaponFire === 'function'){
@@ -3482,7 +3484,7 @@ function _render(){
   if(ctxTop) ctxTop.clearRect(0, 0, W, H);
   _clearGroundDepthFx(W, H);
 
-  const px = c.allies[0] ? c.allies[0].worldX : 0;
+  const px = (typeof window._exploreViewX === 'function') ? window._exploreViewX() : (c.allies[0] ? c.allies[0].worldX : 0);
   const sm = c.sm;
   const _renderNow = performance.now();
 
