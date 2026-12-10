@@ -84,11 +84,61 @@ function skillNodeHTML(id){
   const unlocked = hasSkill(id), available = canUnlockSkill(id);
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
   const actionable = unlocked || available;
-  return '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '">'
+  const stateText = unlocked ? '已解鎖' : (available ? '可解鎖' : '尚未解鎖');
+  return '<div class="skill-node ' + stateClass + (def.cost === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
-    + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
-    + '</div>';
+    + '</div></div>';
+}
+
+function openSkillDetail(id){
+  const def = SKILL_DEFS[id];
+  if(!def) return;
+  const names = function(ids){ return ids && ids.length ? ids.map(function(sid){ return SKILL_DEFS[sid] ? SKILL_DEFS[sid].name : sid; }).join('、') : '無'; };
+  const body = '<div class="skill-detail-body"><div class="skill-detail-text">' + def.detail + '</div>'
+    + '<div class="detail-sub">消耗：' + (def.cost || 0) + ' 點</div>'
+    + '<div class="detail-sub">前置：' + names(def.requires) + '</div>'
+    + '<div class="detail-sub">互斥：' + names(def.excludes) + '</div></div>';
+  openModal({ title:def.name, body:body });
+}
+
+function _bindSkillNode(node, page){
+  const id = node.getAttribute('data-skill-node');
+  let timer = null, startX = 0, startY = 0, longPressed = false;
+  const clearTimer = function(){ if(timer){ clearTimeout(timer); timer = null; } };
+  const activate = function(){
+    if(node._suppressClickUntil && performance.now() < node._suppressClickUntil) return;
+    const changed = hasSkill(id) ? refundSkill(id) : unlockSkill(id);
+    if(changed) _renderControlCenterPage(page);
+  };
+  node.onclick = activate;
+  node.onpointerdown = function(e){
+    if(e.button !== undefined && e.button !== 0) return;
+    clearTimer(); longPressed = false; startX = e.clientX; startY = e.clientY;
+    try { node.setPointerCapture(e.pointerId); } catch(err){}
+    timer = setTimeout(function(){
+      timer = null; longPressed = true;
+    }, 480);
+  };
+  node.onpointermove = function(e){
+    if(!timer) return;
+    if(Math.hypot(e.clientX - startX, e.clientY - startY) > 9) clearTimer();
+  };
+  node.onpointerup = function(e){
+    clearTimer();
+    if(longPressed){
+      node._suppressClickUntil = performance.now() + 500;
+      e.preventDefault();
+      setTimeout(function(){ openSkillDetail(id); }, 0);
+    }
+  };
+  node.onpointercancel = clearTimer;
+  node.onlostpointercapture = clearTimer;
+  node.oncontextmenu = function(e){ e.preventDefault(); };
+  node.onkeydown = function(e){
+    if(e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); activate();
+  };
 }
 
 function skillBranchHTML(id, children){
@@ -103,28 +153,35 @@ function skillBranchHTML(id, children){
   return html + '</div>';
 }
 
-function skillTreeHTML(){
-  let html = '<div class="st-section skill-tech"><div class="st-sec-title">技能樹</div>';
-  for(const group in SKILL_GROUPS){
-    const children = {}, roots = [];
-    for(const id in SKILL_DEFS) if(SKILL_DEFS[id].group === group) children[id] = [];
-    for(const id in children){
-      const requires = SKILL_DEFS[id].requires || [];
-      let parent = null;
-      for(const req of requires){ if(children[req]){ parent = req; break; } }
-      if(parent) children[parent].push(id); else roots.push(id);
-    }
-    html += '<div class="skill-tech-track" data-group="' + group + '"><div class="skill-tech-root">' + SKILL_GROUPS[group] + '</div>';
-    if(roots.length){
-      html += '<div class="skill-branch-down" aria-hidden="true"></div>'
-        + '<div class="skill-branch-children skill-tech-roots ' + (roots.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + roots.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * roots.length)) + '%">';
-      for(const id of roots) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
-      html += '</div>';
-    }
+let _skillActiveGroup = 'mobility';
+
+function skillGroupTreeHTML(group){
+  const children = {}, roots = [];
+  for(const id in SKILL_DEFS) if(SKILL_DEFS[id].group === group) children[id] = [];
+  for(const id in children){
+    const requires = SKILL_DEFS[id].requires || [];
+    let parent = null;
+    for(const req of requires){ if(children[req]){ parent = req; break; } }
+    if(parent) children[parent].push(id); else roots.push(id);
+  }
+  let html = '<div class="skill-tech-track" data-group="' + group + '">';
+  if(roots.length){
+    html += '<div class="skill-branch-down" aria-hidden="true"></div>'
+      + '<div class="skill-branch-children skill-tech-roots ' + (roots.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + roots.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * roots.length)) + '%">';
+    for(const id of roots) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
     html += '</div>';
   }
-  html += '</div>';
-  return html;
+  return html + '</div>';
+}
+
+function skillTreeHTML(){
+  if(!SKILL_GROUPS[_skillActiveGroup]) _skillActiveGroup = Object.keys(SKILL_GROUPS)[0];
+  let html = '<div class="st-section skill-tech"><div class="skill-category-nav" role="tablist">';
+  for(const group in SKILL_GROUPS){
+    const active = group === _skillActiveGroup;
+    html += '<div class="skill-category-tab ' + (active ? 'active' : '') + '" data-skill-group="' + group + '" role="tab" tabindex="0" aria-selected="' + active + '">' + SKILL_GROUPS[group] + '</div>';
+  }
+  return html + '</div>' + skillGroupTreeHTML(_skillActiveGroup) + '</div>';
 }
 
 function getControlCenterBody(){
@@ -170,22 +227,24 @@ function _renderControlCenterPage(page){
   page.querySelectorAll('[data-cc-sec]').forEach(function(h){
     h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
   });
-  page.querySelectorAll('[data-skill-node]').forEach(function(node){
+  page.querySelectorAll('[data-skill-group]').forEach(function(tab){
     const activate = function(){
-      const id = node.getAttribute('data-skill-node');
-      const changed = hasSkill(id) ? refundSkill(id) : unlockSkill(id);
-      if(changed) _renderControlCenterPage(page);
+      _skillActiveGroup = tab.getAttribute('data-skill-group');
+      _renderControlCenterPage(page);
+      const body = document.getElementById('cc-body-scroll');
+      if(body) body.scrollTop = 0;
     };
-    node.onclick = activate;
-    node.onkeydown = function(e){
+    tab.onclick = activate;
+    tab.onkeydown = function(e){
       if(e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      activate();
+      e.preventDefault(); activate();
     };
   });
+  page.querySelectorAll('[data-skill-node]').forEach(function(node){ _bindSkillNode(node, page); });
 }
 
 function openControlCenter(){
+  if(typeof ensureSkillDefaults === 'function' && ensureSkillDefaults()) save();
   if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
   let page = document.getElementById('skill-page');
   if(!page){

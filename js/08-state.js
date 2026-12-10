@@ -21,47 +21,68 @@ const SAVE_KEY = 'wasteland_save_v17_5';
 const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動', shooting:'射擊', logistics:'後勤' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[], group:'mobility'
+    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[], group:'mobility',
+    detail:'載具低速移動時仍可使用車載武器；散佈繼續讀取實際車速與既有火控。'
   },
   vehicleSManeuver:{
-    name:'S形機動', icon:'s-maneuver.png', cost:1, requires:['vehicleLowSpeedFire'], excludes:[], group:'mobility'
+    name:'S形機動', icon:'s-maneuver.png', cost:1, requires:['vehicleLowSpeedFire'], excludes:[], group:'mobility',
+    detail:'支援期間依車輛轉向性能連續改變地面深度，獨立於開火、敵人與接敵狀態。'
   },
   vehicleSpallLiner:{
-    name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'protection'
+    name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'protection',
+    detail:'所有車輛解鎖後立即生效；穿透後的內部部件傷害統一降低 25%。'
   },
   passengerFollow:{
-    name:'隨行作戰', icon:'passenger-follow.png', cost:1, requires:[], excludes:['passengerAutonomous'], group:'passenger'
+    name:'隨行作戰', icon:'passenger-follow.png', cost:1, requires:[], excludes:['passengerAutonomous'], group:'passenger',
+    detail:'載員跟隨玩家行動，不獨自離開隊形向前推進。'
   },
   passengerAutonomous:{
-    name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger'
+    name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger',
+    detail:'載員以 2.8 m/s 持續向前跑步索敵，發現與戰鬥仍沿用既有機制。'
   },
   shootBurstMastery:{
-    name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:['shootControlledBurst'], group:'shooting'
+    name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:['shootControlledBurst'], group:'shooting',
+    detail:'探索自動射擊的實際連發後座項降為 75%；第一發、射速、模式與傷害不變。'
   },
   shootBurstMasteryII:{
-    name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:1, requires:['shootBurstMastery'], excludes:[], group:'shooting'
+    name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:1, requires:['shootBurstMastery'], excludes:[], group:'shooting',
+    detail:'連發精通的總倍率改為 60%，不與第一級重複相乘。'
   },
   shootControlledBurst:{
-    name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:['shootBurstMastery'], group:'shooting'
+    name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:['shootBurstMastery'], group:'shooting',
+    detail:'探索自動射擊採用武器現有最短點射檔位，達到原發數上限後等待既有回正時間。'
   },
   shootEmergency:{
-    name:'應急射擊', icon:'emergency-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting'
+    name:'應急射擊', icon:'emergency-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting',
+    detail:'目標在 15 m 內時暫停點射組長限制，回到武器原本的連發判定。'
   },
   shootPrecision:{
-    name:'精確射擊', icon:'precision-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting'
+    name:'精確射擊', icon:'precision-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting',
+    detail:'所有距離均限制為單發點射，每發之間等待既有回正判定。'
   },
   logisticsElite:{
-    name:'精銳後勤', icon:'logistics-elite.png', cost:1, requires:[], excludes:['logisticsFrugal','logisticsReady'], group:'logistics'
+    name:'精銳後勤', icon:'logistics-elite.png', cost:1, requires:[], excludes:['logisticsFrugal','logisticsReady'], group:'logistics',
+    detail:'彈藥與投擲物在探索、戰鬥均為傳奇優先、降序遞補，不排除稀有度。'
   },
   logisticsFrugal:{
-    name:'節約後勤', icon:'logistics-frugal.png', cost:1, requires:[], excludes:['logisticsElite','logisticsReady'], group:'logistics'
+    name:'節約後勤', icon:'logistics-frugal.png', cost:0, requires:[], excludes:['logisticsElite','logisticsReady'], group:'logistics',
+    detail:'免費預設策略；彈藥與投擲物均為破舊優先、升序遞補，自動使用時排除精品與傳奇。'
   },
   logisticsReady:{
-    name:'戰備後勤', icon:'logistics-ready.png', cost:1, requires:[], excludes:['logisticsElite','logisticsFrugal'], group:'logistics'
+    name:'戰備後勤', icon:'logistics-ready.png', cost:1, requires:[], excludes:['logisticsElite','logisticsFrugal'], group:'logistics',
+    detail:'探索使用節約策略，戰鬥使用精銳策略；彈藥與投擲物同時生效。'
   }
 };
 function hasSkill(id){
   return !!(state.player && Array.isArray(state.player.skills) && state.player.skills.indexOf(id) !== -1);
+}
+function ensureSkillDefaults(){
+  if(!state.player) return false;
+  if(!Array.isArray(state.player.skills)) state.player.skills = [];
+  const hasLogistics = state.player.skills.some(function(id){ return SKILL_DEFS[id] && SKILL_DEFS[id].group === 'logistics'; });
+  if(hasLogistics) return false;
+  state.player.skills.push('logisticsFrugal');
+  return true;
 }
 function getSkillPoints(){
   if(!state.player || !Array.isArray(state.player.skills)) return 0;
@@ -69,21 +90,44 @@ function getSkillPoints(){
   for(const id of state.player.skills) spent += (SKILL_DEFS[id] ? SKILL_DEFS[id].cost : 0);
   return Math.max(0, (state.player.level || 1) - 1 - spent);
 }
+function _activeLogisticsSkill(){
+  if(!state.player || !Array.isArray(state.player.skills)) return null;
+  return state.player.skills.find(function(id){ return SKILL_DEFS[id] && SKILL_DEFS[id].group === 'logistics'; }) || null;
+}
 function canUnlockSkill(id){
   const def = SKILL_DEFS[id];
-  if(!def || hasSkill(id) || getSkillPoints() < def.cost) return false;
+  if(!def || hasSkill(id)) return false;
+  if(def.group === 'logistics'){
+    let points = getSkillPoints();
+    const current = _activeLogisticsSkill();
+    if(current) points += SKILL_DEFS[current].cost;
+    return points >= def.cost;
+  }
+  if(getSkillPoints() < def.cost) return false;
   for(const req of def.requires || []) if(!hasSkill(req)) return false;
   for(const blocked of def.excludes || []) if(hasSkill(blocked)) return false;
   return true;
 }
 function unlockSkill(id){
   if(!canUnlockSkill(id)) return false;
+  const def = SKILL_DEFS[id];
+  if(def.group === 'logistics'){
+    state.player.skills = state.player.skills.filter(function(sid){ return !SKILL_DEFS[sid] || SKILL_DEFS[sid].group !== 'logistics'; });
+  }
   state.player.skills.push(id);
   save();
   return true;
 }
 function refundSkill(id){
   if(!hasSkill(id)) return false;
+  const skillDef = SKILL_DEFS[id];
+  if(skillDef && skillDef.group === 'logistics'){
+    if(id === 'logisticsFrugal') return false;
+    state.player.skills = state.player.skills.filter(function(sid){ return !SKILL_DEFS[sid] || SKILL_DEFS[sid].group !== 'logistics'; });
+    state.player.skills.push('logisticsFrugal');
+    save();
+    return true;
+  }
   const remove = new Set([id]);
   let changed = true;
   while(changed){
@@ -115,7 +159,7 @@ function defaultState(){
       equippedRarity:{backpack:'傳奇'},
       throwableStock:0,
       deadUntil:0,
-      skills:[]
+      skills:['logisticsFrugal']
     },
     inventory:{},logs:[],pendingSalvageEquipped:{},
     proficiency:{
@@ -248,6 +292,7 @@ function load(){
     state.player.skills = state.player.skills.filter(function(id, index, arr){
       return !!SKILL_DEFS[id] && arr.indexOf(id) === index;
     });
+    ensureSkillDefaults();
     state.player.throwableStock = parseInt(state.player.throwableStock || 0, 10);
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
 
