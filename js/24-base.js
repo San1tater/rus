@@ -18,19 +18,6 @@ function profDisplay(v){
   return 'Lv.' + lv + ' (' + pct + '%)';
 }
 
-var _ccFolded = new Proxy({}, {
-  get: function(_, k){ var v = window._collapseStates['cc.'+k]; return v === undefined ? true : !!v; },
-  set: function(_, k, v){ window._collapseStates['cc.'+k] = !!v; return true; }
-});
-
-function _ccToggle(sec){
-  _ccFolded[sec] = !_ccFolded[sec];
-  const body = document.getElementById('cc-body-' + sec);
-  const arrow = document.getElementById('cc-arrow-' + sec);
-  if(body) body.style.display = _ccFolded[sec] ? 'none' : 'block';
-  if(arrow) arrow.textContent = _ccFolded[sec] ? '▶' : '▼';
-}
-
 function _bindPrefEvents(container){
   const getCtx = function(k){
     if(k === 'exp') return state.preferences.ammoExplore;
@@ -94,12 +81,7 @@ function skillNodeHTML(id){
 function openSkillDetail(id){
   const def = SKILL_DEFS[id];
   if(!def) return;
-  const names = function(ids){ return ids && ids.length ? ids.map(function(sid){ return SKILL_DEFS[sid] ? SKILL_DEFS[sid].name : sid; }).join('、') : '無'; };
-  const body = '<div class="skill-detail-body"><div class="skill-detail-text">' + def.detail + '</div>'
-    + '<div class="detail-sub">消耗：' + (def.cost || 0) + ' 點</div>'
-    + '<div class="detail-sub">前置：' + names(def.requires) + '</div>'
-    + '<div class="detail-sub">互斥：' + names(def.excludes) + '</div></div>';
-  openModal({ title:def.name, body:body });
+  openModal({ title:def.name, body:'<div class="skill-detail-body"><div class="skill-detail-text">' + def.detail + '</div></div>' });
 }
 
 function _bindSkillNode(node, page){
@@ -184,33 +166,30 @@ function skillTreeHTML(){
   return html + '</div>' + skillGroupTreeHTML(_skillActiveGroup) + '</div>';
 }
 
+function _proficiencyTile(label, value){
+  const raw = value || 0, capped = Math.min(raw, MAX_PROF_LEVEL);
+  const lv = Math.floor(capped), pct = capped >= MAX_PROF_LEVEL ? 100 : Math.round((capped - lv) * 100);
+  const level = capped >= MAX_PROF_LEVEL ? 'MAX' : ('Lv.' + lv);
+  return '<div class="prof-tile"><div class="prof-tile-head"><span>' + label + '</span><b>' + level + '</b></div>'
+    + '<div class="prof-bar"><i style="width:' + pct + '%"></i></div></div>';
+}
+
+function _proficiencyGroup(title, items){
+  let html = '<div class="cc-prof-group"><div class="cc-prof-title">' + title + '</div><div class="cc-prof-grid">';
+  for(const item of items) html += _proficiencyTile(item[0], item[1]);
+  return html + '</div></div>';
+}
+
 function getControlCenterBody(){
   const p = state.proficiency;
+  let html = skillTreeHTML() + '<div class="cc-proficiency">';
+  html += _proficiencyGroup('欄位熟練度', [
+    ['主武器',p.primary],['副武器',p.secondary],['近戰武器',p.melee],['投擲物',p.throwable]
+  ]);
   const types = ['突擊步槍','機槍','衝鋒槍','狙擊槍','手槍','霰彈槍','刀','手榴彈'];
-  function secHead(id, title){
-    const collapsed = _ccFolded[id];
-    return '<div class="cc-sec-head" data-cc-sec="' + id + '" style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#1a1510;border:1px solid #2a231c;border-radius:5px;margin:8px 0 4px;cursor:pointer;user-select:none"><span style="font-size:11px;color:#e8a33d;font-weight:bold">' + title + '</span><span id="cc-arrow-' + id + '" style="color:#7a6f60;font-size:11px">' + (collapsed ? '▶' : '▼') + '</span></div>';
-  }
-  let html = skillTreeHTML();
-  html += '<div class="detail-sub" style="margin-bottom:6px">基地核心 · 熟練度與技能</div>';
-  html += secHead('weapons', '🔫 熟練度（欄位）');
-  html += '<div id="cc-body-weapons" style="display:' + (_ccFolded.weapons ? 'none' : 'block') + '">';
-  html += '<div class="prof-line"><span>主武器</span><span class="v">' + profDisplay(p.primary) + '</span></div>';
-  html += '<div class="prof-line"><span>副武器</span><span class="v">' + profDisplay(p.secondary) + '</span></div>';
-  html += '<div class="prof-line"><span>近戰武器</span><span class="v">' + profDisplay(p.melee) + '</span></div>';
-  html += '<div class="prof-line"><span>投擲物</span><span class="v">' + profDisplay(p.throwable) + '</span></div>';
-  html += '</div>';
-  html += secHead('types', '🎯 熟練度（武器）');
-  html += '<div id="cc-body-types" style="display:' + (_ccFolded.types ? 'none' : 'block') + '">';
-  for(const t of types){ html += '<div class="prof-line"><span>' + t + '</span><span class="v">' + profDisplay(p[t]) + '</span></div>'; }
-  html += '</div>';
-  html += secHead('other', '🛠️ 其他');
-  html += '<div id="cc-body-other" style="display:' + (_ccFolded.other ? 'none' : 'block') + '">';
-  html += '<div class="prof-line"><span>物品製造</span><span class="v">' + profDisplay(p.craft) + '</span></div>';
-  html += '<div class="prof-line"><span>物品拆解</span><span class="v">' + profDisplay(p.salvage) + '</span></div>';
-  html += '<div class="prof-line"><span>物品掉落</span><span class="v">' + profDisplay(p.drop) + '</span></div>';
-  html += '</div>';
-  return html;
+  html += _proficiencyGroup('武器熟練度', types.map(function(t){ return [t,p[t]]; }));
+  html += _proficiencyGroup('其他熟練度', [['物品製造',p.craft],['物品拆解',p.salvage],['物品掉落',p.drop]]);
+  return html + '</div>';
 }
 
 function _renderControlCenterPage(page){
@@ -224,9 +203,6 @@ function _renderControlCenterPage(page){
   const next = document.getElementById('cc-body-scroll');
   if(next) next.scrollTop = scrollTop;
   page.querySelector('#cc-close').onclick = closeControlCenter;
-  page.querySelectorAll('[data-cc-sec]').forEach(function(h){
-    h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
-  });
   page.querySelectorAll('[data-skill-group]').forEach(function(tab){
     const activate = function(){
       _skillActiveGroup = tab.getAttribute('data-skill-group');

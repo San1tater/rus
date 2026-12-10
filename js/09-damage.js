@@ -456,7 +456,7 @@ var _tvx0 = (typeof _tvx==='number'&&isFinite(_tvx)) ? _tvx : 0;
 var _close0 = _spd - _sgn0*_tvx0;
 var _flightSec = (_close0>1) ? Math.max(0.016, Math.abs(_dx0)/_close0) : Math.max(0.016, _dist/_spd);
 var _bf = (typeof cfg.burstFactor==='number') ? cfg.burstFactor : window._getWeaponBurstFactor(cfg.weaponId, cfg.vid);
-if(cfg.skillOwner === 'player' && (cfg.burstCount || 1) > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')){
+if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount || 1) > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')){
   _bf *= hasSkill('shootBurstMasteryII') ? 0.60 : 0.75;
 }
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,

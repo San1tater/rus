@@ -111,6 +111,14 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
   /* rev-fix-offline-fire-chain: 復用在線 _getFireChainMode 的 _chainShots 狀態機 */
   let _simTime = 0;
   const SIM_SHOT_INTERVAL_MS = 100;
+  function guardFireGate(fromU, toU){
+    if(!fromU.isGuard || typeof _skillPointCap !== 'function') return true;
+    const cap = _skillPointCap(fromU.weaponDef, toU, fromU);
+    if(!cap || (fromU._chainShots || 0) < cap) return true;
+    if(_simTime - (fromU._chainLast || 0) <= 600){ _simTime += SIM_SHOT_INTERVAL_MS; return false; }
+    fromU._chainShots = 0;
+    return true;
+  }
   function executeShot(fromU, toU, isEnemy){
     if(!toU.alive) return;
     if(_simTime - (fromU._chainLast || 0) > 600) fromU._chainShots = 0;
@@ -150,6 +158,7 @@ var _edR = (typeof ENEMY_DETECTABLE_R !== "undefined" && ENEMY_DETECTABLE_R[toU.
 var _detR = toU.isGuard ? _sdR : _edR;
 var _distR = Math.max(0.5, Math.min(_rngR, _detR));
 var _bfR = (typeof window._getWeaponBurstFactor === "function") ? window._getWeaponBurstFactor(_widR, null) : 0.08;
+if(fromU.isGuard && _cn > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')) _bfR *= hasSkill('shootBurstMasteryII') ? 0.60 : 0.75;
 var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null) : 0.85;
 var _tfR = Math.max(0.05, (_distR - _boxR.L/2)/_distR);
 var _scR = window._calcWeaponScatter3D(_rngR, _hrVal, _cn, _bfR, _boxR, _tfR,
@@ -212,8 +221,9 @@ if(!toU.isVehicle && !toU.isBoss && typeof window._humanSilhouetteBands === "fun
       for(let i = 0; i < shots; i++){
         const aliveTargets = enemyUnits.filter(function(e){ return e.alive; });
         if(!aliveTargets.length) break;
-        if(g.ammoId){ if(g.ammoUsed >= g.ammoBudget) break; g.ammoUsed++; }
         const target = aliveTargets[Math.floor(Math.random() * aliveTargets.length)];
+        if(!guardFireGate(g, target)) break;
+        if(g.ammoId){ if(g.ammoUsed >= g.ammoBudget) break; g.ammoUsed++; }
         executeShot(g, target, false);
       }
     }
@@ -1025,6 +1035,7 @@ function drawBullet(b){
   if(typeof window._weaponFire === "function" && typeof window._raidWpProxy === "function"){
     _b = window._weaponFire({
       owner: raidOwner,
+      skillOwner: fromU.isGuard ? 'ally' : null,
       weaponId: _wid,
       ammoId: fromU.ammoId || null,
       target: window._raidWpProxy(toU),
@@ -1528,6 +1539,20 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             return window.canEngage(_guardRangeM, e, Math.abs(_eWX - _gWX));
           });
           if(!alive.length) continue;
+          let target = null;
+          const _rpgTargets = alive.filter(function(e){ return e.hasRPG && e.rpgAmmo > 0; });
+          if(_rpgTargets.length){
+            _rpgTargets.sort(function(a, b){ return Math.abs(a.worldX - _gWX) - Math.abs(b.worldX - _gWX); });
+            target = _rpgTargets[0];
+          } else {
+            alive.sort(function(a, b){ return Math.abs(a.worldX - _gWX) - Math.abs(b.worldX - _gWX); });
+            target = alive[0];
+          }
+          const _gCap = (typeof _skillPointCap === 'function') ? _skillPointCap(g.weaponDef, target, g) : 0;
+          if(typeof _skillFireGate === 'function' && !_skillFireGate(g, _gCap, now)){
+            g.nextFireAt = (g._chainLast || 0) + (g._chainResetMs || 600);
+            continue;
+          }
           if(g.ammoId){
             if(g._reloadEnd && now < g._reloadEnd) continue;
             if(!g._magazine) g._magazine = { inMag: 0 };
@@ -1543,21 +1568,13 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             g._magazine.inMag--;
             g.ammoUsed++;
           }
-          let target = null;
-          const _rpgTargets = alive.filter(function(e){ return e.hasRPG && e.rpgAmmo > 0; });
-          if(_rpgTargets.length){
-            _rpgTargets.sort(function(a, b){ return Math.abs(a.worldX - _gWX) - Math.abs(b.worldX - _gWX); });
-            target = _rpgTargets[0];
-          } else {
-            alive.sort(function(a, b){ return Math.abs(a.worldX - _gWX) - Math.abs(b.worldX - _gWX); });
-            target = alive[0];
-          }
-          const _gMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(g) : '點射';
-                    const _gHitRate = (typeof servantHitRate === 'function')
+          const _gMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(g, now) : '點射';
+          const _gHitRate = (typeof servantHitRate === 'function')
             ? servantHitRate(g.srv)
             : (g.hitRate || 20);
           spawnBullet(g, target, _gHitRate, false);
-          g.nextFireAt = now + Math.max(120, 60000 / g.rpm);
+          if(_gCap && (g._chainShots || 0) >= _gCap) g.nextFireAt = (g._chainLast || 0) + (g._chainResetMs || 600);
+          else g.nextFireAt = now + Math.max(120, 60000 / g.rpm);
         }
         for(const e of enemyUnits){
           if(!e.alive) continue;

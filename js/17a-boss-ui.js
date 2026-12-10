@@ -854,13 +854,6 @@ function refreshBattleControlsLive(){
     if(m === '短點射' && _BURST_WHITELIST.indexOf(_baseId) === -1) return false;
     return true;
   });
-  const forcedMode = (typeof _playerPointMode === 'function')
-    ? _playerPointMode(wdef, battle.bossTarget, {worldX:battle.playerWorldX}) : null;
-  if(forcedMode){
-    modes = modes.filter(function(m){ return m === forcedMode; });
-    if(!modes.length) modes = [forcedMode];
-    battle.fireMode = forcedMode;
-  }
   if(modes.indexOf(battle.fireMode) === -1) battle.fireMode = modes[0] || '點射';
   const canFire = !battle.reloading && !battle.consuming && (typeof isAimPartInRange !== 'function' || isAimPartInRange()); /* rev-detect: 未發現/超射程即灰掉 */
 
@@ -914,9 +907,6 @@ function switchBattleWeapon(slot){
   } else {
     battle.fireMode = def.modes ? def.modes[0] : '點射';
   }
-  const forcedMode = (typeof _playerPointMode === 'function')
-    ? _playerPointMode(def, battle.bossTarget, {worldX:battle.playerWorldX}) : null;
-  if(forcedMode) battle.fireMode = forcedMode;
   battle.fireHeld = false;
   battle.burstLeft = 0;
   battle.playerWeaponRange = def.range || 0.5;
@@ -990,19 +980,6 @@ function startPlayerFire(){
   const now = performance.now();
   if(now - (battle.lastManualClick || 0) < cdMs) return;
   battle.lastManualClick = now;
-
-  const cap = (typeof _playerPointCap === 'function')
-    ? _playerPointCap(wdef, battle.bossTarget, {worldX:battle.playerWorldX}) : 0;
-  if(cap){
-    if(battle.burstLeft > 0) return;
-    if((battle._chainShots || 0) >= cap){
-      const resetAt = (battle._chainLast || 0) + (battle._chainResetMs || 600);
-      if(now < resetAt) return;
-      battle._chainShots = 0;
-    }
-    battle.burstLeft = cap;
-    return;
-  }
 
   if(battle.fireMode === '掃射'){
     battle.fireHeld = true;

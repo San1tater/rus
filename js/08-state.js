@@ -21,16 +21,20 @@ const SAVE_KEY = 'wasteland_save_v17_5';
 const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動', shooting:'射擊', logistics:'後勤' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[], group:'mobility',
-    detail:'載具低速移動時仍可使用車載武器；散佈繼續讀取實際車速與既有火控。'
+    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'mobility',
+    detail:'車輛低速前進時仍能開火；車速與火控仍會影響命中。'
+  },
+  vehicleShortStopFire:{
+    name:'短停射擊', icon:'short-stop-fire.png', cost:0, requires:[], excludes:['vehicleLowSpeedFire'], group:'mobility',
+    detail:'免費預設。車輛接敵後先停穩再開火，維持原本的射擊方式。'
   },
   vehicleSManeuver:{
     name:'S形機動', icon:'s-maneuver.png', cost:1, requires:['vehicleLowSpeedFire'], excludes:[], group:'mobility',
-    detail:'支援期間依車輛轉向性能連續改變地面深度，獨立於開火、敵人與接敵狀態。'
+    detail:'支援時以 S 形路線改變前後位置，讓敵人較難持續瞄準；不需要開火或接敵。'
   },
   vehicleSpallLiner:{
     name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'protection',
-    detail:'所有車輛解鎖後立即生效；穿透後的內部部件傷害統一降低 25%。'
+    detail:'所有車輛被擊穿後，乘員與內部部件受到的傷害降低 25%。'
   },
   passengerFollow:{
     name:'隨行作戰', icon:'passenger-follow.png', cost:1, requires:[], excludes:['passengerAutonomous'], group:'passenger',
@@ -38,19 +42,19 @@ const SKILL_DEFS = {
   },
   passengerAutonomous:{
     name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger',
-    detail:'載員以 2.8 m/s 持續向前跑步索敵，發現與戰鬥仍沿用既有機制。'
+    detail:'載員下車後以 2.8 m/s 向前跑步，自行發現並攻擊敵人。'
   },
   shootBurstMastery:{
     name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:['shootControlledBurst'], group:'shooting',
-    detail:'探索自動射擊的實際連發後座項降為 75%；第一發、射速、模式與傷害不變。'
+    detail:'玩家、載員與守衛連發時，後座累積降低 25%；單發、射速與傷害不變。'
   },
   shootBurstMasteryII:{
     name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:1, requires:['shootBurstMastery'], excludes:[], group:'shooting',
-    detail:'連發精通的總倍率改為 60%，不與第一級重複相乘。'
+    detail:'玩家、載員與守衛的連發後座總倍率降為 60%，不與第一級重複相乘。'
   },
   shootControlledBurst:{
     name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:['shootBurstMastery'], group:'shooting',
-    detail:'探索自動射擊採用武器現有最短點射檔位，達到原發數上限後等待既有回正時間。'
+    detail:'玩家、載員與守衛使用武器原有的最短點射，打完一組後等待準星回正。'
   },
   shootEmergency:{
     name:'應急射擊', icon:'emergency-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting',
@@ -79,10 +83,12 @@ function hasSkill(id){
 function ensureSkillDefaults(){
   if(!state.player) return false;
   if(!Array.isArray(state.player.skills)) state.player.skills = [];
+  let changed = false;
   const hasLogistics = state.player.skills.some(function(id){ return SKILL_DEFS[id] && SKILL_DEFS[id].group === 'logistics'; });
-  if(hasLogistics) return false;
-  state.player.skills.push('logisticsFrugal');
-  return true;
+  if(!hasLogistics){ state.player.skills.push('logisticsFrugal'); changed = true; }
+  const hasVehicleFire = hasSkill('vehicleLowSpeedFire') || hasSkill('vehicleShortStopFire');
+  if(!hasVehicleFire){ state.player.skills.push('vehicleShortStopFire'); changed = true; }
+  return changed;
 }
 function getSkillPoints(){
   if(!state.player || !Array.isArray(state.player.skills)) return 0;
@@ -103,6 +109,12 @@ function canUnlockSkill(id){
     if(current) points += SKILL_DEFS[current].cost;
     return points >= def.cost;
   }
+  if(id === 'vehicleLowSpeedFire' || id === 'vehicleShortStopFire'){
+    let points = getSkillPoints();
+    const current = hasSkill('vehicleLowSpeedFire') ? 'vehicleLowSpeedFire' : (hasSkill('vehicleShortStopFire') ? 'vehicleShortStopFire' : null);
+    if(current) points += SKILL_DEFS[current].cost;
+    return points >= def.cost;
+  }
   if(getSkillPoints() < def.cost) return false;
   for(const req of def.requires || []) if(!hasSkill(req)) return false;
   for(const blocked of def.excludes || []) if(hasSkill(blocked)) return false;
@@ -111,6 +123,8 @@ function canUnlockSkill(id){
 function unlockSkill(id){
   if(!canUnlockSkill(id)) return false;
   const def = SKILL_DEFS[id];
+  if(id === 'vehicleShortStopFire' && hasSkill('vehicleLowSpeedFire')) return refundSkill('vehicleLowSpeedFire');
+  if(id === 'vehicleLowSpeedFire') state.player.skills = state.player.skills.filter(function(sid){ return sid !== 'vehicleShortStopFire'; });
   if(def.group === 'logistics'){
     state.player.skills = state.player.skills.filter(function(sid){ return !SKILL_DEFS[sid] || SKILL_DEFS[sid].group !== 'logistics'; });
   }
@@ -128,6 +142,7 @@ function refundSkill(id){
     save();
     return true;
   }
+  if(id === 'vehicleShortStopFire') return false;
   const remove = new Set([id]);
   let changed = true;
   while(changed){
@@ -143,6 +158,7 @@ function refundSkill(id){
   const before = state.player.skills.length;
   state.player.skills = state.player.skills.filter(function(sid){ return !remove.has(sid); });
   if(state.player.skills.length === before) return false;
+  if(id === 'vehicleLowSpeedFire' && !hasSkill('vehicleShortStopFire')) state.player.skills.push('vehicleShortStopFire');
   save();
   return true;
 }
@@ -159,7 +175,7 @@ function defaultState(){
       equippedRarity:{backpack:'傳奇'},
       throwableStock:0,
       deadUntil:0,
-      skills:['logisticsFrugal']
+      skills:['logisticsFrugal','vehicleShortStopFire']
     },
     inventory:{},logs:[],pendingSalvageEquipped:{},
     proficiency:{

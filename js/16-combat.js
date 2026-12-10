@@ -56,22 +56,22 @@ function _getFireChainMode(unit, nowMs){
   return '掃射';
 }
 
-function _playerPointCap(def, target, player){
+function _skillPointCap(def, target, unit){
   if(typeof hasSkill !== 'function' || !hasSkill('shootControlledBurst')) return 0;
-  if(hasSkill('shootEmergency') && !hasSkill('shootPrecision') && target && player && Math.abs(target.worldX - player.worldX) <= 15) return 0;
+  if(hasSkill('shootEmergency') && !hasSkill('shootPrecision') && target && unit && Math.abs(target.worldX - unit.worldX) <= 15) return 0;
   if(hasSkill('shootPrecision')) return 1;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('短點射') !== -1) return 3;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('長點射') !== -1) return 7;
   return 1;
 }
 
-function _playerPointMode(def, target, player){
-  const cap = _playerPointCap(def, target, player);
-  if(!cap) return null;
-  if(cap === 1) return '點射';
-  if(cap === 3 && def && def.modes && def.modes.indexOf('短點射') !== -1) return '短點射';
-  if(cap === 7 && def && def.modes && def.modes.indexOf('長點射') !== -1) return '長點射';
-  return '點射';
+function _skillFireGate(unit, cap, now){
+  if(!cap || !unit) return true;
+  if((unit._chainShots || 0) < cap) return true;
+  const resetAt = (unit._chainLast || 0) + (unit._chainResetMs || 600);
+  if(now < resetAt) return false;
+  unit._chainShots = 0;
+  return true;
 }
 
 /* rev-fix-anim-state-unified: 通用动画状态查询（探索 + 后院共用）
@@ -1543,7 +1543,7 @@ function _autoFireFoot(now){
         }
         if(ir.length){
           ir.sort(function(x, y){ return Math.abs(x.worldX - p.worldX) - Math.abs(y.worldX - p.worldX); });
-          const cap = _playerPointCap(w.def, ir[0], p);
+          const cap = _skillPointCap(w.def, ir[0], p);
           if(cap && (c._chainShots || 0) >= cap){
             const resetAt = (c._chainLast || 0) + (c._chainResetMs || 600);
             if(now < resetAt){ p._nextFireAt = resetAt; return; }
@@ -1584,8 +1584,14 @@ function _autoFireFoot(now){
       target2 = inRange2[0] || null;
     }
     if(!target2) continue;
+    const cap2 = _skillPointCap(a2.weapon.def, target2, a2);
+    if(!_skillFireGate(a2, cap2, now)){
+      a2._nextFireAt = (a2._chainLast || 0) + (a2._chainResetMs || 600);
+      continue;
+    }
     _firePassenger(a2, target2, now, a2.weapon);
-    a2._nextFireAt = now + Math.max(120, 60000 / (a2.weapon.def.rpm || 600));
+    if(cap2 && (a2._chainShots || 0) >= cap2) a2._nextFireAt = (a2._chainLast || 0) + (a2._chainResetMs || 600);
+    else a2._nextFireAt = now + Math.max(120, 60000 / (a2.weapon.def.rpm || 600));
   }
 }
 
@@ -2067,7 +2073,7 @@ taken++;
   if(a.srv){ a.srv._standStart = _wallNow; a.srv._standUntil = _wallNow + 150; }
 
   /* rev-fix-fire-chain-unify: 改用 _getFireChainMode */
-  const _effModeA = _getFireChainMode(a);
+  const _effModeA = _getFireChainMode(a, now);
 
   /* rev-fix-passenger-scope: 瞄具加成，與守衛一致 */
     let hr = (typeof servantHitRate === 'function') ? servantHitRate(a.srv) : 20;
@@ -2084,6 +2090,7 @@ taken++;
     if(window.CoverSystem) window.CoverSystem.noteShot(a, t, a._magazine.inMag + 1);
     window._weaponFire({
       owner: c,
+      skillOwner: 'ally',
       weaponId: w.id,
       ammoId: am.id,
       target: t,
