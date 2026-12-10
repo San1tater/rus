@@ -69,9 +69,10 @@ function _bindPrefEvents(container){
 function skillNodeHTML(id){
   const def = SKILL_DEFS[id];
   const unlocked = hasSkill(id), available = canUnlockSkill(id);
+  const excluded = !unlocked && !def.choice && (def.excludes || []).some(function(sid){ return hasSkill(sid); });
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
   const actionable = unlocked || available;
-  const stateText = unlocked ? '已解鎖' : (available ? '可解鎖' : '尚未解鎖');
+  const stateText = unlocked ? '已解鎖' : (excluded ? '路線互斥' : (available ? '可解鎖' : '尚未解鎖'));
   return '<div class="skill-node ' + stateClass + (def.cost === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
@@ -135,12 +136,13 @@ function skillBranchHTML(id, children){
   return html + '</div>';
 }
 
-let _skillActiveGroup = 'mobility';
+let _skillActiveGroup = 'shooting';
 
 function skillGroupTreeHTML(group){
-  const children = {}, roots = [];
+  const children = {}, roots = [], shared = [];
   for(const id in SKILL_DEFS) if(SKILL_DEFS[id].group === group) children[id] = [];
   for(const id in children){
+    if(SKILL_DEFS[id].requiresAny && SKILL_DEFS[id].requiresAny.length){ shared.push(id); continue; }
     const requires = SKILL_DEFS[id].requires || [];
     let parent = null;
     for(const req of requires){ if(children[req]){ parent = req; break; } }
@@ -151,6 +153,12 @@ function skillGroupTreeHTML(group){
     html += '<div class="skill-branch-down" aria-hidden="true"></div>'
       + '<div class="skill-branch-children skill-tech-roots ' + (roots.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + roots.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * roots.length)) + '%">';
     for(const id of roots) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
+    html += '</div>';
+  }
+  if(shared.length){
+    html += '<div class="skill-branch-down" aria-hidden="true"></div>'
+      + '<div class="skill-branch-children skill-shared-tier ' + (shared.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + shared.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * shared.length)) + '%">';
+    for(const id of shared) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
     html += '</div>';
   }
   return html + '</div>';

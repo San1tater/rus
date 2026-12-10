@@ -429,6 +429,8 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
   const _livePass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
   const _fxD = document.getElementById('explore-fx');
   const _smD = window.computeScreenMetrics(_fxD ? _fxD.clientWidth : 400, _fxD ? _fxD.clientHeight : 500);
+  /* 出艙事件先完成本幀車體世界採樣，艙口與後續車體投影共用同一位置。 */
+  if(_btrD && _btrD.active && typeof _btrD._updateWorldMotion === 'function') _btrD._updateWorldMotion(performance.now());
   /* 先由車體世界位置與實車艙口比例求世界座標，屏幕只負責投影。 */
   const _renderedVehicleLengthM = _btrD && _btrD.targetW > 0 ? _btrD.targetW / _smD.bgPixelsPerMeter : window.SceneModel.vehicleLengthMeters(vid);
   const _hatchWorldX = (_btrD && typeof _btrD.vehicleWorldX === 'number' && typeof _btrD.doorOffsetRatio === 'number')
@@ -927,7 +929,9 @@ function _ensureCorpseVisual(corpse){
 
 function _generateEnemyCorpse(en, ev){
   const ex = window._explore;
-  if(!ex || !en || en.hp > 0 || en.gone || en._corpseCreated) return;
+  /* 這裡只接收敵方；共用死亡回報也會回報玩家、載員與載具。 */
+  if(!ex || !en || en.isPlayer || en.isPassenger || en.isVehicle || !en.eid) return;
+  if(en.hp > 0 || en.gone || en._corpseCreated) return;
   if(typeof en.worldX !== 'number' || !isFinite(en.worldX)) return;
   if(typeof en._deathStart !== 'number') en._deathStart = performance.now();
   en._corpseCreated = true;

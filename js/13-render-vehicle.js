@@ -1430,35 +1430,7 @@ const BTRSupport = {
   },
 
   _updateWreck(t, now){
-    /* [v229] 玩家下車淡入已在 wreckPause 階段完成，wreck 階段不再重算 playerClipH */
     this.playerClipH = 1;
-    const _dt = Math.min(0.05, Math.max(0, (now - (this._lastWreckTick || now)) / 1000));
-    this._lastWreckTick = now;
-    const _ex = window._explore;
-    if(_ex && this.width > 0){
-      const _spd = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : (_ex._currentSpeed || 0);
-      const _sm = computeScreenMetrics(this.width, this.height);
-      const _ppm = _sm.bgPixelsPerMeter;
-      const _dxPx = _spd * _dt * _ppm;
-      this.x -= _dxPx / this.width;
-    }
-    if(_vehicleScreenX(this) * this.width + this.targetW < 0){
-      this._finishWreck();
-    }
-  },
-
-  _finishWreck(){
-    if(!this.active) return;
-    try { this._finishSupportAndLog(); } catch(e){}
-    this._cleanup();
-    this.active = false;
-    /* [v178 R8] 兜底：wreck 結束時確保 ex 狀態乾淨（R5 已清，此處為最終保險） */
-    if(window._explore){
-      if(window._explore.combatEvent) window._explore.combatEvent = null;
-      if(window._explore.mode === 'combat' || window._explore.mode === 'vehicle'){
-        window._explore.mode = 'walk';
-      }
-    }
   },
 
   _onPhaseEnter(phase){
@@ -1974,9 +1946,9 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
   _engagementSpeedFactor(){
     const road = this._vehicleRoadSpeed();
+    if(this._engagedBraking && (typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire'))) return 0;
     if(this._sManeuverReady(performance.now())) return road > 0 ? Math.min(1, this._offroadSpeed() / road) : 1;
     if(!this._engagedBraking) return 1;
-    if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return 0;
     return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
   },
 
@@ -2069,14 +2041,13 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   },
 
   _updateWorldMotion(now){
-    const _spd = (typeof window._currentWorldSpeed === 'function') ? window._currentWorldSpeed() : ((window._explore && window._explore._currentSpeed) || 0);
     const _vid = window._activeVehicleId();
     let _maxSpd = 80 / 3.6;
     if(typeof VEHICLES !== 'undefined' && VEHICLES[_vid] && VEHICLES[_vid].speedRoad) _maxSpd = VEHICLES[_vid].speedRoad / 3.6;
     const driveElapsed = this._driveLastAt == null ? 0 : Math.max(0, (now - this._driveLastAt) / 1000);
     const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
     const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
-    const cameraSpeed = _spd;
+    const cameraSpeed = Math.max(0, this._vehicleSpeed || 0);
     const heroRatio = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : .25;
     const cameraWorldX = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle.playerWorldX : ((window._explore && window._explore.worldX) || 0);
     if(this.vehicleWorldZ == null){
@@ -2112,6 +2083,12 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     this._driveLastAt = now;
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
+    if(typeof window._syncVehicleCameraProjection === 'function'){
+      const viewX = (window.BossModule && window.BossModule.battle)
+        ? window.BossModule.battle.playerWorldX
+        : ((typeof window._exploreViewX === 'function') ? window._exploreViewX() : ((window._explore && window._explore.worldX) || 0));
+      window._syncVehicleCameraProjection(viewX);
+    }
   },
 
   _render(now){

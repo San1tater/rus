@@ -18,26 +18,26 @@ window.BUILDINGS = {
 const SAVE_KEY = 'wasteland_save_v17_5';
 
 /* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
-const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動', shooting:'射擊', aiming:'瞄準', logistics:'後勤' };
+const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', vehicle:'載具', passenger:'載員行動' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'mobility', choice:'vehicleFire',
+    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',
     detail:'車輛低速前進時仍能開火；無穩定器車型的散佈增加會更明顯。'
   },
   vehicleShortStopFire:{
-    name:'短停射擊', icon:'short-stop-fire.png', cost:0, requires:[], excludes:['vehicleLowSpeedFire'], group:'mobility', choice:'vehicleFire', default:true,
+    name:'短停射擊', icon:'short-stop-fire.png', cost:0, requires:[], excludes:['vehicleLowSpeedFire'], group:'vehicle', choice:'vehicleFire', default:true,
     detail:'免費預設。車輛接敵後先停穩再開火，維持原本的射擊方式。'
   },
   vehicleSManeuver:{
-    name:'S形機動', icon:'s-maneuver.png', cost:1, requires:[], excludes:[], group:'mobility',
+    name:'S形機動', icon:'s-maneuver.png', cost:2, requires:[], requiresAny:['vehicleShortStopFire','vehicleLowSpeedFire'], excludes:[], group:'vehicle',
     detail:'支援時以 S 形路線改變前後位置，讓敵人較難持續瞄準；不需要開火或接敵。'
   },
   vehicleSpallLiner:{
-    name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'protection',
+    name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'vehicle',
     detail:'所有車輛被擊穿後，乘員與內部部件受到的傷害降低 25%。'
   },
   vehicleAmmoRackService:{
-    name:'彈藥架整備', icon:'ammo-rack-service.png', cost:1, requires:[], excludes:[], group:'protection',
+    name:'彈藥架整備', icon:'ammo-rack-service.png', cost:1, requires:[], excludes:[], group:'vehicle',
     detail:'所有車輛的彈藥架耐久提高 25%，由 600 提升至 750。'
   },
   passengerFollow:{
@@ -154,6 +154,7 @@ function canUnlockSkill(id){
     if(current) points += SKILL_DEFS[current].cost;
     return points >= def.cost;
   }
+  if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return hasSkill(req); })) return false;
   if(getSkillPoints() < def.cost) return false;
   for(const req of def.requires || []) if(!hasSkill(req)) return false;
   for(const blocked of def.excludes || []) if(hasSkill(blocked)) return false;
