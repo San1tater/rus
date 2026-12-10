@@ -36,13 +36,13 @@ const SKILL_DEFS = {
     name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger'
   },
   shootBurstMastery:{
-    name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:[], group:'shooting'
+    name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:['shootControlledBurst'], group:'shooting'
   },
   shootBurstMasteryII:{
     name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:1, requires:['shootBurstMastery'], excludes:[], group:'shooting'
   },
   shootControlledBurst:{
-    name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:[], group:'shooting'
+    name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:['shootBurstMastery'], group:'shooting'
   },
   shootEmergency:{
     name:'應急射擊', icon:'emergency-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting'

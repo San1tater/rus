@@ -83,13 +83,11 @@ function skillNodeHTML(id){
   const def = SKILL_DEFS[id];
   const unlocked = hasSkill(id), available = canUnlockSkill(id);
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
-  return '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '">'
+  const actionable = unlocked || available;
+  return '<div class="skill-node ' + stateClass + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
     + '<div class="skill-node-cost">' + (unlocked ? '已解鎖' : ('消耗 ' + def.cost + ' 點')) + '</div></div>'
-    + (unlocked
-      ? '<button class="btn ghost skill-refund" data-skill-refund="' + id + '">取消</button>'
-      : '<button class="btn primary skill-unlock" data-skill-id="' + id + '"' + (available ? '' : ' disabled') + '>解鎖</button>')
     + '</div>';
 }
 
@@ -172,14 +170,17 @@ function _renderControlCenterPage(page){
   page.querySelectorAll('[data-cc-sec]').forEach(function(h){
     h.onclick = function(){ _ccToggle(h.getAttribute('data-cc-sec')); };
   });
-  page.querySelectorAll('[data-skill-id]').forEach(function(btn){
-    btn.onclick = function(){
-      if(unlockSkill(btn.getAttribute('data-skill-id'))) _renderControlCenterPage(page);
+  page.querySelectorAll('[data-skill-node]').forEach(function(node){
+    const activate = function(){
+      const id = node.getAttribute('data-skill-node');
+      const changed = hasSkill(id) ? refundSkill(id) : unlockSkill(id);
+      if(changed) _renderControlCenterPage(page);
     };
-  });
-  page.querySelectorAll('[data-skill-refund]').forEach(function(btn){
-    btn.onclick = function(){
-      if(refundSkill(btn.getAttribute('data-skill-refund'))) _renderControlCenterPage(page);
+    node.onclick = activate;
+    node.onkeydown = function(e){
+      if(e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      activate();
     };
   });
 }

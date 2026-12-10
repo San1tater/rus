@@ -445,7 +445,10 @@ function _drawTrackBand(ctx, img, ann, cw, ch, animTime, vel){
   ctx.restore();
 }
 
+const _doorClipCache = new Map();
 function _makeDoorClip(img, pts, cw, ch){
+  const key = _getSrcKey(img) + '|' + cw + 'x' + ch + '|' + pts.map(function(p){ return p.x.toFixed(3) + ',' + p.y.toFixed(3); }).join(';');
+  if(_doorClipCache.has(key)) return _doorClipCache.get(key);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for(const p of pts){
     const px = p.x * cw, py = p.y * ch;
@@ -464,7 +467,10 @@ function _makeDoorClip(img, pts, cw, ch){
   cc.closePath();
   cc.clip();
   cc.drawImage(img, -minX, -minY, cw, ch);
-  return { canvas: c, minX: minX, minY: minY, bw: bw, bh: bh };
+  const result = { canvas: c, minX: minX, minY: minY, bw: bw, bh: bh };
+  _doorClipCache.set(key, result);
+  if(_doorClipCache.size > 40) _doorClipCache.delete(_doorClipCache.keys().next().value);
+  return result;
 }
 
 function _drawDoorBorderGradient(ctx, pts, cw, ch){
@@ -484,6 +490,7 @@ function _drawDoorBorderGradient(ctx, pts, cw, ch){
 }
 
 function _renderDoor(ctx, img, ann, door, cw, ch, openAngle, backColor){
+  if(Math.abs(openAngle || 0) <= 0.01) return;
   if(!door || !door.polygon || door.polygon.length < 3) return;
   const pts = door.polygon;
   const x1 = door.hingeP1.x * cw, y1 = door.hingeP1.y * ch;
@@ -1603,7 +1610,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.45; duration = 190; }
     else if(weaponId === 'atgm'){ amp = 0.9; duration = 180; }
     if(!this.cameraShakes) this.cameraShakes = [];
-    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp, phase:(now * 0.031) % (Math.PI * 2) });
+    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp });
     if(this.cameraShakes.length > 10) this.cameraShakes.splice(0, this.cameraShakes.length - 10);
   },
   _cameraShakeOffset(now){
@@ -1612,9 +1619,14 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      const envelope = (1 - t) * (1 - t);
-      x += Math.sin(t * Math.PI * 6 + s.phase) * s.amp * envelope;
-      y += Math.cos(t * Math.PI * 8 + s.phase * 1.7) * s.amp * 0.65 * envelope;
+      let kick;
+      if(t < 0.12) kick = t / 0.12;
+      else {
+        const recovery = (t - 0.12) / 0.88;
+        kick = (1 - recovery) * (1 - recovery);
+      }
+      x -= s.amp * kick;
+      y -= s.amp * 0.28 * kick;
       shakes[write++] = s;
     }
     shakes.length = write;

@@ -621,12 +621,6 @@ function _tickPassengerWorld(now){
     }
     const worldX = ally && typeof ally.worldX === 'number' ? ally.worldX :
       ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
-    /* 非戰鬥載員沒有 combat._updateEnemyVx；在世界 tick 補上同一速度量。 */
-    if(!ally){
-      it._vx = dt > 0 && typeof it._animPrevWorldX === 'number' ? (worldX - it._animPrevWorldX) / dt : 0;
-      if(!isFinite(it._vx)) it._vx = 0;
-      it._animPrevWorldX = worldX;
-    }
     it._renderWorldX = worldX;
     it.screenX = _passengerProjectX(worldX, ex, sm);
   }
@@ -640,7 +634,11 @@ function _cleanPC(){
     for(const k in fx._pc){ try { fx._pc[k].remove(); } catch(e){} }
     fx._pc = {};
   }
-  /* rev-fix-cleanpc-layers: corpse-layer 和 passenger-layer 也清 */
+  if(fx && fx._passengerCanvasSet){
+    try { fx._passengerCanvasSet.alive.remove(); } catch(e){}
+    try { fx._passengerCanvasSet.dead.remove(); } catch(e){}
+    fx._passengerCanvasSet = null;
+  }
   try {
     const _pl = document.getElementById('explore-passengers-layer');
     if(_pl) _pl.innerHTML = '';
@@ -649,24 +647,35 @@ function _cleanPC(){
   } catch(e){}
 }
 
-function _drawP(fx, key, px, fxH, item, evac, now, animOverride, legOverride, fallProgress, flipX){
+function _passengerCanvasSet(fx){
+  const W = fx.clientWidth, H = fx.clientHeight;
+  let set = fx._passengerCanvasSet;
+  if(!set){
+    const alive = document.createElement('canvas'), dead = document.createElement('canvas');
+    alive.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:7;';
+    dead.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:21;';
+    set = { alive:alive, dead:dead, aliveCtx:alive.getContext('2d'), deadCtx:dead.getContext('2d') };
+    fx._passengerCanvasSet = set;
+  }
+  const pw = Math.max(2, Math.round(W * 2)), ph = Math.max(2, Math.round(H * 2));
+  for(const cv of [set.alive, set.dead]){
+    if(cv.width !== pw) cv.width = pw;
+    if(cv.height !== ph) cv.height = ph;
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+  }
+  set.aliveCtx.setTransform(2,0,0,2,0,0);
+  set.deadCtx.setTransform(2,0,0,2,0,0);
+  return set;
+}
+
+function _drawP(fx, key, px, fxH, item, evac, now, animOverride, legOverride, fallProgress, flipX, record){
 /*PM-STANCE*/
 var isDead=(animOverride==='dead');
 var cw=fxH*(isDead?2.0:1.2),chh=fxH;
-var cvs=fx._pc[key];
-if(!cvs){cvs=document.createElement('canvas');cvs.style.cssText='position:absolute;bottom:0;pointer-events:none;';fx._pc[key]=cvs;}
-var pw=Math.round(cw*2),ph=Math.round(chh*2);
-if(cvs.width!==pw){cvs.width=pw;cvs.style.width=cw+'px';}
-if(cvs.height!==ph){cvs.height=ph;cvs.style.height=chh+'px';}
-var targetLayer=isDead?(typeof _getCorpseLayer==='function'?_getCorpseLayer():fx):(typeof _getPassengerLayer==='function'?_getPassengerLayer():fx);
-if(targetLayer&&cvs.parentNode!==targetLayer)targetLayer.appendChild(cvs);
-cvs.style.zIndex=isDead?'21':'7';
-cvs.style.left=(px-cw/2)+'px';
-cvs.style.bottom='0px';
-var ctx=cvs.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,cw,chh);
+var set=_passengerCanvasSet(fx);
 if(typeof _raidDrawHuman!=='function')return;
 var p=item.p;
-/* rev-eq-lock: 精靈裝備讀召喚鎖，與戰鬥 allies 同源 */
 var _eqSrc=window._passengerEq(item.srv&&item.srv.id,p);
 var eq={head:_eqSrc.helmet||null,top:_eqSrc.body||null,primary:_eqSrc.primaryWeapon||null};
 var eqR={head:_eqSrc.helmetRarity||'一般',top:_eqSrc.bodyRarity||'一般',primary:_eqSrc.primaryWeaponRarity||'一般'};
@@ -679,14 +688,22 @@ var st=item._deathStart||(item.srv&&item.srv._deathStart);
 if(typeof st==='number')fi=Math.min(da.frameCount-1,Math.floor(Math.max(0,now-st)/(1000/da.fps)));
 else fi=da.frameCount-1;}
 item.animFrame=fi;
-var _g=window._passengerSpriteGeom(chh,cw/2),sc=_g.s;
+var _g=window._passengerSpriteGeom(chh,px),sc=_g.s;
 if(item.fadeIn<1)item.fadeIn=Math.min(1,(item.fadeIn||0)+0.03);
 if(item.clipH===undefined)item.clipH=1;
 else if(item.clipH<1&&typeof item._spawnAt==='number'){var el=now-item._spawnAt;item.clipH=(el>=DISEMBARK_CLIP_MS)?1:(el<=0?0:el/DISEMBARK_CLIP_MS);}
+var frameKey=[px.toFixed(2),animN,fi,!!flipX,eq.head,eq.top,eq.primary,eqR.head,eqR.top,eqR.primary,item.fadeIn,item.clipH,JSON.stringify(legOverride||null)].join('|');
+var paint=function(){
+var ctx=isDead?set.deadCtx:set.aliveCtx;
+var targetLayer=isDead?(typeof _getCorpseLayer==='function'?_getCorpseLayer():fx):(typeof _getPassengerLayer==='function'?_getPassengerLayer():fx);
+var cv=isDead?set.dead:set.alive;
+if(targetLayer&&cv.parentNode!==targetLayer)targetLayer.appendChild(cv);
 ctx.save();ctx.globalAlpha=item.fadeIn;
-if(item.clipH<1&&!isDead){ctx.beginPath();ctx.rect(0,0,cw,chh*item.clipH);ctx.clip();}
+if(item.clipH<1&&!isDead){ctx.beginPath();ctx.rect(px-cw/2,0,cw,chh*item.clipH);ctx.clip();}
 _raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,!!flipX,false,null,true,legOverride||null);
-ctx.restore();}
+ctx.restore();};
+if(record){record.push({dead:isDead,key:frameKey,paint:paint});return;}
+paint();}
 
 function _renderPass(now){
   const ex = window._explore;
@@ -705,7 +722,8 @@ function _renderPass(now){
   if(!fx) return;
   if(!list.length){ _cleanPC(); return; }
   const fxW = fx.clientWidth, fxH = fx.clientHeight;
-  if(!fx._pc) fx._pc = {};
+  const canvasSet = _passengerCanvasSet(fx);
+  const commands = [];
   const sm = computeScreenMetrics(fxW, fxH);
   for(let k = 0; k < list.length; k++){
     const s = list[k];
@@ -737,50 +755,60 @@ const _nowRp = Date.now();
       const _allyDeath = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) ? _alliesBySrvId[it.srv.id]._deathStart : null;
       const _deathAt = it._deathStart || _allyDeath || (it.srv && it.srv._deathStart);
       const _fpD = (typeof _deathAt === 'number') ? Math.min(1, (now - _deathAt) / 350) : 1;
-      _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD, it._flipX);
+      _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD, it._flipX, commands);
       continue;
     }
+    let _animO = null;
+    let _legO = null;
+    let _animStartOverride = null;
     const _perfNow = performance.now();
-    const _animUnit = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) || it;
-    const _as = getUnitAnimState(_animUnit, _perfNow);
-    const _pose = computePuppetAnimPose(_as, _perfNow);
-    const _animO = _pose.name;
-    const _legO = _pose.legOverride;
-    it.animStart = _as.startTime;
+
+    /* 所有活載員共用實際世界位移閘門；跑步旗標只決定 gait，不能憑旗標原地播放。 */
+    const _curWX228 = (typeof it._renderWorldX === 'number') ? it._renderWorldX : ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
+    const _prevWX228 = it._renderPrevWX;
+    const _deltaWX228 = (_prevWX228 != null) ? _curWX228 - _prevWX228 : 0;
+    it._renderPrevWX = _curWX228;
+    const _moving228 = Math.abs(_deltaWX228) > 0.0001;
+    if(_moving228) it._flipX = _deltaWX228 < 0;
+    const _coverRunning228 = !!(_inCombat && it.srv && _alliesBySrvId[it.srv.id] && _alliesBySrvId[it.srv.id]._coverBinding && !_alliesBySrvId[it.srv.id]._coverBinding.arrived);
+    const _moveState = updatePuppetMoveState(it, _moving228 ? ((_coverRunning228 || it._retreating || it._forceRunAnim) ? 'run' : 'walk') : 'idle', _perfNow);
+    _animO = _moveState.name;
+
+    /* 靜止時才切到動作動畫；移動中不得用開火／換彈動畫造成滑行。 */
+    if(!_moving228 && !it._retreating && _inCombat && it.srv && _alliesBySrvId[it.srv.id]){
+      const a = _alliesBySrvId[it.srv.id];
+      if(a._injuredDown || a.hp <= 0){
+        _animO = 'dead';
+      } else if(a._reloadEnd && _perfNow < a._reloadEnd){
+        _animO = 'reload';
+        _animStartOverride = a._reloadAnimStart || _perfNow;
+      } else if(a._fireAnimUntil && a._fireAnimUntil > _perfNow && a.weapon && a.weapon.id){
+        _animO = 'fire_primary';
+        _animStartOverride = a._fireAnimStart || _perfNow;
+      }
+    }
+
+    if(_animStartOverride === null) _animStartOverride = _moveState.startTime;
+    it.animStart = _animStartOverride;
     it._lastAnimN = _animO;
-    if(typeof _animUnit._vx === 'number' && Math.abs(_animUnit._vx) > 0.0001) it._flipX = _animUnit._vx < 0;
     if(_animO === 'fire_primary' && it.srv && _alliesBySrvId[it.srv.id]){
       it._flipX = window._unitFaceTarget(_alliesBySrvId[it.srv.id], it._flipX);
     }
     const _evac = it._retreating || ex.evacuatingPassengers;
-    _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, _evac, now, _animO, _legO, null, it._flipX);
+    _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, _evac, now, _animO, _legO, null, it._flipX, commands);
   }
-  for(const kk in fx._pc){
-    const idx = parseInt(kk.substring(1), 10);
-    if(isNaN(idx) || idx >= list.length){
-      try { fx._pc[kk].remove(); } catch(e){}
-      delete fx._pc[kk];
-    }
+  let hasAlive = false, hasDead = false;
+  for(const command of commands){ if(command.dead) hasDead = true; else hasAlive = true; }
+  const disconnected = (hasAlive && !canvasSet.alive.isConnected) || (hasDead && !canvasSet.dead.isConnected);
+  const frameKey = [fxW,fxH,hasAlive,hasDead,Math.floor(now / 250),commands.map(function(c){ return c.key; }).join(';')].join('::');
+  if(frameKey !== canvasSet._frameKey || disconnected){
+    canvasSet.aliveCtx.clearRect(0, 0, fxW, fxH);
+    canvasSet.deadCtx.clearRect(0, 0, fxW, fxH);
+    if(!hasAlive){ try { canvasSet.alive.remove(); } catch(e){} }
+    if(!hasDead){ try { canvasSet.dead.remove(); } catch(e){} }
+    for(const command of commands) command.paint();
+    canvasSet._frameKey = frameKey;
   }
-  /* rev-fix-passenger-layer-cleanup: 清理残留 canvas（可能在 corpse-layer） */
-  try {
-    const _pl = document.getElementById('explore-passengers-layer');
-    const _cl = document.getElementById('explore-corpses-layer');
-    if(_pl || _cl){
-      const _validKeys = new Set(Object.keys(fx._pc));
-      if(_pl){
-        const _kids = Array.from(_pl.children);
-        for(const _k of _kids){
-          if(!_k || _k.tagName !== 'CANVAS') continue;
-          let _found = false;
-          for(const _key of _validKeys){
-            if(fx._pc[_key] === _k){ _found = true; break; }
-          }
-          if(!_found){ try { _k.remove(); } catch(e){} }
-        }
-      }
-    }
-  } catch(e){}
 }
 
 /* ============== 屍體 ============== */

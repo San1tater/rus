@@ -301,8 +301,6 @@ heroAnim.frame = 0;
 heroAnim.lastUpdate = performance.now();
 heroAnim._deathStart = performance.now();
 heroAnim.forcedEnd = Infinity;
-heroAnim.legName = null;
-heroAnim.legOverride = null;
 heroAnim.eqSlot = null;
 heroAnim.healItem = null;
 };
@@ -317,58 +315,47 @@ function computeAnimFrame(animName, startAt, now){
   return f;
 }
 
-/* 步態時鐘獨立於上半身動作；走跑互轉保留同一循環相位。 */
-function updatePuppetLocomotion(owner, moveName, now){
-  if(!owner) return { name:'idle', startTime:now };
-  const previous = owner._moveAnimName;
-  const previousStart = owner._moveAnimStart;
-  if(previous !== moveName || typeof previousStart !== 'number' || !isFinite(previousStart)){
-    let start = now;
-    const fromGait = previous === 'walk' || previous === 'run';
-    const toGait = moveName === 'walk' || moveName === 'run';
-    if(fromGait && toGait && typeof previousStart === 'number'){
-      const from = GAME_ANIMS[previous], to = GAME_ANIMS[moveName];
-      if(from && to){
-        const cycles = Math.max(0, now - previousStart) * from.fps / (1000 * from.frameCount);
-        const phase = cycles - Math.floor(cycles);
-        start = now - phase * (1000 * to.frameCount / to.fps);
-      }
+/* 動畫切換只處理時鐘，不改變各系統原有的動作／移動判定。 */
+function _puppetStateStart(previousName, previousStart, nextName, now){
+  if(previousName === nextName && typeof previousStart === 'number') return previousStart;
+  const fromGait = previousName === 'walk' || previousName === 'run';
+  const toGait = nextName === 'walk' || nextName === 'run';
+  if(fromGait && toGait && typeof previousStart === 'number'){
+    const from = GAME_ANIMS[previousName], to = GAME_ANIMS[nextName];
+    if(from && to){
+      const cycles = Math.max(0, now - previousStart) * from.fps / (1000 * from.frameCount);
+      const phase = cycles - Math.floor(cycles);
+      return now - phase * (1000 * to.frameCount / to.fps);
     }
-    owner._moveAnimName = moveName;
-    owner._moveAnimStart = start;
   }
-  return { name:moveName, startTime:owner._moveAnimStart };
+  return now;
 }
 
-function computePuppetAnimPose(state, now){
-  state = state || {};
-  const name = state.name || 'idle';
-  const startAt = typeof state.startTime === 'number' ? state.startTime :
-    (typeof state.start === 'number' ? state.start : now);
-  const pose = { name:name, frame:computeAnimFrame(name, startAt, now), legOverride:null };
-  const legName = state.legName || null;
-  if(legName){
-    const legStart = typeof state.legStartTime === 'number' ? state.legStartTime : startAt;
-    if(legName !== name || legStart !== startAt){
-      pose.legOverride = { name:legName, frame:computeAnimFrame(legName, legStart, now) };
-    }
-  }
-  return pose;
+function updatePuppetMoveState(unit, moveName, now){
+  const start = _puppetStateStart(unit._moveAnimName, unit._moveAnimStart, moveName, now);
+  unit._moveAnimName = moveName;
+  unit._moveAnimStart = start;
+  return { name:moveName, startTime:start };
+}
+
+function setPuppetAnimState(target, nextName, now){
+  if(!target) return;
+  let previousStart = typeof target.animStart === 'number' ? target.animStart : target.lastUpdate;
+  if(typeof target.lastUpdate === 'number' && typeof previousStart === 'number') previousStart = Math.max(previousStart, target.lastUpdate);
+  const start = _puppetStateStart(target.name, previousStart, nextName, now);
+  target.name = nextName;
+  target.animStart = start;
+  target.lastUpdate = start;
+  target.frame = computeAnimFrame(nextName, start, now);
 }
 
 function _advancePuppetAnim(target, now){
   if(!target || !GAME_ANIMS[target.name]) return;
-  let start = typeof target.animStart === 'number' ? target.animStart : now;
-  /* 事件入口仍寫 lastUpdate；較新的時間代表一次新動作。 */
+  let start = typeof target.animStart === 'number' ? target.animStart : target.lastUpdate;
+  if(typeof start !== 'number') start = now;
   if(typeof target.lastUpdate === 'number' && target.lastUpdate > start) start = target.lastUpdate;
   target.animStart = start;
   target.frame = computeAnimFrame(target.name, start, now);
-  target.legOverride = null;
-  if(target.name === 'dead' || target.name === 'death') target.legName = null;
-  if(target.legName){
-    const legStart = typeof target.legAnimStart === 'number' ? target.legAnimStart : start;
-    target.legOverride = { name:target.legName, frame:computeAnimFrame(target.legName, legStart, now) };
-  }
 }
 
 function updateHeroAnim(now){ _advancePuppetAnim(heroAnim, now); }
@@ -430,7 +417,7 @@ var an=_pmAnim(animName),flip=!!flipXArg;
 var sl=_pmSlot(eq,weaponSlotOverride),id=sl?eq[sl]:null;
 
 R.draw(ctx,cx,gy,s,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
-head:eq.head,top:eq.top,healId:healItemId,throwId:throwItemId,ammoBox:_pmAmmo(id),legOverride:legOverride||null});}
+head:eq.head,top:eq.top,healId:healItemId,throwId:throwItemId,ammoBox:_pmAmmo(id)});}
 
 function renderExploreHeroCanvas(){
   if(typeof currentTab === 'undefined' || currentTab !== 'explore') return;
@@ -482,7 +469,7 @@ function renderExploreHeroCanvas(){
       (btr._disembarkPlan && !btr._disembarkPlan.playerDone && (btr.phase === 'exit' || btr.phase === 'wreckPause'))));
     const _doorRatio = _doorPinned && typeof window._vehicleDoorScreenRatio === 'function' ? window._vehicleDoorScreenRatio() : null;
     const _heroCenterRatio = _doorRatio !== null && typeof _doorRatio === 'number' ? _doorRatio : EXPLORE_HERO_X_RATIO + offsetX;
-    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, heroAnim.legOverride || null, _healItemH19, _fallProgressH, _playerFlip);
+    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, null, _healItemH19, _fallProgressH, _playerFlip);
     if(clipH < 1.0) ctx.restore();
   }
 }
@@ -705,13 +692,13 @@ var wk=_pmWorker(servantType,noWorkerHelmet);
 
 R.draw(ctx,px,py,scale,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
 head:eq.head,top:eq.top,colors:_pmColors(servantType),
-bucket:!!hasBucket,handItem:handItem,worker:wk,ammoBox:_pmAmmo(id),legOverride:legOverride||null});}
+bucket:!!hasBucket,handItem:handItem,worker:wk,ammoBox:_pmAmmo(id)});}
 
 
 
 
 
-function _raidDrawEnemy(ctx,px,py,scale,animName,frameIdx,enemyId,flipOverride,legOverride){
+function _raidDrawEnemy(ctx,px,py,scale,animName,frameIdx,enemyId,flipOverride){
 var rid=enemyId;
 if(typeof HUMAN_ENEMY_DATA!=='undefined'){
 if(!HUMAN_ENEMY_DATA[enemyId]&&HUMAN_ENEMY_DATA['human_'+enemyId])rid='human_'+enemyId;
@@ -722,8 +709,8 @@ try{if(typeof _rev506_getRandomEquip==='function')e=_rev506_getRandomEquip(rid);
 window._pmEqC[rid]=e||{head:'ssh68',top:'6b231',primary:'ak74'};}
 var eq=window._pmEqC[rid]||{};
 _raidDrawHuman(ctx,px,py,scale,eq,{},_pmAnim(animName),frameIdx|0,
-_pmSlot(eq,null),'enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,legOverride||null);
+_pmSlot(eq,null),'enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);
 return;}}
 _raidDrawHuman(ctx,px,py,scale,{head:'ssh68',top:'6b231',primary:'ak74'},{},
-_pmAnim(animName),frameIdx|0,'primary','enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,legOverride||null);}
+_pmAnim(animName),frameIdx|0,'primary','enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);}
 
