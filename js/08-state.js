@@ -18,7 +18,7 @@ window.BUILDINGS = {
 const SAVE_KEY = 'wasteland_save_v17_5';
 
 /* 技能只保存解鎖 ID；點數由人物等級與已消耗點數衍生，避免雙份狀態。 */
-const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動', shooting:'射擊' };
+const SKILL_GROUPS = { mobility:'載具機動', protection:'載具防護', passenger:'載員行動', shooting:'射擊', logistics:'後勤' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
     name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:[], group:'mobility'
@@ -49,6 +49,15 @@ const SKILL_DEFS = {
   },
   shootPrecision:{
     name:'精確射擊', icon:'precision-fire.png', cost:1, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting'
+  },
+  logisticsElite:{
+    name:'精銳後勤', icon:'logistics-elite.png', cost:1, requires:[], excludes:['logisticsFrugal','logisticsReady'], group:'logistics'
+  },
+  logisticsFrugal:{
+    name:'節約後勤', icon:'logistics-frugal.png', cost:1, requires:[], excludes:['logisticsElite','logisticsReady'], group:'logistics'
+  },
+  logisticsReady:{
+    name:'戰備後勤', icon:'logistics-ready.png', cost:1, requires:[], excludes:['logisticsElite','logisticsFrugal'], group:'logistics'
   }
 };
 function hasSkill(id){
@@ -1412,11 +1421,29 @@ function setThrowableOrder(order){
   delete o['throwable'];
   save();
 }
+function _skillLogisticsPolicy(context, throwable){
+  const combat = context === 'combat';
+  let base;
+  if(throwable){
+    base = combat
+      ? (state.preferences.throwableCombat || {priority:'傳奇',fallback:'desc',exclude:[]})
+      : (state.preferences.throwableExplore || {priority:'破舊',fallback:'asc',exclude:['精品','傳奇']});
+  } else {
+    base = combat
+      ? (state.preferences.ammoCombat || {priority:'傳奇',fallback:'desc',exclude:[]})
+      : (state.preferences.ammoExplore || {priority:'一般',fallback:'desc',exclude:[]});
+  }
+  let mode = hasSkill('logisticsElite') ? 'elite' : (hasSkill('logisticsFrugal') ? 'frugal' : (hasSkill('logisticsReady') ? 'ready' : null));
+  if(!mode) return base;
+  if(mode === 'ready') mode = combat ? 'elite' : 'frugal';
+  return mode === 'elite'
+    ? {priority:'傳奇',fallback:'desc',exclude:[]}
+    : {priority:'破舊',fallback:'asc',exclude:['精品','傳奇']};
+}
+
 function pickAmmoByPreferenceOrOrder(cal, context){
   var allOrders = state.preferences.ammoOrder || {};
-  var _ctx = (context === 'combat')
-    ? (state.preferences.ammoCombat || {exclude:[]})
-    : (state.preferences.ammoExplore || {exclude:[]});
+  var _ctx = _skillLogisticsPolicy(context, false);
   var _ex = _ctx.exclude || [];
   var slots = ['primary','secondary'];
   for(var i = 0; i < slots.length; i++){
@@ -1438,9 +1465,7 @@ function pickAmmoByPreferenceOrOrder(cal, context){
 }
 function pickThrowableByPreferenceOrOrder(context){
   var order = getThrowableOrder();
-  var _ctx = (context === 'combat')
-    ? (state.preferences.throwableCombat || {exclude:[]})
-    : (state.preferences.throwableExplore || {exclude:['精品','傳奇']});
+  var _ctx = _skillLogisticsPolicy(context, true);
   var _ex = _ctx.exclude || [];
   if(order.length){
     for(var i = 0; i < order.length; i++){
@@ -1460,9 +1485,7 @@ function pickThrowableByPreferenceOrOrder(context){
 function pickAmmoByPreference(cal, context){
   var l = getAmmoByCal(cal);
   if(!l.length) return null;
-  var ctx = (context === 'combat')
-    ? (state.preferences.ammoCombat || {priority:'傳奇',fallback:'desc',exclude:[]})
-    : (state.preferences.ammoExplore || {priority:'一般',fallback:'desc',exclude:[]});
+  var ctx = _skillLogisticsPolicy(context, false);
   var ex = ctx.exclude || [];
   var filtered = l.filter(function(a){ return ex.indexOf(a.rarity) === -1; });
   if(!filtered.length) return null;
@@ -1483,9 +1506,7 @@ function pickAmmoByPreference(cal, context){
   return pick(filtered);
 }
 function pickThrowableByPreference(context){
-  var ctx = (context === 'combat')
-    ? (state.preferences.throwableCombat || {priority:'傳奇',fallback:'desc',exclude:[]})
-    : (state.preferences.throwableExplore || {priority:'破舊',fallback:'asc',exclude:['精品','傳奇']});
+  var ctx = _skillLogisticsPolicy(context, true);
   var ex = ctx.exclude || [];
   var items = [];
   for(var k in state.inventory){
@@ -1607,9 +1628,7 @@ function canAutoUseThrowable(context){
   var rarity = state.player.equippedRarity.throwable || '一般';
   var def = id && (typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null;
   if(!def || def.slot !== 'throwable' || getThrowableCount() <= 0) return false;
-  var ctx = (context === 'combat')
-    ? (state.preferences.throwableCombat || {exclude:[]})
-    : (state.preferences.throwableExplore || {exclude:['精品','傳奇']});
+  var ctx = _skillLogisticsPolicy(context, true);
   return (ctx.exclude || []).indexOf(rarity) === -1;
 }
 function ensureThrowableFromBackpack(context){
