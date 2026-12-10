@@ -1490,6 +1490,16 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-node.available:hover{border-color:#e8a33d}
 .skill-node:focus-visible{outline:2px solid #e8a33d;outline-offset:2px}
 .skill-detail-text{color:#d7c6a5;font-size:13px;line-height:1.65;margin-bottom:12px}
+.cc-proficiency{flex:0 0 auto;margin-top:12px}
+.cc-prof-group{flex:0 0 auto;margin-bottom:10px}
+.cc-prof-title{padding:0 2px 5px;color:#bda77f;font-size:11px;font-weight:bold}
+.cc-prof-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.prof-tile{box-sizing:border-box;height:48px;padding:7px;border:1px solid #2a231c;border-radius:5px;background:#17130f;overflow:hidden}
+.prof-tile-head{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#a89a85;font-size:10px;line-height:14px;white-space:nowrap}
+.prof-tile-head span{overflow:hidden;text-overflow:ellipsis}
+.prof-tile-head b{flex:0 0 auto;color:#e8a33d;font-size:10px}
+.prof-bar{height:3px;margin-top:7px;background:#2a231c;overflow:hidden}
+.prof-bar i{display:block;height:100%;background:#e8a33d}
 
 /* 控制中心：整頁科技樹 */
 #skill-page{position:fixed;top:0;left:0;right:0;bottom:calc(54px + env(safe-area-inset-bottom,0px));background:#0e0c0a;z-index:9300;display:none;flex-direction:column;overflow:hidden}
