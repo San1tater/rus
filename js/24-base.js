@@ -93,13 +93,35 @@ function skillNodeHTML(id){
     + '</div>';
 }
 
+function skillBranchHTML(id, children){
+  let html = '<div class="skill-branch">' + skillNodeHTML(id);
+  const ids = children[id] || [];
+  if(ids.length){
+    html += '<div class="skill-branch-down" aria-hidden="true"></div>'
+      + '<div class="skill-branch-children ' + (ids.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + ids.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * ids.length)) + '%">';
+    for(const child of ids) html += '<div class="skill-branch-child">' + skillBranchHTML(child, children) + '</div>';
+    html += '</div>';
+  }
+  return html + '</div>';
+}
+
 function skillTreeHTML(){
   let html = '<div class="st-section skill-tech"><div class="st-sec-title">技能樹</div>';
   for(const group in SKILL_GROUPS){
-    html += '<div class="skill-tech-track"><div class="skill-tech-root">' + SKILL_GROUPS[group] + '</div>';
-    for(const id in SKILL_DEFS){
-      if(SKILL_DEFS[id].group !== group) continue;
-      html += '<div class="skill-tech-link" aria-hidden="true"></div>' + skillNodeHTML(id);
+    const children = {}, roots = [];
+    for(const id in SKILL_DEFS) if(SKILL_DEFS[id].group === group) children[id] = [];
+    for(const id in children){
+      const requires = SKILL_DEFS[id].requires || [];
+      let parent = null;
+      for(const req of requires){ if(children[req]){ parent = req; break; } }
+      if(parent) children[parent].push(id); else roots.push(id);
+    }
+    html += '<div class="skill-tech-track" data-group="' + group + '"><div class="skill-tech-root">' + SKILL_GROUPS[group] + '</div>';
+    if(roots.length){
+      html += '<div class="skill-branch-down" aria-hidden="true"></div>'
+        + '<div class="skill-branch-children skill-tech-roots ' + (roots.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + roots.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * roots.length)) + '%">';
+      for(const id of roots) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
+      html += '</div>';
     }
     html += '</div>';
   }
