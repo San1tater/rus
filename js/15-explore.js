@@ -621,6 +621,12 @@ function _tickPassengerWorld(now){
     }
     const worldX = ally && typeof ally.worldX === 'number' ? ally.worldX :
       ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
+    /* 非戰鬥載員沒有 combat._updateEnemyVx；在世界 tick 補上同一速度量。 */
+    if(!ally){
+      it._vx = dt > 0 && typeof it._animPrevWorldX === 'number' ? (worldX - it._animPrevWorldX) / dt : 0;
+      if(!isFinite(it._vx)) it._vx = 0;
+      it._animPrevWorldX = worldX;
+    }
     it._renderWorldX = worldX;
     it.screenX = _passengerProjectX(worldX, ex, sm);
   }
@@ -666,7 +672,7 @@ var eq={head:_eqSrc.helmet||null,top:_eqSrc.body||null,primary:_eqSrc.primaryWea
 var eqR={head:_eqSrc.helmetRarity||'一般',top:_eqSrc.bodyRarity||'一般',primary:_eqSrc.primaryWeaponRarity||'一般'};
 var wps=_eqSrc.primaryWeapon?'primary':null;
 var animN=animOverride||'idle';
-if(!item.animStart||item._lastAnimN!==animN){item.animStart=now;item._lastAnimN=animN;}
+if(typeof item.animStart!=='number'||item._lastAnimN!==animN){item.animStart=now;item._lastAnimN=animN;}
 var fi=(typeof computeAnimFrame==='function')?computeAnimFrame(animN,item.animStart,now):0;
 if(isDead){var da=(typeof GAME_ANIMS!=='undefined'&&GAME_ANIMS.dead)?GAME_ANIMS.dead:{frameCount:12,fps:12};
 var st=item._deathStart||(item.srv&&item.srv._deathStart);
@@ -734,39 +740,15 @@ const _nowRp = Date.now();
       _drawP(fx, 'p' + d, it.screenX * fxW, fxH, it, false, now, 'dead', null, _fpD, it._flipX);
       continue;
     }
-    let _animO = null;
-    let _legO = null;
-    let _animStartOverride = null;
     const _perfNow = performance.now();
-
-    /* 所有活載員共用實際世界位移閘門；跑步旗標只決定 gait，不能憑旗標原地播放。 */
-    const _curWX228 = (typeof it._renderWorldX === 'number') ? it._renderWorldX : ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
-    const _prevWX228 = it._renderPrevWX;
-    const _deltaWX228 = (_prevWX228 != null) ? _curWX228 - _prevWX228 : 0;
-    it._renderPrevWX = _curWX228;
-    const _moving228 = Math.abs(_deltaWX228) > 0.0001;
-    if(_moving228) it._flipX = _deltaWX228 < 0;
-    const _coverRunning228 = !!(_inCombat && it.srv && _alliesBySrvId[it.srv.id] && _alliesBySrvId[it.srv.id]._coverBinding && !_alliesBySrvId[it.srv.id]._coverBinding.arrived);
-    _animO = _moving228 ? ((_coverRunning228 || it._retreating || it._forceRunAnim) ? 'run' : 'walk') : 'idle';
-
-    /* 靜止時才切到動作動畫；移動中不得用開火／換彈動畫造成滑行。 */
-    if(!_moving228 && !it._retreating && _inCombat && it.srv && _alliesBySrvId[it.srv.id]){
-      const a = _alliesBySrvId[it.srv.id];
-      if(a._injuredDown || a.hp <= 0){
-        _animO = 'dead';
-      } else if(a._reloadEnd && _perfNow < a._reloadEnd){
-        _animO = 'reload';
-        _animStartOverride = a._reloadAnimStart || _perfNow;
-      } else if(a._fireAnimUntil && a._fireAnimUntil > _perfNow && a.weapon && a.weapon.id){
-        _animO = 'fire_primary';
-        _animStartOverride = a._fireAnimStart || _perfNow;
-      }
-    }
-
-    if((_animO === 'fire_primary' || _animO === 'reload') && _animStartOverride){
-      it.animStart = _animStartOverride;
-      it._lastAnimN = _animO;
-    }
+    const _animUnit = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) || it;
+    const _as = getUnitAnimState(_animUnit, _perfNow);
+    const _pose = computePuppetAnimPose(_as, _perfNow);
+    const _animO = _pose.name;
+    const _legO = _pose.legOverride;
+    it.animStart = _as.startTime;
+    it._lastAnimN = _animO;
+    if(typeof _animUnit._vx === 'number' && Math.abs(_animUnit._vx) > 0.0001) it._flipX = _animUnit._vx < 0;
     if(_animO === 'fire_primary' && it.srv && _alliesBySrvId[it.srv.id]){
       it._flipX = window._unitFaceTarget(_alliesBySrvId[it.srv.id], it._flipX);
     }
@@ -1784,17 +1766,6 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
       }
     }
     if(_bestEv) _trigger(_bestEv);
-  }
-
-  /* 射擊動畫過期後切回 walk/idle，修「一邊射擊一邊滑行」 */
-  if(typeof heroAnim !== 'undefined'){
-    const _isFireAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary';
-    const _fireExpired = _isFireAnim && heroAnim.forcedEnd && now > heroAnim.forcedEnd;
-    if(_fireExpired){
-      heroAnim.name = (_delta > 0.000001) ? 'walk' : 'idle';
-      heroAnim.frame = 0;
-      heroAnim.lastUpdate = now;
-    }
   }
 
   if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){

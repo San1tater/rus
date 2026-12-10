@@ -74,34 +74,29 @@ function _playerPointMode(def, target, player){
   return '點射';
 }
 
-/* rev-fix-anim-state-unified: 通用动画状态查询（探索 + 后院共用）
- * unit: 任何带 _hurtUntil / _reloadEnd / _fireAnimUntil 字段的单位
- * 返回: { name, startTime }
- * 连续开火时 _fireAnimStart 每发更新 → startTime 每发重置 → 帧从 0 开始
- */
+/* 通用動畫狀態：世界速度維護下半身，動作時間維護上半身。
+ * 返回 { name, startTime, legName, legStartTime }，由 computePuppetAnimPose 統一取幀。 */
 function getUnitAnimState(unit, now){
-  if(!unit) return { name: 'idle', startTime: now };
+  if(!unit) return { name:'idle', startTime:now };
   const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
-  if(moving){
-    const moveName = unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk';
-    if(unit._moveAnimName !== moveName){ unit._moveAnimName = moveName; unit._moveAnimStart = now; }
-    return { name: moveName, startTime: unit._moveAnimStart };
-  }
+  const running = !!(unit._retreating || unit._forceRunAnim || unit._mode === 'chasing' ||
+    (unit._coverBinding && !unit._coverBinding.arrived));
+  const locomotion = updatePuppetLocomotion(unit, moving ? (running ? 'run' : 'walk') : 'idle', now);
+  let action = null;
   if(unit._hurtUntil && now < unit._hurtUntil){
-    return { name: 'hurt', startTime: unit._hurtStart || now };
+    action = { name:'hurt', startTime:typeof unit._hurtStart === 'number' ? unit._hurtStart : now };
+  } else if(unit._reloadEnd && now < unit._reloadEnd){
+    action = { name:'reload', startTime:typeof unit._reloadAnimStart === 'number' && unit._reloadAnimStart > 0 ? unit._reloadAnimStart :
+      (typeof unit._reloadStart === 'number' ? unit._reloadStart : now) };
+  } else if(unit._fireAnimUntil && now < unit._fireAnimUntil){
+    action = { name:unit._fireAnimName || 'fire_primary', startTime:typeof unit._fireAnimStart === 'number' ? unit._fireAnimStart : now };
   }
-  if(unit._reloadEnd && now < unit._reloadEnd){
-    return { name: 'reload', startTime: unit._reloadStart || now };
+  if(moving && action){
+    action.legName = locomotion.name;
+    action.legStartTime = locomotion.startTime;
+    return action;
   }
-  if(unit._fireAnimUntil && now < unit._fireAnimUntil){
-    return { name: unit._fireAnimName || 'fire_primary', startTime: unit._fireAnimStart || now };
-  }
-  const name = 'idle';
-  if(unit._moveAnimName !== name){
-    unit._moveAnimName = name;
-    unit._moveAnimStart = now;
-  }
-  return { name: name, startTime: unit._moveAnimStart };
+  return action || locomotion;
 }
 
 /* rev-fix-attack-unify: 單次攻擊結算統一 — 傷害×稀有度+暴擊+applyDamage
@@ -1216,6 +1211,8 @@ function _updatePAnim(now){
   const worldDelta = (typeof previousX === 'number') ? currentX - previousX : 0;
   heroAnim._motionWorldX = currentX;
   const moving = Math.abs(worldDelta) > 0.000001;
+  const running = !!(p && p._coverBinding && !p._coverBinding.arrived);
+  const locomotion = updatePuppetLocomotion(heroAnim, moving ? (running ? 'run' : 'walk') : 'idle', now);
   const healing = ex.mode === 'healing';
 
   if(!healing && heroAnim.name !== 'heal_melee'){
@@ -1223,37 +1220,29 @@ function _updatePAnim(now){
     if(heroAnim.healItem) heroAnim.healItem = null;
   }
 
-  /* 世界位移是唯一移動動畫閘門；動作、速度殘留與輸入旗標不得繞過。 */
-  if(moving){
-    const want = p && p._coverBinding && !p._coverBinding.arrived ? 'run' : 'walk';
-    if(heroAnim.name !== want){
-      heroAnim.name = want; heroAnim.frame = 0; heroAnim.lastUpdate = now;
-      heroAnim.forcedEnd = 0; heroAnim.animStart = null;
-    }
-    return;
+  let actionName = null;
+  if(healing) actionName = 'heal_melee';
+  else if(c && now < (c._playerReloadEnd || 0)) actionName = 'reload';
+  else if(c && now < (c._playerSwitchEnd || 0) && c._switchAnim) actionName = c._switchAnim;
+  else if(c && now < (c._playerAnimUntil || 0) && c._fireAnim) actionName = c._fireAnim;
+  else {
+    if(c && c._fireAnim){ c._fireAnim = null; c._playerAnimUntil = 0; }
+    if(c && now < (c._hurtUntil || 0)) actionName = 'hurt';
   }
-  if(healing) return;
-  if(c && now < (c._playerReloadEnd || 0)){
-    if(heroAnim.name !== 'reload'){ heroAnim.name = 'reload'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = null; }
-    return;
+
+  const nextName = actionName || locomotion.name;
+  let nextStart = locomotion.startTime;
+  if(actionName){
+    nextStart = heroAnim.name === actionName && typeof heroAnim.animStart === 'number'
+      ? heroAnim.animStart
+      : (heroAnim.name === actionName && typeof heroAnim.lastUpdate === 'number' ? heroAnim.lastUpdate : now);
   }
-  if(c && now < (c._playerSwitchEnd || 0) && c._switchAnim){
-    if(heroAnim.name !== c._switchAnim){ heroAnim.name = c._switchAnim; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = null; }
-    return;
-  }
-  if(c && now < (c._playerAnimUntil || 0) && c._fireAnim){
-    if(heroAnim.name !== c._fireAnim){ heroAnim.name = c._fireAnim; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = now; }
-    return;
-  }
-  if(c && c._fireAnim){ c._fireAnim = null; c._playerAnimUntil = 0; }
-  if(c && now < (c._hurtUntil || 0)){
-    if(heroAnim.name !== 'hurt'){ heroAnim.name = 'hurt'; heroAnim.frame = 0; heroAnim.lastUpdate = now; heroAnim.animStart = null; }
-    return;
-  }
-  if(heroAnim.name !== 'idle'){
-    heroAnim.name = 'idle'; heroAnim.frame = 0; heroAnim.lastUpdate = now;
-    heroAnim.forcedEnd = 0; heroAnim.animStart = null;
-  }
+  heroAnim.name = nextName;
+  heroAnim.animStart = nextStart;
+  heroAnim.lastUpdate = nextStart;
+  heroAnim.legName = moving && actionName ? locomotion.name : null;
+  heroAnim.legAnimStart = moving && actionName ? locomotion.startTime : 0;
+  if(!actionName) heroAnim.forcedEnd = 0;
 }
 
 function _playFire(now, isPrimary){
@@ -1298,6 +1287,7 @@ function _playReload(now, w, ammo){
   heroAnim.eqSlot = (c._activeSlot === 'secondary') ? 'secondary' : 'primary'; /* rev-hands-combat */
   heroAnim.frame = 0;
   heroAnim.lastUpdate = now;
+  heroAnim.animStart = now;
   /* rev-fix-reload-pending: 記錄待填充彈匣，CD 結束後處理 */
   if(w && w.def && ammo){
     const take = Math.min(w.def.mag, ammo.count);
@@ -1316,6 +1306,7 @@ function _playSwitch(now, toSecondary){
   heroAnim.name = anim;
   heroAnim.frame = 0;
   heroAnim.lastUpdate = now;
+  heroAnim.animStart = now;
 }
 
 /* rev-fix-vehicle-hit-y: 载具战中的子弹落点 y 以载具视觉中心为准
@@ -1497,7 +1488,11 @@ function _autoFireFoot(now){
   const _btr = window.BTRSupport;
   const _btrPlayerProtected = (typeof window._isPlayerMounted === 'function' ? window._isPlayerMounted() : false);
   const _playerExitPending = !!(_btr && _btr._disembarkPlan && !_btr._disembarkPlan.playerDone);
-  if(p.isPlayer && !_btrPlayerProtected && !_playerExitPending && p.hp > 0 && now >= (p._nextFireAt || 0) && !(window._explore && window._explore.mode === "healing")){ /* rev-combatfix */
+  const _exFire = window._explore;
+  const _playerWorldMoving = typeof p._lastWorldX === 'number'
+    ? Math.abs(p.worldX - p._lastWorldX) > 0.000001
+    : !!(_exFire && Math.abs(_exFire._currentSpeed || 0) > 0.000001);
+  if(p.isPlayer && !_playerWorldMoving && !_btrPlayerProtected && !_playerExitPending && p.hp > 0 && now >= (p._nextFireAt || 0) && !(window._explore && window._explore.mode === "healing")){ /* rev-combatfix */
     /* rev-fix-player-grenade-branch: 10% 概率優先投雷 */
     let _threw = false;
     let _playerCoverGrenade = false;
@@ -3498,11 +3493,10 @@ function _render(){
 
     if(e.hp <= 0) continue;
 
-    /* rev-fix-anim-state-unified: 调 getUnitAnimState */
-    const _as = (typeof getUnitAnimState === 'function') ? getUnitAnimState(e, _renderNow) : { name: 'idle', startTime: _renderNow };
-    const animName = _as.name;
-    const animStart = _as.startTime;
-    const frame = (typeof computeAnimFrame === 'function') ? computeAnimFrame(animName, animStart, _renderNow) : 0;
+    const _as = getUnitAnimState(e, _renderNow);
+    const _pose = computePuppetAnimPose(_as, _renderNow);
+    const animName = _pose.name;
+    const frame = _pose.frame;
 
     /* rev-rpg-real-id: 精靈同樣取真實型號，否則畫 icons/weapons/rpg.png（不存在）。 */
 const _rpgLW=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
@@ -3518,7 +3512,7 @@ const _aw=(e.hasRPG&&e.rpgAmmo>0&&_rpgLW&&_rpgLW.w)?{id:_rpgLW.w,slot:'primary'}
       ? window._unitFaceTarget(e, (typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true)
       : ((typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true);
     ctx.save();
-    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null); } catch(err){}
+    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null, true, _pose.legOverride); } catch(err){}
     ctx.restore();
   }
 

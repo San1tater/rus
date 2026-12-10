@@ -1848,7 +1848,6 @@ window._radioBTRTrigger = function(){
   const cost = (typeof vcEstimateCallCost === 'function') ? vcEstimateCallCost(vid) : { diff: 0 };
   const avail = (typeof vcAmmoEquivTotal === 'function') ? vcAmmoEquivTotal() : 0;
   if(avail + 0.01 < cost.diff) return false;
-  if(cost.diff > 0 && typeof vcConsumeAmmoEquiv === 'function') vcConsumeAmmoEquiv(cost.diff);
 
   if(state.vehicleDamage && state.vehicleDamage[vid]){
     const d = state.vehicleDamage[vid];
@@ -1879,7 +1878,27 @@ if(typeof window._refillPassengerAmmo === 'function') window._refillPassengerAmm
 
   if(window._explore) window._explore._vehicleDisabledTriggered = false;
 
-  window.BTRSupport.start(vid);
+  const cancelFailedStart = function(){
+    const b = window.BTRSupport;
+    if(b){
+      if(b.raf) cancelAnimationFrame(b.raf);
+      b.raf = null;
+      b.active = false;
+      b.phase = null;
+      if(b.canvas){ try { b.canvas.remove(); } catch(e){} }
+      b.canvas = null;
+      b.ctx = null;
+    }
+    return false;
+  };
+  try {
+    window.BTRSupport.start(vid);
+  } catch(e){
+    return cancelFailedStart();
+  }
+  const started = window.BTRSupport;
+  if(!started || !started.active || !started.canvas || !started.canvas.isConnected || !started.raf) return cancelFailedStart();
+  if(cost.diff > 0 && typeof vcConsumeAmmoEquiv === 'function') vcConsumeAmmoEquiv(cost.diff);
   return true;
 };
 

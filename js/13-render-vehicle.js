@@ -2251,7 +2251,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       this.fx.drawTracers(ctx, now, 'above');
 
       if(!this.dustParticles) this.dustParticles = [];
-      const wheelSpd = Math.abs(motion.travelVelocity);
+      const wheelSpd = Math.abs(this._driveActualSpeed || 0);
       const intensity = Math.min(1, this._driveMotionRatio || 0);
       if(intensity > 0.01 && Math.random() < intensity){
         const _dustSrc = window.computeVehicleDustSource(ann);
