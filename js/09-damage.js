@@ -385,6 +385,38 @@ window._getWeaponAimY = function(weaponId, ammoId, vid){
   return 0.85;
 };
 
+window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim, baseHr, skillOwner){
+  if(skillOwner !== 'player' && skillOwner !== 'ally') return { aimY:baseAim, hr:baseHr, mode:null };
+  if(!target || target.isVehicle || target.isBoss || typeof hasSkill !== 'function') return { aimY:baseAim, hr:baseHr, mode:null };
+  let wid = weaponId;
+  if(wid && typeof parseNamedId === 'function'){
+    const parsed = parseNamedId(wid);
+    if(parsed && parsed.baseId) wid = parsed.baseId;
+  }
+  const wd = (typeof WEAPONS !== 'undefined') ? WEAPONS[wid] : null;
+  if(wd && (wd.slot === 'rpg' || wd.slot === 'throwable' || wd.slot === 'melee')) return { aimY:baseAim, hr:baseHr, mode:null };
+  let mode = hasSkill('aimAdaptive') ? 'adaptive' : (hasSkill('aimHead') ? 'head' : (hasSkill('aimLeg') ? 'leg' : (hasSkill('aimBody') ? 'body' : null)));
+  if(!mode) return { aimY:baseAim, hr:baseHr, mode:null };
+  if(mode === 'adaptive'){
+    const ammo = (typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
+    const pen = ammo ? (ammo.penMM || 0) : (wd ? (wd.penMM || 0) : 0);
+    const headArmor = (typeof getEnemyArmorMMForPart === 'function') ? getEnemyArmorMMForPart(target, 'head') : 0;
+    const bodyArmor = (typeof getEnemyArmorMMForPart === 'function') ? getEnemyArmorMMForPart(target, 'top') : 0;
+    if(wd && wd.type === '霰彈槍') mode = 'leg';
+    else if(wd && wd.type === '狙擊槍' && pen >= headArmor) mode = 'head';
+    else if(pen < bodyArmor && pen >= headArmor) mode = 'head';
+    else if(pen < bodyArmor && pen < headArmor) mode = 'leg';
+    else mode = 'body';
+  }
+  const box = window._getTargetBox(target) || { H:1.7 };
+  const part = mode === 'head' ? 'face' : (mode === 'leg' ? 'other' : 'top');
+  const segment = HIT_PART_SEGMENTS.find(function(s){ return s.part === part; });
+  const ratio = segment ? (segment.lo + segment.hi) / 2 : 0.625;
+  let hr = (typeof baseHr === 'number') ? baseHr : 50;
+  if((mode === 'head' && hasSkill('aimHeadFocus')) || (mode === 'leg' && hasSkill('aimLegFocus'))) hr = Math.min(99, hr * 1.15);
+  return { aimY:box.H * ratio, hr:hr, mode:mode };
+};
+
 /* 連發累積係數 */
 window._getWeaponBurstFactor = function(weaponId, vid){
   var _wid = weaponId;
@@ -475,9 +507,16 @@ if(_o.stabMrad==null) _o.stabMrad=_f.stabMrad; } }
 if(!_o.platform) _o.platform='handheld';
 if(_o.shooterSpeed==null){
 _o.shooterSpeed = cfg.vid ? ((typeof window._currentWorldSpeed==='function') ? window._currentWorldSpeed() : 0) : 0; }
+var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid);
+let _hrSkill = cfg.hr || 50;
+if(typeof cfg.aimY !== 'number' && typeof window._skillAimSolution === 'function'){
+  const _aimSkill = window._skillAimSolution(cfg.weaponId, cfg.ammoId, _t, cfg.attacker, _aimYLocal, _hrSkill, cfg.skillOwner);
+  _aimYLocal = _aimSkill.aimY;
+  _hrSkill = _aimSkill.hr;
+}
 var _tFace = 1;
 if(_box && _dist>0.01) _tFace = Math.max(0.05, (_dist-_box.L/2)/_dist);
-var _scat = window._calcWeaponScatter3D(cfg.weaponRange||15, cfg.hr||50, cfg.burstCount||1, _bf, _box, _tFace, _o);
+var _scat = window._calcWeaponScatter3D(cfg.weaponRange||15, _hrSkill, cfg.burstCount||1, _bf, _box, _tFace, _o);
 var _re = (typeof _scat.rangeErr==='number') ? _scat.rangeErr : 0;
 var _dR = (_re>0) ? (_gaussRand()*_re*_dist) : 0;
 var _flightEst = (_close0>1) ? Math.max(0.016, Math.abs(_dx0+_dR)/_close0) : _flightSec;
@@ -485,7 +524,6 @@ var _predictX = window._predictTargetPoint(_twx, _tvx0, _flightEst);
 var _tz = (typeof cfg.targetWorldZ==='number') ? cfg.targetWorldZ : ((typeof _t._ballisticZ==='number') ? _t._ballisticZ : 0);
 var _tvz = (typeof cfg.targetVz==='number') ? cfg.targetVz : ((typeof _t._vz==='number') ? _t._vz : 0);
 var _predictZ = window._predictTargetPoint(_tz, _tvz, _flightEst);
-var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid);
 /* 手動抬高只修正「估計距離／分劃」與實際距離之間的落點差。
    主炮自動抬高不在此路徑內；這裡使用本次射擊的同一個測距樣本，避免 X／Y 各自抽一個距離。 */
 var _manualDropError = 0;
@@ -524,7 +562,7 @@ targetSnapshotVz: _tvz,
 guidanceMode: cfg.guidanceMode || 'none',
 guidanceUpdateMs: cfg.guidanceUpdateMs || 0,
 lastGuidanceAt: performance.now(),
-hr: cfg.hr||50,
+hr: _hrSkill,
 burstCount: cfg.burstCount||1,
 burstFactor: _bf,
 weaponRange: cfg.weaponRange||15,

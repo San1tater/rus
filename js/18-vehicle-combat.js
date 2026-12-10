@@ -1070,6 +1070,11 @@ function _calcReloadMs(wid){
 return (typeof MUZZLE_PROFILES !== 'undefined' && MUZZLE_PROFILES[wid] ? MUZZLE_PROFILES[wid].pauseMs : 3000);
 }
 
+function _vAmmoRackMax(){
+  return (typeof hasSkill === 'function' && hasSkill('vehicleAmmoRackService')) ? 750 : 600;
+}
+window._vAmmoRackMax = _vAmmoRackMax;
+
 function _vEnsureDamage(vid){
   if(!state.vehicleDamage) state.vehicleDamage = {};
   let d = state.vehicleDamage[vid];
@@ -1339,9 +1344,10 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   }
 
   if(hit.comp === 'ammoRack'){
-    d.ammoRackDamage = Math.min(600, (d.ammoRackDamage || 0) + dmg);
+    const rackMax = _vAmmoRackMax();
+    d.ammoRackDamage = Math.min(rackMax, (d.ammoRackDamage || 0) + dmg);
     _vHitFeedback(wx, '彈藥架 -' + dmg, 'crit');
-    if(d.ammoRackDamage >= 600){
+    if(d.ammoRackDamage >= rackMax){
       _detonate(vid, veh, hitPart);
       out.destroyed = true; out.decisive = true; out.detonated = true;
     }
@@ -1508,7 +1514,7 @@ function _detonate(vid, veh, hitPart){
   d.destroyed = true;
   d.disabled = true;
   d.repairUntil = Date.now() + 8 * 3600 * 1000;
-  d.ammoRackDamage = 600;
+  d.ammoRackDamage = _vAmmoRackMax();
   d.members.driver = 0;
   d.members.gunner = 0;
   d.members.commander = 0;

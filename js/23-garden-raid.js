@@ -160,6 +160,11 @@ var _distR = Math.max(0.5, Math.min(_rngR, _detR));
 var _bfR = (typeof window._getWeaponBurstFactor === "function") ? window._getWeaponBurstFactor(_widR, null) : 0.08;
 if(fromU.isGuard && _cn > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')) _bfR *= hasSkill('shootBurstMasteryII') ? 0.60 : 0.75;
 var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null) : 0.85;
+if(fromU.isGuard && typeof window._skillAimSolution === 'function'){
+  const _aimSkill = window._skillAimSolution(_widR, fromU.ammoId, toU, fromU, _aimR, _hrVal, 'ally');
+  _aimR = _aimSkill.aimY;
+  _hrVal = _aimSkill.hr;
+}
 var _tfR = Math.max(0.05, (_distR - _boxR.L/2)/_distR);
 var _scR = window._calcWeaponScatter3D(_rngR, _hrVal, _cn, _bfR, _boxR, _tfR,
   { weaponId:_widR, weaponType:(_wdR && _wdR.type) || null, scope:(_wdR && _wdR.scope) || null, platform:"handheld", dist:_distR });
@@ -778,7 +783,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         _magazine: { inMag: Math.min(magCap, budget) },
         _reloadEnd: 0, _reloadStart: 0,
         hitRate: hitRate, critRate: critRate, critMult: critMult,
-        animName: 'idle', animFrame: 0, animNext: 0, hurtUntil: 0,
+        animName: 'idle', animFrame: 0, animNext: 0,
         nextFireAt: 0
       });
     }
@@ -863,7 +868,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         rpgDmg: e.rpgDmg || 0,
         rpgPenMM: e.rpgPenMM || 0,
         grenade: e.grenade || null,
-        animName: 'idle', animFrame: 0, animNext: 0, hurtUntil: 0,
+        animName: 'idle', animFrame: 0, animNext: 0,
         nextFireAt: 0,
         destroyUntil: 0,
         targetFieldIdx: -1,
@@ -925,8 +930,8 @@ function _gardenRaidShowBattle(guards, enemies, region){
       }
       tickAnim(u, now);
       let ox = 0;
-      if(now < u.hurtUntil){
-        const t = 1 - (u.hurtUntil - now) / 220;
+      if(now < (u._hurtUntil || 0)){
+        const t = 1 - (u._hurtUntil - now) / 220;
         ox += Math.sin(t * Math.PI * 5) * 3;
       }
       ctx.save();
@@ -1140,7 +1145,9 @@ const _penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM :
       const dmg = Math.round(_baseDmg * (crit ? _cm : 1));
       const shown = r.totalShown;
       damageTexts.push({ x: target.x, y: target.y - CHAR_PX - 18, text: '-' + shown + (crit ? '!' : ''), crit: crit, isEnemy: true, startTime: Date.now() });
-      target.hurtUntil = Date.now() + 180;
+      const _hurtAt = performance.now();
+      target._hurtStart = _hurtAt;
+      target._hurtUntil = _hurtAt + 180;
       target.animName = 'hurt'; target.animFrame = 0;
       const _tg = target;
       setTimeout(function(){
@@ -1355,9 +1362,8 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
       /* rev-fix-anim-state-unified: 受伤时长从 GAME_ANIMS 计算，同时设两套时间戳 */
       const _hurtAnimDef = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? GAME_ANIMS.hurt : null;
       const _hurtDurVal = _hurtAnimDef ? Math.round(_hurtAnimDef.frameCount / _hurtAnimDef.fps * 1000) : 180;
-      toU.hurtUntil = Date.now() + _hurtDurVal;
       toU._hurtStart = performance.now();
-      toU._hurtUntil = performance.now() + _hurtDurVal;
+      toU._hurtUntil = toU._hurtStart + _hurtDurVal;
       damageTexts.push({ x: toU.x, y: toU.y - CHAR_PX - 18, text: '-' + shown + (r.crit ? '!' : ''), crit: r.crit, isEnemy: b.isEnemy, startTime: Date.now() });
       if(toU.hp <= 0){
         toU.alive = false;
@@ -1792,7 +1798,7 @@ var _fps = _deathAnim ? _deathAnim.fps : 12, _frameCount = _deathAnim ? _deathAn
     window._pmCorpseAt(ctx, cc.x, cc.y, SCALE, cc.id, _fi, cc.unit);
     ctx.restore();
   }
-  for(var ei = 0; ei < enemyUnits.length; ei++) drawUnit(enemyUnits[ei], nowD);
+  for(var ei = 0; ei < enemyUnits.length; ei++) drawUnit(enemyUnits[ei], nowP);
   var _smoke = (typeof raidRpgSmoke !== 'undefined') ? raidRpgSmoke : [];
   if(_smoke.length){
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
