@@ -14,30 +14,13 @@ const BOSS_SWIPE_RANGE_M = 12;
 const BOSS_MIN_GAP_M = 2.5;
 const BOSS_HALF_WIDTH_M = 2.0;
 const BOSS_NORM_TO_M = 40;
+const BOSS_UNIT_CENTER = 0.6076;
 /* Boss 戰 UI 幾何（寫死；源自人偶繪製比例，不隨動畫 / 頭盔變動）
    腳底 = H×0.95；裸頭頂 = H×(0.95 − 455.74/386 × CHAR_HEIGHT_FACTOR) = H×0.2652
    HUD 中心 = 裸頭頂與螢幕頂的中點 = H×0.1326（styles.css .hpbar-wrap top）
    視覺中心 = (0.2652 + 0.95)/2 = 0.6076（火花 fallback） */
 
 /* rev-boss-world: 覆蓋舊版 */
-function playBossOneshot(animName, opts){
-  if(typeof battle==='undefined'||!battle||!BOSS_ANIMS[battle.bossId]) return;
-  var a=BOSS_ANIMS[battle.bossId][animName]; if(!a) return;
-  if(typeof opts==='number') opts={totalMs:opts}; /* 舊 durationMs 呼叫（alert）相容 */
-  opts=opts||{};
-  if(battle._atkTL&&battle._atkTL.active) return;
-  var cur=BOSS_ANIMS[battle.bossId][battleBossAnim.name];
-  /* rev-animatk: 保護改判 loop===false + cancelFrom，刪名字白名單（熔爐雷射恢復） */
-  if(cur&&cur.loop===false&&battleBossAnim.frame<(battleBossAnim._cancelFrom||cur.frameCount)) return;
-  if(typeof window._bossAttackStart==='function'){
-    window._bossAttackStart({
-      anim:animName, kind:opts.kind||'pose',
-      windupMs:opts.totalMs||opts.windupMs||Math.round(a.frameCount*1000/a.fps),
-      hitFrame:opts.hitFrame, startFrame:opts.startFrame,
-      onContact:opts.onContact, onComplete:opts.onComplete
-    });
-  }
-}
 function isAimPartInRange(){
   if(typeof battle === 'undefined' || !battle) return false;
   /* rev-detect: 唯一開火閘門 = 已發現 且 進入射程。
@@ -373,165 +356,7 @@ function _executeSweep(bid, count){
    沒打死就由 _tickAI 的載具接觸必殺收尾。Boss 一死掃蕩結束，不再另畫動畫。
    畫面外不強求可見 —— 該出現的特效自然出現，其餘由距離氣泡指示。
    ════════════════════════════════════════════════════════════ */
-function _sweepBattleTick(now, dt){
-  /* 玩家層只呈現敘事日誌與戰況；support 才開火，擊殺即收尾。 */
-  var b = battle;
-  if(!b) return;
-  var btr = window.BTRSupport;
-  var ph = (btr && btr.active) ? btr.phase : null;
-  var _exiting = !!b.sweepOut;
-  /* 掃蕩只消費載具已積分的實際速度，不再另算目標速度或加速度。 */
-  if(btr && btr.active && typeof btr._vehicleSpeed === 'number') b._worldSpeed = btr._vehicleSpeed;
-  b.playerWorldX += b._worldSpeed * dt;
-  var c = window._combat;
-  if(c && c.allies && c.allies[0]) c.allies[0].worldX = b.playerWorldX;
-  /* 掃蕩只打這隻 Boss —— 探索事件敵人不混入 */
-  if(c && Array.isArray(c.enemies)){
-    for(var ei = c.enemies.length - 1; ei >= 0; ei--){
-      if(c.enemies[ei] !== b.bossTarget) c.enemies.splice(ei, 1);
-    }
-    if(b.bossHp > 0 && c.enemies.indexOf(b.bossTarget) < 0) c.enemies.push(b.bossTarget);
-  }
-  var fxEl = document.getElementById('battle-fx');
-  var _W = fxEl ? fxEl.clientWidth : 400, _H = fxEl ? fxEl.clientHeight : 500;
-  b.sm = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(_W, _H) : { screenRightWorld:4.2, bgPixelsPerMeter:88 };
-  b.px = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
-  b.bx = b.px + (b.bossWorldX - b.playerWorldX) / (b.sm.screenRightWorld || 4.2) * (1 - b.px);
-  b.bgPixelsPerMeter = b.sm.bgPixelsPerMeter || 88;
-  if(c) c.sm = b.sm;
-  /* 掃蕩與手動 Boss 戰共用同一 authored world；舊純色 battle-bg 不再參與滾動。 */
-  renderBossStrata(document.getElementById('zone1'), b, now);
-  if(fxEl && _H > 0 && b.lastH !== _H){
-    b.lastH = _H;
-    b.playerCanvasH = _H;
-    b.playerCanvasW = Math.round(_H * 1.2);
-    b.playerSpriteW = b.playerCanvasW;
-    b.playerSpriteH = _H;
-    var _spr = 'position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:' + b.playerCanvasW + 'px;height:' + _H + 'px;';
-    var _hs = document.querySelector('.hero-f .sprite'); if(_hs) _hs.style.cssText = _spr;
-    var _bs = document.getElementById('boss-sprite'); if(_bs) _bs.style.cssText = _spr;
-    var _hc = document.getElementById('hero-battle-canvas');
-    if(_hc){ _hc.style.width='100%'; _hc.style.height='100%'; _hc.style.display='block'; }
-    var _bc = document.getElementById('boss-battle-canvas');
-    if(_bc){ _bc.style.width='100%'; _bc.style.height='100%'; _bc.style.display='block'; }
-  }
-  if(_exiting){
-    var _bf = document.getElementById('fighter-boss'); if(_bf) _bf.style.display = 'none';
-    var _hb = document.getElementById('head-bars'); if(_hb) _hb.style.display = 'none';
-  } else if(!b.settling){
-    var _clip = (btr && btr.active) ? btr.playerClipH : 0;
-    var _want = (_clip > 0.01 && b._worldSpeed > 0.5) ? 'walk' : 'idle';
-    if(battleHeroAnim.name !== _want){
-      battleHeroAnim.name = _want;
-      battleHeroAnim.frame = 0;
-      battleHeroAnim.lastUpdate = now;
-      battleHeroAnim.forcedEnd = 0;
-    }
-  }
-  updateFighterPos();
-  if(typeof isBossType === 'function' && isBossType(b.bossId, 'hydra')) updateHeadBarsUI();
-  updateBattleHeroAnim(now);
-  updateBattleBossAnim(now);
-  renderBattleHeroCanvas();
-  renderBossBattleCanvas();
-  if(typeof updateBossBullets === 'function') updateBossBullets(dt);
-  if(window.MuzzleFX){
-    window.MuzzleFX.update(dt);
-    if(fxEl){
-      var _cvs = document.getElementById('boss-fx-canvas');
-      if(!_cvs){
-        _cvs = document.createElement('canvas');
-        _cvs.id = 'boss-fx-canvas';
-        _cvs.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:9;';
-        fxEl.appendChild(_cvs);
-      }
-      if(_cvs.width !== fxEl.clientWidth || _cvs.height !== fxEl.clientHeight){
-        _cvs.width = fxEl.clientWidth; _cvs.height = fxEl.clientHeight;
-      }
-      var _cx = _cvs.getContext('2d');
-      _cx.clearRect(0, 0, _cvs.width, _cvs.height);
-      window.MuzzleFX.render(_cx, 'boss');
-    }
-  }
-  var _bhp = document.getElementById('boss-hp'), _bap = document.getElementById('boss-ap'), _bsh = document.getElementById('boss-shield');
-  if(_bhp) _bhp.style.width = Math.max(0, b.bossHp / b.bossMaxHp * 100) + '%';
-  if(_bap) _bap.style.width = Math.max(0, b.bossArmor / Math.max(1, b.bossMaxArmor) * 100) + '%';
-  if(_bsh && b.shieldMaxHp > 0) _bsh.style.width = Math.max(0, b.shieldHp / b.shieldMaxHp * 100) + '%';
-
-  /* ── 玩家層：狀態條 + 敘事事件 ── */
-  var _dist = Math.max(0, b.bossWorldX - b.playerWorldX);
-  var _tot = Math.max(1, b.bossMaxHp + b.bossMaxArmor + (b.shieldMaxHp || 0));
-  var _cur = Math.max(0, b.bossHp + b.bossArmor + (b.shieldHp || 0));
-  var _pct = Math.round(_cur / _tot * 100);
-  var _phKey = _exiting ? 'sweepOut' : (ph || 'idle');
-  var _phTxt = { enter:'載具出擊', arrive:'準備登車', sink:'登車完成', center:'前往目標', support:'交戰中', sweepOut:'掃蕩完成，正在返回', idle:'待命' }[_phKey] || _phKey;
-  var _lp = document.getElementById('sweep-live-phase'); if(_lp) _lp.textContent = _phTxt;
-  var _ln = document.getElementById('sweep-live-nums');
-  if(_ln) _ln.textContent = '距離 ' + ((typeof window._fmtDistN === 'function') ? window._fmtDistN(_dist) : Math.round(_dist)) + ' m · ' + Math.round(b._worldSpeed * 3.6) + ' km/h · ×' + b.sweep.total;
-  var _bar = document.getElementById('sweep-boss-bar'); if(_bar) _bar.style.width = _pct + '%';
-  var _bp = document.getElementById('sweep-boss-pct'); if(_bp) _bp.textContent = _pct + '%';
-  if(b._lastPh !== _phKey){
-    b._lastPh = _phKey;
-    var _evt = {
-      enter:'載具出擊，前往接應玩家',
-      arrive:'車門開啟，準備登車',
-      sink:'玩家登車完畢',
-      center:'載具前往目標',
-      support:'開始交戰，車載武器開火',
-      sweepOut:'目標已清除，載具正在返回'
-    }[_phKey];
-    if(_evt && typeof window._sweepLog === 'function') window._sweepLog(_evt);
-  }
-  var _marks = [0.75, 0.5, 0.25];
-  for(var mi = 0; mi < _marks.length; mi++){
-    if(_cur / _tot <= _marks[mi] && b._hpMark <= mi){
-      b._hpMark = mi + 1;
-      if(typeof window._sweepLog === 'function') window._sweepLog('Boss 剩餘 <b style="color:#ffb300">' + Math.round(_marks[mi] * 100) + '%</b>');
-    }
-  }
-  if(b.shieldMaxHp > 0 && b.shieldBroken && !b._shieldWas){
-    b._shieldWas = true;
-    if(typeof window._sweepLog === 'function') window._sweepLog('Boss <span class="win">護盾擊破</span>');
-  }
-  if(b.bossMaxArmor > 0 && b.bossArmor <= 0 && !b._armorZero){
-    b._armorZero = true;
-    if(typeof window._sweepLog === 'function') window._sweepLog('Boss <span class="win">護甲擊穿</span>');
-  }
-
-  try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
-
-  /* ── 擊殺 / 撞擊 → 立刻收尾，不等支援結束 ── */
-  if(!b.settling){
-    var _half = (typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(b.sweep.vid) : 3.6;
-    if(b.bossHp <= 0 || b.bossWorldX <= b.playerWorldX + _half){
-      if(b.heads){ for(var hi in b.heads){ b.heads[hi].hp = 0; b.heads[hi].alive = false; } }
-      if(b.arms){ for(var ai in b.arms){ b.arms[ai].hp = 0; b.arms[ai].alive = false; } }
-      b.shieldHp = 0; b.shieldBroken = true; b.bossArmor = 0; b.bossHp = 0;
-      if(typeof endBattle === 'function') endBattle(true);
-    }
-  }
-  if(b.settling){
-    if(b.sweepOut){
-      if(!btr || !btr.active){ if(typeof window._completeSweepBattle === 'function') window._completeSweepBattle(b); }
-    } else {
-      var _an = BOSS_ANIMS[b.bossId], _da = _an && _an.death;
-      if(_da && battleBossAnim.name === 'death' && battleBossAnim.frame >= _da.frameCount - 1 && !b._settleScheduled){
-        b._settleScheduled = true;
-        setTimeout(finishBattleSettle, 160);
-      }
-      if(!b._settleScheduled && Date.now() - (b.startTime || Date.now()) > 20000){
-        b._settleScheduled = true;
-        setTimeout(finishBattleSettle, 50);
-      }
-    }
-    return;
-  }
-  /* 90s 兜底：強制撞擊必殺，保證掃蕩必然收尾 */
-  if(Date.now() - (b.startTime || Date.now()) > 90000 && b.bossHp > 0){
-    b.bossHp = 0;
-    if(typeof endBattle === 'function') endBattle(true);
-  }
-}
+/* 掃蕩主循環由 17f-boss-squad.js 唯一提供。 */
 
 window._finishSweepBattle = function(b){
   /* rev-sweep-rig: 死亡動畫播完 → 不放人，車保持原速向右衝出屏幕，出緣才結算。 */
@@ -825,7 +650,8 @@ function renderCombat(){
       _can = _curTier === 2 ? _seals2 > 0 : _seals1 > 0;
       _btnLabel = _can ? '挑戰' : '信物不足';
     }
-    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div><div class="bd"><div>甲 ' + _b.armor + '</div><div>生命 ' + _b.hp + '</div></div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + _seals1 + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + _seals2 : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
+    const _squadDef = window.BOSS_SQUAD_DATA && window.BOSS_SQUAD_DATA[_bid];
+    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div><div class="bd"><div>編組 ' + (_squadDef ? _squadDef.members.length : 0) + ' 人</div><div>真人裝備與彈藥</div></div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + _seals1 + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + _seals2 : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
@@ -865,7 +691,7 @@ function renderBattleScene(z1){
   const _curCurHp = b.bossHp + b.bossArmor;
   const dealtPct = Math.max(0, Math.min(100, (1 - _curCurHp / totalHp) * 100));
 
-  z1.innerHTML = '<div class="battle-scene"><div class="battle-bg"></div><div class="fighter boss-f" id="fighter-boss" style="left:' + (b.bx * 100) + '%"><div class="hpbar-wrap' + ((b.shieldMaxHp > 0 && !b.shieldBroken) ? ' has-shield' : '') + '" id="boss-hpbar-wrap"><div class="nm">' + b.bossName + ((b.bossId.indexOf('_ii') >= 0 && b.bossName.indexOf('II') === -1) ? ' II' : '') + '</div>' + ((b.shieldMaxHp > 0 && !b.shieldBroken) ? '<div class="shield-bar-wrap" id="shield-bar-wrap"><div class="bar"><div class="fill" id="boss-shield" style="width:' + (b.shieldHp / b.shieldMaxHp * 100) + '%"></div></div></div>' : '') + '<div class="bar ap"><div class="fill" id="boss-ap" style="width:' + (b.bossArmor / b.bossMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="boss-hp" style="width:' + (b.bossHp / b.bossMaxHp * 100) + '%"></div></div></div><div class="sprite" id="boss-sprite">' + (BOSS_LAYERS[b.bossId] ? '<canvas id="boss-battle-canvas"></canvas>' : bossIcon(b.bossId)) + '</div></div><div class="fighter hero-f" id="fighter-hero" style="left:' + (b.px * 100) + '%"><div class="hpbar-wrap"><div class="nm">玩家</div><div class="bar ap"><div class="fill" id="hero-ap" style="width:' + (b.playerArmor / b.playerMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="hero-hp" style="width:' + (b.playerHp / b.playerMaxHp * 100) + '%"></div></div></div><div class="sprite" id="hero-sprite"><canvas id="hero-battle-canvas"></canvas></div></div><div class="head-bars" id="head-bars"></div><div id="battle-fx"></div></div>';
+  z1.innerHTML = '<div class="battle-scene"><div class="battle-bg"></div><div class="fighter boss-f" id="fighter-boss" style="left:' + (b.bx * 100) + '%"><div class="hpbar-wrap" id="boss-hpbar-wrap"><div class="nm">' + b.bossName + '</div><div class="bar ap"><div class="fill" id="boss-ap" style="width:' + (b.bossMaxArmor > 0 ? b.bossArmor / b.bossMaxArmor * 100 : 0) + '%"></div></div><div class="bar hp"><div class="fill" id="boss-hp" style="width:' + (b.bossHp / b.bossMaxHp * 100) + '%"></div></div></div><div class="sprite" id="boss-sprite"></div></div><div class="fighter hero-f" id="fighter-hero" style="left:' + (b.px * 100) + '%"><div class="hpbar-wrap"><div class="nm">玩家</div><div class="bar ap"><div class="fill" id="hero-ap" style="width:' + (b.playerArmor / b.playerMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="hero-hp" style="width:' + (b.playerHp / b.playerMaxHp * 100) + '%"></div></div></div><div class="sprite" id="hero-sprite"><canvas id="hero-battle-canvas"></canvas></div></div><div class="head-bars" id="head-bars"></div><div id="battle-fx"></div></div>';
 
   {
     const _z1w = z1.clientWidth || 400;
@@ -885,75 +711,7 @@ function renderBattleScene(z1){
     renderBossBattleCanvas();
   });
 
-  const bs = document.getElementById('boss-sprite');
-  if(bs) _bindBattleTap(bs, function(e){
-    let _cx, _cy;
-    if(e.changedTouches && e.changedTouches[0]){ _cx = e.changedTouches[0].clientX; _cy = e.changedTouches[0].clientY; }
-    else if(e.touches && e.touches[0]){ _cx = e.touches[0].clientX; _cy = e.touches[0].clientY; }
-    else { _cx = e.clientX; _cy = e.clientY; }
-    if(typeof _cx !== 'number' || typeof _cy !== 'number' || isNaN(_cx) || isNaN(_cy)) return;
-
-    const bossSprite = document.getElementById('boss-sprite');
-    if(!bossSprite) return;
-    const def = BOSS_LAYERS[battle.bossId];
-    if(!def) return;
-    const scene = document.querySelector('.battle-scene');
-    if(!scene) return;
-    const sceneRect = scene.getBoundingClientRect();
-    const spriteRect = bossSprite.getBoundingClientRect();
-    const spriteX = _cx - spriteRect.left;
-    const spriteY = _cy - spriteRect.top;
-    const _tf = getBossCanvasTransform(def, battle.bossId, spriteRect.width, spriteRect.height);
-    const canvasX = (spriteX - _tf.ox) / _tf.sx;
-    const canvasY = (spriteY - _tf.oy) / _tf.sy;
-    const part = pickAimPartFromClick(canvasX, canvasY);
-    if(part){
-      battle.aimPart = part;
-      try {
-        const _def = BOSS_LAYERS[battle.bossId];
-        const _anims = BOSS_ANIMS[battle.bossId];
-        const _anim = _anims ? (_anims[battleBossAnim.name] || _anims.idle) : null;
-        if(_def && _anim){
-          const _fi = ((battleBossAnim.frame % _anim.frameCount) + _anim.frameCount) % _anim.frameCount;
-          const _L = _def.layers.find(function(l){ return l.id === part; });
-          if(_L){
-            const _k = (_anim.keys && _anim.keys[part] && _anim.keys[part][_fi]) || { rot: 0, dx: 0, dy: 0 };
-            const _w = _def.canvas.w * (_k.w !== undefined ? _k.w : _L.w);
-            const _h = _def.canvas.h * (_k.h !== undefined ? _k.h : _L.h);
-            const _px = _w * _L.pivot.x;
-            const _py = _h * _L.pivot.y;
-            const _world = resolveBossWorld(_def, _anim, _fi);
-            const _wp = _world[part];
-            if(_wp && _w > 0 && _h > 0){
-              const _angle = -_wp.rot * BOSS_DEG2RAD;
-              const _cosA = Math.cos(_angle), _sinA = Math.sin(_angle);
-              const _dx = canvasX - _wp.wx;
-              const _dy = canvasY - _wp.wy;
-              const _localX = _dx * _cosA - _dy * _sinA + _px;
-              const _localY = _dx * _sinA + _dy * _cosA + _py;
-              battle.aimLocal = { part: part, u: _localX / _w, v: _localY / _h };
-            }
-          }
-        }
-      } catch(e){ battle.aimLocal = null; }
-
-      const fx = document.getElementById('battle-fx');
-      if(fx){
-        /* rev-fix-aim-marker-reuse: 复用同一个 marker，避免快速连点时创建/移除闪烁 */
-        let m = document.getElementById('aim-marker');
-        if(!m){
-          m = document.createElement('div');
-          m.className = 'aim-marker';
-          m.id = 'aim-marker';
-          fx.appendChild(m);
-        }
-        m.style.left = ((_cx - sceneRect.left) / sceneRect.width * 100) + '%';
-        m.style.top = ((_cy - sceneRect.top) / sceneRect.height * 100) + '%';
-        if(m._timer) clearTimeout(m._timer);
-        m._timer = setTimeout(function(){ if(m.parentNode) m.remove(); }, 1000);
-      }
-    }
-  });
+  /* 真人編組由全場畫布處理點選與部位瞄準。 */
 }
 
 function _bindBattleTap(el, handler){
@@ -1091,11 +849,18 @@ function refreshBattleControlsLive(){
     const _p = _wid.split('_');
     if(_p.length >= 2) _baseId = _p[1];
   }
-  const modes = _allModes.filter(function(m){
+  let modes = _allModes.filter(function(m){
     if(m === '長點射') return false;
     if(m === '短點射' && _BURST_WHITELIST.indexOf(_baseId) === -1) return false;
     return true;
   });
+  const forcedMode = (typeof _playerPointMode === 'function')
+    ? _playerPointMode(wdef, battle.bossTarget, {worldX:battle.playerWorldX}) : null;
+  if(forcedMode){
+    modes = modes.filter(function(m){ return m === forcedMode; });
+    if(!modes.length) modes = [forcedMode];
+    battle.fireMode = forcedMode;
+  }
   if(modes.indexOf(battle.fireMode) === -1) battle.fireMode = modes[0] || '點射';
   const canFire = !battle.reloading && !battle.consuming && (typeof isAimPartInRange !== 'function' || isAimPartInRange()); /* rev-detect: 未發現/超射程即灰掉 */
 
@@ -1149,6 +914,9 @@ function switchBattleWeapon(slot){
   } else {
     battle.fireMode = def.modes ? def.modes[0] : '點射';
   }
+  const forcedMode = (typeof _playerPointMode === 'function')
+    ? _playerPointMode(def, battle.bossTarget, {worldX:battle.playerWorldX}) : null;
+  if(forcedMode) battle.fireMode = forcedMode;
   battle.fireHeld = false;
   battle.burstLeft = 0;
   battle.playerWeaponRange = def.range || 0.5;
@@ -1222,6 +990,19 @@ function startPlayerFire(){
   const now = performance.now();
   if(now - (battle.lastManualClick || 0) < cdMs) return;
   battle.lastManualClick = now;
+
+  const cap = (typeof _playerPointCap === 'function')
+    ? _playerPointCap(wdef, battle.bossTarget, {worldX:battle.playerWorldX}) : 0;
+  if(cap){
+    if(battle.burstLeft > 0) return;
+    if((battle._chainShots || 0) >= cap){
+      const resetAt = (battle._chainLast || 0) + (battle._chainResetMs || 600);
+      if(now < resetAt) return;
+      battle._chainShots = 0;
+    }
+    battle.burstLeft = cap;
+    return;
+  }
 
   if(battle.fireMode === '掃射'){
     battle.fireHeld = true;
@@ -1354,7 +1135,7 @@ battleHeroAnim.lastUpdate = performance.now();
 battleHeroAnim.forcedEnd = performance.now() + 350;
 }
 }
-const _effectiveMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(battle) : (battle.fireMode || '點射');
+const _effectiveMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(battle, performance.now()) : (battle.fireMode || '點射');
 /* ═══ rev-bossbox: 槍彈走統一武器核心（aimY/aimZ 幾何瞄準 + 散佈 → 部位） ═══ */
 if(def.cal){
 if(battle.ammoInMag <= 0){ triggerReload(); return false; }
@@ -1639,19 +1420,10 @@ if(!battle.active) return;
 const dt = Math.min(0.05, Math.max(0, (now - battle.lastTime) / 1000));
 battle.lastTime = now;
 if(battle.sweep){ _sweepBattleTick(now, dt); requestAnimationFrame(battleLoop); return; }
-/* 結算中：只播死亡動畫，等 finishBattleSettle */
+/* 真人編組結算不再依賴科幻死亡時間軸。 */
 if(battle.settling){
-updateBattleBossAnim(now);
-renderBattleHeroCanvas();
-renderBossBattleCanvas();
-const _anims = BOSS_ANIMS[battle.bossId];
-const _death = _anims && _anims.death;
-if(_death && battleBossAnim.name === 'death' && battleBossAnim.frame >= _death.frameCount - 1 && !battle._settleScheduled){
-battle._settleScheduled = true;
-setTimeout(finishBattleSettle, 300);
-}
-try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
-requestAnimationFrame(battleLoop);
+if(window.BossDoorways) window.BossDoorways.finish(battle);
+finishBattleSettle();
 return;
 }
 battle.firing = !battle.reloading && !battle.consuming &&
@@ -1698,8 +1470,13 @@ if(canMove && hasMoveInput){
 let newPWX = Math.max(0, battle.playerWorldX + battle.moveDir * PLAYER_MOVE_SPEED_MPS * dt);
 const _maxPWX = battle.bossWorldX - BOSS_MIN_GAP_M;
 if(newPWX > _maxPWX) newPWX = Math.max(0, _maxPWX);
+if(window.BossDoorways) newPWX = window.BossDoorways.constrain(battle, 'player', battle.playerWorldX, newPWX, battle.moveDir * PLAYER_MOVE_SPEED_MPS);
 battle.playerWorldX = newPWX;
 }
+if(typeof updateBossAI === 'function') updateBossAI(dt, now);
+if(!battle) return;
+/* 門洞在 AI 之後統一推進共用 TravelPlan；玩家動畫與鏡頭只讀最終世界位移。 */
+if(window.BossDoorways) window.BossDoorways.tick(battle, dt, now);
 /* 相機：玩家固定 25%，背景向左滾 */
 {
 const _fxW = fxEl ? fxEl.clientWidth : 400;
@@ -1717,8 +1494,10 @@ renderBossStrata(document.getElementById('zone1'), battle, now);
 /* 玩家動畫只認本幀實際世界位移；輸入與動作狀態不能令原地走路或移動滑行。 */
 {
 let _wantAnim;
-const _worldMoved = Math.abs(battle.playerWorldX - _beforePlayerWorldX) > 0.000001;
-if(_worldMoved) _wantAnim = (Math.abs(battle.moveDir) > 0.66) ? 'run' : 'walk';
+const _worldDX = battle.playerWorldX - _beforePlayerWorldX;
+const _worldMoved = Math.abs(_worldDX) > 0.000001;
+const _worldSpeedNow = dt > 0 ? Math.abs(_worldDX) / dt : 0;
+if(_worldMoved) _wantAnim = _worldSpeedNow > 3.3 ? 'run' : 'walk';
 else if(battle.reloading) _wantAnim = 'reload';
 else if(battle.firing){
 if(battle.weaponSlot === 'secondary') _wantAnim = 'fire_secondary';
@@ -1731,49 +1510,8 @@ else if((battleHeroAnim.name === 'fire_primary' || battleHeroAnim.name === 'fire
 else if(battle._hurtUntil && now < battle._hurtUntil) _wantAnim = 'hurt';
 else if(battle.consuming) _wantAnim = 'heal_melee';
 else _wantAnim = 'idle';
-if(battleHeroAnim.name !== _wantAnim){
-const _prev = battleHeroAnim.name;
-if((_prev === 'walk' || _prev === 'run') && _wantAnim !== 'walk' && _wantAnim !== 'run'){
-battleHeroAnim.legTransitionStart = now;
-battleHeroAnim.legTransitionFrom = battleHeroAnim.frame || 0;
+if(battleHeroAnim.name !== _wantAnim) setPuppetAnimState(battleHeroAnim, _wantAnim, now);
 }
-battleHeroAnim.name = _wantAnim;
-battleHeroAnim.lastUpdate = now;
-battleHeroAnim.frame = 0; /* rev-anim-single-clock: 換動畫才歸零 */
-}
-if(battleHeroAnim.legTransitionStart){
-const _el = now - battleHeroAnim.legTransitionStart;
-if(_el < 150){
-const _t = _el / 150;
-/* rev-leg-registry-ids: override 的鍵必須是 drawBlockHero 認得的 layer id。
-   id 由 __PUPPET_BAKE__.ids 烘焙進 GAME_ANIMS／GAME_LAYERS，腿部實際是
-   right_thigh / right_shin / left_thigh / left_shin；舊版寫死 right_leg /
-   left_leg 不在 registry，取 undefined 再索引幀號即拋（走／跑→停 150ms 窗）。
-   這裡遍歷 registry 取值，不寫死層名，語義仍是把該幀腿部姿態衰減到 0。 */
-const _wf = battleHeroAnim.legTransitionFrom || 0;
-const _wl = (GAME_ANIMS.walk && GAME_ANIMS.walk.keys) || {};
-const _ids = (typeof GAME_LAYERS !== "undefined" && GAME_LAYERS && GAME_LAYERS.length)
-? GAME_LAYERS.map(function(l){ return l && l.id; })
-: Object.keys(_wl);
-const _ov = {};
-for(let _li = 0; _li < _ids.length; _li++){
-const _id = _ids[_li];
-if(!_id || !/thigh|shin|leg|foot/i.test(_id)) continue;
-const _arr = _wl[_id];
-const _k = (_arr && _arr[_wf]) ? _arr[_wf] : null;
-  _ov[_id] = { rot: ((_k && _k.rot) || 0) * (1 - _t) };
-}
-battleHeroAnim.legOverride = _ov;
-} else {
-battleHeroAnim.legTransitionStart = null;
-battleHeroAnim.legOverride = null;
-}
-} else {
-battleHeroAnim.legOverride = null;
-}
-}
-if(typeof updateBossAI === 'function') updateBossAI(dt, now);
-
 if(battle.firing){
 const interval = fireInterval(battle.fireMode, battle.weapon);
 if(now - battle.lastShot > interval){
@@ -1783,6 +1521,7 @@ else battle.burstLeft = 0;
 }
 }
 if(typeof updateBossBullets === 'function') updateBossBullets(dt);
+if(!battle) return;
 /* 全局煙火 */
 if(window.MuzzleFX){
 window.MuzzleFX.update(dt);
@@ -1807,6 +1546,7 @@ updateFighterPos();
 if(isBossType(battle.bossId, 'hydra')) updateHeadBarsUI();
 updateBattleHeroAnim(now);
 updateBattleBossAnim(now);
+if(!battle) return;
 renderBattleHeroCanvas();
 renderBossBattleCanvas();
 /* 狀態條寬度 */
@@ -1821,6 +1561,7 @@ if(_bsh && battle.shieldMaxHp > 0) _bsh.style.width = Math.max(0, battle.shieldH
    離散事件重算會讓玩家走進射程後按鈕仍灰。DOM 寫入已在函式內做變更偵測。 */
 refreshBattleControlsLive();
 try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
+if(window.BossDoorways) window.BossDoorways.updateUI(battle);
 requestAnimationFrame(battleLoop);
 }
 
@@ -1846,9 +1587,7 @@ function startBossBattle(bid, opts){
   const _cm = equippedWeapon('melee');
   const _pick = _cp || _cs || _cm;
   const startSlot = _pick ? _pick.slot : 'melee';
-  const _isRT = isBossType(bid, 'tyrant');
-  const _isCO = isBossType(bid, 'omega');
-  const _shieldHp = _isRT ? 12500 : (_isCO ? 30000 : 0);
+  const _shieldHp = 0;
   battle = {
     active: true,
     bossId: bid, bossName: b.name,
@@ -1908,8 +1647,6 @@ function startBossBattle(bid, opts){
   battle.sm = null;
   battle.tracers = [];
   battle.playerWeaponRangeM = 30;
-  if(isBossType(bid, 'hydra')) initHydraHeads();
-  if(isBossType(bid, 'omega')) initOmegaArms();
   battleHeroAnim.name = 'idle';
   battleHeroAnim.frame = 0;
   battleHeroAnim.lastUpdate = performance.now();
@@ -1972,6 +1709,10 @@ function startBossBattle(bid, opts){
   } else {
     switchBattleWeapon(startSlot);
     renderCombat();
+  }
+  if(window.BossDoorways){
+    window.BossDoorways.init(battle);
+    window.BossDoorways.updateUI(battle);
   }
   /* 場景已建立後再切換會話，避免舊探索事件與即時堆疊進入 Boss 區域一。 */
   if(window.CombatFeedback && typeof window.CombatFeedback.begin === 'function') window.CombatFeedback.begin('boss');
@@ -2077,490 +1818,7 @@ function startBossBattle(bid, opts){
    盒尺寸由 idle bounds × getBossCanvasTransform ÷ bgPixelsPerMeter 推導
    弱點 = billboard 上的 (u,v) 矩形；part='body' 表示非弱點區
    ============================================================ */
-var _BOSS_IB_CACHE = {};
-window._bossIdleBounds = function(bid){
-if(_BOSS_IB_CACHE[bid]) return _BOSS_IB_CACHE[bid];
-var def = (typeof BOSS_LAYERS !== 'undefined') ? BOSS_LAYERS[bid] : null;
-var anims = (typeof BOSS_ANIMS !== 'undefined') ? BOSS_ANIMS[bid] : null;
-if(!def || !anims || !anims.idle){ _BOSS_IB_CACHE[bid] = null; return null; }
-var anim = anims.idle;
-var world = resolveBossWorld(def, anim, 0);
-var mnx=Infinity,mxx=-Infinity,mny=Infinity,mxy=-Infinity;
-for(var i=0;i<def.layers.length;i++){
-var L=def.layers[i], wp=world[L.id]; if(!wp) continue;
-var k=(anim.keys&&anim.keys[L.id]&&anim.keys[L.id][0])||{rot:0};
-var w=def.canvas.w*(k.w!==undefined?k.w:L.w), h=def.canvas.h*(k.h!==undefined?k.h:L.h);
-var px=w*L.pivot.x, py=h*L.pivot.y;
-var rot=wp.rot*BOSS_DEG2RAD, cs=Math.cos(rot), sn=Math.sin(rot);
-var co=[[0,0],[w,0],[0,h],[w,h]];
-for(var c=0;c<4;c++){
-var dx=co[c][0]-px, dy=co[c][1]-py;
-var rx=dx*cs-dy*sn+wp.wx, ry=dx*sn+dy*cs+wp.wy;
-if(rx<mnx)mnx=rx; if(rx>mxx)mxx=rx; if(ry<mny)mny=ry; if(ry>mxy)mxy=ry;
-}
-}
-if(!isFinite(mnx)){ _BOSS_IB_CACHE[bid]=null; return null; }
-var o={minX:mnx,maxX:mxx,minY:mny,maxY:mxy};
-_BOSS_IB_CACHE[bid]=o; return o;
-};
-var _BOSS_AABB_CACHE={key:null,val:null};
-window._bossAABB = function(){
-var b=(typeof battle!=='undefined')?battle:null;
-var fb={width:4,height:2,centerY:1,depth:4,bodyDepth:1.6};
-if(!b||!b.bossId) return fb;
-var sp=document.getElementById('boss-sprite');
-var sw=sp?sp.clientWidth:0, sh=sp?sp.clientHeight:0;
-var ppm=(b.bgPixelsPerMeter>0)?b.bgPixelsPerMeter:0;
-var key=b.bossId+'|'+sw+'|'+sh+'|'+ppm.toFixed(3);
-if(_BOSS_AABB_CACHE.key===key) return _BOSS_AABB_CACHE.val;
-var ib=window._bossIdleBounds(b.bossId);
-var Hm=2.0, Dm=4.0;
-if(ib){
-var iw=ib.maxX-ib.minX, ih=ib.maxY-ib.minY;
-if(sw>0&&sh>0&&ppm>0&&typeof getBossCanvasTransform==='function'){
-var tf=getBossCanvasTransform(BOSS_LAYERS[b.bossId],b.bossId,sw,sh);
-Hm=ih*tf.sy/ppm; Dm=iw*tf.sx/ppm;
-} else if(ih>0){
-var K=((typeof PLAYER_HEIGHT_M==='number')?PLAYER_HEIGHT_M:1.7)*(455.74/386);
-Hm=K; Dm=K*iw/ih;
-}
-}
-if(!(Hm>0.2))Hm=2.0;
-if(!(Dm>0.2))Dm=4.0;
-var o={width:Dm,height:Hm,centerY:Hm/2,depth:Dm,bodyDepth:Math.max(0.6,Dm*0.45)};
-_BOSS_AABB_CACHE={key:key,val:o};
-return o;
-};
-/* 當前幀 alive 弱點層 → billboard 正規化矩形（canvas 單位比值，與縮放無關） */
-window._bossWeakMap = function(){
-  /* rev-aim-live: Hydra 弱點 = 當前存活頭部整條鏈（頭 → 頸 → 眼/口），
-     不再依賴 BOSS_WEAKPOINTS 的靜態空陣列 —— 槍彈與近戰判定同源。 */
-  var b = (typeof battle !== 'undefined') ? battle : null;
-  if(!b || !b.bossId) return [];
-  var def = BOSS_LAYERS[b.bossId]; if(!def) return [];
-  var anims = BOSS_ANIMS[b.bossId]; if(!anims) return [];
-  var anim = anims[battleBossAnim.name] || anims.idle; if(!anim) return [];
-  var ib = window._bossIdleBounds(b.bossId); if(!ib) return [];
-  var iw = ib.maxX - ib.minX, ih = ib.maxY - ib.minY;
-  if(!(iw > 0 && ih > 0)) return [];
-  var fi = ((battleBossAnim.frame % anim.frameCount) + anim.frameCount) % anim.frameCount;
-  var world = resolveBossWorld(def, anim, fi);
-  var isH = (typeof isBossType === 'function') && isBossType(b.bossId, 'hydra');
-  var isO = (typeof isBossType === 'function') && isBossType(b.bossId, 'omega');
-  var weak = (typeof BOSS_WEAKPOINTS !== 'undefined' && BOSS_WEAKPOINTS[b.bossId]) || [];
-  var lids = weak.slice();
-  if(isH && b.heads){
-    lids = [];
-    var hi;
-    for(hi = 0; hi < def.layers.length; hi++){ if(/^head_/.test(def.layers[hi].id)) lids.push(def.layers[hi].id); }
-    for(hi = 0; hi < def.layers.length; hi++){ if(/^neck_/.test(def.layers[hi].id)) lids.push(def.layers[hi].id); }
-    for(hi = 0; hi < def.layers.length; hi++){ if(/^(eye|mouth)/.test(def.layers[hi].id)) lids.push(def.layers[hi].id); }
-  }
-  var out = [];
-  for(var i = 0; i < lids.length; i++){
-    var lid = lids[i], part = lid;
-    if(isH && b.heads){
-      if(typeof HYDRA_NECK_MAP !== 'undefined' && HYDRA_NECK_MAP[lid]) part = HYDRA_NECK_MAP[lid];
-      else if(lid === 'neck_3b') part = 'head_3';
-      else if(/^(eye|mouth)/.test(lid)){
-        var ow = (def._hydraEyeOwner && def._hydraEyeOwner[lid]) || (typeof findNearestHeadForLayer === 'function' ? findNearestHeadForLayer(lid) : null);
-        if(!ow) continue;
-        part = ow;
-      }
-      if(!b.heads[part] || !b.heads[part].alive) continue;
-    }
-    if(isO && b.arms){ if(!b.arms[lid] || !b.arms[lid].alive) continue; }
-    var L = null;
-    for(var j = 0; j < def.layers.length; j++){ if(def.layers[j].id === lid){ L = def.layers[j]; break; } }
-    if(!L) continue;
-    var wp = world[lid]; if(!wp) continue;
-    var k = (anim.keys && anim.keys[lid] && anim.keys[lid][fi]) || { rot:0, dx:0, dy:0 };
-    var w = def.canvas.w * (k.w !== undefined ? k.w : L.w);
-    var h = def.canvas.h * (k.h !== undefined ? k.h : L.h);
-    if(!(w > 0 && h > 0)) continue;
-    var px = w * L.pivot.x, py = h * L.pivot.y;
-    var rot = wp.rot * BOSS_DEG2RAD, cs = Math.cos(rot), sn = Math.sin(rot);
-    var mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
-    var co = [[0,0],[w,0],[0,h],[w,h]];
-    for(var c = 0; c < 4; c++){
-      var dx = co[c][0] - px, dy = co[c][1] - py;
-      var rx = dx * cs - dy * sn + wp.wx, ry = dx * sn + dy * cs + wp.wy;
-      if(rx < mnx) mnx = rx; if(rx > mxx) mxx = rx;
-      if(ry < mny) mny = ry; if(ry > mxy) mxy = ry;
-    }
-    var u0 = Math.max(0, Math.min(1, (mnx - ib.minX) / iw));
-    var u1 = Math.max(0, Math.min(1, (mxx - ib.minX) / iw));
-    var v0 = Math.max(0, Math.min(1, (ib.maxY - mxy) / ih));
-    var v1 = Math.max(0, Math.min(1, (ib.maxY - mny) / ih));
-    if(u1 <= u0 || v1 <= v0) continue;
-    out.push({ part:part, u0:u0, u1:u1, v0:v0, v1:v1 });
-  }
-  return out;
-};
-window._bossPartFromUV = function(tgt,u,v){
-var rects=window._bossWeakMap();
-for(var i=0;i<rects.length;i++){
-var R=rects[i];
-if(u>=R.u0&&u<=R.u1&&v>=R.v0&&v<=R.v1) return R.part;
-}
-return 'body';
-};
-/* Boss 爆炸：只算 billboard 面，面內 2D 網格細分（弱點優先，剩餘 body）
-   Σcell = fu·fv（望遠角可加性），總量守恆；falloff 用邊緣距離 */
-window._bossExplode = function(tgt,P,opts,box){
-var out={hpLost:0,armorLost:0,bands:[],dNear:Infinity,coverage:0};
-var maxR=(typeof opts.maxR==='number'&&opts.maxR>0)?opts.maxR:8;
-var total=(typeof opts.totalDmg==='number'&&opts.totalDmg>0)?opts.totalDmg:0;
-if(total<=0) return out;
-var twx=(typeof tgt.worldX==='number')?tgt.worldX:0;
-var x1=twx-box.L/2, x2=twx+box.L/2;
-var px=(typeof P.x==='number')?P.x:twx;
-var py=(typeof P.y==='number')?P.y:0;
-var pz=(typeof P.z==='number')?P.z:0;
-var n=(px<x1)?(x1-px):((px>x2)?(px-x2):0);
-if(n>=maxR) return out;
-var hz=box.D/2, v0=box.yFoot, v1=box.yFoot+box.H;
-if(!(hz>0)||!(v1>v0)) return out;
-var rho=Math.sqrt(Math.max(0,maxR*maxR-n*n));
-var ua=Math.max(-hz,pz-rho), ub=Math.min(hz,pz+rho);
-var va=Math.max(v0,py-rho), vb=Math.min(v1,py+rho);
-if(ub<=ua||vb<=va) return out;
-var thU=Math.atan2(hz-pz,n)-Math.atan2(-hz-pz,n);
-var thV=Math.atan2(v1-py,n)-Math.atan2(v0-py,n);
-if(!(thU>1e-9)||!(thV>1e-9)) return out;
-var du=Math.max(-hz-pz,0,pz-hz), dv=Math.max(v0-py,0,py-v1);
-var dNear=Math.sqrt(n*n+du*du+dv*dv);
-if(dNear>=maxR) return out;
-out.dNear=dNear;
-var falloff=1-(dNear/maxR)*(dNear/maxR);
-if(falloff<=0) return out;
-var rects=window._bossWeakMap();
-var NU=28, NV=28, us=[], au=[], vs=[], av=[];
-for(var i=0;i<=NU;i++){ var u=ua+(ub-ua)*i/NU; us.push(u); au.push(Math.atan2(u-pz,n)); }
-for(var j=0;j<=NV;j++){ var v=va+(vb-va)*j/NV; vs.push(v); av.push(Math.atan2(v-py,n)); }
-var acc={}, sum=0;
-for(var i=0;i<NU;i++){
-var fu=(au[i+1]-au[i])/thU; if(!(fu>0)) continue;
-var uu=((us[i]+us[i+1])*0.5+hz)/box.D;
-for(var j=0;j<NV;j++){
-var fv=(av[j+1]-av[j])/thV; if(!(fv>0)) continue;
-var vv=((vs[j]+vs[j+1])*0.5-v0)/box.H;
-var part='body';
-for(var r=0;r<rects.length;r++){
-var R=rects[r];
-if(uu>=R.u0&&uu<=R.u1&&vv>=R.v0&&vv<=R.v1){ part=R.part; break; }
-}
-var frac=fu*fv;
-acc[part]=(acc[part]||0)+frac;
-sum+=frac;
-}
-}
-if(!(sum>0)) return out;
-out.coverage=sum;
-var scale=(sum>1)?(1/sum):1;
-for(var key in acc){
-var dmg=total*acc[key]*scale*falloff;
-if(dmg<0.5) continue;
-var pen=(typeof opts.penFor==='function')?opts.penFor(key,dNear,falloff,'x1'):(opts.pen||0);
-var rr=(typeof opts.applyBand==='function')?opts.applyBand(key,dmg,pen,{part:key,face:'x1',frac:acc[key],falloff:falloff,dNear:dNear}):null;
-var hl=(rr&&rr.hpLost)||0, al=(rr&&rr.armorLost)||0;
-out.bands.push({part:key,face:'x1',dmg:dmg,pen:pen,hpLost:hl,armorLost:al});
-out.hpLost+=hl; out.armorLost+=al;
-}
-return out;
-};
-window._bossScreenMetrics = function(){
-var b=(typeof battle!=='undefined')?battle:null;
-var fx=document.getElementById('battle-fx');
-var W=fx?fx.clientWidth:400, H=fx?fx.clientHeight:500;
-var chf=(typeof CHAR_HEIGHT_FACTOR==='number')?CHAR_HEIGHT_FACTOR:0.58;
-var phm=(typeof PLAYER_HEIGHT_M==='number')?PLAYER_HEIGHT_M:1.7;
-var ppm=(b&&b.bgPixelsPerMeter>0)?b.bgPixelsPerMeter:(H*chf/phm);
-var px=(typeof EXPLORE_HERO_X_RATIO==='number')?EXPLORE_HERO_X_RATIO:0.25;
-var srw=(b&&b.sm&&b.sm.screenRightWorld>0)?b.sm.screenRightWorld:4.2;
-return {W:W,H:H,ppm:ppm,px:px,srw:srw};
-};
-window._bossWorldToScreenN = function(wx,wy){
-var b=(typeof battle!=='undefined')?battle:null;
-if(!b) return {x:0.75,y:0.6};
-var m=window._bossScreenMetrics();
-return { x: m.px+((wx-b.playerWorldX)/m.srw)*(1-m.px), y: 0.95-(wy*m.ppm)/m.H };
-};
-/* 手動瞄準點 → 米（aimY 局部高、aimZ billboard 橫向偏移） */
-window._bossAimMeters = function(){
-var b=(typeof battle!=='undefined')?battle:null;
-if(!b) return {aimY:0.85,aimZ:0,aimWX:0};
-var t=(typeof getAimTargetPos==='function')?getAimTargetPos():{x:b.bx,y:0.6};
-var m=window._bossScreenMetrics();
-var aimWX=b.playerWorldX+(t.x-m.px)/(1-m.px)*m.srw;
-var aimY=(0.95-t.y)*m.H/m.ppm;
-var box=(b.bossTarget&&typeof window._getTargetBox==='function')?window._getTargetBox(b.bossTarget):null;
-var Hm=(box&&box.H>0)?box.H:2.0, Dm=(box&&box.D>0)?box.D:4.0;
-aimY=Math.max(0,Math.min(Hm,aimY));
-var aimZ=Math.max(-Dm/2,Math.min(Dm/2,aimWX-b.bossWorldX));
-return {aimY:aimY,aimZ:aimZ,aimWX:aimWX};
-};
-
-;
-/* 手雷結算：與探索同一條鏈（_calcGrenadeParams → _applyExplosionToBox） */
-window._bossGrenadeBurst = function(gDef,gRar,hitRate,landWX,w,pdB,burstPt){
-var b=(typeof battle!=='undefined')?battle:null;
-if(!b||!b.bossTarget||b.settling) return;
-/* rev-frag-rays: 與探索手雷同一引擎、同一 N/eff 資料。
-   hitRate / splashRatio / allFragmentsOnSingle 三個補償旋鈕全部廢除 ——
-   舊版 ratio=1 分支只在此實作，16 沒有，VOG-25 兩邊差 12.5×。
-   爆點目前仍為落地點；Boss 投擲端的接觸判定待 17a 投擲呼叫端一併改。 */
-var N=gDef.fragments||1;
-var eff=(gDef.fragmentDamage||gDef.dmg||0)*((typeof RARITY_MULT!=='undefined'&&RARITY_MULT[gRar])||1);
-if(!(N>0)||!(eff>0)) return;
-var gid=(w&&w.id)||gDef.id;
-var phys=(typeof _getGrenadePhysics==='function')?_getGrenadePhysics(gid):null;
-var maxR=(phys&&phys.casualtyRadius>0)?phys.casualtyRadius:10;
-var pen=gDef.penMM||0;
-var critRate=(typeof calcCritRate==='function')?calcCritRate(gRar,'一般'):0.1;
-var critMult=(typeof calcCritMult==='function')?calcCritMult(gRar,'一般'):1.5;
-var sumHp=0,sumAr=0;
-var _bpB = (burstPt && typeof burstPt.x === 'number') ? burstPt : {x:landWX,y:0,z:0};
-var _chgB = (typeof window._blastChargeKg === 'function') ? window._blastChargeKg(gDef) : 0;
-window._applyExplosionToBox(b.bossTarget,_bpB,{
-fragments:N,fragEff:eff,maxR:maxR,pen:pen,
-crit:{rate:critRate,mult:critMult},
-chargeKg:_chgB,
-applyBlast:function(d){ if(battle){ battle.bossHp = Math.max(0, Math.round(battle.bossHp - d)); battle.damageDealt += d; } },
-applyBand:function(part,dmg,pg){
-if(!battle||battle.settling) return {hpLost:0,armorLost:0};
-var h0=battle.bossHp,a0=battle.bossArmor,s0=battle.shieldHp||0;
-var rd=Math.round(dmg);
-if(part&&part!=='body'){
-battle.engaged=true;
-battle.bossHp=Math.max(0,battle.bossHp-rd);
-battle.damageDealt+=rd;
-if(isBossType(battle.bossId,'omega')&&battle.arms) damageOmegaArm(part,rd);
-} else {
-applyBossDamage(dmg,false,pen,false,true,false,part||'body');
-}
-if(!battle) return {hpLost:0,armorLost:0};
-var dh=Math.max(0,h0-battle.bossHp);
-var da=Math.max(0,a0-battle.bossArmor);
-var ds=Math.max(0,s0-(battle.shieldHp||0));
-sumHp+=dh; sumAr+=da+ds;
-return {hpLost:dh,armorLost:da+ds};
-}
-});
-if(battle&&!battle.settling&&(sumHp+sumAr)>0){
-var _pos=(typeof getAimTargetPos==='function')?getAimTargetPos():{x:battle.bx,y:0.6};
-spawnHitFx('boss',0,'-'+Math.round(sumHp>0?sumHp:sumAr),sumHp>0?'weak':'armor',_pos.x,_pos.y);
-}
-if(battle&&!battle.settling&&battle.bossHp<=0) endBattle(true);
-};
-/* ===== rev-hudroot:start ===== */
-/* Boss 戰 UI 幾何（寫死；源自人偶繪製比例，不隨動畫 / 頭盔變動）
-   腳底 = H*0.95；裸頭頂 = H*(0.95 - 455.74/386 * CHAR_HEIGHT_FACTOR) = H*0.2652
-   HUD 中心 = 裸頭頂與螢幕頂的中點 = H*0.1326（styles.css .hpbar-wrap top）
-   視覺中心 = (0.2652 + 0.95)/2 = 0.6076 */
-const BOSS_UNIT_HEAD_TOP = 0.2652;
-const BOSS_UNIT_CENTER = 0.6076;
-
-/* 點擊 canvas 座標 -> 設定瞄準部位 + 層內局部座標（sprite 與虛影共用） */
-window._bossSetAimFromCanvas = function(part, canvasX, canvasY){
-if(typeof battle === 'undefined' || !battle || !part) return false;
-var def = (typeof BOSS_LAYERS !== 'undefined') ? BOSS_LAYERS[battle.bossId] : null;
-var anims = (typeof BOSS_ANIMS !== 'undefined') ? BOSS_ANIMS[battle.bossId] : null;
-if(!def || !anims) return false;
-var anim = anims[battleBossAnim.name] || anims.idle;
-if(!anim) return false;
-battle.aimPart = part;
-battle.aimLocal = null;
-var L = null;
-for(var i = 0; i < def.layers.length; i++){ if(def.layers[i].id === part){ L = def.layers[i]; break; } }
-if(!L) return true;
-var fi = ((battleBossAnim.frame % anim.frameCount) + anim.frameCount) % anim.frameCount;
-var k = (anim.keys && anim.keys[part] && anim.keys[part][fi]) || { rot:0, dx:0, dy:0 };
-var w = def.canvas.w * (k.w !== undefined ? k.w : L.w);
-var h = def.canvas.h * (k.h !== undefined ? k.h : L.h);
-if(!(w > 0 && h > 0)) return true;
-var world = resolveBossWorld(def, anim, fi);
-var wp = world[part];
-if(!wp) return true;
-var px = w * L.pivot.x, py = h * L.pivot.y;
-var a = -wp.rot * BOSS_DEG2RAD, ca = Math.cos(a), sa = Math.sin(a);
-var dx = canvasX - wp.wx, dy = canvasY - wp.wy;
-var lx = dx * ca - dy * sa + px;
-var ly = dx * sa + dy * ca + py;
-battle.aimLocal = { part: part, u: lx / w, v: ly / h };
-return true;
-};
-
-/* 螢幕外距離氣泡（探索同款）+ 虛影（與實體同尺寸），惰性建立、冪等 */
-window._bossOffscreenMount = function(){
-var scene = document.querySelector('.battle-scene');
-if(!scene) return null;
-var bub = document.getElementById('boss-offscreen');
-if(!bub){
-bub = document.createElement('div');
-bub.id = 'boss-offscreen';
-bub.className = 'boss-offscreen';
-bub.innerHTML = '<div class="bub" id="boss-offscreen-bub"><div class="in"><span class="d" id="boss-offscreen-d">0</span></div></div>';
-scene.appendChild(bub);
-var btn = document.getElementById('boss-offscreen-bub');
-if(btn){
-btn.addEventListener('pointerdown', function(e){
-if(e.button !== undefined && e.button !== 0) return;
-e.preventDefault(); e.stopPropagation();
-if(typeof battle === 'undefined' || !battle) return;
-battle.ghostOpen = !battle.ghostOpen;
-if(typeof window._bossOffscreenUpdate === 'function') window._bossOffscreenUpdate();
-}, { passive:false });
-}
-}
-var gh = document.getElementById('boss-ghost');
-if(!gh){
-gh = document.createElement('div');
-gh.id = 'boss-ghost';
-gh.className = 'boss-ghost';
-gh.innerHTML = '<div class="lbl" id="boss-ghost-lbl">虛影</div><canvas id="boss-ghost-canvas"></canvas><div class="scan"></div><div class="hint">點擊虛影可預先瞄準</div>';
-scene.appendChild(gh);
-gh.addEventListener('pointerdown', function(e){
-if(e.button !== undefined && e.button !== 0) return;
-e.preventDefault(); e.stopPropagation();
-if(typeof battle === 'undefined' || !battle) return;
-var cv = document.getElementById('boss-ghost-canvas');
-var def = (typeof BOSS_LAYERS !== 'undefined') ? BOSS_LAYERS[battle.bossId] : null;
-if(!cv || !def || typeof pickAimPartFromClick !== 'function') return;
-var r = cv.getBoundingClientRect();
-if(!(r.width > 0 && r.height > 0)) return;
-var tf = getBossCanvasTransform(def, battle.bossId, r.width, r.height);
-if(!(tf.sx > 0 && tf.sy > 0)) return;
-var cx = (e.clientX - r.left - tf.ox) / tf.sx;
-var cy = (e.clientY - r.top - tf.oy) / tf.sy;
-var part = pickAimPartFromClick(cx, cy);
-if(!part) return;
-window._bossSetAimFromCanvas(part, cx, cy);
-var mk = document.getElementById('ghost-aim-marker');
-if(!mk){
-mk = document.createElement('div');
-mk.id = 'ghost-aim-marker';
-mk.className = 'aim-marker';
-mk.style.borderColor = '#39c6c0';
-gh.appendChild(mk);
-}
-mk.style.left = (e.clientX - r.left) + 'px';
-mk.style.top = (e.clientY - r.top) + 'px';
-if(mk._t) clearTimeout(mk._t);
-mk._t = setTimeout(function(){ if(mk.parentNode) mk.remove(); }, 1200);
-if(typeof window._bossGhostRender === 'function') window._bossGhostRender();
-}, { passive:false });
-}
-return { bub: bub, gh: gh };
-};
-
-/* 虛影渲染：canvas = playerCanvasW x playerCanvasH，drawBlockBoss 同變換
-   -> 視覺尺寸 / 腳底落地與實體 Boss 完全一致 */
-window._bossGhostRender = function(){
-if(typeof battle === 'undefined' || !battle) return;
-var gh = document.getElementById('boss-ghost');
-var cv = document.getElementById('boss-ghost-canvas');
-var fx = document.getElementById('battle-fx');
-if(!gh || !cv || !fx) return;
-var H = battle.playerCanvasH || fx.clientHeight || 281;
-var W = battle.playerCanvasW || Math.round(H * 1.2);
-gh.style.width = W + 'px';
-gh.style.height = H + 'px';
-if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
-var ctx = cv.getContext('2d');
-ctx.clearRect(0, 0, W, H);
-ctx.save();
-ctx.globalAlpha = 0.45;
-try { drawBlockBoss(ctx, W, H, battle.bossId, battleBossAnim.name, battleBossAnim.frame); } catch(e){}
-ctx.restore();
-try{
-var def = BOSS_LAYERS[battle.bossId];
-var ib = (typeof window._bossIdleBounds === 'function') ? window._bossIdleBounds(battle.bossId) : null;
-var rects = (typeof window._bossWeakMap === 'function') ? window._bossWeakMap() : [];
-if(def && ib && rects && rects.length){
-var tf = getBossCanvasTransform(def, battle.bossId, W, H);
-var iw = ib.maxX - ib.minX, ih = ib.maxY - ib.minY;
-if(iw > 0 && ih > 0){
-ctx.save();
-ctx.strokeStyle = '#ff4fa0'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]);
-for(var i = 0; i < rects.length; i++){
-var R = rects[i];
-var x0 = tf.ox + (ib.minX + R.u0 * iw) * tf.sx;
-var x1 = tf.ox + (ib.minX + R.u1 * iw) * tf.sx;
-var y0 = tf.oy + (ib.maxY - R.v1 * ih) * tf.sy;
-var y1 = tf.oy + (ib.maxY - R.v0 * ih) * tf.sy;
-ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-}
-ctx.restore();
-}
-}
-}catch(e){}
-var lbl = document.getElementById('boss-ghost-lbl');
-if(lbl){
-var d = Math.abs(battle.bossWorldX - battle.playerWorldX);
-lbl.textContent = '虛影 · ' + (typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (String(Math.round(d)))) + 'm · ' + battle.bossName;
-}
-};
-
-window._bossOffscreenUpdate = function(){
-if(typeof battle === 'undefined' || !battle) return;
-var m = window._bossOffscreenMount();
-if(!m) return;
-var distM = Math.abs(battle.bossWorldX - battle.playerWorldX);
-var off = (battle.bx > 1.02 || battle.bx < -0.02);
-/* rev-detect: 玩家發現 Boss = dist <= R_boss（Boss 自己的可被發現半徑）。
-   與開火閘門無關：看見不代表能打，還要 dist <= 武器射程。
-   不可 OR battle.engaged —— 那是 Boss 發現玩家，方向相反。 */
-var detectR = (typeof window._bossDetectableR === 'function') ? window._bossDetectableR(battle.bossId) : 70;
-var seen = distM <= detectR;
-var show = off && seen && !battle.settling && !!battle.active;
-m.bub.classList.toggle('on', show);
-if(!show) battle.ghostOpen = false;
-m.bub.classList.toggle('open', !!battle.ghostOpen);
-var dEl = document.getElementById('boss-offscreen-d');
-if(dEl) dEl.textContent = (typeof window._fmtDistN === 'function' ? window._fmtDistN(distM) : (String(Math.round(distM))));
-var bEl = document.getElementById('boss-offscreen-bub');
-if(bEl){
-var tot = Math.max(1, (battle.bossMaxHp || 0) + (battle.bossMaxArmor || 0) + (battle.shieldMaxHp || 0));
-var cur = Math.max(0, (battle.bossHp || 0) + (battle.bossArmor || 0) + (battle.shieldHp || 0));
-var arc = Math.round(Math.max(0, Math.min(1, cur / tot)) * 360);
-bEl.style.background = 'conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg)';
-}
-var open = !!battle.ghostOpen && show;
-m.gh.classList.toggle('on', open);
-if(open) window._bossGhostRender();
-};
-/* ===== rev-hudroot:end ===== */
-
-/* ===== rev-detect:start ===== */
-/* ============================================================
-   rev-detect: 術語鎖 —— R_目標 = 該目標「可被發現半徑」，是目標的隱蔽性。
-   A 發現 B  <=>  dist <= R_B（與觀察者是誰無關）
-   A 對 B 開火 <=> dist <= R_B 且 dist <= A 自身射程
-   本專案沒有主動探測距離。
-
-   R_boss 按 Boss 特性給值（非現實換算）：
-   - 全部 < BOSS_WORLD_START(95)：開場 dist=95，雙方皆未發現
-   - II 階除以 1.25（更隱蔽，與 ENEMY_DETECTABLE_R = 225/RARITY_MULT 同向）
-   - 階梯遞減：早期玩家先發現（優勢窗口），後期 Boss 先發現（威脅窗口）
-   ============================================================ */
-const BOSS_DETECTABLE_R = {
-  factory_king: 85,   factory_king_ii: 68,
-  lab_queen: 80,      lab_queen_ii: 64,
-  road_tyrant: 70,    road_tyrant_ii: 56,
-  swamp_hydra: 55,    swamp_hydra_ii: 44,
-  core_omega: 45,     core_omega_ii: 36
-};
-window.BOSS_DETECTABLE_R = BOSS_DETECTABLE_R;
-window._bossDetectableR = function(bid){
-  var id = String(bid || '');
-  if(BOSS_DETECTABLE_R[id] != null) return BOSS_DETECTABLE_R[id];
-  var base = id.replace(/_ii$/, '');
-  var r = BOSS_DETECTABLE_R[base];
-  if(r == null) return 70;
-  return (id.indexOf('_ii') >= 0) ? Math.round(r / 1.25) : r;
-};
-/* ===== rev-detect:end ===== */
+/* 真人部位、虛影與爆炸結算由 12-render-boss.js 及 17f-boss-squad.js 唯一提供。 */
 
 /* 掃蕩日誌、放棄與單場收尾；戰鬥和載具分支已在各自原始函數中。 */
 window._sweepLog = function(html){

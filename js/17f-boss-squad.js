@@ -175,16 +175,16 @@
     return eq;
   }
   function drawActor(ctx,b,a,ghost){
-    const now=performance.now(), an=actorAnim(a,now), pose=computePuppetAnimPose(an,now), frame=pose.frame;
+    const now=performance.now(), an=actorAnim(a,now), frame=computeAnimFrame(an.name,an.start,now);
     const m=window._bossScreenMetrics(), r=actorRect(b,a);
     const eq=equipForRender(a), w=(typeof _enemyActiveWeapon==='function')?_enemyActiveWeapon(a):a.primaryWeapon;
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
     const flip=a.worldX < b.playerWorldX ? false : true;
     if(ghost){
       const W=ctx.canvas.clientWidth,H=ctx.canvas.clientHeight;
-      _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null,true,pose.legOverride);
+      _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
     } else {
-      _raidDrawHuman(ctx,r.x+r.w/2,r.groundY,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null,true,pose.legOverride);
+      _raidDrawHuman(ctx,r.x+r.w/2,r.groundY,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
     }
   }
 
