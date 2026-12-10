@@ -164,8 +164,8 @@
     return { x:xN*m.W-w/2, y:groundY-h, w:w, h:h, xN:xN, groundY:groundY };
   }
   function actorAnim(a,now){
-    if(a.hp<=0) return {name:'dead',start:a._deathStart||now};
-    if(a._healUntil && now<a._healUntil) return {name:'heal_melee',start:a._healStart||now};
+    if(a.hp<=0) return {name:'dead',startTime:a._deathStart||now};
+    if(a._healUntil && now<a._healUntil) return {name:'heal_melee',startTime:a._healStart||now};
     return getUnitAnimState(a,now);
   }
   function equipForRender(a){
@@ -175,7 +175,7 @@
     return eq;
   }
   function drawActor(ctx,b,a,ghost){
-    const now=performance.now(), an=actorAnim(a,now), frame=computeAnimFrame(an.name,an.start,now);
+    const now=performance.now(), an=actorAnim(a,now), frame=computeAnimFrame(an.name,an.startTime,now);
     const m=window._bossScreenMetrics(), r=actorRect(b,a);
     const eq=equipForRender(a), w=(typeof _enemyActiveWeapon==='function')?_enemyActiveWeapon(a):a.primaryWeapon;
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
