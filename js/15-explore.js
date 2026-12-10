@@ -234,6 +234,7 @@ function _nextEvent(){
 
 /* ============== 背景 ============== */
 function _renderBg(){
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
   const ex = window._explore;
   const idx = _curNodeIdx();
   const node = ex.nodes[idx];
@@ -262,6 +263,7 @@ function _renderBg(){
 }
 
 function _updateBgTransform(){
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
   const z1 = document.getElementById('zone1');
   if(!z1) return;
   const ex = window._explore;
@@ -1208,6 +1210,8 @@ grenades: passengerGrenadeRefs(p)
   }
   if(!enemies.length){ ev.cleared = true; ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return; }
   if(typeof window._combatStart !== 'function'){ ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; ev.cleared = true; return; }
+  /* 接戰優先於搜索：真正建立交戰時結束剩餘搜索停留，不讓兩者並行。 */
+  ex._lootingUntil = 0;
   window._combatStart({
     sceneType: sceneType,
     firstSide: first,
@@ -1624,6 +1628,10 @@ return;
   ex.lastTick = now;
 
   const _inVehCombat = !!(window._combat && window._combat.active && window._combat.sceneType === 'vehicle');
+  const _passengerSupport = !!(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot' && _passengerAutonomousActive(window._combat));
+  /* 載員自主清掃不等於玩家直接交戰；其餘進行中的交戰與搜索互斥。 */
+  const _searchCombatBlocked = !!(window._combat && window._combat.active) && !_passengerSupport;
+  if(_searchCombatBlocked) ex._lootingUntil = 0;
   let ts = _getPlayerWalkSpeed();
   if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
   else if(window._combat && window._combat.active && window._combat.sceneType === 'foot'){
@@ -1750,7 +1758,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
 
   /* 玩家抵達一具屍體後，一次搜刮身邊 3m 內的其他屍體。
      每具屍體只結算自己的敵人；事件、勝利與頁面切換均不參與。 */
-  if(!_inVehCombat && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
+  if(!_inVehCombat && !_searchCombatBlocked && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
     let reachedCorpse = false;
     for(let ci = 0; ci < ex.corpses.length; ci++){
       const corpse = ex.corpses[ci];
@@ -1775,7 +1783,11 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     _updateBgTransform();
   }
 
-  if(!ex.combatEvent && (ex.mode === 'walk' || ex.mode === 'vehicle') && !(ex._lootingUntil > 0 && now < ex._lootingUntil) && !(window._combat && window._combat.active)){
+  const _searching = ex._lootingUntil > 0 && now < ex._lootingUntil;
+  const _normalEventScan = !ex.combatEvent && (ex.mode === 'walk' || ex.mode === 'vehicle') && !(window._combat && window._combat.active);
+  /* 自主清掃的長存 session 只讀取非戰鬥事件；新敵人仍由既有交戰核心接入。 */
+  const _supportEventScan = _passengerSupport;
+  if(_normalEventScan || _supportEventScan){
     const pd = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
     const _isVMode = (ex.mode === 'vehicle');
     let _maxRange = Infinity;
@@ -1788,7 +1800,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
       const _nd = ex.nodes[_ni];
       for(let _ei = 0; _ei < _nd.events.length; _ei++){
         const _ev = _nd.events[_ei];
-        if(_ev.cleared) continue;
+        if(_ev.cleared || (_supportEventScan && _ev.type === 'combat') || (_searching && _ev.type !== 'combat')) continue;
         const _d = _ev.worldX - ex.worldX;
         if(_d < 0) continue;
         let _ed = 80;
@@ -2096,6 +2108,7 @@ function renderZone3Log(){
 }window.renderZone3Log = renderZone3Log;
 
 window.renderExplore = function(){
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
   const z1 = document.getElementById('zone1');
   if(!z1) return;
   z1.style.setProperty('--scene-ground-line', ((1 - window.SceneModel.groundLine) * 100) + '%');

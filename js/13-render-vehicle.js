@@ -1186,7 +1186,9 @@ const BTRSupport = {
     const el = (now - this.startTime) / 1000;
     this._update(el, now);
     this._updateWorldMotion(now);
-    this._render(now);
+    const ownsScene = (typeof currentTab === 'undefined' || currentTab === 'explore') ||
+      (currentTab === 'combat' && window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep);
+    if(ownsScene) this._render(now);
     if(this.active){
       const self = this;
       this.raf = requestAnimationFrame(function(t){ self._loop(t); });

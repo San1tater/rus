@@ -37,7 +37,7 @@ const SKILL_DEFS = {
     detail:'所有車輛被擊穿後，乘員與內部部件受到的傷害降低 25%。'
   },
   vehicleAmmoRackService:{
-    name:'彈藥架整備', icon:'ammo-rack-service.png', cost:1, requires:[], excludes:[], group:'vehicle',
+    name:'彈藥架整備', icon:'ammo-rack-service.png', cost:2, requires:['vehicleSpallLiner'], excludes:[], group:'vehicle',
     detail:'所有車輛的彈藥架耐久提高 25%，由 600 提升至 750。'
   },
   passengerFollow:{

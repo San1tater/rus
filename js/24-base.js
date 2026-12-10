@@ -156,8 +156,7 @@ function skillGroupTreeHTML(group){
     html += '</div>';
   }
   if(shared.length){
-    html += '<div class="skill-branch-down" aria-hidden="true"></div>'
-      + '<div class="skill-branch-children skill-shared-tier ' + (shared.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + shared.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * shared.length)) + '%">';
+    html += '<div class="skill-branch-children skill-shared-tier ' + (shared.length > 1 ? 'parallel' : '') + '" style="grid-template-columns:repeat(' + shared.length + ',minmax(0,1fr));--fork-inset:' + (100 / (2 * shared.length)) + '%">';
     for(const id of shared) html += '<div class="skill-branch-child">' + skillBranchHTML(id, children) + '</div>';
     html += '</div>';
   }
@@ -200,6 +199,49 @@ function getControlCenterBody(){
   return html + '</div>';
 }
 
+function _drawSkillSharedLinks(page){
+  const track = page.querySelector('.skill-tech-track');
+  if(!track) return;
+  const old = track.querySelector('.skill-shared-links');
+  if(old) old.remove();
+  const nodes = Array.from(track.querySelectorAll('.skill-shared-tier [data-skill-node]'));
+  if(!nodes.length) return;
+  const rect = track.getBoundingClientRect();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','skill-shared-links');
+  svg.setAttribute('viewBox','0 0 ' + rect.width + ' ' + rect.height);
+  const color = getComputedStyle(track).getPropertyValue('--branch').trim() || '#8a5f18';
+  for(const node of nodes){
+    const def = SKILL_DEFS[node.getAttribute('data-skill-node')];
+    const target = node.getBoundingClientRect();
+    for(const parentId of def.requiresAny || []){
+      const parent = track.querySelector('[data-skill-node="' + parentId + '"]');
+      if(!parent) continue;
+      const source = parent.getBoundingClientRect();
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',source.left + source.width / 2 - rect.left);
+      line.setAttribute('y1',source.bottom - rect.top);
+      line.setAttribute('x2',target.left + target.width / 2 - rect.left);
+      line.setAttribute('y2',target.top - rect.top);
+      line.setAttribute('stroke',color);
+      line.setAttribute('stroke-width','2');
+      svg.appendChild(line);
+    }
+  }
+  track.appendChild(svg);
+}
+
+function _mountSkillSharedLinks(page){
+  if(page._skillLinkObserver){ page._skillLinkObserver.disconnect(); page._skillLinkObserver = null; }
+  _drawSkillSharedLinks(page);
+  const track = page.querySelector('.skill-tech-track');
+  if(track && typeof ResizeObserver !== 'undefined'){
+    const observer = new ResizeObserver(function(){ _drawSkillSharedLinks(page); });
+    observer.observe(track);
+    page._skillLinkObserver = observer;
+  }
+}
+
 function _renderControlCenterPage(page){
   const previous = document.getElementById('cc-body-scroll');
   const scrollTop = previous ? previous.scrollTop : 0;
@@ -225,6 +267,7 @@ function _renderControlCenterPage(page){
     };
   });
   page.querySelectorAll('[data-skill-node]').forEach(function(node){ _bindSkillNode(node, page); });
+  _mountSkillSharedLinks(page);
 }
 
 function openControlCenter(){
@@ -242,7 +285,10 @@ function openControlCenter(){
 
 function closeControlCenter(){
   const page = document.getElementById('skill-page');
-  if(page) page.classList.remove('on');
+  if(page){
+    page.classList.remove('on');
+    if(page._skillLinkObserver){ page._skillLinkObserver.disconnect(); page._skillLinkObserver = null; }
+  }
   if(typeof renderBase === 'function' && typeof currentTab !== 'undefined' && currentTab === 'base') renderBase();
 }
 
