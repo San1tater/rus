@@ -2057,12 +2057,8 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     this._driveLastAt = now;
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
-    if(typeof window._syncVehicleCameraProjection === 'function'){
-      const viewX = (window.BossModule && window.BossModule.battle)
-        ? window.BossModule.battle.playerWorldX
-        : ((typeof window._exploreViewX === 'function') ? window._exploreViewX() : ((window._explore && window._explore.worldX) || 0));
-      window._syncVehicleCameraProjection(viewX);
-    }
+    /* 普通行進由 driveStep 的 x 呈現；探索與車輛各有積分時鐘，
+       不得在每幀用另一循環重投影。出艙過渡才由探索相機統一校正。 */
   },
 
   _render(now){
