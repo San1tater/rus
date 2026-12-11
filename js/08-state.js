@@ -22,7 +22,7 @@ const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', v
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
     name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',
-    detail:'車輛低速前進時仍能開火；無穩定器車型的散佈增加會更明顯。'
+    detail:'接敵後以本車道路最高速的25%前進並開火；無穩定器車型的散佈增加會更明顯。'
   },
   vehicleShortStopFire:{
     name:'短停射擊', icon:'short-stop-fire.png', cost:0, requires:[], excludes:['vehicleLowSpeedFire'], group:'vehicle', choice:'vehicleFire', default:true,

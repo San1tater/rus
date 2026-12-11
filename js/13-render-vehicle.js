@@ -1919,7 +1919,8 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
   _movingFireSpeed(){
     if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return .35;
-    return (typeof _getPlayerWalkSpeed === 'function') ? Math.max(.35, _getPlayerWalkSpeed()) : 1.4;
+    /* 低速相對於本車道路性能，不套用玩家步行速度。 */
+    return this._vehicleRoadSpeed() * .25;
   },
 
   _engagementSpeedFactor(){
