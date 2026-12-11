@@ -82,14 +82,14 @@ window._renderEnemyCorpseCanvas=function(en,fxH){
 var pw=en&&en.primaryWeapon&&en.primaryWeapon.id,sw=en&&en.secondaryWeapon&&en.secondaryWeapon.id;
 var sl=pw?'primary':(sw?'secondary':null),id=pw||sw||null;
 var eq={head:(en&&en.helmet)||null,top:(en&&en.body)||null};
-var c=id?R.weaponCfg(sl,id):null;
-var bb=R.bbox('dead',LAST,true,c,{head:eq.head,top:eq.top,headEnv:!eq.head,topEnv:!eq.top});
+var c=id?R.weaponCfg(sl,id):null,flip=window._unitCorpseFlip(en,true);
+var bb=R.bbox('dead',LAST,flip,c,{head:eq.head,top:eq.top,headEnv:!eq.head,topEnv:!eq.top});
 var s=(fxH*CHF())/386;
 var dw=Math.max(8,Math.ceil(bb.w*s)+10),dh=Math.max(8,Math.ceil(bb.h*s)+10);
 var cv=document.createElement('canvas');cv.width=dw*2;cv.height=dh*2;
 var g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);
 var ox=dw/2-s*((bb.x0+bb.x1)/2-200),oy=dh/2-s*((bb.y0+bb.y1)/2-515);
-R.draw(g,ox,oy,s,{anim:'dead',frame:LAST,flip:true,slot:sl,weaponId:id,
+R.draw(g,ox,oy,s,{anim:'dead',frame:LAST,flip:flip,slot:sl,weaponId:id,
 head:eq.head,top:eq.top,colors:colors('enemy')});
 return{canvas:cv,drawW:dw,drawH:dh,footX:ox,footY:oy};};}
 if(typeof window._rev506_drawHumanCorpse==='function'){

@@ -34,13 +34,13 @@ function _renderEnemyCorpseCanvas(enemy,fxH,frame){var R=window.PuppetRig;
 if(!R||!enemy||!(fxH>0))return null;var eid=enemy.eid||enemy.id;if(!eid)return null;
 var r=_resolveEnemyDef(eid);var eq=_pmEquip(enemy,r?r.resolvedId:'human_raider');
 var slot=enemy._corpseSlot||'primary',id=eq[slot]||null;
-var dW=fxH*2.0,dH=fxH,ax=dW/2,ay=dH*0.98;
+var dW=fxH*2.0,dH=fxH,ax=dW/2,ay=dH*0.98,flip=window._unitCorpseFlip(enemy,true);
 var cvs=document.createElement('canvas');
 cvs.width=Math.max(2,Math.round(dW*2));cvs.height=Math.max(2,Math.round(dH*2));
 var g=cvs.getContext('2d');
 function draw(fi){
 g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,dW,dH);
-R.draw(g,ax,ay,(fxH*CHAR_HEIGHT_FACTOR)/386,{anim:'dead',frame:fi==null?9999:fi,flip:true,slot:slot,weaponId:id,head:eq.head,top:eq.top,colors:_pmCol('enemy'),ammoBox:_pmAmmo(id)});
+R.draw(g,ax,ay,(fxH*CHAR_HEIGHT_FACTOR)/386,{anim:'dead',frame:fi==null?9999:fi,flip:flip,slot:slot,weaponId:id,head:eq.head,top:eq.top,colors:_pmCol('enemy'),ammoBox:_pmAmmo(id)});
 }
 draw(frame);
 return{canvas:cvs,drawW:dW,drawH:dH,footX:ax,footY:ay,draw:draw};}
@@ -50,7 +50,7 @@ if(unit){var aw=_pmWeapon(unit);eq={head:unit.helmet||null,top:unit.body||null};
 if(!id){if(!window._pmReq)window._pmReq={};var key=r?r.resolvedId:'human_raider';
 if(!window._pmReq[key])window._pmReq[key]=_getRandomEquipForEnemy(key)||{head:'ssh68',top:'6b231',primary:'ak74'};
 eq=window._pmReq[key];slot=eq.primary?'primary':(eq.secondary?'secondary':(eq.melee?'melee':null));id=slot?eq[slot]:null;}
-R.draw(ctx,x,y,sc,{anim:'dead',frame:fi==null?9999:fi,flip:true,slot:slot,weaponId:id,head:eq.head,top:eq.top,colors:_pmCol('enemy'),ammoBox:_pmAmmo(id)});}
+R.draw(ctx,x,y,sc,{anim:'dead',frame:fi==null?9999:fi,flip:window._unitCorpseFlip(unit,true),slot:slot,weaponId:id,head:eq.head,top:eq.top,colors:_pmCol('enemy'),ammoBox:_pmAmmo(id)});}
 function _drawHumanCorpse(ctx,id,s,ox,oy,def,anim,fi,eqD,isDeath){var R=window.PuppetRig;if(!R||!ctx)return;
 var cw=(def&&def.canvas)?def.canvas.w:400,ch=(def&&def.canvas)?def.canvas.h:500;
 if(!isDeath){var eq=eqD||{},sl=eq.primary?'primary':(eq.secondary?'secondary':(eq.melee?'melee':null));

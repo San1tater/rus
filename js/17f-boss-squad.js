@@ -27,6 +27,7 @@
         if(a.hp<=0)continue;
         const dist=Math.abs(a.worldX-px);
         if(b.sweep||((a.routeId||'main')===pr&&dist<=a.detectableR)){
+          a._seenByPlayer=true;
           player.set(a.id,{target:a,routeId:a.routeId||'main',x:a.worldX,z:a.worldZ||0,seenAt:now,sourceId:'player'});
         }
         if(!b.sweep&&(a.routeId||'main')===pr&&dist<=b.engagedRange){
@@ -56,8 +57,8 @@
   window.BossContacts=Contacts;
 
   window.bossIcon=function(id){
-    const base=String(id||'').replace(/_ii$/,''),map={factory_king:'鐵',lab_queen:'醫',road_tyrant:'鉗',swamp_hydra:'蛇',core_omega:'爐'};
-    return '<span class="boss-person-badge">'+ (map[base]||'人') +'</span>';
+    const base=String(id||'').replace(/_ii$/,'');
+    return '<img class="boss-person-badge" src="icons/bosses/'+base+'.png" alt="">';
   };
 
   function squadOf(b){ return b && b._squad ? b._squad : null; }
@@ -65,12 +66,16 @@
   function aliveActors(b){ return actorsOf(b).filter(function(a){ return a.hp > 0; }); }
   function selected(b){
     const s=squadOf(b); if(!s) return null;
-    let a=s.byId[s.selectedId];
-    if(!Contacts.playerHas(b,a)){
-      a=Contacts.targets(b)[0]||null;
-      s.selectedId=a?a.id:null;
+    if(b.aimSource==='manual'){
+      const manual=s.byId[s.selectedId];
+      if(Contacts.playerHas(b,manual))return manual;
+      b.aimSource='auto';
     }
-    return a||null;
+    const a=Contacts.targets(b).slice().sort(function(x,y){
+      return Math.abs(x.worldX-b.playerWorldX)-Math.abs(y.worldX-b.playerWorldX);
+    })[0]||null;
+    s.selectedId=a?a.id:null;
+    return a;
   }
   function groupOf(bid){ return window.BOSS_SQUAD_DATA && window.BOSS_SQUAD_DATA[bid]; }
   function baseBossId(bid){ return String(bid || '').replace(/_ii$/,''); }
@@ -148,11 +153,12 @@
     const end=Math.max.apply(null,scene.route.nodes.map(function(n){return typeof n.x1==='number'?n.x1:-Infinity;}));
     if(isFinite(end)){b.worldMaxX=Math.max(1,end-scene.worldX-.5);b.extractionX=Math.max(0,b.worldMaxX-1);}
   }
-  function selectActor(b,a,keepAim){
+  function selectActor(b,a,keepAim,manual){
     if(!a||!Contacts.playerHas(b,a))return false;
     const s=squadOf(b); if(!s) return false;
     s.selectedId=a.id;
     b.bossTarget=a;
+    b.aimSource=manual===true?'manual':'auto';
     if(!keepAim){ b.aimPart='top'; b.aimLocal={part:'top',u:.5,v:.65}; }
     syncSelected(b);
     return true;
@@ -192,7 +198,7 @@
         for(const a of list){
           const rect=actorRect(battle,a);
           if(x<rect.x || x>rect.x+rect.w || y<rect.y || y>rect.y+rect.h) continue;
-          selectActor(battle,a,false);
+          selectActor(battle,a,false,true);
           const u=Math.max(0,Math.min(1,(x-rect.x)/rect.w));
           const v=Math.max(0,Math.min(1,1-(y-rect.y)/rect.h));
           battle.aimLocal={part:window._partFromYRatio(v),u:u,v:v};
@@ -235,7 +241,7 @@
     const m=window._bossScreenMetrics(), r=actorRect(b,a);
     const eq=equipForRender(a), w=(typeof _enemyActiveWeapon==='function')?_enemyActiveWeapon(a):a.primaryWeapon;
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
-    const flip=a.worldX < b.playerWorldX ? false : true;
+    const flip=a.hp<=0?window._unitCorpseFlip(a,a.worldX>=b.playerWorldX):window._unitFaceTarget(a,a.worldX>=b.playerWorldX);
     if(ghost){
       const W=ctx.canvas.clientWidth,H=ctx.canvas.clientHeight;
       _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
@@ -366,7 +372,7 @@
     if(!battle||PARTS.indexOf(part)<0)return false;
     const a=selected(battle);if(!a)return false;
     const r=actorRect(battle,a);
-    battle.aimPart=part;
+    battle.aimPart=part;battle.aimSource='manual';
     battle.aimLocal={part:part,u:Math.max(0,Math.min(1,(canvasX-r.x)/r.w)),v:Math.max(0,Math.min(1,1-(canvasY-r.y)/r.h))};
     return true;
   };
@@ -412,7 +418,7 @@
         const x=e.clientX-r.left,y=e.clientY-r.top;
         if(x<rect.x||x>rect.x+rect.w||y<rect.y||y>rect.y+rect.h)return;
         const u=(x-rect.x)/rect.w,v=1-(y-rect.y)/rect.h;
-        battle.aimLocal={part:window._partFromYRatio(v),u:u,v:v};battle.aimPart=battle.aimLocal.part;
+        battle.aimLocal={part:window._partFromYRatio(v),u:u,v:v};battle.aimPart=battle.aimLocal.part;battle.aimSource='manual';
         placeAimMarker(gh,x,y);window._bossGhostRender();
       },{passive:false});
     }
@@ -439,6 +445,9 @@
     const show=off&&dist<=a.detectableR&&!battle.settling&&battle.active;
     m.bub.classList.toggle('on',show);if(!show)battle.ghostOpen=false;
     m.bub.classList.toggle('open',!!battle.ghostOpen);
+    const targetLeft=battle.bx<-.02;
+    m.bub.style.left=targetLeft?'8px':'auto';m.bub.style.right=targetLeft?'auto':'8px';
+    m.gh.style.left=targetLeft?'0':'auto';m.gh.style.right=targetLeft?'auto':'0';
     const dEl=document.getElementById('boss-offscreen-d');if(dEl)dEl.textContent=window._fmtDistN(dist);
     const bEl=document.getElementById('boss-offscreen-bub');
     if(bEl){const tot=Math.max(1,a.maxHp+a.maxArmor),cur=Math.max(0,a.hp+a.armor),arc=Math.round(Math.max(0,Math.min(1,cur/tot))*360);bEl.style.background='conic-gradient(#e05252 0deg '+arc+'deg, rgba(20,18,16,.95) '+arc+'deg 360deg)';}
@@ -454,7 +463,9 @@
     if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}
     const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
     for(const a of actorsOf(battle)){
-      const r=actorRect(battle,a);if(r.x+r.w<-80||r.x>W+80)continue;
+      if(!battle.sweep&&a.hp>0&&!Contacts.playerHas(battle,a))continue;
+      if(!battle.sweep&&a.hp<=0&&!a._seenByPlayer)continue;
+      const r=actorRect(battle,a);if(r.x+r.w<-80||r.x>W+80||r.groundY<-80||r.y>H+80)continue;
       drawActor(ctx,battle,a,false);
     }
     if(window.MuzzleFX)window.MuzzleFX.render(ctx,'boss');
@@ -492,7 +503,7 @@
   function actorDeath(b,a){
     if(a&&a.isStructure){collapseDoorway(b,a);return;}
     if(!a || a._deathReported) return;
-    a._deathReported=true;a._deathStart=performance.now();a._healUntil=0;a._vx=0;lootForActor(a);
+    a._deathReported=true;a._deathStart=performance.now();a._healUntil=0;a._vx=0;a._deathFlip=window._unitCorpseFlip(a,a.worldX>=b.playerWorldX);lootForActor(a);
     if(window.CoverSystem)window.CoverSystem.release(a,false);
     const s=squadOf(b);if(!s)return;
     if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 擊殺 <b>'+a.name+'</b>。',[],'combat');
@@ -665,7 +676,7 @@
       if(tickHeal(a,now)){a._vx=0;continue;}
       if(last&&b._doorwayGraph&&(a.routeId||'main')!==last.routeId&&!a._routeTarget){
         const range=_eRange(a),canFire=!!contact&&dist<=range&&(!window.CoverSystem||window.CoverSystem.canFireAt(a,c.allies[0],range));
-        const ambush=a.role==='guard'&&dist>10,needsPosition=!canFire&&a.role!=='sniper'&&!a._behavior.recon;
+        const ambush=(a._behavior.flank&&dist>6)||(a.role==='guard'&&dist>10),needsPosition=!canFire&&a.role!=='sniper'&&!a._behavior.recon;
         if(ambush||needsPosition){const door=routeDoorFor(b,a,last);if(door){a._routeTarget=last.routeId;a._routeTargetDoor=door.id;}}
       }
       let movingToDoor=false;
@@ -690,7 +701,7 @@
         }
       }
       if(contact&&now>=a._nextFireAt)squadEnemyFire(a,now);
-      a._vx=dt>0?(a.worldX-oldX)/dt:0;a._lastWorldX=a.worldX;
+      a._vx=dt>0?(a.worldX-oldX)/dt:0;if(Math.abs(a._vx)>.0001)a._moveFlipX=a._vx<0;a._lastWorldX=a.worldX;
     }
     if(b.playerHp<=0){endBattle(false);return;}
     s.lastPlayerX=b.playerWorldX;syncSelected(b);
@@ -761,12 +772,12 @@
     updateFighterPos();updateBattleHeroAnim(now);updateBattleBossAnim(now);renderBattleHeroCanvas();renderBossBattleCanvas();
     if(window.MuzzleFX)window.MuzzleFX.update(dt);
     const dist=Math.abs(b.bossWorldX-b.playerWorldX),tot=aliveActors(b).reduce(function(n,a){return n+a.maxHp+a.maxArmor;},0),cur=aliveActors(b).reduce(function(n,a){return n+a.hp+a.armor;},0),pct=Math.round(cur/Math.max(1,tot)*100);
-    const key=(b.sweepOut?'sweepOut':(ph||'idle')),ammoOut=!!(b.resultData&&b.resultData.outcome==='ammo'),txt={enter:'載具出擊',arrive:'準備登車',sink:'登車完成',center:'前往目標',support:'交戰中',sweepOut:ammoOut?'彈藥耗盡，正在返回':'掃蕩完成，正在返回',idle:'待命'}[key]||key;
+    const key=(b.sweepOut?'sweepOut':(ph||'idle')),ammoOut=!!(b.resultData&&b.resultData.outcome==='ammo'),txt={enter:'載具出擊',arrive:'準備登車',sink:'登車完成',center:'前往目標',support:'交戰中',sweepOut:ammoOut?'彈藥耗盡，正在返回':'編組已清除，正在返回',idle:'待命'}[key]||key;
     const lp=document.getElementById('sweep-live-phase');if(lp)lp.textContent=txt;
     const nums=document.getElementById('sweep-live-nums');if(nums)nums.textContent='距離 '+window._fmtDistN(dist)+' m · '+Math.round(b._worldSpeed*3.6)+' km/h · ×'+b.sweep.total;
     const bar=document.getElementById('sweep-boss-bar');if(bar)bar.style.width=pct+'%';
     const bp=document.getElementById('sweep-boss-pct');if(bp)bp.textContent=pct+'%';
-    if(b._lastPh!==key){b._lastPh=key;const evt={enter:'載具出擊，前往接應玩家',arrive:'車門開啟，準備登車',sink:'玩家登車完畢',center:'載具前往目標',support:'開始交戰，車載武器開火',sweepOut:ammoOut?'彈藥耗盡，載具正在返回':'目標已清除，載具正在返回'}[key];if(evt&&window._sweepLog)window._sweepLog(evt);}
+    if(b._lastPh!==key){b._lastPh=key;const evt={enter:'載具出擊，前往接應玩家',arrive:'車門開啟，準備登車',sink:'玩家登車完畢',center:'載具前往目標',support:'開始交戰，車載武器開火',sweepOut:ammoOut?'彈藥耗盡，載具正在返回':'編組已清除，載具正在返回'}[key];if(evt&&window._sweepLog)window._sweepLog(evt);}
     if(!b.settling){
       const half=typeof window.getVehicleHalfLengthWorld==='function'?window.getVehicleHalfLengthWorld(b.sweep.vid):3.6;
       const dim=(typeof VEHICLE_DIM!=='undefined'&&VEHICLE_DIM[b.sweep.vid])?VEHICLE_DIM[b.sweep.vid]:{frontWidth:3};
@@ -822,6 +833,7 @@
   function endBattle(victory,reason){
     const b=battle;if(!b||b.settling)return;
     const outcome=reason||(victory?'cleared':'dead');
+    if(outcome==='dead'&&typeof battleHeroAnim!=='undefined')battleHeroAnim._deathFlip=window._unitCorpseFlip(b,false);
     b.settling=true;b._extraction=null;removeExtraction();
     const bossDef=BOSSES[b.bossId],dead=actorsOf(b).filter(function(a){return a.hp<=0;}),total=actorsOf(b).length;
     if(b.sweep){

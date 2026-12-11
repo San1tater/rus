@@ -31,30 +31,48 @@
   const GROUPS = {
     factory_king: [
       member('leader','鐵匠','leader',95,gun('rpk16','精品','5.45_bp',3),gun('mp443','一般','9x19_ap63',2),'zsh12m','zhuk6a',behavior(B.leader,'精品'),{ grenade:{id:'rgd5',rarity:'一般',count:1}, meds:[{id:'ai2',rarity:'一般',count:1}] }),
-      member('rifle','AK-74M 護衛','rifle',91.5,gun('ak74m','一般','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'一般'),{ routeId:'branch' }),
-      member('guard','Saiga-12 護衛','guard',98,gun('aks74u','一般','5.45_bt',3),gun('saiga12','庫存','12ga_express',3),'ssh68','6b23',behavior(B.guard,'庫存'))
+      member('rifle','謝廖沙','rifle',91.5,gun('ak74m','一般','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'一般'),{ routeId:'branch' }),
+      member('guard','果科夫','guard',98,gun('aks74u','一般','5.45_bt',3),gun('saiga12','庫存','12ga_express',3),'ssh68','6b23',behavior(B.guard,'庫存'))
     ],
     lab_queen: [
       member('leader','醫師','medic',95,gun('asval','精品','9x39_spp',3),gun('pb','一般','9x18_pmm',2),'zsh12m','zhuk3',behavior(B.medic,'精品'),{ routeId:'branch', meds:[{id:'ifak',rarity:'一般',count:1},{id:'bandage',rarity:'一般',count:2}] }),
-      member('rifle','AK-105 護衛','rifle',91,gun('ak105','庫存','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'庫存'),{ meds:[{id:'bandage',rarity:'一般',count:1}] }),
-      member('assault','SR-3M 護衛','guard',98,gun('sr3m','精品','9x39_pab9',3),null,'zsh12m','6b232',behavior(Object.assign({},B.guard,{preferred:8,support:10}),'精品'))
+      member('rifle','瓦西里','rifle',91,gun('ak105','庫存','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'庫存'),{ meds:[{id:'bandage',rarity:'一般',count:1}] }),
+      member('assault','格里沙','guard',98,gun('sr3m','精品','9x39_pab9',3),null,'zsh12m','6b232',behavior(Object.assign({},B.guard,{preferred:8,support:10}),'精品'))
     ],
     road_tyrant: [
       member('leader','鉗子','leader',95,gun('ak103','精品','7.62_bp',3),gun('aps','庫存','9x18_pmm',2),'zsh12m','redutm',behavior(B.leader,'精品'),{ grenade:{id:'rgd5',rarity:'一般',count:2}, meds:[{id:'bandage',rarity:'一般',count:2}] }),
-      member('rifle','AKM 車隊成員','rifle',90,gun('akm','一般','7.62_ps',3),gun('pm','一般','9x18_ps',1),'sssh94','6b23',behavior(B.rifle,'一般')),
-      member('support','RPD 車隊成員','support',99,gun('rpd','庫存','7.62_ps',3),null,'6b47m','6b232',behavior(B.support,'庫存')),
-      member('guard','MP-155 車隊成員','guard',93.5,gun('akmn','一般','7.62_ps',3),gun('mp155','一般','12ga_7mm',3),'ssh68','6b23',behavior(B.guard,'一般'))
+      member('rifle','維佳','rifle',90,gun('akm','一般','7.62_ps',3),gun('pm','一般','9x18_ps',1),'sssh94','6b23',behavior(B.rifle,'一般')),
+      member('support','科斯佳','support',99,gun('rpd','庫存','7.62_ps',3),null,'6b47m','6b232',behavior(B.support,'庫存'),{routeId:'branch'}),
+      member('guard','伊戈爾','guard',93.5,gun('akmn','一般','7.62_ps',3),gun('mp155','一般','12ga_7mm',3),'ssh68','6b23',behavior(B.guard,'一般'))
     ],
     swamp_hydra: [
       member('leader','蝮蛇','sniper',95,gun('svd','精品','7.62x54_bt',4),gun('pb','一般','9x18_pmm',2),'ssh68','zhuk3',behavior(B.sniper,'精品'),{ meds:[{id:'ai2',rarity:'一般',count:1}] }),
-      member('observer','觀察員','recon',82,gun('aks74un','庫存','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b23',behavior(B.recon,'庫存'),{ meds:[{id:'bandage',rarity:'一般',count:1}] })
+      member('observer','奧列格','recon',82,gun('aks74un','庫存','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b23',behavior(B.recon,'庫存'),{ routeId:'branch', meds:[{id:'bandage',rarity:'一般',count:1}] })
     ],
     core_omega: [
       member('leader','熔爐','leader',95,gun('pkp','精品','7.62x54_bt',3),gun('mp443','庫存','9x19_pst',2),'altyn','6b45',behavior(B.leader,'精品'),{ grenade:{id:'rgn',rarity:'精品',count:1}, meds:[{id:'ifak',rarity:'一般',count:1}] }),
-      member('support','RPK-16 壓制手','support',91,gun('rpk16','精品','5.45_bp',3),null,'zsh12m','zhuk6a',behavior(B.support,'精品')),
-      member('rifle','AK-12 步槍手','rifle',97.5,gun('ak12','精品','5.45_bp',3),gun('mp443','一般','9x19_ap63',1),'zsh12m','6b232',behavior(B.rifle,'精品')),
-      member('sniper','SVD 射手','sniper',82,gun('svd','庫存','7.62x54_ps',4),gun('pb','一般','9x18_pmm',1),'sssh94','zhuk3',behavior(B.sniper,'庫存')),
-      member('guard','MP-155 近衛','guard',99,gun('ak105','庫存','5.45_bt',3),gun('mp155','庫存','12ga_express',3),'zsh12m','6b23',behavior(B.guard,'庫存'))
+      member('support','尼基塔','support',91,gun('rpk16','精品','5.45_bp',3),null,'zsh12m','zhuk6a',behavior(B.support,'精品')),
+      member('rifle','丹尼斯','rifle',97.5,gun('ak12','精品','5.45_bp',3),gun('mp443','一般','9x19_ap63',1),'zsh12m','6b232',behavior(B.rifle,'精品')),
+      member('sniper','斯捷潘','sniper',82,gun('svd','庫存','7.62x54_ps',4),gun('pb','一般','9x18_pmm',1),'sssh94','zhuk3',behavior(B.sniper,'庫存'),{routeId:'branch'}),
+      member('guard','阿爾喬姆','guard',99,gun('ak105','庫存','5.45_bt',3),gun('mp155','庫存','12ga_express',3),'zsh12m','6b23',behavior(B.guard,'庫存'))
+    ]
+  };
+
+  const II_EXTRA = {
+    factory_king:[
+      member('misha','米沙','guard',96.5,gun('ak105','精品','5.45_bt',3),gun('mp155','庫存','12ga_express',2),'sssh94','6b232',behavior(Object.assign({},B.guard,{flank:true}),'精品'),{routeId:'branch'})
+    ],
+    lab_queen:[
+      member('dima','季馬','guard',96.5,gun('sr3m','精品','9x39_pab9',3),null,'zsh12m','6b232',behavior(Object.assign({},B.guard,{flank:true}),'精品'),{routeId:'branch'})
+    ],
+    road_tyrant:[
+      member('pavel','帕維爾','support',96.5,gun('rpd','精品','7.62_ps',3),null,'6b47m','6b232',behavior(Object.assign({},B.support,{flank:true}),'精品'),{routeId:'branch'})
+    ],
+    swamp_hydra:[
+      member('alyosha','阿廖沙','recon',88,gun('ak105','精品','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b23',behavior(Object.assign({},B.recon,{flank:true}),'精品'),{routeId:'branch',meds:[{id:'bandage',rarity:'一般',count:1}]})
+    ],
+    core_omega:[
+      member('gleb','格列布','guard',96.5,gun('ak105','精品','5.45_bt',3),gun('mp155','庫存','12ga_express',2),'zsh12m','6b23',behavior(Object.assign({},B.guard,{flank:true}),'精品'),{routeId:'branch'})
     ]
   };
 
@@ -84,6 +102,8 @@
     m.helmetRarity = '傳奇'; m.bodyRarity = '傳奇';
     m.behavior.hitBase = Math.min(.88, m.behavior.hitBase + .06);
     m.behavior.preferred = Math.max(3, m.behavior.preferred - 1.5);
+    m.behavior.advance = (m.behavior.advance || 1.4) * 1.12;
+    if(['guard','rifle','assault','support'].indexOf(m.role)>=0)m.behavior.flank = true;
     m.worldX += (m.id === 'observer' || m.id === 'sniper') ? -3 : 1.5;
     return m;
   }
@@ -93,7 +113,7 @@
     GROUPS._current = bid;
     const one = GROUPS[bid];
     window.BOSS_SQUAD_DATA[bid] = { members:one };
-    window.BOSS_SQUAD_DATA[bid + '_ii'] = { members:one.map(tier2Member) };
+    window.BOSS_SQUAD_DATA[bid + '_ii'] = { members:one.map(tier2Member).concat((II_EXTRA[bid]||[]).map(tier2Member)) };
   });
   delete GROUPS._current;
 })();

@@ -5,8 +5,11 @@
 (function(){
   const CONNECT_RANGE_M=.8,BRANCH_Z=2.4,DOOR_JOIN_M=1;
   const DOOR_RULES={
-    factory_king:{assets:['door_factory'],ids:['factory-door-A','boss-doorway','factory-door-C']},
-    lab_queen:{assets:['door_lab'],ids:['lab-door-A','lab-doorway','lab-door-C']}
+    factory_king:{assets:['door_factory'],types:['frame'],ids:['factory-door-A','boss-doorway','factory-door-C'],label:'門'},
+    lab_queen:{assets:['door_lab'],types:['frame'],ids:['lab-door-A','lab-doorway','lab-door-C'],label:'門'},
+    road_tyrant:{assets:['rail_signal','crossing_gate'],types:['prop'],ids:['road-path-A','road-pathway','road-path-C'],label:'徑'},
+    swamp_hydra:{assets:['buoy','plank_bridge'],types:['prop'],ids:['swamp-path-A','swamp-pathway','swamp-path-C'],label:'徑'},
+    core_omega:{assets:['grate_open'],types:['frame'],ids:['core-door-A','core-doorway','core-door-C'],label:'門'}
   };
   function primary(b){return b&&b._doorway?b._doorway:null;}
   function states(b){return b&&b._doorwayGraph?b._doorwayGraph.doors:(primary(b)?[primary(b)]:[]);}
@@ -44,13 +47,15 @@
     }
     const start=typeof BOSS_WORLD_START==='number'?BOSS_WORLD_START:95;
     const candidates=scene.route.els.filter(function(e){
-      if(!e||e.t!=='frame'||rule.assets.indexOf(e.a)<0||typeof e.x!=='number')return false;
+      if(!e||rule.types.indexOf(e.t)<0||rule.assets.indexOf(e.a)<0||typeof e.x!=='number')return false;
       const x=e.x-scene.worldX;return x>-180&&x<start+300;
     }).sort(function(a,c){return a.x-c.x;});
     if(candidates.length<3)return null;
-    const doors=candidates.slice(0,3).map(function(e,i){
+    let begin=candidates.findIndex(function(e){return e.x-scene.worldX>=start;});
+    if(begin<0)begin=candidates.length-3;else begin=Math.max(0,Math.min(candidates.length-3,begin-1));
+    const doors=candidates.slice(begin,begin+3).map(function(e,i){
       const meta=window.STRATA_META&&window.STRATA_META[e.a]||{w:1.7,h:2.45};
-      return{id:rule.ids[i],asset:e.a,worldX:e.x-scene.worldX,sceneWorldX:e.x,width:meta.w||1.7,height:meta.h||2.45,source:e,
+      return{id:rule.ids[i],asset:e.a,worldX:e.x-scene.worldX,sceneWorldX:e.x,width:meta.w||1.7,height:meta.h||2.45,source:e,label:rule.label||'門',
         links:['main','branch'],playerNode:'main'};
     });
     b._doorwayGraph={doors:doors,routes:{main:{id:'main'},branch:{id:'branch'}}};
@@ -96,7 +101,7 @@
     let el=document.getElementById(s.id);
     if(!el){
       el=document.createElement('div');el.id=s.id;el.className='boss-doorway';
-      el.innerHTML='<div class="bub" id="'+s.id+'-bub"><div class="in"><span>門</span></div></div>';scene.appendChild(el);
+      el.innerHTML='<div class="bub" id="'+s.id+'-bub"><div class="in"><span>'+(s.label||'門')+'</span></div></div>';scene.appendChild(el);
       document.getElementById(s.id+'-bub').addEventListener('pointerdown',function(e){
         if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();if(typeof battle!=='undefined'&&battle)requestPlayer(battle,s.id);
       },{passive:false});

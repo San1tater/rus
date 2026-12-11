@@ -340,7 +340,7 @@ function _executeSweep(bid, count){
     var vn = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
     window._sweepLog('<span class="pl">玩家</span> 發起掃蕩 <b>' + b.name + '</b> ×' + count);
     window._sweepLog('預扣資源：信物×' + count + ' · 私酒等值 ' + (sw.perLiquor * count) + ' · 彈藥等值 ' + (sw.perAmmo * count));
-    window._sweepLog('<span class="run">' + vn + '</span> 出擊，全速前往 Boss');
+    window._sweepLog('<span class="run">' + vn + '</span> 出擊，前往接敵');
   }
 }
 
@@ -399,7 +399,7 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
   const items = Object.keys(merged).map(function(k){ return merged[k]; });
   let body = '';
   body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + count + '</div>';
-  body += '<div class="detail-sub">' + vehName + ' 全速衝撞 ' + b.name + '</div>';
+  body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
   body += '<div class="stat-line"><span class="k">載具經驗</span><span class="v" style="color:#4caf50">+' + totalExp + ' → ' + expTargetName + '</span></div>';
   if(servantGained){
     const sdef = SERVANT_TYPES[servantGained.type];
@@ -1433,6 +1433,7 @@ updateFighterPos();
 }
 /* 移動 */
 const hasMoveInput = (battle.moveDir !== 0);
+if(hasMoveInput)battleHeroAnim._moveFlipX=battle.moveDir<0;
 /* rev-detect: 後退輸入立即取消殘餘連射，避免被 burst 卡住無法後退 */
 if(hasMoveInput && battle.moveDir < 0){ battle.burstLeft = 0; battle.fireHeld = false; }
 /* rev-move-lock-graded: 1 = 動作動畫播放中（僅擋前進）；2 = 受擊（雙向硬鎖）。
@@ -1655,7 +1656,7 @@ function startBossBattle(bid, opts){
       +   '<div id="sweep-live-phase" style="font-size:11px;color:#e8a33d;font-weight:bold">載具出擊</div>'
       +   '<div id="sweep-live-nums" style="font-size:10px;color:#a89a85;margin-top:2px;font-family:Menlo,Consolas,monospace">—</div>'
       +   '<div style="height:5px;background:#241d16;border:1px solid #2a231c;border-radius:3px;overflow:hidden;margin-top:5px"><div id="sweep-boss-bar" style="height:100%;width:100%;background:linear-gradient(90deg,#e05252,#ff7a4a)"></div></div>'
-      +   '<div style="display:flex;justify-content:space-between;font-size:9px;color:#7a6f60;margin-top:2px"><span>Boss 剩餘</span><span id="sweep-boss-pct">100%</span></div>'
+      +   '<div style="display:flex;justify-content:space-between;font-size:9px;color:#7a6f60;margin-top:2px"><span>編組剩餘</span><span id="sweep-boss-pct">100%</span></div>'
       + '</div>'
       + '<div class="logbox" id="sweep-status" style="flex:1;min-height:0"></div>';
     }

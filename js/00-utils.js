@@ -279,13 +279,44 @@ window._unitSetAttackTarget = function(unit, target){
   return target || null;
 };
 window._unitFaceTarget = function(unit, fallback){
-  const target = unit && unit._attackTarget;
-  if(target && typeof target.worldX === 'number'){
-    const ux = (typeof unit.worldX === 'number') ? unit.worldX
-      : ((typeof battle !== 'undefined' && unit === battle && typeof battle.playerWorldX === 'number') ? battle.playerWorldX : null);
-    if(ux !== null) return target.worldX < ux;
+  if(!unit)return !!fallback;
+  if(typeof unit._deathFlip === 'boolean')return unit._deathFlip;
+  const dead=(typeof unit.hp==='number'&&unit.hp<=0)||(unit===battle&&unit.playerHp<=0);
+  if(dead)return window._unitCorpseFlip(unit,fallback);
+  let target=unit._attackTarget;
+  if(unit===battle&&!unit.sweep&&typeof window._bossSquadSelected==='function')target=window._bossSquadSelected(unit)||target;
+  if(target&&typeof target.hp==='number'&&target.hp<=0)target=null;
+  if(!target&&unit.isPlayer){
+    const c=window._combat;
+    if(c&&Array.isArray(c.enemies)){
+      let best=null,bestDist=Infinity;
+      for(const e of c.enemies){
+        if(!e||e.hp<=0||typeof e.worldX!=='number')continue;
+        const d=Math.abs(e.worldX-(unit.worldX||0));
+        if(d>window.getEntityDetectableR(e))continue;
+        if(d<bestDist){best=e;bestDist=d;}
+      }
+      target=best;
+    }
   }
-  return !!fallback;
+  if(target&&typeof target.worldX==='number'){
+    const ux=(typeof unit.worldX==='number')?unit.worldX
+      :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
+    if(ux!==null){unit._lastFaceFlip=target.worldX<ux;return unit._lastFaceFlip;}
+  }
+  if(typeof unit._moveFlipX==='boolean'){unit._lastFaceFlip=unit._moveFlipX;return unit._lastFaceFlip;}
+  if(unit===battle&&typeof unit.moveDir==='number'&&unit.moveDir!==0){unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;}
+  if(typeof unit._lastFaceFlip==='boolean')return unit._lastFaceFlip;
+  unit._lastFaceFlip=!!fallback;return unit._lastFaceFlip;
+};
+window._unitCorpseFlip = function(unit,fallback){
+  if(!unit)return!!fallback;
+  if(typeof unit._deathFlip==='boolean')return unit._deathFlip;
+  if(typeof unit._lastFaceFlip==='boolean')return unit._lastFaceFlip;
+  const target=unit._attackTarget;
+  if(target&&typeof target.worldX==='number'&&typeof unit.worldX==='number')return target.worldX<unit.worldX;
+  if(typeof unit._moveFlipX==='boolean')return unit._moveFlipX;
+  return!!fallback;
 };
 
 /* ===== rev-rpg27-trail: RPG-27（105mm 一次性反坦克火箭）尾煙物理參數 =====

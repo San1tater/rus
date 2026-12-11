@@ -296,6 +296,7 @@ window._playHeroDeath = function(){
 /* rev-arm45: forcedEnd=Infinity + updateHeroAnim 的 dead 分支 → 停末幀，絕不自動回 walk */
 if(typeof heroAnim === 'undefined') return;
 if(heroAnim.name === 'dead') return;
+heroAnim._deathFlip=window._unitCorpseFlip(window._combat&&window._combat.allies?window._combat.allies[0]:null,false);
 heroAnim.name = 'dead';
 heroAnim.frame = 0;
 heroAnim.lastUpdate = performance.now();
@@ -464,7 +465,7 @@ function renderExploreHeroCanvas(){
     }
     const _playerUnit = window._combat && window._combat.allies ? window._combat.allies[0] : null;
     const _attackAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary' || heroAnim.name === 'attack_melee';
-    const _playerFlip = _attackAnim ? window._unitFaceTarget(_playerUnit, false) : false;
+    const _playerFlip = heroAnim.name==='dead' ? window._unitCorpseFlip(heroAnim,false) : window._unitFaceTarget(_playerUnit, (typeof heroAnim._moveFlipX==='boolean'?heroAnim._moveFlipX:false));
     const _doorPinned = !!(btr && btr.active && (btr.phase === 'arrive' ||
       (btr._disembarkPlan && !btr._disembarkPlan.playerDone && (btr.phase === 'exit' || btr.phase === 'wreckPause'))));
     const _doorRatio = _doorPinned && typeof window._vehicleDoorScreenRatio === 'function' ? window._vehicleDoorScreenRatio() : null;
@@ -527,7 +528,7 @@ function renderBattleHeroCanvas(){
     ctx.clip();
   }
   const _attackAnimB = battleHeroAnim.name === 'fire_primary' || battleHeroAnim.name === 'fire_secondary' || battleHeroAnim.name === 'attack_melee';
-  const _bossPlayerFlip = _attackAnimB ? window._unitFaceTarget(battle, false) : false;
+  const _bossPlayerFlip = battleHeroAnim.name==='dead' ? window._unitCorpseFlip(battleHeroAnim,false) : window._unitFaceTarget(battle,(typeof battleHeroAnim._moveFlipX==='boolean'?battleHeroAnim._moveFlipX:false));
   drawBlockHero(ctx, w, h, battleHeroAnim.name, battleHeroAnim.frame, overrideSlot,
     CHAR_HEIGHT_FACTOR, 0.5 + offsetX, battleHeroAnim.legOverride || null, _handHealId, undefined, _bossPlayerFlip, _handThrowId);
   if(clipH < 1.0) ctx.restore();

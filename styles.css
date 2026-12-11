@@ -1352,7 +1352,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   -ms-overflow-style: none !important;
 }
 
-.boss-person-badge{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #80633b;border-radius:3px;background:linear-gradient(145deg,#30271c,#17130f);color:#e8bd70;font-size:17px;font-weight:bold;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+.boss-person-badge{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #80633b;border-radius:3px;background:linear-gradient(145deg,#30271c,#17130f);color:#e8bd70;font-size:17px;font-weight:bold;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);object-fit:cover}
 
 /* ===== rev-hudroot:start ===== */
 /* ── Boss 螢幕外距離氣泡（探索模式 _renderFrames 同款：44px 圓環 + 僅數字） ── */
