@@ -134,9 +134,12 @@ function _skillRemovalSet(id){
     for(const sid of state.player.skills){
       const def = SKILL_DEFS[sid];
       if(!def) continue;
-      for(const req of def.requires || []){
-        if(remove.has(req) && !remove.has(sid)){ remove.add(sid); changed = true; }
+      let invalid = (def.requires || []).some(function(req){ return remove.has(req); });
+      if(!invalid && def.requiresAny && def.requiresAny.length){
+        const remaining = def.requiresAny.filter(function(req){ return hasSkill(req) && !remove.has(req); });
+        invalid = remaining.length === 0;
       }
+      if(invalid && !remove.has(sid)){ remove.add(sid); changed = true; }
     }
   }
   return remove;

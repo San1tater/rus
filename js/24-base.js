@@ -263,7 +263,9 @@ function _drawSkillTreeLinks(page){
       path.dataset.to = node.getAttribute('data-skill-node');
       path.dataset.x1 = x1; path.dataset.y1 = y1;
       path.dataset.x2 = x2; path.dataset.y2 = y2;
-      svg.appendChild(path);
+      /* 平行父線可在共同後置上方共用末段；失效線先畫，避免灰線蓋住有效線。 */
+      if(inactive) svg.insertBefore(path, svg.firstChild);
+      else svg.appendChild(path);
     }
   }
   track.appendChild(svg);

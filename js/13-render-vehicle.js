@@ -1543,7 +1543,11 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     const speed = (typeof this._vehicleSpeed === 'number')
       ? Math.abs(this._vehicleSpeed)
       : ((typeof window._currentWorldSpeed === 'function') ? Math.abs(window._currentWorldSpeed()) : 0);
-    if(this._updateEngagementTarget() && speed > .35 && (typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire'))) return;
+    const _target = this._updateEngagementTarget();
+    const _movingFire = (typeof hasSkill === 'function' && hasSkill('vehicleLowSpeedFire'));
+    /* 低速射擊不是繞過車速限制：先降至既有步行速度，短停仍沿用原門檻。 */
+    const _fireSpeedLimit = _movingFire ? this._movingFireSpeed() + .01 : .35;
+    if(_target && speed > _fireSpeedLimit) return;
     const _ready = [];
     for(const m of this.muzzles){ if(now >= m.nextFireAt) _ready.push(m); }
     if(!_ready.length) return;
@@ -1920,10 +1924,13 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 
   _engagementSpeedFactor(){
     const road = this._vehicleRoadSpeed();
-    if(this._engagedBraking && (typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire'))) return 0;
+    /* 接敵後的前進速度先由射擊方式決定；S 只改變深度，不能覆蓋低速門檻。 */
+    if(this._engagedBraking){
+      if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return 0;
+      return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
+    }
     if(this._sManeuverReady(performance.now())) return road > 0 ? Math.min(1, this._offroadSpeed() / road) : 1;
-    if(!this._engagedBraking) return 1;
-    return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
+    return 1;
   },
 
   _getBTRWorldSpeed(){
