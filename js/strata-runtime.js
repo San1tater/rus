@@ -511,7 +511,8 @@ function initStrataComposer(G) {
         var off = -((x * ppm * p) % wPx); if (off > 0) off -= wPx;
         var y = gtY - hPx + 1;
         back.globalAlpha = alpha;
-        for (var dx = off; dx < W; dx += wPx) back.drawImage(im, 0, 0, iw, ih, Math.round(dx), y, Math.ceil(wPx) + 1, hPx);
+        /* 目的 x 保留次像素，讓低速滾動連續；固定寬度只負責遮住相鄰貼圖接縫。 */
+        for (var dx = off; dx < W; dx += wPx) back.drawImage(im, 0, 0, iw, ih, dx, y, Math.ceil(wPx) + 1, hPx);
         if (hazeA > 0) {
           var hg = back.createLinearGradient(0, y, 0, gtY);
           hg.addColorStop(0, K.al(reg.haze, 0));

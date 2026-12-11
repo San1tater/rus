@@ -1595,16 +1595,11 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      if(t < 0.12){
-        const kick = t / 0.12;
-        x -= s.amp * kick;
-        y -= s.amp * 0.28 * kick;
-      } else {
-        const recovery = (t - 0.12) / 0.88;
-        const envelope = (1 - recovery) * (1 - recovery);
-        x -= s.amp * envelope * Math.cos(recovery * Math.PI * 3);
-        y -= s.amp * 0.28 * envelope * Math.cos(recovery * Math.PI * 4);
-      }
+      /* 氣浪在成功開火當幀衝擊攝影機：t=0 已是峰值，不做從零起步的畫面拖動；
+         其後固定相位衰減回正。連射疊加的是各發新衝量，不是車速或持續位移。 */
+      const envelope = (1 - t) * (1 - t);
+      x -= s.amp * envelope * Math.cos(t * Math.PI * 3);
+      y -= s.amp * 0.28 * envelope * Math.cos(t * Math.PI * 4);
       shakes[write++] = s;
     }
     shakes.length = write;
