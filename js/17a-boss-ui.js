@@ -650,8 +650,7 @@ function renderCombat(){
       _can = _curTier === 2 ? _seals2 > 0 : _seals1 > 0;
       _btnLabel = _can ? '挑戰' : '信物不足';
     }
-    const _squadDef = window.BOSS_SQUAD_DATA && window.BOSS_SQUAD_DATA[_bid];
-    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div><div class="bd"><div>編組 ' + (_squadDef ? _squadDef.members.length : 0) + ' 人</div><div>真人裝備與彈藥</div></div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + _seals1 + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + _seals2 : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
+    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + _seals1 + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + _seals2 : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
@@ -1445,8 +1444,7 @@ const canMove = !battle.consuming && !battle.reloading && _moveLock < 2
 const _beforePlayerWorldX = battle.playerWorldX;
 if(canMove && hasMoveInput){
 let newPWX = Math.max(0, battle.playerWorldX + battle.moveDir * PLAYER_MOVE_SPEED_MPS * dt);
-const _maxPWX = battle.bossWorldX - BOSS_MIN_GAP_M;
-if(newPWX > _maxPWX) newPWX = Math.max(0, _maxPWX);
+if(typeof battle.worldMaxX==='number')newPWX=Math.min(battle.worldMaxX,newPWX);
 if(window.BossDoorways) newPWX = window.BossDoorways.constrain(battle, 'player', battle.playerWorldX, newPWX, battle.moveDir * PLAYER_MOVE_SPEED_MPS);
 battle.playerWorldX = newPWX;
 }
@@ -1539,6 +1537,7 @@ if(_bsh && battle.shieldMaxHp > 0) _bsh.style.width = Math.max(0, battle.shieldH
 refreshBattleControlsLive();
 try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
 if(window.BossDoorways) window.BossDoorways.updateUI(battle);
+if(window._bossExtractionTick)window._bossExtractionTick(now);
 requestAnimationFrame(battleLoop);
 }
 

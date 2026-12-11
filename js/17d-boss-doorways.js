@@ -4,11 +4,15 @@
    main／branch 在連接點共用位置；離開連接點後，路線才在世界 z 上分開。 */
 (function(){
   const CONNECT_RANGE_M=.8,BRANCH_Z=2.4,DOOR_JOIN_M=1;
+  const DOOR_RULES={
+    factory_king:{assets:['door_factory'],ids:['factory-door-A','boss-doorway','factory-door-C']},
+    lab_queen:{assets:['door_lab'],ids:['lab-door-A','lab-doorway','lab-door-C']}
+  };
   function primary(b){return b&&b._doorway?b._doorway:null;}
   function states(b){return b&&b._doorwayGraph?b._doorwayGraph.doors:(primary(b)?[primary(b)]:[]);}
   function stateOf(b){return primary(b);}
   function byId(b,id){return states(b).find(function(s){return s.id===id;})||null;}
-  function enabled(b,s){return!!(s&&b.active&&!b.sweep);}
+  function enabled(b,s){return!!(s&&b.active&&!s.destroyed);}
   function actors(b){return b._squad&&Array.isArray(b._squad.actors)?b._squad.actors:[];}
   function actorOf(b,id){return id&&b._squad&&b._squad.byId?b._squad.byId[id]:null;}
   function routeOf(b,key,actorId){if(key==='player')return b.playerRouteId||'main';const a=actorOf(b,actorId);return a?(a.routeId||'main'):'main';}
@@ -33,18 +37,20 @@
   function init(b){
     if(!b)return null;
     b._doorway=null;b._doorwayGraph=null;
-    if(b.sweep||String(b.bossId||'').replace(/_ii$/,'')!=='factory_king'||typeof getBossStrataScene!=='function')return null;
+    const rule=DOOR_RULES[String(b.bossId||'').replace(/_ii$/,'')];if(!rule||typeof getBossStrataScene!=='function')return null;
     const scene=getBossStrataScene(b.bossId);if(!scene||!scene.route)return null;
+    for(const e of scene.route.els){
+      if(e._bossOriginalAsset){e.a=e._bossOriginalAsset;e.t=e._bossOriginalType;delete e._bossOriginalAsset;delete e._bossOriginalType;}
+    }
     const start=typeof BOSS_WORLD_START==='number'?BOSS_WORLD_START:95;
     const candidates=scene.route.els.filter(function(e){
-      if(!e||e.t!=='frame'||e.a!=='door_factory'||typeof e.x!=='number')return false;
-      const x=e.x-scene.worldX;return x>-180&&x<start+220;
+      if(!e||e.t!=='frame'||rule.assets.indexOf(e.a)<0||typeof e.x!=='number')return false;
+      const x=e.x-scene.worldX;return x>-180&&x<start+300;
     }).sort(function(a,c){return a.x-c.x;});
     if(candidates.length<3)return null;
-    const ids=['factory-door-A','boss-doorway','factory-door-C'];
     const doors=candidates.slice(0,3).map(function(e,i){
       const meta=window.STRATA_META&&window.STRATA_META[e.a]||{w:1.7,h:2.45};
-      return{id:ids[i],asset:e.a,worldX:e.x-scene.worldX,sceneWorldX:e.x,width:meta.w||1.7,height:meta.h||2.45,
+      return{id:rule.ids[i],asset:e.a,worldX:e.x-scene.worldX,sceneWorldX:e.x,width:meta.w||1.7,height:meta.h||2.45,source:e,
         links:['main','branch'],playerNode:'main'};
     });
     b._doorwayGraph={doors:doors,routes:{main:{id:'main'},branch:{id:'branch'}}};
@@ -65,7 +71,7 @@
     if(a){a._routeTarget=null;a._routeTargetDoor=null;}
     return next;
   }
-  function requestPlayer(b,stateId){return use(b,'player',null,stateId);}
+  function requestPlayer(b,stateId){if(b.sweep)return false;return use(b,'player',null,stateId);}
   function requestActor(b,actor,speed,stateId){
     const result=use(b,'boss',actor,stateId);if(result)return result;
     if(actor){actor._routeTarget=(actor.routeId||'main')==='main'?'branch':'main';actor._routeTargetDoor=stateId||(primary(b)&&primary(b).id);}
@@ -81,6 +87,8 @@
       a._routeTarget=null;a._routeTargetDoor=null;
     }
     syncDepth(b);
+    const btr=window.BTRSupport;
+    if(btr&&btr.active)btr._routeDepthOffset=b.sweep?0:(b.playerWorldZ||0);
   }
   function finish(b){for(const s of states(b)){const el=document.getElementById(s.id);if(el)el.classList.remove('on','active');}}
   function mount(b,s){
@@ -98,7 +106,7 @@
   function updateUI(b){
     for(const s of states(b)){
       const el=document.getElementById(s.id)||mount(b,s);if(!el)continue;
-      if(!enabled(b,s)||b.settling){el.classList.remove('on');continue;}
+      if(!enabled(b,s)||b.settling||b.sweep){el.classList.remove('on');continue;}
       const fx=document.getElementById('battle-fx'),H=fx?fx.clientHeight:500,px=typeof b.px==='number'?b.px:.25,srw=b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
       const xN=px+(s.worldX-b.playerWorldX)/srw*(1-px);let yN=.62;const GEO=window.STRATA_CONST&&window.STRATA_CONST.GEO;
       if(GEO&&H>0){const k=GEO.ppmSizeOf(H)*GEO.S_FAR;yN=GEO.GT-s.height*.52*k/H;}

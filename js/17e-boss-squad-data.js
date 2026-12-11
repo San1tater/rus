@@ -11,7 +11,7 @@
       helmet:helmet, body:body,
       helmetRarity:(behavior && behavior.gearRarity) || '一般',
       bodyRarity:(behavior && behavior.gearRarity) || '一般',
-      hp:175, behavior:behavior || {},
+      behavior:behavior || {},
       grenade:null, meds:[], hasRPG:false, rpgAmmo:0, melee:{ id:'6kh2', rarity:'一般' }
     }, extra || {});
   }
@@ -31,11 +31,11 @@
   const GROUPS = {
     factory_king: [
       member('leader','鐵匠','leader',95,gun('rpk16','精品','5.45_bp',3),gun('mp443','一般','9x19_ap63',2),'zsh12m','zhuk6a',behavior(B.leader,'精品'),{ grenade:{id:'rgd5',rarity:'一般',count:1}, meds:[{id:'ai2',rarity:'一般',count:1}] }),
-      member('rifle','AK-74M 護衛','rifle',91.5,gun('ak74m','一般','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'一般')),
+      member('rifle','AK-74M 護衛','rifle',91.5,gun('ak74m','一般','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'一般'),{ routeId:'branch' }),
       member('guard','Saiga-12 護衛','guard',98,gun('aks74u','一般','5.45_bt',3),gun('saiga12','庫存','12ga_express',3),'ssh68','6b23',behavior(B.guard,'庫存'))
     ],
     lab_queen: [
-      member('leader','醫師','medic',95,gun('asval','精品','9x39_spp',3),gun('pb','一般','9x18_pmm',2),'zsh12m','zhuk3',behavior(B.medic,'精品'),{ meds:[{id:'ifak',rarity:'一般',count:1},{id:'bandage',rarity:'一般',count:2}] }),
+      member('leader','醫師','medic',95,gun('asval','精品','9x39_spp',3),gun('pb','一般','9x18_pmm',2),'zsh12m','zhuk3',behavior(B.medic,'精品'),{ routeId:'branch', meds:[{id:'ifak',rarity:'一般',count:1},{id:'bandage',rarity:'一般',count:2}] }),
       member('rifle','AK-105 護衛','rifle',91,gun('ak105','庫存','5.45_bt',3),gun('pm','一般','9x18_ps',1),'sssh94','6b232',behavior(B.rifle,'庫存'),{ meds:[{id:'bandage',rarity:'一般',count:1}] }),
       member('assault','SR-3M 護衛','guard',98,gun('sr3m','精品','9x39_pab9',3),null,'zsh12m','6b232',behavior(Object.assign({},B.guard,{preferred:8,support:10}),'精品'))
     ],

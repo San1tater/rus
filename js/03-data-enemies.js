@@ -235,7 +235,12 @@ function rollEnemyLoot(en){
     L.push({id: en.body, rarity: en.bodyRarity || '一般', count: 1});
   }
   if(en.grenade && en.grenade.count > 0 && Math.random() < 0.70){
-    L.push({id: en.grenade.id, rarity: en.grenade.rarity || '一般', count: 1});
+    L.push({id: en.grenade.id, rarity: en.grenade.rarity || '一般', count: en.grenade.count});
+  }
+  if(Array.isArray(en.meds)){
+    for(const med of en.meds){
+      if(med && med.count > 0 && Math.random() < 0.55)L.push({id:med.id,rarity:med.rarity || '一般',count:med.count});
+    }
   }
   return L;
 }

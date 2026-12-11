@@ -677,7 +677,7 @@ if(best&&r.t>=best.t) return;
 var f = r.axis===0 ? (r.sgn<0?'x1':'x2') : r.axis===1 ? (r.sgn<0?'y1':'y2') : (r.sgn<0?'z1':'z2');
 if(r.axis<0) f = dx>0?'x1':'x2';
 best={ t:r.t, x:sx+dx*r.t, y:sy+dy*r.t, z:sz+dz*r.t, face:f }; }
-var isHuman = tgt && !tgt.isVehicle && !tgt.isBoss;
+var isHuman = tgt && !tgt.isVehicle && !tgt.isBoss && !tgt.isStructure;
 if(isHuman){
 var B=window._humanSilhouetteBands();
 var foot=(typeof box.yFoot==='number')?box.yFoot:0;

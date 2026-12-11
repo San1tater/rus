@@ -231,7 +231,7 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
         }
       });
     } else {
-      const proxy = { hp: enemy.hp, armor: enemy.armor || 0 };
+      const proxy = { hp: enemy.hp, armor: enemy.armor || 0 },_actualHp0=proxy.hp,_actualArmor0=proxy.armor;
       res = window._applyExplosionToBox(enemy, P, {
         fragments: spec.frags, fragEff: spec.eff, pen: spec.pen, maxR: sp.maxR, crit: _crit,
         chargeKg: _chgW,
@@ -247,6 +247,7 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     }
     if(!res || (res.hpLost <= 0 && res.armorLost <= 0)) continue;
     const shown = res.hpLost > 0 ? res.hpLost : res.armorLost;
+    if(typeof battle!=='undefined'&&battle&&battle.sweep&&enemy.isSquadMember)battle.damageDealt+=(_actualHp0-enemy.hp)+(_actualArmor0-(enemy.armor||0));
     if(enemy.isBoss){
       if(typeof spawnHitFx === 'function') spawnHitFx('boss', 0, '-' + Math.round(shown), res.hpLost > 0 ? '' : 'armor');
     } else {
@@ -304,6 +305,20 @@ window._vehicleWeaponsDead = function(){
   return true;
 };
 
+window._vehicleAllAmmoExpended=function(vid){
+  const ld=(typeof _getLoadout==='function')?_getLoadout(vid):null;
+  if(!ld||!Object.keys(ld).length)return true;
+  const ammoState=(typeof window._getLiveVehicleAmmo==='function')?window._getLiveVehicleAmmo(vid):(state.vehicleAmmo&&state.vehicleAmmo[vid]);
+  for(const wid in ld){
+    const a=ammoState&&ammoState[wid];if(!a)continue;
+    if(a.breakdown){
+      const valid=(typeof VEHICLE_MAIN_AMMO_POOL!=='undefined'&&VEHICLE_MAIN_AMMO_POOL[wid])?VEHICLE_MAIN_AMMO_POOL[wid].map(function(x){return x.id;}):null;
+      for(const key in a.breakdown){if(valid&&valid.indexOf(key)<0)continue;if((a.breakdown[key]||0)>0)return false;}
+    }else if((a.current||0)>0)return false;
+  }
+  return true;
+};
+
 function _p28PickDensest(tg, p){
   if(!tg.length) return null;
   let best = tg[0], bestScore = -1;
@@ -341,10 +356,11 @@ window._pickBTRTarget = function(wid, syncGroup){
 
   const r = window._vehicleWeaponRangeM(wid);
 
-  const tg = [];
+  let tg = [];
   for(let a = 0; a < alive.length; a++){
     if(window.canEngage(r, alive[a], Math.abs(alive[a].worldX - p.worldX))) tg.push(alive[a]);
   }
+  if(c.sweep&&typeof window._bossSweepFilterTargets==='function')tg=window._bossSweepFilterTargets(wid,tg);
   if(!tg.length) return null;
 
   if(syncGroup !== 'main'){
@@ -443,7 +459,7 @@ function _vehicleCombatFeedback(absWorldX, text, cls){
       var pool = c.enemies.concat(c.allies);
       for(var i = 0; i < pool.length; i++) if(pool[i].worldX === absWorldX){ target = pool[i]; break; }
     }
-    window.CombatFeedback.legacyOutcome(target, cls, { attackId:window._hitCtx && window._hitCtx.bullet });
+    if(!target||!target.isStructure)window.CombatFeedback.legacyOutcome(target, cls, { attackId:window._hitCtx && window._hitCtx.bullet });
   }
   /* 火花像素讀畫布邏輯尺寸 */
   var _cvV = c.playerCanvas || document.getElementById('combat-overlay');
@@ -487,10 +503,11 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
   const _vd = state.vehicleDamage && state.vehicleDamage[p.vehicleId];
   if(_vd && _vd.weapons && _vd.weapons[wid] && _vd.weapons[wid].hp <= 0) return false;
 
-  const alive = [];
+  let alive = [];
   for(let i = 0; i < c.enemies.length; i++){
     if(c.enemies[i].hp > 0 && c.enemies[i].worldX > p.worldX) alive.push(c.enemies[i]);
   }
+  if(c.sweep&&typeof window._bossSweepFilterTargets==='function')alive=window._bossSweepFilterTargets(wid,alive);
 
   let target = null;
   let _preselectedDead = false;
@@ -729,7 +746,12 @@ const _bulletRef = window._weaponFire({
             return;
           }
           var _shown = 0, _hpLost = 0;
-          if(tgt.isBoss){
+          if(tgt.isStructure){
+            const before=tgt.hp;
+            tgt.hp=Math.max(0,tgt.hp-baseDmg);
+            _hpLost=before-tgt.hp;_shown=_hpLost;
+            _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
+          } else if(tgt.isBoss){
             var _h0 = battle.bossHp, _a0 = battle.bossArmor, _s0 = battle.shieldHp || 0;
             var _pB = (typeof part === 'string' && part) ? part
               : ((window._hitCtx && typeof window._hitCtx.part === 'string') ? window._hitCtx.part : 'body');
@@ -745,7 +767,7 @@ const _bulletRef = window._weaponFire({
               spawnHitFx('boss', 0, '-' + Math.round(_shown) + (crit ? '!' : ''), crit ? 'crit' : (_hpLost > 0 ? '' : 'armor'));
             }
           } else {
-            const mainProxy = { hp: tgt.hp, armor: tgt.armor || 0 };
+            const mainProxy = { hp: tgt.hp, armor: tgt.armor || 0 },_actualHp0=mainProxy.hp,_actualArmor0=mainProxy.armor;
             const mainRes = applyDamage(mainProxy, finalDmg, penMM, {
               part: (window._hitCtx && window._hitCtx.part) || null,
               armorProvider: function(p){ return (typeof getEnemyArmorMMForPart === 'function') ? getEnemyArmorMMForPart(tgt, p) : 0; }
@@ -754,6 +776,7 @@ const _bulletRef = window._weaponFire({
             if(tgt.armor !== undefined) tgt.armor = mainProxy.armor;
             _hpLost = mainRes.hpLost;
             _shown = mainRes.hpLost > 0 ? mainRes.hpLost : mainRes.armorLost;
+            if(typeof battle!=='undefined'&&battle&&battle.sweep&&tgt.isSquadMember)battle.damageDealt+=(_actualHp0-mainProxy.hp)+(_actualArmor0-mainProxy.armor);
             _vehicleCombatFeedback(tgt.worldX, '-' + Math.round(_shown) + (crit ? '!' : ''), crit ? 'crit' : (mainRes.hpLost > 0 ? 'enemy' : 'armor'));
           }
           if(_spMainW) _applyVehicleSplash(_spMainW, hitX, wid, _usedAmmoId, tgt);
@@ -796,7 +819,11 @@ window._settleVehicleEventIfCleared = function(enemy){
 };
 
 function _onBTRKillTarget(target, wid, c, usedAmmoId){
-  if(typeof battle !== 'undefined' && battle && battle.sweep && target === battle.bossTarget) return;
+  if(target&&target.isStructure){
+    if(typeof battle!=='undefined'&&battle&&battle.sweep&&typeof window._bossSquadActorDeath==='function')window._bossSquadActorDeath(battle,target);
+    return;
+  }
+  if(typeof battle !== 'undefined' && battle && battle.sweep && target === battle.bossTarget && target.isBoss) return;
   /* rev-veh-direct: Boss 無 eid / rarity / 掉落 / 屍體 / 事件；死亡已由 applyBossDamage → endBattle 處理 */
   if(target && target.isBoss){
     if(typeof battle !== 'undefined' && battle && !battle.settling && battle.bossHp <= 0 && typeof endBattle === 'function') endBattle(true);

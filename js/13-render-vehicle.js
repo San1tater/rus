@@ -1273,8 +1273,7 @@ const BTRSupport = {
     }
     const phase = this.phase;
     const inSweep = window._isBossSweep && window._isBossSweep();
-    /* 射擊判定先於本幀驅動，接敵狀態直接影響同一份物理狀態。 */
-    if(inSweep && (phase === 'arrive' || phase === 'sink' || phase === 'center')) this._fireReadyMuzzles(now);
+    /* 掃蕩在接人完成後才停車射擊；抵達與整備階段不提前清除目標。 */
     if(phase === 'support') this._updateSupport(this.phaseT + dt, now);
     else if(phase === 'lift' && !inSweep) this._fireReadyMuzzles(now);
 
@@ -1546,7 +1545,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     const _target = this._updateEngagementTarget();
     const _movingFire = (typeof hasSkill === 'function' && hasSkill('vehicleLowSpeedFire'));
     /* 低速射擊不是繞過車速限制：先降至既有步行速度，短停仍沿用原門檻。 */
-    const _fireSpeedLimit = _movingFire ? this._movingFireSpeed() + .01 : .35;
+    const _fireSpeedLimit = (window._isBossSweep&&window._isBossSweep()) ? .35 : (_movingFire ? this._movingFireSpeed() + .01 : .35);
     if(_target && speed > _fireSpeedLimit) return;
     const _ready = [];
     for(const m of this.muzzles){ if(now >= m.nextFireAt) _ready.push(m); }
@@ -1595,11 +1594,16 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      /* 氣浪在成功開火當幀衝擊攝影機：t=0 已是峰值，不做從零起步的畫面拖動；
-         其後固定相位衰減回正。連射疊加的是各發新衝量，不是車速或持續位移。 */
-      const envelope = (1 - t) * (1 - t);
-      x -= s.amp * envelope * Math.cos(t * Math.PI * 3);
-      y -= s.amp * 0.28 * envelope * Math.cos(t * Math.PI * 4);
+      if(t < 0.12){
+        const kick = t / 0.12;
+        x -= s.amp * kick;
+        y -= s.amp * 0.28 * kick;
+      } else {
+        const recovery = (t - 0.12) / 0.88;
+        const envelope = (1 - recovery) * (1 - recovery);
+        x -= s.amp * envelope * Math.cos(recovery * Math.PI * 3);
+        y -= s.amp * 0.28 * envelope * Math.cos(recovery * Math.PI * 4);
+      }
       shakes[write++] = s;
     }
     shakes.length = write;
@@ -1922,6 +1926,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     const road = this._vehicleRoadSpeed();
     /* 接敵後的前進速度先由射擊方式決定；S 只改變深度，不能覆蓋低速門檻。 */
     if(this._engagedBraking){
+      if(window._isBossSweep && window._isBossSweep()) return 0;
       if(typeof hasSkill !== 'function' || !hasSkill('vehicleLowSpeedFire')) return 0;
       return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
     }
