@@ -1148,7 +1148,7 @@ const BTRSupport = {
   if(!c){
     c = document.createElement('canvas');
     c.id = 'btr-support-canvas';
-    zone.appendChild(c);
+    window.SceneModel.worldRoot(zone).appendChild(c);
   }
   this.canvas = c;
   this._syncActorLayer();
@@ -1591,69 +1591,41 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      let kick;
-      if(t < 0.12) kick = t / 0.12;
-      else {
+      if(t < 0.12){
+        const kick = t / 0.12;
+        x -= s.amp * kick;
+        y -= s.amp * 0.28 * kick;
+      } else {
         const recovery = (t - 0.12) / 0.88;
-        kick = (1 - recovery) * (1 - recovery);
+        const envelope = (1 - recovery) * (1 - recovery);
+        x -= s.amp * envelope * Math.cos(recovery * Math.PI * 3);
+        y -= s.amp * 0.28 * envelope * Math.cos(recovery * Math.PI * 4);
       }
-      x -= s.amp * kick;
-      y -= s.amp * 0.28 * kick;
       shakes[write++] = s;
     }
     shakes.length = write;
     return { x:Math.max(-3, Math.min(3, x)), y:Math.max(-2.4, Math.min(2.4, y)) };
   },
   _resetCameraShake(){
-    const layers = this._cameraShakeLayers || [];
-    for(const layer of layers){
-      if(layer && layer.el) layer.el.style.translate = layer.translate || '';
-    }
-    this._cameraShakeLayers = null;
-  },
-  _cameraShakeWorldLayers(zone){
-    if(!zone) return [];
-    /* 場景容器本身不能變換：transform／translate 會建立堆疊上下文，
-       把 z-index:10 的前景困在場景內，反而讓場景外的載具蓋住前景。
-       只對實際世界圖層施加同一份純平移；HUD、勛帶與距離氣泡不動。 */
-    const selector = [
-      'canvas.strata-back', 'canvas.strata-near', 'canvas.strata-front',
-      '#hero-canvas', '#btr-support-canvas', '#combat-overlay',
-      '#combat-overlay-top', '#ground-depth-fx', '#explore-fx',
-      '.battle-bg', '.battle-scene .fighter', '#battle-fx', '#head-bars',
-      '.groundline'
-    ].join(',');
-    return Array.from(zone.querySelectorAll(selector)).filter(function(el){
-      return el.isConnected && zone.contains(el);
-    });
+    const root = this._cameraShakeRoot;
+    if(root) root.style.translate = this._cameraShakeTranslate || '';
+    this._cameraShakeRoot = null;
+    this._cameraShakeTranslate = '';
   },
   _updateCameraShake(now){
-    const zone = document.getElementById('zone1');
-    const scene = zone ? zone.querySelector('.battle-scene, .scene') : null;
-    if(!scene){ this._resetCameraShake(); return; }
     if(!this.cameraShakes || !this.cameraShakes.length){ this._resetCameraShake(); return; }
+    const zone = document.getElementById('zone1');
+    const root = zone ? zone.querySelector('.world-camera') : null;
+    if(!root){ this._resetCameraShake(); return; }
     const offset = this._cameraShakeOffset(now);
     if(!this.cameraShakes.length){ this._resetCameraShake(); return; }
-
-    const elements = this._cameraShakeWorldLayers(zone);
-    const previous = this._cameraShakeLayers || [];
-    let same = previous.length === elements.length;
-    if(same){
-      for(let i = 0; i < elements.length; i++){
-        if(previous[i].el !== elements[i]){ same = false; break; }
-      }
-    }
-    if(!same || !this._cameraShakeLayers){
+    if(this._cameraShakeRoot !== root){
       this._resetCameraShake();
-      this._cameraShakeLayers = elements.map(function(el){
-        return { el:el, translate:el.style.translate || '' };
-      });
+      this._cameraShakeRoot = root;
+      this._cameraShakeTranslate = root.style.translate || '';
     }
-    const x = offset.x.toFixed(2) + 'px', y = offset.y.toFixed(2) + 'px';
-    for(const layer of this._cameraShakeLayers){
-      /* individual translate 不覆蓋 .fighter 原有的 translateX(-50%)。 */
-      layer.el.style.translate = x + ' ' + y;
-    }
+    /* 一次平移整個世界相機；所有世界物件保持相對位置，HUD 不動，世界座標不變。 */
+    root.style.translate = offset.x.toFixed(2) + 'px ' + offset.y.toFixed(2) + 'px';
   },
   _kickVehicleBody(weaponId, now){
     /* 所有車載武器都可有鏡頭衝量；只有主炮才把逐發衝量傳給整個車體。 */

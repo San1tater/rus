@@ -511,7 +511,7 @@ function _setupCanvas(){
     c = document.createElement('canvas');
     c.id = 'combat-overlay';
     c.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:6;';
-    z1.appendChild(c);
+    window.SceneModel.worldRoot(z1).appendChild(c);
   }
   if(c.width !== bw) c.width = bw;
   if(c.height !== bh) c.height = bh;
@@ -526,7 +526,7 @@ function _setupCanvas(){
     cTop = document.createElement('canvas');
     cTop.id = 'combat-overlay-top';
     cTop.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:12;';
-    z1.appendChild(cTop);
+    window.SceneModel.worldRoot(z1).appendChild(cTop);
   }
   if(cTop.width !== bw) cTop.width = bw;
   if(cTop.height !== bh) cTop.height = bh;
@@ -3413,7 +3413,7 @@ function _groundDepthCanvas(W, H){
   let cv = document.getElementById('ground-depth-fx');
   if(!cv){
     cv = document.createElement('canvas'); cv.id = 'ground-depth-fx';
-    cv.style.cssText = 'position:absolute;inset:0;pointer-events:none;'; zone.appendChild(cv);
+    cv.style.cssText = 'position:absolute;inset:0;pointer-events:none;'; window.SceneModel.worldRoot(zone).appendChild(cv);
   }
   const z = Math.max(1, window.SceneModel.vehicleLayer(b) - 1);
   if(cv.style.zIndex !== String(z)) cv.style.zIndex = String(z);

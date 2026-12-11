@@ -305,7 +305,7 @@ function _coverCanvas(zone){
     canvas = document.createElement('canvas');
     canvas.className = 'cover-layer';
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;';
-    zone.appendChild(canvas);
+    window.SceneModel.worldRoot(zone).appendChild(canvas);
   }
   const W = zone.clientWidth | 0, H = zone.clientHeight | 0;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -440,6 +440,8 @@ const CoverSystem = {
     if(!c) return [];
     /* Boss 掃蕩不是探索事件：不得把探索節點掩體帶進彈道，提前攔截開場射擊。 */
     if(c.sweep || c._sweep){ c.covers = []; return c.covers; }
+    /* 真人編組戰只使用 Boss 場景明確建立的掩體，不混入探索舊節點。 */
+    if(c.sceneType === 'boss'){ if(!c.covers) c.covers = []; return c.covers; }
     if(!c.covers) c.covers = [];
     const known = new Set(c.covers.map(function(cover){ return cover.id; }));
     const ex = window._explore;

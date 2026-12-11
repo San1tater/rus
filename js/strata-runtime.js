@@ -1281,12 +1281,13 @@ function initStrataRuntime(G) {
       if (!z1) return null;
       if (_z === z1 && _back && _front && _near && z1.contains(_back) && z1.contains(_front) && z1.contains(_near)) return _back;
       _z = z1;
-      var scroll = z1.querySelector('.bg-scroll') || z1.querySelector('.battle-scene') || z1, track = z1.querySelector('.bg-track');
+      var world = z1.querySelector('.world-camera');
+      var scroll = z1.querySelector('.bg-scroll') || world || z1.querySelector('.battle-scene') || z1, track = z1.querySelector('.bg-track');
       if (track) { track.style.animation = 'none'; track.style.transform = 'none'; track.style.display = 'none'; }
       var b = z1.querySelector('canvas.strata-back');
       if (!b) { b = document.createElement('canvas'); b.className = 'strata-back'; scroll.appendChild(b); }
       var f = z1.querySelector('canvas.strata-front');
-      var frontHost = z1.querySelector('.scene') || z1.querySelector('.battle-scene') || scroll;
+      var frontHost = world || z1.querySelector('.scene') || z1.querySelector('.battle-scene') || scroll;
       var n = z1.querySelector('canvas.strata-near');
       if (!n) { n = document.createElement('canvas'); n.className = 'strata-near'; frontHost.appendChild(n); }
       if (!f) { f = document.createElement('canvas'); f.className = 'strata-front'; frontHost.appendChild(f); }

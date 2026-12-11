@@ -818,6 +818,7 @@ const _nowRp = Date.now();
 /* ============== 屍體 ============== */
 /* 屍體直接掛在 #zone1：屍體在載具與玩家後方，僅實體前景在更上層。 */
 function _getCorpseLayer(){
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return null;
   const z1 = document.getElementById('zone1');
   if(!z1) return null;
   let layer = document.getElementById('explore-corpses-layer');
@@ -827,12 +828,13 @@ function _getCorpseLayer(){
     layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:' + window.SceneModel.actorZ.corpse + ';overflow:hidden;';
   }
   layer.style.zIndex = String(window.SceneModel.actorZ.corpse);
-  if(!layer.parentNode) z1.appendChild(layer);
+  if(!layer.parentNode) window.SceneModel.worldRoot(z1).appendChild(layer);
   return layer;
 }
 window._getCorpseLayer = _getCorpseLayer;
 /* 活載員獨立層：在玩家之上、屍體之下，層級由 SceneModel 統一決定。 */
 function _getPassengerLayer(){
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return null;
   const z1 = document.getElementById('zone1');
   if(!z1) return null;
   let layer = document.getElementById('explore-passengers-layer');
@@ -840,7 +842,7 @@ function _getPassengerLayer(){
     layer = document.createElement('div');
     layer.id = 'explore-passengers-layer';
     layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:' + window.SceneModel.actorZ.passenger + ';overflow:hidden;';
-    z1.appendChild(layer);
+    window.SceneModel.worldRoot(z1).appendChild(layer);
   }
   return layer;
 }
@@ -902,9 +904,11 @@ function _corpseDeathFrame(corpse, now){
 
 function _ensureCorpseVisual(corpse){
   if(!corpse || !corpse.enemy) return false;
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return false;
   const fx = document.getElementById('explore-fx');
+  if(!fx) return false;
   const layer = (typeof _getCorpseLayer === 'function') ? _getCorpseLayer() : null;
-  if(!fx || !layer) return false;
+  if(!layer) return false;
   if(corpse.wrap){
     if(!corpse.wrap.isConnected) layer.appendChild(corpse.wrap);
     return true;
@@ -1631,7 +1635,9 @@ return;
   const _passengerSupport = !!(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot' && _passengerAutonomousActive(window._combat));
   /* 載員自主清掃不等於玩家直接交戰；其餘進行中的交戰與搜索互斥。 */
   const _searchCombatBlocked = !!(window._combat && window._combat.active) && !_passengerSupport;
-  if(_searchCombatBlocked) ex._lootingUntil = 0;
+  /* 搜刮與物資點都要求玩家親自到達；乘車與直接交戰都只暫停，不結算。 */
+  const _searchWorldBlocked = _btrActiveH || _searchCombatBlocked;
+  if(_searchWorldBlocked) ex._lootingUntil = 0;
   let ts = _getPlayerWalkSpeed();
   if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
   else if(window._combat && window._combat.active && window._combat.sceneType === 'foot'){
@@ -1758,7 +1764,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
 
   /* 玩家抵達一具屍體後，一次搜刮身邊 3m 內的其他屍體。
      每具屍體只結算自己的敵人；事件、勝利與頁面切換均不參與。 */
-  if(!_inVehCombat && !_searchCombatBlocked && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
+  if(!_searchWorldBlocked && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
     let reachedCorpse = false;
     for(let ci = 0; ci < ex.corpses.length; ci++){
       const corpse = ex.corpses[ci];
@@ -1802,11 +1808,17 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
         const _ev = _nd.events[_ei];
         if(_ev.cleared || (_supportEventScan && _ev.type === 'combat') || (_searching && _ev.type !== 'combat')) continue;
         const _d = _ev.worldX - ex.worldX;
-        if(_d < 0) continue;
-        let _ed = 80;
-        if(_ev.content && _ev.content[0] && _ev.content[0].detectableR) _ed = _ev.content[0].detectableR;
-        const _dr = Math.max(pd, _ed);
-        if(_d <= _dr && _d <= _maxRange && _d < _bestD){ _bestEv = _ev; _bestD = _d; }
+        if(_ev.type === 'combat'){
+          if(_d < 0) continue;
+          let _ed = 80;
+          if(_ev.content && _ev.content[0] && _ev.content[0].detectableR) _ed = _ev.content[0].detectableR;
+          const _dr = Math.max(pd, _ed);
+          if(_d <= _dr && _d <= _maxRange && _d < _bestD){ _bestEv = _ev; _bestD = _d; }
+        } else {
+          /* 非戰鬥事件沒有發現距離；搜索點與空點都在實際抵達時處理。 */
+          const _reach = Math.abs(_d);
+          if(!_btrActiveH && _reach <= 0.5 && _reach < _bestD){ _bestEv = _ev; _bestD = _reach; }
+        }
       }
     }
     if(_bestEv) _trigger(_bestEv);
@@ -2124,7 +2136,7 @@ window.renderExplore = function(){
     const ex = window._explore;
     const _needStart = (!ex.active) || (ex.region !== region);
     if(_needStart || !z1.querySelector('.scene')){
-      z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div></div>';
+      z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div>';
     }
     if(_needStart){
       try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
@@ -2139,7 +2151,7 @@ window.renderExplore = function(){
   } else if(!z1.querySelector('.scene')){
     const rgs2 = (typeof getActiveRegions === 'function') ? getActiveRegions() : ['廢棄工廠'];
     const region2 = state.activeRegion || rgs2[0] || '廢棄工廠';
-    z1.innerHTML = '<div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas><div class="zone-title">🧭 ' + region2.replace(/II$/,' II') + '</div></div>';
+    z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region2.replace(/II$/,' II') + '</div>';
     try { if(b._setupCanvas) b._setupCanvas(); } catch(e){ console.warn('[btr remount]', e); }
     requestAnimationFrame(function(){
       if(typeof renderExploreHeroCanvas === 'function') renderExploreHeroCanvas();

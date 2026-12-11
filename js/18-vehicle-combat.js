@@ -831,15 +831,12 @@ function _onBTRKillTarget(target, wid, c, usedAmmoId){
     var _killKey = wid + (usedAmmoId ? ':' + usedAmmoId : '');
     window.BTRSupport.weaponKills[_killKey] = (window.BTRSupport.weaponKills[_killKey] || 0) + 1;
     window.BTRSupport.kills[target.eid] = (window.BTRSupport.kills[target.eid] || 0) + 1;
-    target._lootDone = true;
-var loot = (typeof rollEnemyLoot === 'function') ? rollEnemyLoot(target) : [];
-    if(!window.BTRSupport.loot) window.BTRSupport.loot = [];
-    for(var li = 0; li < loot.length; li++){
-      invAdd(loot[li].id, loot[li].rarity, loot[li].count);
-      window.BTRSupport.loot.push(loot[li]);
-    }
   }
-  if(window._explore && typeof _generateEnemyCorpse === 'function'){
+  /* 車載擊殺只建立探索世界的屍體；掉落由玩家實際到達後逐屍搜刮。
+     Boss 掃蕩編組走自己的獎勵結算，不得混入探索拾取列表。 */
+  const _inSweepKill = !!(c && (c.sweep || c._sweep)) ||
+    !!(typeof battle !== 'undefined' && battle && battle.sweep);
+  if(!_inSweepKill && window._explore && typeof _generateEnemyCorpse === 'function'){
     _generateEnemyCorpse(target, window._getEnemyEvent(target));
   }
 }
