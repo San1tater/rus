@@ -1508,9 +1508,16 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     }
   },
 
+  _travelShakeOffset(){
+    const ratio = Math.max(0, Math.min(1, this._driveMotionRatio || 0));
+    if(ratio <= 0) return { x:0, y:0 };
+    /* 以累積世界位移模擬低幅路面輸入；時間只改變讀取位置，低速自然放慢。
+       水平位置完全交給車輛動力學，車體只保留垂直懸架反應。 */
+    const distance = this._driveAnimTime || 0;
+    const road = Math.sin(distance * 1.37) * .68 + Math.sin(distance * 3.11 + 1.2) * .24;
+    return { x:0, y:road * Math.sqrt(ratio) };
+  },
   _updateSupport(phaseT, now){
-    this.shakeX = Math.sin(now / 40) * 1.5;
-    this.shakeY = Math.cos(now / 55) * 1.2;
     this._fireReadyMuzzles(now);
   },
   _muzzleRangeM(m){
@@ -1577,15 +1584,34 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(const m of _ready){ this._fireMuzzle(m, now); }
   },
 
-  _kickCameraShake(weaponId, now){
+  _kickCameraShake(weaponId, now, source){
     let amp = 0.85, duration = 120;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ amp = 2.2; duration = 260; }
     else if(weaponId === '2a70'){ amp = 2.0; duration = 250; }
     else if(weaponId === '2a28'){ amp = 1.8; duration = 240; }
     else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.45; duration = 190; }
     else if(weaponId === 'atgm'){ amp = 0.9; duration = 180; }
+    let dirX = -1, dirY = -.28, falloff = 1;
+    const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
+    const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * .58 / 1.7);
+    if(source && typeof source.x === 'number' && typeof source.y === 'number' && ppm > 0){
+      /* 相機是既有跟隨錨點，不是車體本身。氣浪方向由炮口指向該錨點，
+         距離只作溫和衰減；不讓車速參與開火衝量的方向或強度。 */
+      const heroRatio = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : .25;
+      const playerHeight = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
+      const cameraX = heroRatio * this.width;
+      const cameraY = this.height * .95 - playerHeight * ppm;
+      const dx = cameraX - source.x, dy = cameraY - source.y;
+      const distance = Math.hypot(dx, dy);
+      if(distance > .0001){
+        dirX = dx / distance; dirY = dy / distance;
+        falloff = 1 / (1 + (distance / ppm) * .2);
+      }
+    }
+    const directionLength = Math.hypot(dirX, dirY) || 1;
+    dirX /= directionLength; dirY /= directionLength;
     if(!this.cameraShakes) this.cameraShakes = [];
-    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp });
+    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp * falloff, dirX:dirX, dirY:dirY });
     if(this.cameraShakes.length > 10) this.cameraShakes.splice(0, this.cameraShakes.length - 10);
   },
   _cameraShakeOffset(now){
@@ -1594,16 +1620,11 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      if(t < 0.12){
-        const kick = t / 0.12;
-        x -= s.amp * kick;
-        y -= s.amp * 0.28 * kick;
-      } else {
-        const recovery = (t - 0.12) / 0.88;
-        const envelope = (1 - recovery) * (1 - recovery);
-        x -= s.amp * envelope * Math.cos(recovery * Math.PI * 3);
-        y -= s.amp * 0.28 * envelope * Math.cos(recovery * Math.PI * 4);
-      }
+      /* 每次成功開火在當幀形成完整衝量，之後以固定相位衰減回正。
+         方向與幅度已在炮口事件中決定，這裡不再讀車速或車體位移。 */
+      const envelope = (1 - t) * (1 - t);
+      x += s.dirX * s.amp * envelope * Math.cos(t * Math.PI * 3);
+      y += s.dirY * s.amp * envelope * Math.cos(t * Math.PI * 4);
       shakes[write++] = s;
     }
     shakes.length = write;
@@ -1630,14 +1651,19 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     /* 一次平移整個世界相機；所有世界物件保持相對位置，HUD 不動，世界座標不變。 */
     root.style.translate = offset.x.toFixed(2) + 'px ' + offset.y.toFixed(2) + 'px';
   },
-  _kickVehicleBody(weaponId, now){
-    /* 所有車載武器都可有鏡頭衝量；只有主炮才把逐發衝量傳給整個車體。 */
-    this._kickCameraShake(weaponId, now);
+  _kickVehicleBody(weaponId, now, source){
+    this._kickCameraShake(weaponId, now, source);
+    /* 車體開火反應與相機分開：主炮保留既有量級，機炮、機槍與導彈只有
+       更輕的短促反應。武器類別決定反應，不使用車型分支。 */
     const isMain = (weaponId === '2a46' || weaponId === '2a46m1' || weaponId === '2a70' || weaponId === '2a28');
-    if(!isMain) return;
+    const isAuto = (weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast');
     let ratio = 0.014, duration = 520, minAmp = 2.4;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
     else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
+    else if(isAuto){ ratio = 0.001; duration = 190; minAmp = .30; }
+    else if(weaponId === 'atgm'){ ratio = 0.0008; duration = 180; minAmp = .25; }
+    else { ratio = 0.0006; duration = 140; minAmp = .18; }
+    if(!isMain && !isAuto && weaponId !== 'atgm' && weaponId !== 'pkt' && weaponId !== 'kpvt' && weaponId !== 'nsvt') return;
     const ampX = Math.max(minAmp, this.targetW * ratio);
     if(!this.fireShakes) this.fireShakes = [];
     this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * 0.46 });
@@ -1703,11 +1729,11 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       return;
     }
     m.lastFireAt = now;
-    this._kickVehicleBody(m.weaponId, now);
     const ann = VEHICLE_ANNOTATIONS[this.vehicleId];
-    const fireShake = this._fireShakeOffset(now);
-    const basePx = _vehicleScreenX(this) * this.width + (this.shakeX || 0) + fireShake.x;
-    const basePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + (this.shakeY || 0) + fireShake.y;
+    const travelShake = this._travelShakeOffset();
+    const priorFireShake = this._fireShakeOffset(now);
+    const priorBasePx = _vehicleScreenX(this) * this.width + travelShake.x + priorFireShake.x;
+    const priorBasePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + travelShake.y + priorFireShake.y;
     const isMG = (m.weaponId === 'pkt' || m.weaponId === 'nsvt' || m.weaponId === 'kpvt');
     const isATGM = _isAtgm;
     /* rev-atgm-visual-speed-v2: 导弹视觉速度 = 真实速度 × 像素/米
@@ -1731,8 +1757,15 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
         parentRc = prs.dist * this.targetW * pRcP;
       }
     }
-    const muzzleX = basePx + m.mx * this.targetW - parentRc;
-    const muzzleY = basePy + m.my * this.targetH;
+    let muzzleX = priorBasePx + m.mx * this.targetW - parentRc;
+    let muzzleY = priorBasePy + m.my * this.targetH;
+    this._kickVehicleBody(m.weaponId, now, { x:muzzleX, y:muzzleY });
+    /* 新衝量只影響本發之後的繪製；炮口與相機方向仍取開火當下的實際位置。 */
+    const fireShake = this._fireShakeOffset(now);
+    const basePx = _vehicleScreenX(this) * this.width + travelShake.x + fireShake.x;
+    const basePy = this.height * 0.95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + travelShake.y + fireShake.y;
+    muzzleX = basePx + m.mx * this.targetW - parentRc;
+    muzzleY = basePy + m.my * this.targetH;
 
     if(isMG) this.fx.spawnMG(muzzleX, muzzleY, m.layerOrder);
 
@@ -2066,7 +2099,12 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
     /* 普通行進由 driveStep 的 x 呈現；探索與車輛各有積分時鐘，
-       不得在每幀用另一循環重投影。出艙過渡才由探索相機統一校正。 */
+       不得在每幀用另一循環重投影。停穩的殘骸則已是固定世界物件，
+       必須隨玩家相機投影，不能繼續佔用舊屏幕座標。 */
+    if(this.phase === 'wreck'){
+      const viewX = (typeof window._exploreViewX === 'function') ? window._exploreViewX(window._explore) : cameraWorldX;
+      window._syncVehicleCameraProjection(viewX);
+    }
   },
 
   _render(now){
@@ -2082,11 +2120,11 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
         window._vehApplyBounds(this, this.width, this.height);
       }
     }catch(e){}
-    const _sSX = this.shakeX, _sSY = this.shakeY;
+    const _travelShake = this._travelShakeOffset();
     const _fireShake = this._fireShakeOffset(now);
-    /* 行進晃動仍受實際位移控制；開火衝量在停車時也必須可見，兩者只在繪製階段疊加。 */
-    this.shakeX = _sSX * this._driveMotionRatio + _fireShake.x;
-    this.shakeY = _sSY * this._driveMotionRatio + _fireShake.y;
+    /* 行進懸架與開火車體反應分別計算，只在實繪時合成；不改寫世界運動。 */
+    this.shakeX = _travelShake.x + _fireShake.x;
+    this.shakeY = _travelShake.y + _fireShake.y;
     try {
       const ctx = this.ctx;
       if(!ctx) return;
@@ -2224,8 +2262,8 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       }
       window.updateAndDrawDust(ctx, this.dustParticles, dt);
     } finally {
-      this.shakeX = _sSX;
-      this.shakeY = _sSY;
+      this.shakeX = 0;
+      this.shakeY = 0;
     }
   },
 
