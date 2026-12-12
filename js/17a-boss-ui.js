@@ -1128,7 +1128,7 @@ if(typeof window._weaponFire !== 'function' || !battle.bossTarget) return false;
 battle.ammoInMag--;
 const mz = getPlayerMuzzlePos();
 const _fxElB = document.getElementById('battle-fx');
-if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x*(_fxElB?_fxElB.clientWidth:400), mz.y*(_fxElB?_fxElB.clientHeight:500), w.def.type==='機槍'?1.2:1.0, false, 'boss');
+if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x*(_fxElB?_fxElB.clientWidth:400), mz.y*(_fxElB?_fxElB.clientHeight:500), w.def.type==='機槍'?1.2:1.0, false, 'boss', window._unitShotDirection(battle,battle.bossTarget));
 const _spd = (window.AMMO_SPEED_MS && window.AMMO_SPEED_MS[def.cal]) || 800;
 const hitRate = getHitRate(def.type);
 const _aRef = battle.ammoRef;
@@ -1455,8 +1455,7 @@ if(hasMoveInput && battle.moveDir < 0){ battle.burstLeft = 0; battle.fireHeld = 
    治療中斷只有後退觸發，且硬鎖期間不中斷 —— 否則推搖桿前進會瞬間取消治療。 */
 const _moveLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(now) : 0;
 if(battle.moveDir < 0 && battle.consuming && _moveLock < 2) interruptHeal();
-const canMove = !battle.consuming && !battle.reloading && _moveLock < 2
-  && (battle.moveDir < 0 || (!battle.firing && now >= (battle.shotLockUntil || 0) && _moveLock === 0)); /* rev-detect: 後退豁免射擊鎖 */
+const canMove = window._battleCanPlayerMove(battle,now); /* 移動與面向共用同一判定；開火停步後才看瞄準點 */
 const _beforePlayerWorldX = battle.playerWorldX;
 if(canMove && hasMoveInput){
 let newPWX = Math.max(0, battle.playerWorldX + battle.moveDir * PLAYER_MOVE_SPEED_MPS * dt);

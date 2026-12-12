@@ -640,7 +640,7 @@
   window.updateBattleBossAnim=function(){ /* 各成員動畫由自身世界狀態計算。 */ };
 
   /* ===== 玩家實彈 → 指定成員 ===== */
-  function lootForActor(a){if(!a._pendingLoot)a._pendingLoot=rollEnemyLoot(a,{degrade:true});return a._pendingLoot;}
+  function lootForActor(a){if(!a._pendingLoot)a._pendingLoot=rollEnemyLoot(a,{degrade:true,boss:true});return a._pendingLoot;}
   function collectDeadLoot(b,commit){
     const loot=[];
     for(const a of actorsOf(b)){
@@ -687,6 +687,12 @@
     const proxy={hp:a.hp,armor:a.armor},actualHp0=a.hp,actualArmor0=a.armor;
     const res=applyDamage(proxy,dmg,penMM||0,{armorProvider:window._armorProviderFor(a),part:part||null});
     a.hp=proxy.hp;a.armor=proxy.armor;
+    const wearSlot=(part==='head'||part==='face')?'helmet':(part==='top'?'body':null);
+    if(wearSlot){
+      const wear=Math.max(0,res.hpLost)+Math.max(0,res.armorLost),total=Math.max(1,a.maxHp+a.maxArmor);
+      if(!a._lootWear)a._lootWear={};
+      a._lootWear[wearSlot]=Math.min(1,(a._lootWear[wearSlot]||0)+wear/total);
+    }
     b.damageDealt+=(actualHp0-a.hp)+(actualArmor0-a.armor);
     if(!skipHitFx){const shown=res.hpLost>0?res.hpLost:res.armorLost,pos=getAimTargetPos();spawnHitFx('boss',0,'-'+Math.round(shown)+(isCrit?'!':''),(res.hpLost>0?(isCrit?'crit':''):'armor'),pos.x,pos.y);}
     syncSelected(b);if(a.hp<=0)actorDeath(b,a);
@@ -706,7 +712,7 @@
     battleHeroAnim.name=b.weaponSlot==='secondary'?'fire_secondary':'fire_primary';battleHeroAnim.frame=0;battleHeroAnim.lastUpdate=performance.now();battleHeroAnim.forcedEnd=performance.now()+350;
     b.ammoInMag--;
     const mz=getPlayerMuzzlePos(),fx=document.getElementById('battle-fx');
-    if(window.MuzzleFX)window.MuzzleFX.spawn(mz.x*(fx?fx.clientWidth:400),mz.y*(fx?fx.clientHeight:500),def.type==='機槍'?1.2:1,false,'boss');
+    if(window.MuzzleFX)window.MuzzleFX.spawn(mz.x*(fx?fx.clientWidth:400),mz.y*(fx?fx.clientHeight:500),def.type==='機槍'?1.2:1,false,'boss',window._unitShotDirection(b,b.bossTarget));
     const spd=(window.AMMO_SPEED_MS&&window.AMMO_SPEED_MS[def.cal])||800,hitRate=getHitRate(def.type),ref=b.ammoRef;
     const pen=ref?(AMMO[ref.id].penMM||0):0,pellets=ref?(AMMO[ref.id].pellets||1):1;
     const ammoId=ref?ref.id:null,ammoRarity=ref?ref.rarity:'一般',weaponRarity=w.rarity,weaponId=w.id,fbDmg=def.dmg||20;
@@ -764,7 +770,7 @@
     a._fireAnimName=a.primaryWeapon===w?'fire_primary':(a.secondaryWeapon===w?'fire_secondary':'attack_melee');a._fireAnimStart=now;a._fireAnimUntil=now+250;
     a._nextFireAt=now+Math.max(200,60000/(wd.rpm||600));
     const ammo=ammoFor(w.ammoId,w.rarity),hr=Math.round(a._behavior.hitBase*100*.8),muzzle=_getEnemyMuzzlePos(a,p);
-    if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(document.getElementById('battle-fx').clientWidth||400),muzzle.y*(document.getElementById('battle-fx').clientHeight||500),wd.type==='機槍'?1.2:1,true,'boss');
+    if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(document.getElementById('battle-fx').clientWidth||400),muzzle.y*(document.getElementById('battle-fx').clientHeight||500),wd.type==='機槍'?1.2:1,true,'boss',window._unitShotDirection(a,p));
     if(window.CoverSystem)window.CoverSystem.noteShot(a,p,(w.ammoInMag||0)+1);
     window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,target:p,attacker:a,startX:a.worldX,startY:1.3,startZ:a.worldZ||0,
       flightSpeed:_ammoSpeedForCal(wd.cal),hr:hr,burstCount:(a._chainShots||1),weaponRange:_rangeOfWeaponDef(wd),guidanceMode:'none',isEnemyBullet:true,muzzleN:muzzle,tracerColor:'#ff8060',

@@ -1081,7 +1081,7 @@ function drawBullet(b){
   {
     const _wDefP12 = fromU.isGuard ? fromU.weaponDef : ((fromU.weaponId && typeof WEAPONS !== "undefined") ? WEAPONS[fromU.weaponId] : null);
     const _wTypeP12 = _wDefP12 ? _wDefP12.type : null;
-    if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid");
+    if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid", window._unitShotDirection(fromU,toU));
   }
 
 }
@@ -1205,7 +1205,7 @@ crit: { rate: (typeof calcCritRate === 'function') ? calcCritRate(_rar, _aRar) :
     color: (typeof window._rarityBulletColor === 'function') ? window._rarityBulletColor(_rar) : '#ff6060',
     hit: hit
   });
-  if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, 1.2, true, 'raid');
+  if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, 1.2, true, 'raid', window._unitShotDirection(e,target));
 }
 /* ===== rev-raid-rpg-miss-burst: 射失落地破片（與探索對齊）=====
    原 raid 射失只推 MISS 文字、零傷害；探索 _rpgGroundBurst 有破片實傷。

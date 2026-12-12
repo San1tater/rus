@@ -197,49 +197,58 @@ function rollEnemyLoot(en, opts){
   if(!en) return [];
   var L = [];
   /* Boss 戰鬥中的傳奇品級不直接複製到戰利品；結算時才逐件重擲，模擬實戰損耗。 */
-  var degrade=!!(opts&&opts.degrade);
-  function dropRarity(fallback){return degrade?rollRarity():(fallback||'一般');}
+  var degrade=!!(opts&&opts.degrade),boss=!!(opts&&opts.boss);
+  function dropRarity(fallback,wearKey){
+    if(!degrade)return fallback||'一般';
+    const base=rollRarity(),wear=wearKey&&en._lootWear?(en._lootWear[wearKey]||0):0;
+    /* 結算時只做一次 O(1) 品級偏移，不在彈道熱迴圈重算掉落。 */
+    const shift=wear>=.75?2:(wear>=.30?1:0),list=RARITY_ORDER.slice(0,5);
+    return list[Math.min(list.length-1,list.indexOf(base)+shift)]||base;
+  }
   /* rev-fix-loot-random: 掉落加入隨機性，稀有度越高裝備越容易被打壞 */
   var rar = en.rarity || '一般';
   var rarIdx = RARITY_ORDER.indexOf(rar);
   var baseChance = rarIdx >= 0 ? Math.max(0.55, 0.85 - rarIdx * 0.08) : 0.85;
+  const primaryChance=boss?Math.min(.95,baseChance+.35):baseChance*.90;
+  const secondaryChance=boss?Math.min(.80,baseChance+.25):baseChance*.60;
+  const remainingAmmoChance=boss?.80:.60;
 
   /* rev-fix-enemy-loot-ammo: 武器本身掉落与弹药状态解耦
    * - 武器：始终按原概率掉
    * - 弹药：仅在还有剩余弹时掉（打光不掉），掉落量按剩余估算 */
   if(en.primaryWeapon){
     var _pwL = en.primaryWeapon;
-    if(Math.random() < baseChance * 0.90)L.push({id: _pwL.id, rarity: dropRarity(_pwL.rarity), count: 1});
+    if(Math.random() < primaryChance)L.push({id: _pwL.id, rarity: dropRarity(_pwL.rarity), count: 1});
     var _pwRemain = (_pwL.ammoInMag || 0) + (_pwL.magsLeft || 0) * (_pwL.magSize || 0);
-    if(_pwRemain > 0 && _pwL.ammoId && Math.random() < 0.60){
+    if(_pwRemain > 0 && _pwL.ammoId && Math.random() < remainingAmmoChance){
       L.push({id: _pwL.ammoId, rarity: _getAmmoRarity(_pwL.ammoId), count: Math.max(1,Math.round(_pwRemain*rnd(.55,.95)))});
     }
   }
   if(en.secondaryWeapon){
     var _swL = en.secondaryWeapon;
-    if(Math.random() < baseChance * 0.60)L.push({id: _swL.id, rarity: dropRarity(_swL.rarity), count: 1});
+    if(Math.random() < secondaryChance)L.push({id: _swL.id, rarity: dropRarity(_swL.rarity), count: 1});
     var _swRemain = (_swL.ammoInMag || 0) + (_swL.magsLeft || 0) * (_swL.magSize || 0);
-    if(_swRemain > 0 && _swL.ammoId && Math.random() < 0.60){
+    if(_swRemain > 0 && _swL.ammoId && Math.random() < remainingAmmoChance){
       L.push({id: _swL.ammoId, rarity: _getAmmoRarity(_swL.ammoId), count: Math.max(1,Math.round(_swRemain*rnd(.55,.95)))});
     }
   }
   /* 裝備欄位共用同一入池入口；Boss 的限定軍靴不再只存在於資料而無法掉落。 */
   const gearSlots = [
-    { key:'helmet', rarityKey:'helmetRarity', chance:.40 },
-    { key:'body', rarityKey:'bodyRarity', chance:.35 },
-    { key:'shoes', rarityKey:'shoesRarity', chance:.35 }
+    { key:'helmet', rarityKey:'helmetRarity', wearKey:'helmet', chance:boss?.65:.40 },
+    { key:'body', rarityKey:'bodyRarity', wearKey:'body', chance:boss?.60:.35 },
+    { key:'shoes', rarityKey:'shoesRarity', wearKey:null, chance:boss?.55:.35 }
   ];
   for(const slot of gearSlots){
-    const id=en[slot.key];
-    if(id && Math.random()<baseChance*slot.chance)L.push({id:id,rarity:dropRarity(en[slot.rarityKey]||rar),count:1});
+    const id=en[slot.key],chance=boss?slot.chance:baseChance*slot.chance;
+    if(id && Math.random()<chance)L.push({id:id,rarity:dropRarity(en[slot.rarityKey]||rar,slot.wearKey),count:1});
   }
-  if(en.melee && Math.random() < baseChance * 0.35)L.push({id:en.melee.id,rarity:dropRarity(en.melee.rarity),count:1});
-  if(en.grenade && en.grenade.count > 0 && Math.random() < 0.70){
+  if(en.melee && Math.random() < (boss?.55:baseChance*.35))L.push({id:en.melee.id,rarity:dropRarity(en.melee.rarity),count:1});
+  if(en.grenade && en.grenade.count > 0 && Math.random() < (boss?.85:.70)){
     L.push({id: en.grenade.id, rarity: en.grenade.rarity || '一般', count: en.grenade.count});
   }
   if(Array.isArray(en.meds)){
     for(const med of en.meds){
-      if(med && med.count > 0 && Math.random() < 0.55)L.push({id:med.id,rarity:med.rarity || '一般',count:med.count});
+      if(med && med.count > 0 && Math.random() < (boss?.70:.55))L.push({id:med.id,rarity:med.rarity || '一般',count:med.count});
     }
   }
   if(!L.length){

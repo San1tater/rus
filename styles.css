@@ -1486,7 +1486,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-points{padding:5px 2px;color:#a89a85;font-size:11px}
 .skill-points b{color:#e8a33d}
 .skill-tree{display:flex;flex-direction:column;gap:6px}
-.skill-tech{--skill-size:84px;flex:0 0 394px;height:394px;overflow:hidden}
+.skill-tech{--skill-size:84px;flex:0 0 250px;height:250px;overflow:hidden}
 .skill-node{position:relative;width:var(--skill-size);height:var(--skill-size);flex:0 0 var(--skill-size);border:1px solid #3a2f25;border-radius:6px;background:#17130f;padding:6px;cursor:pointer;user-select:none;touch-action:pan-y;box-sizing:border-box}
 .skill-node-main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%;min-width:0;pointer-events:none}
 .skill-node-name{color:#d7c6a5;font-size:11px;font-weight:bold;line-height:1.15;text-align:center;max-width:100%}
@@ -1537,18 +1537,15 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-tier-node{position:absolute;top:0;transform:translateX(-50%);min-width:0}
 .skill-tree-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
 @media(max-width:520px){
-  .skill-tech{--skill-size:72px;flex-basis:360px;height:360px}
+  .skill-tech{--skill-size:72px;flex-basis:250px;height:250px}
   .skill-node{padding:5px}
   .skill-node-icon{width:30px;height:30px;flex-basis:30px}
   .skill-node-name{font-size:10px}
 }
 @media(max-height:650px){
-  .skill-tech{--skill-size:48px;flex-basis:250px;height:250px}
-  .skill-tech-track{gap:14px}
-  .cc-proficiency{flex-basis:260px;height:260px}
-  .skill-node{padding:4px}
-  .skill-node-icon{width:18px;height:18px;flex-basis:18px}
-  .skill-node-name{font-size:9px}
+  .skill-tech{--skill-size:56px;flex-basis:220px;height:220px}
+  .cc-proficiency{flex-basis:270px;height:270px}
+  .skill-node-icon{width:26px;height:26px;flex-basis:26px}
 }
 .heal-plus{position:absolute;z-index:30;pointer-events:none;transform:translate(-50%,0);color:#58e27b;font:700 24px/1 Arial,sans-serif;text-shadow:0 0 4px #062b12,0 0 8px rgba(88,226,123,.7);animation:healPlusRise .95s ease-out forwards}
 @keyframes healPlusRise{0%{opacity:0;transform:translate(-50%,5px) scale(.75)}15%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-36px) scale(1.08)}}

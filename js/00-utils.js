@@ -278,6 +278,20 @@ window._unitSetAttackTarget = function(unit, target){
   if(unit && target && typeof target.worldX === 'number') unit._attackTarget = target;
   return target || null;
 };
+window._battleCanPlayerMove = function(unit, now){
+  if(!unit||unit!==battle||typeof unit.moveDir!=='number'||unit.moveDir===0)return false;
+  now=typeof now==='number'?now:performance.now();
+  const lock=typeof window._battleMoveLock==='function'?window._battleMoveLock(now):0;
+  return !unit.consuming&&!unit.reloading&&lock<2&&
+    (unit.moveDir<0||(!unit.firing&&now>=(unit.shotLockUntil||0)&&lock===0));
+};
+window._unitShotDirection = function(attacker, target, fallback){
+  const ax=attacker&&(typeof attacker.worldX==='number'?attacker.worldX:
+    (attacker===battle&&typeof attacker.playerWorldX==='number'?attacker.playerWorldX:null));
+  const tx=target&&typeof target.worldX==='number'?target.worldX:null;
+  if(ax!==null&&tx!==null&&Math.abs(tx-ax)>1e-9)return tx<ax?-1:1;
+  return fallback===true?-1:1;
+};
 window._unitFaceTarget = function(unit, fallback){
   if(!unit)return !!fallback;
   if(typeof unit._deathFlip === 'boolean')return unit._deathFlip;
@@ -299,6 +313,10 @@ window._unitFaceTarget = function(unit, fallback){
       target=best;
     }
   }
+  /* 實際可成立的搖桿位移優先於瞄準；開火使位移不能成立時才回到目標方向。 */
+  if(unit===battle&&window._battleCanPlayerMove(unit,performance.now())){
+    unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;
+  }
   const attacking=unit===battle&&(unit.firing||unit.fireHeld||unit.burstLeft>0||
     (typeof battleHeroAnim!=='undefined'&&['fire_primary','fire_secondary','attack_melee'].indexOf(battleHeroAnim.name)>=0));
   if(attacking&&target&&typeof target.worldX==='number'){
@@ -306,14 +324,12 @@ window._unitFaceTarget = function(unit, fallback){
       :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
     if(ux!==null){unit._lastFaceFlip=target.worldX<ux;return unit._lastFaceFlip;}
   }
-  if(unit===battle&&typeof unit.moveDir==='number'&&unit.moveDir!==0){unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;}
   if(target&&typeof target.worldX==='number'){
     const ux=(typeof unit.worldX==='number')?unit.worldX
       :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
     if(ux!==null){unit._lastFaceFlip=target.worldX<ux;return unit._lastFaceFlip;}
   }
   if(typeof unit._moveFlipX==='boolean'){unit._lastFaceFlip=unit._moveFlipX;return unit._lastFaceFlip;}
-  if(unit===battle&&typeof unit.moveDir==='number'&&unit.moveDir!==0){unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;}
   if(typeof unit._lastFaceFlip==='boolean')return unit._lastFaceFlip;
   unit._lastFaceFlip=!!fallback;return unit._lastFaceFlip;
 };
