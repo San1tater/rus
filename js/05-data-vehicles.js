@@ -198,6 +198,12 @@ const VEHICLE_RANGE_M = {
   atgm:500, rpg:150
 };
 
+/* 載具武器實際口徑（mm）：只供幾何、穿孔與結構受載使用，不改變傷害公式。 */
+const VEHICLE_WEAPON_CALIBER_MM = {
+  pkt:7.62,nsvt:12.7,kpvt:14.5,'2a42':30,'2a72':30,
+  '2a28':73,'2a70':100,'2a46':125,'2a46m1':125,atgm:120
+};
+
 /* 需求整理三：載具武器傷害 + penMM */
 const VEHICLE_WEAPON_STATS = {
   /* 机枪 */

@@ -300,20 +300,95 @@
   }
 
   window.isBossType=function(){return false;};
-  const DOOR_STRUCTURE_HP=6000;
+  /* 結構 HP = 總承載力超出路綫恆載的安全餘量（N）。彈藥公式不改寫；
+     槍彈只移除局部截面，爆炸由現有超壓造成支座破裂，超載才會整段失穩。 */
+  const CONCRETE={
+    compressivePa:30e6,tensileKPa:3500,rhaEquivalentMM:30,
+    supportAreaM2:.18,supportSpacingM:1.5,deadLoadN:10.75e6
+  };
+  function newRouteSupports(){
+    return[-1,0,1].map(function(n){return{id:'support-'+n,localX:n*CONCRETE.supportSpacingM,
+      areaM2:CONCRETE.supportAreaM2,fracture:0};});
+  }
+  function routeMaxHp(){return CONCRETE.supportAreaM2*3*CONCRETE.compressivePa-CONCRETE.deadLoadN;}
   function makeSweepStructures(b){
     if(!b._doorwayGraph)return[];
     return b._doorwayGraph.doors.map(function(d){
-      return{id:d.id+'-structure',eid:'doorway',name:'門洞',isStructure:true,isBoss:false,isSquadMember:false,
+      return{id:d.id+'-structure',eid:'doorway',name:'鋼筋混凝土路綫段',isStructure:true,isBoss:false,isSquadMember:false,
         routeId:'branch',_doorway:d,worldX:d.worldX,worldZ:0,_ballisticZ:0,y:0,
-        hp:DOOR_STRUCTURE_HP,maxHp:DOOR_STRUCTURE_HP,armor:0,maxArmor:0,_known:true,detectableR:Infinity,targetable:true,
+        material:'reinforced_concrete',thicknessMM:250,integrityModel:'route_segment',supports:newRouteSupports(),deadLoadN:CONCRETE.deadLoadN,
+        hp:routeMaxHp(),maxHp:routeMaxHp(),armor:0,maxArmor:0,_known:true,detectableR:Infinity,targetable:true,
         _aabbOverride:{width:d.width||1.7,height:d.height||2.45,centerY:(d.height||2.45)/2,depth:d.width||1.7,bodyDepth:d.width||1.7}};
     });
   }
   function doorDisplayName(a){const d=a&&a._doorway,meta=d&&window.STRATA_META&&window.STRATA_META[d.asset];return(meta&&meta.n)||(d&&d.label)||'門洞';}
+  /* 混凝土唯一受載入口。這裡不讀取或修改彈藥的 baseDmg：
+     既有口徑／穿深只決定穿孔面積；既有裝藥與超壓只決定各支座的破裂。 */
+  function routeCapacity(a){
+    return(a.supports||[]).reduce(function(sum,s){
+      return sum+Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
+    },0);
+  }
+  function structureAimX(a){
+    if(!a||!Array.isArray(a.supports)||!a.supports.length)return a&&a.worldX;
+    const next=a.supports.slice().sort(function(x,y){
+      const cx=x.areaM2*(1-x.fracture),cy=y.areaM2*(1-y.fracture);
+      return cy-cx||Math.abs(x.localX)-Math.abs(y.localX);
+    })[0],width=a._aabbOverride&&a._aabbOverride.width||1.7;
+    /* 只瞄準實際門洞內的位置；支路內部不成為目標。 */
+    return a.worldX+next.localX/(CONCRETE.supportSpacingM*3)*width;
+  }
+  window._bossStructureAimX=structureAimX;
+  function concreteDamage(a,shot){
+    shot=shot||{};
+    const before=a.hp,capacityBefore=routeCapacity(a),impactX=typeof shot.hitX==='number'?shot.hitX:a.worldX;
+    let kineticLoss=0,blastLoss=0,maxPressure=0;
+    /* 動能命中只影響最近的一個支座；穿孔面積由既有口徑與穿深自然決定。 */
+    if(shot.caliberMM>0){
+      const target=a.supports.slice().sort(function(x,y){return Math.abs(a.worldX+x.localX-impactX)-Math.abs(a.worldX+y.localX-impactX);})[0];
+      const beforeSupport=Math.max(0,target.areaM2)*CONCRETE.compressivePa*Math.max(0,1-target.fracture);
+      const holeM2=Math.PI/4*Math.pow(shot.caliberMM/1000,2)*Math.min(1,Math.max(0,shot.penMM||0)/CONCRETE.rhaEquivalentMM);
+      target.areaM2=Math.max(0,target.areaM2-holeM2);
+      const afterSupport=Math.max(0,target.areaM2)*CONCRETE.compressivePa*Math.max(0,1-target.fracture);
+      kineticLoss=Math.max(0,beforeSupport-afterSupport);
+    }
+    /* 爆炸影響所有支座，壓力按各自與爆心的實際距離衰減。 */
+    let kg=window._blastChargeKg(shot.blastKey||shot.ammoId),share=1;
+    const shaped=window._shapedBlastCharge&&window._shapedBlastCharge(shot.ammoId);
+    if(!(kg>0)&&shaped){kg=shaped.kg;share=shaped.blastShare;}
+    if(!(kg>0)&&shot.mixIsHE===true)kg=shot.wid==='kpvt'?.008:(shot.wid==='nsvt'?.006:0);
+    if(!(kg>0)&&shot.preset==='高爆'&&(shot.wid==='kpvt'||shot.wid==='nsvt'))kg=shot.wid==='kpvt'?.008:.006;
+    if(kg>0){
+      for(const s of a.supports){
+        const dist=Math.max(.5,Math.abs(a.worldX+s.localX-impactX)),kPa=window._blastKPa(kg,dist,true);
+        maxPressure=Math.max(maxPressure,kPa);
+        if(kPa<=CONCRETE.tensileKPa)continue;
+        const failed=Math.max(0,Math.min(1,(kPa-CONCRETE.tensileKPa)/(CONCRETE.compressivePa/1000-CONCRETE.tensileKPa)))*share;
+        const beforeSupport=Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
+        s.fracture=Math.min(1,s.fracture+(1-s.fracture)*failed);
+        const afterSupport=Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
+        blastLoss+=Math.max(0,beforeSupport-afterSupport);
+      }
+    }
+    a.hp=Math.max(0,routeCapacity(a)-a.deadLoadN);
+    const lost=Math.min(before,Math.max(0,capacityBefore-routeCapacity(a)));
+    const state=a._structureDamage||(a._structureDamage={kinetic:0,blast:0,hits:0});
+    state.kinetic+=kineticLoss;state.blast+=blastLoss;state.hits++;
+    a._lastStructureEffect={hpLost:lost,kinetic:kineticLoss,blast:blastLoss,remaining:a.hp,peakKPa:maxPressure,capacityN:routeCapacity(a)};
+    return a._lastStructureEffect;
+  }
+  window._bossConcreteDamage=concreteDamage;
+  window.BOSS_STRUCTURE_INTEGRITY=routeMaxHp();
   function sweepStructureHit(a){
-    if(!a||a._hitLogged||typeof window._sweepLog!=='function')return;
-    a._hitLogged=true;window._sweepLog('命中 '+doorDisplayName(a)+'，結構受損');
+    if(!a||typeof window._sweepLog!=='function')return;
+    const fx=a._lastStructureEffect;
+    if(!a._hitLogged){
+      a._hitLogged=true;
+      const kind=fx&&fx.blast>0?'爆破損壞':'表層剝落';
+      window._sweepLog('命中 '+doorDisplayName(a)+'，'+kind+(fx?' −'+Math.round(fx.hpLost/1000)+' kN':''));
+    }
+    const ratio=a.hp/a.maxHp,stage=ratio<=.25?3:(ratio<=.5?2:(ratio<=.75?1:0));
+    if(stage>(a._structureLogStage||0)&&a.hp>0){a._structureLogStage=stage;window._sweepLog(doorDisplayName(a)+'結構完整度 '+Math.ceil(ratio*100)+'%');}
   }
   window._bossSweepStructureHit=sweepStructureHit;
   function syncSweepStructures(b){

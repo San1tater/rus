@@ -1487,6 +1487,18 @@ window._blastChargeKg = function(idOrDef){
   return e ? e.kg * e.tnt : 0;
 };
 window.BLAST_CHARGE = BLAST_CHARGE;
+/* 聚能彈的物理裝藥資料：射流與一般爆震分開，避免把 HEAT 當成同重量高爆。
+   kg 已是 TNT 當量；blastShare 是未進入定向射流的爆炸份額。 */
+const SHAPED_BLAST_CHARGE = {
+  '3bk29':  { kg:1.6, blastShare:.45 },
+  'pg15v':  { kg:.7,  blastShare:.45 },
+  '9m14':   { kg:2.6, blastShare:.45 },
+  '9m113':  { kg:2.7, blastShare:.45 },
+  '9m112':  { kg:4.5, blastShare:.45 },
+  '9m119m': { kg:4.5, blastShare:.45 },
+  '9m117m1':{ kg:3.0, blastShare:.45 }
+};
+window._shapedBlastCharge = function(id){ return id && SHAPED_BLAST_CHARGE[id] ? SHAPED_BLAST_CHARGE[id] : null; };
 /* ===== rev-blast-op:end ===== */
 /* ===== rev-melee-geometry:start ===== */
 /* 近戰 = 接觸幀的一條短射線，與射擊同一條幾何模型。
