@@ -100,7 +100,8 @@
       const secondaryCal = WEAPONS[m.secondary.id].cal;
       if(II_AMMO[secondaryCal]) m.secondary.ammo = II_AMMO[secondaryCal];
     }
-    m.helmetRarity = '傳奇'; m.bodyRarity = '傳奇';
+    m.helmetRarity = '傳奇'; m.bodyRarity = '傳奇'; m.rarity = '傳奇';
+    m.behavior.gearRarity = '傳奇';
     m.behavior.hitBase = Math.min(.88, m.behavior.hitBase + .06);
     m.behavior.preferred = Math.max(3, m.behavior.preferred - 1.5);
     m.behavior.advance = (m.behavior.advance || 1.4) * 1.12;

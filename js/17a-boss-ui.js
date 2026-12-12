@@ -694,6 +694,8 @@ function renderBattleScene(z1){
   const dealtPct = Math.max(0, Math.min(100, (1 - _curCurHp / totalHp) * 100));
 
   z1.innerHTML = '<div class="battle-scene"><div class="world-camera" id="world-camera"><div class="battle-bg"></div><div class="fighter boss-f" id="fighter-boss" style="left:' + (b.bx * 100) + '%"><div class="hpbar-wrap" id="boss-hpbar-wrap"><div class="nm">' + b.bossName + '</div><div class="bar ap"><div class="fill" id="boss-ap" style="width:' + (b.bossMaxArmor > 0 ? b.bossArmor / b.bossMaxArmor * 100 : 0) + '%"></div></div><div class="bar hp"><div class="fill" id="boss-hp" style="width:' + (b.bossHp / b.bossMaxHp * 100) + '%"></div></div></div><div class="sprite" id="boss-sprite"></div></div><div class="fighter hero-f" id="fighter-hero" style="left:' + (b.px * 100) + '%"><div class="hpbar-wrap"><div class="nm">玩家</div><div class="bar ap"><div class="fill" id="hero-ap" style="width:' + (b.playerArmor / b.playerMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="hero-hp" style="width:' + (b.playerHp / b.playerMaxHp * 100) + '%"></div></div></div><div class="sprite" id="hero-sprite"><canvas id="hero-battle-canvas"></canvas></div></div><div class="head-bars" id="head-bars"></div><div id="battle-fx"></div></div></div>';
+  const _initialHeroSprite=z1.querySelector('.hero-f .sprite'),_initialH=z1.clientHeight||281;
+  if(_initialHeroSprite)_initialHeroSprite.style.cssText='position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:'+Math.round(_initialH*1.2)+'px;height:'+_initialH+'px;';
 
   {
     const _z1w = z1.clientWidth || 400;
@@ -1379,6 +1381,28 @@ window._battleMoveLock = function(now){
   if(def && !def.loop && n !== 'idle' && (a.frame || 0) < def.frameCount - 1) return 1;
   return 0;
 };
+function _syncBattleActorGeometry(){
+  if(!battle)return;
+  /* 玩家與 Boss 的所有模式共用同一個全場景畫布；掃蕩不得退回 CSS 的 220×118 初始值。 */
+  const fxEl=document.getElementById('battle-fx');if(!fxEl)return;
+  const H=fxEl.clientHeight;if(H<=0||battle.lastH===H)return;
+  battle.lastH=H;
+  battle.playerCanvasH=H;
+  battle.playerCanvasW=Math.round(H*1.2);
+  battle.playerSpriteW=battle.playerCanvasW;
+  battle.playerSpriteH=H;
+  battle.bgPixelsPerMeter=H*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
+  battle.py=BOSS_UNIT_CENTER;battle.by=BOSS_UNIT_CENTER;
+  const sprCss='position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:'+battle.playerCanvasW+'px;height:'+H+'px;';
+  const hs=document.querySelector('.hero-f .sprite');if(hs)hs.style.cssText=sprCss;
+  const bs=document.getElementById('boss-sprite');if(bs)bs.style.cssText=sprCss;
+  const hc=document.getElementById('hero-battle-canvas');
+  if(hc){hc.style.width='100%';hc.style.height='100%';hc.style.display='block';}
+  const bc=document.getElementById('boss-battle-canvas');
+  if(bc){bc.style.width='100%';bc.style.height='100%';bc.style.display='block';}
+  updateFighterPos();
+}
+
 function battleLoop(now){
 if(battle&&battle._corpseAnimUntil){
   if(now<battle._corpseAnimUntil){
@@ -1405,6 +1429,7 @@ triggerReload();
 if(!battle.active) return;
 const dt = Math.min(0.05, Math.max(0, (now - battle.lastTime) / 1000));
 battle.lastTime = now;
+_syncBattleActorGeometry();
 if(battle.sweep){ _sweepBattleTick(now, dt); requestAnimationFrame(battleLoop); return; }
 /* 真人編組結算不再依賴科幻死亡時間軸。 */
 if(battle.settling){
@@ -1414,33 +1439,7 @@ return;
 }
 battle.firing = !battle.reloading && !battle.consuming &&
 ((battle.fireHeld && battle.fireMode === '掃射') || battle.burstLeft > 0);
-/* 尺寸唯一擁有者：兩個 sprite / canvas 都撐滿場景高 H。
-   位置不在此寫 —— .fighter 全高零寬錨點、.sprite bottom:0、.hpbar-wrap top:13.26% 全由 CSS 負責。
-   Boss 內容由 getBossCanvasTransform 縮放到與玩家相同視覺高度。 */
 const fxEl = document.getElementById('battle-fx');
-if(fxEl){
-const H = fxEl.clientHeight;
-if(H > 0 && battle.lastH !== H){
-battle.lastH = H;
-battle.playerCanvasH = H;
-battle.playerCanvasW = Math.round(H * 1.2);
-battle.playerSpriteW = battle.playerCanvasW;
-battle.playerSpriteH = H;
-battle.bgPixelsPerMeter = H * CHAR_HEIGHT_FACTOR / PLAYER_HEIGHT_M;
-battle.py = BOSS_UNIT_CENTER;
-battle.by = BOSS_UNIT_CENTER;
-var _sprCss = "position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:" + battle.playerCanvasW + "px;height:" + H + "px;";
-var _hs = document.querySelector(".hero-f .sprite");
-if(_hs) _hs.style.cssText = _sprCss;
-var _bs = document.getElementById("boss-sprite");
-if(_bs) _bs.style.cssText = _sprCss;
-var _hc = document.getElementById("hero-battle-canvas");
-if(_hc){ _hc.style.width = "100%"; _hc.style.height = "100%"; _hc.style.display = "block"; }
-var _bc = document.getElementById("boss-battle-canvas");
-if(_bc){ _bc.style.width = "100%"; _bc.style.height = "100%"; _bc.style.display = "block"; }
-updateFighterPos();
-}
-}
 /* 移動 */
 const hasMoveInput = (battle.moveDir !== 0);
 if(hasMoveInput)battleHeroAnim._moveFlipX=battle.moveDir<0;
@@ -1635,6 +1634,10 @@ function startBossBattle(bid, opts){
   battle.tracers = [];
   battle.playerWeaponRangeM = 30;
   battleHeroAnim.name = 'idle';
+  battleHeroAnim._moveFlipX = false;
+  battleHeroAnim._lastFaceFlip = false;
+  battle._lastFaceFlip = false;
+  battle._attackTarget = null;
   battleHeroAnim.frame = 0;
   battleHeroAnim.lastUpdate = performance.now();
   battleHeroAnim.forcedEnd = 0;
@@ -1704,6 +1707,7 @@ function startBossBattle(bid, opts){
   /* 場景已建立後再切換會話，避免舊探索事件與即時堆疊進入 Boss 區域一。 */
   if(window.CombatFeedback && typeof window.CombatFeedback.begin === 'function') window.CombatFeedback.begin('boss');
   battle.lastTime = performance.now();
+  _syncBattleActorGeometry();
   try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
   requestAnimationFrame(battleLoop);
 }

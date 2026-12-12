@@ -283,7 +283,6 @@ window._unitFaceTarget = function(unit, fallback){
   if(typeof unit._deathFlip === 'boolean')return unit._deathFlip;
   const dead=(typeof unit.hp==='number'&&unit.hp<=0)||(unit===battle&&unit.playerHp<=0);
   if(dead)return window._unitCorpseFlip(unit,fallback);
-  if(unit===battle&&typeof unit.moveDir==='number'&&unit.moveDir!==0){unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;}
   let target=unit._attackTarget;
   if(unit===battle&&!unit.sweep&&typeof window._bossSquadSelected==='function')target=window._bossSquadSelected(unit)||target;
   if(target&&typeof target.hp==='number'&&target.hp<=0)target=null;
@@ -300,6 +299,14 @@ window._unitFaceTarget = function(unit, fallback){
       target=best;
     }
   }
+  const attacking=unit===battle&&(unit.firing||unit.fireHeld||unit.burstLeft>0||
+    (typeof battleHeroAnim!=='undefined'&&['fire_primary','fire_secondary','attack_melee'].indexOf(battleHeroAnim.name)>=0));
+  if(attacking&&target&&typeof target.worldX==='number'){
+    const ux=(typeof unit.worldX==='number')?unit.worldX
+      :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
+    if(ux!==null){unit._lastFaceFlip=target.worldX<ux;return unit._lastFaceFlip;}
+  }
+  if(unit===battle&&typeof unit.moveDir==='number'&&unit.moveDir!==0){unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;}
   if(target&&typeof target.worldX==='number'){
     const ux=(typeof unit.worldX==='number')?unit.worldX
       :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
@@ -312,7 +319,7 @@ window._unitFaceTarget = function(unit, fallback){
 };
 window._bossBubbleIcon = function(kind){
   if(kind==='door')return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18H6z M10 12h1"/></svg>';
-  if(kind==='branch')return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12v9 M12 12L5 3 M12 12l7-7 M12 12H4"/></svg>';
+  if(kind==='branch')return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12v9 M12 12L5 3 M12 12l7-7"/></svg>';
   return '';
 };
 window._unitCorpseFlip = function(unit,fallback){

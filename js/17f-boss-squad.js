@@ -35,7 +35,7 @@
         }
       }
       if(!b.sweep){
-        const scout=actorsOf(b).find(function(a){return a.hp>0&&a._behavior.recon&&Math.abs(a.worldX-px)<=a.detectableR;});
+        const scout=actorsOf(b).find(function(a){return a.hp>0&&a._behavior.recon&&Math.abs(a.worldX-px)<=b.engagedRange;});
         s.sharedPlayerSeen=!!scout;
         if(scout){
           for(const a of actorsOf(b)){
@@ -152,11 +152,15 @@
     if(typeof getBossStrataScene!=='function')return;
     const scene=getBossStrataScene(b.bossId);if(!scene||!scene.route||!Array.isArray(scene.route.nodes)||!scene.route.nodes.length)return;
     let end=NaN;
-    const doors=b._doorwayGraph&&b._doorwayGraph.doors;
-    if(doors&&doors.length){const last=doors[doors.length-1];end=last.worldX+(last.width||1);}
+    const start=typeof BOSS_WORLD_START==='number'?BOSS_WORLD_START:95;
+    const sceneStart=scene.worldX+start;
+    const arena=scene.route.nodes.find(function(n){return sceneStart>=n.x0&&sceneStart<n.x1;});
+    if(arena)end=arena.x1-scene.worldX;
     if(!isFinite(end))end=scene.route.nodes[scene.route.nodes.length-1].x1-scene.worldX;
-    const minEnd=(typeof BOSS_WORLD_START==='number'?BOSS_WORLD_START:95)+5;
-    b.worldMaxX=Math.max(minEnd,end-.5);b.extractionX=Math.max(0,b.worldMaxX-1);
+    const minEnd=start+5;
+    b.worldMaxX=Math.max(minEnd,end-.5);
+    /* 撤離點是地圖終點的獨立出口，與分岔門洞分開。 */
+    b.extractionX=b.worldMaxX;
   }
   function selectActor(b,a,keepAim,manual){
     if(!a||!Contacts.playerHas(b,a))return false;
@@ -317,8 +321,9 @@
     if(s._mainWasAlive&& !mainAlive&&hasBranch&&typeof window._sweepLog==='function')window._sweepLog('主路已清空，轉攻支路連接點');
     s._mainWasAlive=mainAlive;
     for(const d of s.structures)d.targetable=!!(!mainAlive&&hasBranch&&!d._doorway.destroyed&&d.worldX>b.playerWorldX);
-    /* 目標集按階段切換；主路未清空時，門洞不在彈道候選中，不會被提前波及。 */
-    const enemies=actorsOf(b).slice();
+    /* 目標集同時供索敵、彈道碰撞與濺射使用：主路階段不含支路人物；
+       主路清空後只攻擊可達門洞，支路人物由坍塌結算，不被流彈跨階段擊殺。 */
+    const enemies=mainAlive?actorsOf(b).filter(function(a){return(a.routeId||'main')==='main';}):[];
     if(!mainAlive&&hasBranch){for(const d of s.structures){if(d.targetable)enemies.push(d);}}
     s.combat.enemies=enemies;
     const stage=mainAlive?'main':(hasBranch?'doors':'done');
@@ -676,7 +681,10 @@
         b.bullets.splice(i,1);if(bullet._onHit){window._lastBullet=bullet;try{bullet._onHit();}catch(e){console.error(e);}window._lastBullet=null;}if(battle!==b)return;
       }
     }
-    const targets=aliveActors(b).concat(b._squad.combat.allies);
+    /* 碰撞沿用同一目標入口：挑戰讀有效接觸，掃蕩讀目前階段目標集；
+       已發射彈的指定目標仍由共用彈道核心保留，不另設路線補丁。 */
+    const discovered=b.sweep?b._squad.combat.enemies.slice():Contacts.targets(b);
+    const targets=discovered.concat(b._squad.combat.allies);
     window._tickWeaponBullets(b,dt,targets);
   };
 
@@ -709,19 +717,36 @@
   function patrolActor(b,a,now,dt){
     if(a.role==='sniper'||a._behavior.recon)return;
     if(a._alertUntil&&now<a._alertUntil&&typeof a._alertX==='number'){
+      a._patrolTargetX=null;
       if(Math.abs(a.worldX-a._alertX)>2)moveActor(a,a._alertX,chaseSpeed(a),dt);
       return;
     }
+    /* 巡邏目的地跨帧保存；計時器只決定何時選下一段，不把移動壓成單帧位移。 */
+    if(typeof a._patrolTargetX==='number'){
+      moveActor(a,a._patrolTargetX,a._behavior.advance||1.4,dt);
+      if(Math.abs(a.worldX-a._patrolTargetX)>.06&&now<a._patrolTargetUntil)return;
+      a._patrolTargetX=null;
+    }
     if(now<a._nextRepositionAt)return;
     a._nextRepositionAt=now+2500;a._patrolStage=(a._patrolStage+1)%2;
-    const target=a._patrolAnchorX+(a._patrolStage?2:-2);
-    moveActor(a,target,a._behavior.advance||1.4,dt);
+    a._patrolTargetX=a._patrolAnchorX+(a._patrolStage?2:-2);a._patrolTargetUntil=now+1800;
+    moveActor(a,a._patrolTargetX,a._behavior.advance||1.4,dt);
   }
   function combatReposition(b,a,contact,now,dt){
-    if(!contact||a._coverBinding||a._reloadEnd||now<a._nextRepositionAt)return false;
+    if(!contact||a._coverBinding||a._reloadEnd){a._combatTargetX=null;return false;}
+    /* 側移同樣保存目的地；完成或逾時後才允許距離控制接管。 */
+    if(typeof a._combatTargetX==='number'){
+      moveActor(a,a._combatTargetX,a._behavior.advance||1.4,dt);
+      const arrived=Math.abs(a.worldX-a._combatTargetX)<=.06;
+      if(!arrived&&now<a._combatTargetUntil)return true;
+      a._combatTargetX=null;
+      return arrived;
+    }
+    if(now<a._nextRepositionAt)return false;
     a._nextRepositionAt=now+2200;
     const offset=a.id.length%2?1.5:-1.5;
-    moveActor(a,a.worldX+offset,a._behavior.advance||1.4,dt);
+    a._combatTargetX=a.worldX+offset;a._combatTargetUntil=now+1100;
+    moveActor(a,a._combatTargetX,a._behavior.advance||1.4,dt);
     return true;
   }
   function routeDoorFor(b,a,contact){
@@ -830,7 +855,7 @@
       if(bub)bub.style.background='conic-gradient(#e8a33d 0deg '+Math.round(progress*360)+'deg, rgba(20,18,16,.95) '+Math.round(progress*360)+'deg 360deg)';
       if(remaining<=0){b._extraction=null;endBattle(false,'extracted');}
     }else{
-      if(text)text.textContent='撤';if(bub)bub.style.background='';
+      if(text)text.innerHTML=window._bossBubbleIcon('door');if(bub)bub.style.background='';
     }
   };
 
@@ -862,7 +887,6 @@
     syncSelected(b);
     b.bx=b.px+(b.bossWorldX-b.playerWorldX)/b.sm.screenRightWorld*(1-b.px);
     renderBossStrata(document.getElementById('zone1'),b,now);
-    if(fx&&H>0&&b.lastH!==H){b.lastH=H;b.playerCanvasH=H;b.playerCanvasW=Math.round(H*1.2);b.playerSpriteW=b.playerCanvasW;b.playerSpriteH=H;}
     updateFighterPos();updateBattleHeroAnim(now);updateBattleBossAnim(now);renderBattleHeroCanvas();renderBossBattleCanvas();
     if(window.MuzzleFX)window.MuzzleFX.update(dt);
     const dist=Math.abs(b.bossWorldX-b.playerWorldX),tot=aliveActors(b).reduce(function(n,a){return n+a.maxHp+a.maxArmor;},0),cur=aliveActors(b).reduce(function(n,a){return n+a.hp+a.armor;},0),pct=Math.round(cur/Math.max(1,tot)*100);
