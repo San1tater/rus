@@ -193,9 +193,12 @@ rpgAmmoId: rpgAmmoId,
   };
 }
 
-function rollEnemyLoot(en){
+function rollEnemyLoot(en, opts){
   if(!en) return [];
   var L = [];
+  /* Boss 戰鬥中的傳奇品級不直接複製到戰利品；結算時才逐件重擲，模擬實戰損耗。 */
+  var degrade=!!(opts&&opts.degrade);
+  function dropRarity(fallback){return degrade?rollRarity():(fallback||'一般');}
   /* rev-fix-loot-random: 掉落加入隨機性，稀有度越高裝備越容易被打壞 */
   var rar = en.rarity || '一般';
   var rarIdx = RARITY_ORDER.indexOf(rar);
@@ -206,7 +209,7 @@ function rollEnemyLoot(en){
    * - 弹药：仅在还有剩余弹时掉（打光不掉），掉落量按剩余估算 */
   if(en.primaryWeapon){
     var _pwL = en.primaryWeapon;
-    if(Math.random() < baseChance * 0.90)L.push({id: _pwL.id, rarity: _pwL.rarity, count: 1});
+    if(Math.random() < baseChance * 0.90)L.push({id: _pwL.id, rarity: dropRarity(_pwL.rarity), count: 1});
     var _pwRemain = (_pwL.ammoInMag || 0) + (_pwL.magsLeft || 0) * (_pwL.magSize || 0);
     if(_pwRemain > 0 && _pwL.ammoId && Math.random() < 0.60){
       L.push({id: _pwL.ammoId, rarity: _getAmmoRarity(_pwL.ammoId), count: Math.max(1,Math.round(_pwRemain*rnd(.55,.95)))});
@@ -214,19 +217,23 @@ function rollEnemyLoot(en){
   }
   if(en.secondaryWeapon){
     var _swL = en.secondaryWeapon;
-    if(Math.random() < baseChance * 0.60)L.push({id: _swL.id, rarity: _swL.rarity, count: 1});
+    if(Math.random() < baseChance * 0.60)L.push({id: _swL.id, rarity: dropRarity(_swL.rarity), count: 1});
     var _swRemain = (_swL.ammoInMag || 0) + (_swL.magsLeft || 0) * (_swL.magSize || 0);
     if(_swRemain > 0 && _swL.ammoId && Math.random() < 0.60){
       L.push({id: _swL.ammoId, rarity: _getAmmoRarity(_swL.ammoId), count: Math.max(1,Math.round(_swRemain*rnd(.55,.95)))});
     }
   }
-  if(en.helmet && Math.random() < baseChance * 0.40){
-    L.push({id: en.helmet, rarity: en.helmetRarity || '一般', count: 1});
+  /* 裝備欄位共用同一入池入口；Boss 的限定軍靴不再只存在於資料而無法掉落。 */
+  const gearSlots = [
+    { key:'helmet', rarityKey:'helmetRarity', chance:.40 },
+    { key:'body', rarityKey:'bodyRarity', chance:.35 },
+    { key:'shoes', rarityKey:'shoesRarity', chance:.35 }
+  ];
+  for(const slot of gearSlots){
+    const id=en[slot.key];
+    if(id && Math.random()<baseChance*slot.chance)L.push({id:id,rarity:dropRarity(en[slot.rarityKey]||rar),count:1});
   }
-  if(en.body && Math.random() < baseChance * 0.35){
-    L.push({id: en.body, rarity: en.bodyRarity || '一般', count: 1});
-  }
-  if(en.melee && Math.random() < baseChance * 0.35)L.push({id:en.melee.id,rarity:en.melee.rarity || '一般',count:1});
+  if(en.melee && Math.random() < baseChance * 0.35)L.push({id:en.melee.id,rarity:dropRarity(en.melee.rarity),count:1});
   if(en.grenade && en.grenade.count > 0 && Math.random() < 0.70){
     L.push({id: en.grenade.id, rarity: en.grenade.rarity || '一般', count: en.grenade.count});
   }
@@ -237,9 +244,10 @@ function rollEnemyLoot(en){
   }
   if(!L.length){
     const fw=en.primaryWeapon||en.secondaryWeapon||en.melee;
-    if(fw)L.push({id:fw.id,rarity:fw.rarity || '一般',count:1});
-    else if(en.helmet)L.push({id:en.helmet,rarity:en.helmetRarity || '一般',count:1});
-    else if(en.body)L.push({id:en.body,rarity:en.bodyRarity || '一般',count:1});
+    if(fw)L.push({id:fw.id,rarity:dropRarity(fw.rarity),count:1});
+    else if(en.helmet)L.push({id:en.helmet,rarity:dropRarity(en.helmetRarity),count:1});
+    else if(en.body)L.push({id:en.body,rarity:dropRarity(en.bodyRarity),count:1});
+    else if(en.shoes)L.push({id:en.shoes,rarity:dropRarity(en.shoesRarity),count:1});
     else if(en.grenade && en.grenade.count > 0)L.push({id:en.grenade.id,rarity:en.grenade.rarity || '一般',count:en.grenade.count});
     else if(Array.isArray(en.meds)){
       const med=en.meds.find(function(m){return m && m.count > 0;});

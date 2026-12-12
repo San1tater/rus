@@ -107,24 +107,28 @@
     if(!spec) return null;
     const def=WEAPONS[spec.id]; if(!def) throw new Error('Unknown squad weapon: '+spec.id);
     const ammo=ammoFor(spec.ammo, spec.rarity);
-    return { id:spec.id, rarity:spec.rarity, ammoId:ammo.id, ammoRarity:ammo.rarity,
+    /* 戰鬥狀態固定為傳奇；彈種仍由小隊的戰術配置決定。掉落品級在結算時另行隨機。 */
+    return { id:spec.id, rarity:'傳奇', ammoId:ammo.id, ammoRarity:ammo.rarity,
       ammoInMag:def.mag, magsLeft:spec.mags, magSize:def.mag,
       dmg:ammo.def.dmg, penMM:ammo.def.penMM || 0 };
   }
   function makeActor(source, bid, index){
     source=JSON.parse(JSON.stringify(source));
     const a=Object.assign({}, source);
-    a.rarity=source.rarity || source.helmetRarity || '一般';
+    a.rarity='傳奇';
+    a.helmetRarity='傳奇'; a.bodyRarity='傳奇';
     a.eid='raider_vet'; a.bossMemberId=source.id; a.id=source.id; a.bossId=bid;
     a.name=source.name; a.isBoss=false; a.isSquadMember=true; a.isPlayer=false;
     a.hp=Math.max(1,Math.round(ENEMIES[a.eid].hp*(RARITY_MULT[a.rarity]||1))); a.maxHp=a.hp;
     a.primaryWeapon=makeWeapon(source.primary);
     a.secondaryWeapon=makeWeapon(source.secondary);
     a._activeWeapon=null; a._exhaustedWeapons={};
-    a.helmet=source.helmet; a.body=source.body;
+    a.helmet=source.helmet; a.body=source.body; a.shoes=source.shoes||null;
+    a.shoesRarity='傳奇';
     const headArmor=a.helmet ? equipArmorValue(a.helmet,a.helmetRarity) : 0;
     const bodyArmor=a.body ? equipArmorValue(a.body,a.bodyRarity) : 0;
-    a.armor=Math.round(headArmor+bodyArmor); a.maxArmor=a.armor;
+    const shoesArmor=a.shoes ? equipArmorValue(a.shoes,a.shoesRarity) : 0;
+    a.armor=Math.round(headArmor+bodyArmor+shoesArmor); a.maxArmor=a.armor;
     a.armorLevel=Math.max(a.helmet ? getHelmetTotalLevel(a.helmet) : 0, a.body && ARMOR[a.body] ? ARMOR[a.body].level : 0);
     a._aabbOverride=Object.assign({},HUMAN_BOX);
     a.worldZ=0;
@@ -133,7 +137,7 @@
     a._nextFireAt=performance.now()+600+index*170;
     a._nextRepositionAt=performance.now()+1500+index*300;a._patrolAnchorX=a.worldX;a._patrolStage=index%2;
     a._moveAnimName='idle'; a._moveAnimStart=performance.now();
-    a._behavior=Object.assign({},source.behavior);
+    a._behavior=Object.assign({},source.behavior,{gearRarity:'傳奇'});
     a.hitBase=a._behavior.hitBase;
     a.detectableR=window.getEntityDetectableR(a);
     a._known=false;
@@ -636,7 +640,7 @@
   window.updateBattleBossAnim=function(){ /* 各成員動畫由自身世界狀態計算。 */ };
 
   /* ===== 玩家實彈 → 指定成員 ===== */
-  function lootForActor(a){if(!a._pendingLoot)a._pendingLoot=rollEnemyLoot(a);return a._pendingLoot;}
+  function lootForActor(a){if(!a._pendingLoot)a._pendingLoot=rollEnemyLoot(a,{degrade:true});return a._pendingLoot;}
   function collectDeadLoot(b,commit){
     const loot=[];
     for(const a of actorsOf(b)){
@@ -664,7 +668,8 @@
   function actorDeath(b,a){
     if(a&&a.isStructure){collapseDoorway(b,a);return;}
     if(!a || a._deathReported) return;
-    a._deathReported=true;a._deathStart=performance.now();a._healUntil=0;a._vx=0;a._deathFlip=window._unitCorpseFlip(a,a.worldX>=b.playerWorldX);lootForActor(a);
+    a._deathReported=true;a._deathStart=performance.now();a._healUntil=0;a._vx=0;a._deathFlip=window._unitCorpseFlip(a,a.worldX>=b.playerWorldX);
+    /* 死亡當下只記錄狀態；掉落品級等到全滅、撤離或彈盡結算時才隨機。 */
     if(window.CoverSystem)window.CoverSystem.release(a,false);
     const s=squadOf(b);if(!s)return;
     if(b.sweep&&!b._collapseInProgress&&(a.routeId||'main')==='main'&&typeof window._sweepLog==='function')window._sweepLog(a.name+' 被擊殺');
