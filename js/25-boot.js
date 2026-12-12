@@ -11,6 +11,12 @@
 let currentTab = 'explore';
 let _sceneFadeTimer = null;
 
+function _effectiveExploreRegion(){
+  const rgs=typeof getActiveRegions==='function'?getActiveRegions():['廢棄工廠'];
+  const region=state.activeRegion&&rgs.indexOf(state.activeRegion)>=0?state.activeRegion:(rgs[0]||'廢棄工廠');
+  state.activeRegion=region;return region;
+}
+
 async function _preloadExploreRegionRoutes(region){
   if(!window.STRATA||!STRATA.ready()||typeof region!=='string'||!region)return;
   const key=STRATA.keyOf(region),routes=STRATA.data()[key]||[];
@@ -36,7 +42,12 @@ function _applySceneFadeIn(){
 }
 
 async function renderCurrentTab(){
-  if(currentTab === 'explore')await _preloadExploreRegionRoutes(state.activeRegion);
+  if(currentTab === 'explore'){
+    const region=_effectiveExploreRegion();
+    await _preloadExploreRegionRoutes(region);
+    const latest=_effectiveExploreRegion();
+    if(latest!==region)await _preloadExploreRegionRoutes(latest);
+  }
   if(currentTab === 'explore') renderExplore();
   else if(currentTab === 'combat') renderCombat();
   else if(currentTab === 'base') renderBase();
@@ -222,6 +233,7 @@ async function init(){
   refreshPlayerStats();
   if(state.player.hp <= 0) state.player.hp = state.player.maxHp;
   state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
+  _effectiveExploreRegion();
   save();
   if(window.AssetStore)await window.AssetStore.ready;
   if(typeof state.activeRegion==='string')await _preloadExploreRegionRoutes(state.activeRegion);

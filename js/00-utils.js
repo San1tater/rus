@@ -318,10 +318,13 @@ window._unitFaceTarget = function(unit, fallback){
   unit._lastFaceFlip=!!fallback;return unit._lastFaceFlip;
 };
 window._bossBubbleIcon = function(kind){
-  const file=kind==='door'?'extraction-door':(kind==='branch'?'branch-route':(kind==='main'?'main-route':null));
-  if(!file)return '';
-  const path='icons/ui/'+file+'.png',suffix=typeof assetSuffix==='function'?assetSuffix(path):'';
-  return '<img class="boss-bubble-icon" src="'+path+suffix+'" alt="">';
+  if(kind==='branch')return '<svg class="boss-bubble-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 21V3 M10 11L19 4"/><path d="M20 3l-5 1 2 4z" fill="currentColor" stroke="none"/></svg>';
+  if(kind==='main')return '<svg class="boss-bubble-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v18 M10 11L19 4"/><path d="M10 22l-4-5h8z" fill="currentColor" stroke="none"/></svg>';
+  if(kind==='door'){
+    const path='icons/ui/extraction-door.png',suffix=typeof assetSuffix==='function'?assetSuffix(path):'';
+    return '<img class="boss-bubble-icon" src="'+path+suffix+'" alt="">';
+  }
+  return '';
 };
 window._unitCorpseFlip = function(unit,fallback){
   if(!unit)return!!fallback;

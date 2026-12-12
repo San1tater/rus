@@ -22,7 +22,13 @@
     refresh:function(b,now){
       const s=squadOf(b);if(!s||!s.contacts)return;
       now=typeof now==='number'?now:performance.now();
-      const player=new Map(),squad=new Map(),px=b.playerWorldX,pr=b.playerRouteId||'main';
+      const px=b.playerWorldX,pr=b.playerRouteId||'main',previousRoute=s.contacts.playerRoute||pr,previousSquad=s.contacts.squad;
+      if(previousRoute!==pr){
+        for(const entry of previousSquad.entries()){
+          s.contacts.lastSquad.set(entry[0],Object.assign({},entry[1],{routeId:pr,x:px,z:b.playerWorldZ||0,seenAt:now,sourceId:'route-transition'}));
+        }
+      }
+      const player=new Map(),squad=new Map();
       for(const a of actorsOf(b)){
         if(a.hp<=0)continue;
         const dist=Math.abs(a.worldX-px);
@@ -45,13 +51,25 @@
         }
       }
       for(const entry of squad.entries())s.contacts.lastSquad.set(entry[0],entry[1]);
-      s.contacts.player=player;s.contacts.squad=squad;
+      s.contacts.player=player;s.contacts.squad=squad;s.contacts.playerRoute=pr;
       b.engaged=squad.size>0;
+    },
+    playerRouteChanged:function(b,from,to){
+      const s=squadOf(b);if(!s||!s.contacts)return;
+      const now=performance.now();
+      /* 玩家穿過門洞時保留最後已知路線；否則支路 AI 永遠以為玩家仍在原路線。 */
+      for(const entry of s.contacts.lastSquad.values()){
+        if(entry.routeId!==from)continue;
+        entry.routeId=to;entry.x=b.playerWorldX;entry.z=b.playerWorldZ||0;entry.seenAt=now;entry.shared=true;
+      }
     },
     playerHas:function(b,a){return!!(a&&a.hp>0&&squadOf(b)&&squadOf(b).contacts&&squadOf(b).contacts.player.has(a.id));},
     squadHas:function(b,a){return!!(a&&a.hp>0&&squadOf(b)&&squadOf(b).contacts&&squadOf(b).contacts.squad.has(a.id));},
     squadContact:function(b,a){return a&&squadOf(b)&&squadOf(b).contacts?squadOf(b).contacts.squad.get(a.id)||null:null;},
-    lastSquadContact:function(b,a){return a&&squadOf(b)&&squadOf(b).contacts?squadOf(b).contacts.lastSquad.get(a.id)||null:null;},
+    lastSquadContact:function(b,a){
+      const entry=a&&squadOf(b)&&squadOf(b).contacts?squadOf(b).contacts.lastSquad.get(a.id)||null:null;
+      return entry&&performance.now()-entry.seenAt<=8000?entry:null;
+    },
     targets:function(b){const self=this;return aliveActors(b).filter(function(a){return self.playerHas(b,a);});}
   };
   window.BossContacts=Contacts;
@@ -403,7 +421,6 @@
     const s=squadOf(b);if(!s||!s.structures)return;
     const mainAlive=aliveActors(b).some(function(a){return(a.routeId||'main')==='main';});
     const hasBranch=aliveActors(b).some(function(a){return(a.routeId||'main')==='branch';});
-    if(s._mainWasAlive&& !mainAlive&&hasBranch&&typeof window._sweepLog==='function')window._sweepLog('主路已清空，轉攻支路連接點');
     s._mainWasAlive=mainAlive;
     for(const d of s.structures)d.targetable=!!(!mainAlive&&hasBranch&&!d._doorway.destroyed&&d.worldX>b.playerWorldX);
     /* 目標集同時供索敵、彈道碰撞與濺射使用：主路階段不含支路人物；
@@ -411,14 +428,16 @@
     const enemies=mainAlive?actorsOf(b).filter(function(a){return(a.routeId||'main')==='main';}):[];
     if(!mainAlive&&hasBranch){for(const d of s.structures){if(d.targetable)enemies.push(d);}}
     s.combat.enemies=enemies;
-    const stage=mainAlive?'main':(hasBranch?'doors':'done');
-    if(s.stage!==stage){
-      s.stage=stage;
-      if(stage==='main'&&typeof window._sweepLog==='function')window._sweepLog('索敵：主路 '+aliveActors(b).filter(function(a){return(a.routeId||'main')==='main';}).length+' 名敵人');
-      if(stage==='doors'&&typeof window._sweepLog==='function'){
-        const next=s.structures.filter(function(d){return d.targetable;}).sort(function(x,y){return x.worldX-y.worldX;})[0];
-        if(next)window._sweepLog('索敵：支路有敵，轉攻 '+doorDisplayName(next));
-      }
+    s.stage=mainAlive?'main':(hasBranch?'doors':'done');
+  }
+  function logSweepStage(b){
+    const s=squadOf(b);if(!s||s._loggedStage===s.stage||typeof window._sweepLog!=='function')return;
+    s._loggedStage=s.stage;
+    if(s.stage==='main')window._sweepLog('索敵：主路 '+aliveActors(b).filter(function(a){return(a.routeId||'main')==='main';}).length+' 名敵人');
+    if(s.stage==='doors'){
+      window._sweepLog('主路已清空，轉攻支路連接點');
+      const next=s.structures.filter(function(d){return d.targetable;}).sort(function(x,y){return x.worldX-y.worldX;})[0];
+      if(next)window._sweepLog('索敵：支路有敵，轉攻 '+doorDisplayName(next));
     }
   }
   window._bossSweepFilterTargets=function(wid,list){
@@ -433,7 +452,7 @@
     const key=(target.isStructure?'structure:':'person:')+target.id;if(s.targetLog[key])return;
     s.targetLog[key]=true;
     const wn=typeof window._vehicleWeaponDisplayName==='function'?window._vehicleWeaponDisplayName(wid,b.sweep.vid):wid;
-    if(target.isStructure)window._sweepLog('索敵：'+(target._doorway.label||'門')+'連接點，'+wn+' 開始攻擊');
+    if(target.isStructure)window._sweepLog('索敵：'+doorDisplayName(target)+'，'+wn+' 開始攻擊');
     else window._sweepLog('主路索敵：'+target.name+'，'+wn+' 開火');
   };
   function initSweepSquad(b,bid){
@@ -651,6 +670,7 @@
     if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 擊殺 <b>'+a.name+'</b>。',[],'combat');
     if(aliveActors(b).length===0){s.event.cleared=true;endBattle(true);return;}
     if(s.selectedId===a.id){const next=aliveActors(b)[0];if(next)selectActor(b,next,false);}
+    if(b.sweep)syncSweepStructures(b);
     syncSelected(b);
   }
   window.applyBossDamage=function(dmg,isCrit,penMM,isThrowable,skipHitFx,forceNonWeak,part){
@@ -717,7 +737,7 @@
     const contact=Contacts.squadContact(b,a);
     if(contact)window._unitSetAttackTarget(a,p);
     else if(a._attackTarget===p)a._attackTarget=null;
-    if(!contact||a._healUntil||a._reloadEnd&&now<a._reloadEnd||dist>range)return;
+    if(!contact||(a.routeId||'main')!==(contact.routeId||'main')||a._healUntil||a._reloadEnd&&now<a._reloadEnd||dist>range)return;
     if(window.CoverSystem&&!window.CoverSystem.canFireAt(a,p,range)&&!window.CoverSystem.hasExplosiveTarget(a,p))return;
     if(a.grenade&&a.grenade.count>0&&(window.CoverSystem&&window.CoverSystem.protectingCover(p,a)||Math.random()<.08)){
       const grenadeRange=_getGrenadePhysics(a.grenade.id).maxRange;
@@ -779,11 +799,13 @@
   function moveActor(a,target,speed,dt){
     const old=a.worldX,dx=target-old,step=Math.min(Math.abs(dx),Math.max(0,speed*dt));if(step<=0)return;
     let next=old+(dx>0?step:-step);const dir=dx>0?1:-1,gap=.65,b=battle,c=b._squad.combat;
-    const obstacles=aliveActors(b).filter(function(o){return o!==a;}).concat(c.allies);
+    /* 門洞沒有占用或容量；機動到連接點時，玩家不能把門洞永久堵死。 */
+    const obstacles=aliveActors(b).filter(function(o){return o!==a;});
+    if(!a._routeTarget)obstacles.push.apply(obstacles,c.allies);
     for(const o of obstacles){
       if(Math.abs((a.worldZ||0)-(o.worldZ||0))>.55)continue;
-      if(dir>0&&old<=o.worldX-gap&&next>o.worldX-gap)next=Math.min(next,o.worldX-gap);
-      if(dir<0&&old>=o.worldX+gap&&next<o.worldX+gap)next=Math.max(next,o.worldX+gap);
+      if(dir>0&&old<=o.worldX-gap&&next>o.worldX-gap&&target<=o.worldX)next=Math.min(next,o.worldX-gap);
+      if(dir<0&&old>=o.worldX+gap&&next<o.worldX+gap&&target>=o.worldX)next=Math.max(next,o.worldX+gap);
     }
     if(window.BossDoorways&&typeof window.BossDoorways.constrainActor==='function') next=window.BossDoorways.constrainActor(b,a,old,next,dir*speed);
     a.worldX=next;
@@ -856,15 +878,19 @@
     for(const a of actorsOf(b)){
       if(a.hp<=0)continue;
       const oldX=a.worldX,contact=Contacts.squadContact(b,a),last=contact||Contacts.lastSquadContact(b,a);
-      const dist=Math.abs(a.worldX-(contact?contact.x:b.playerWorldX));
+      const targetX=contact?contact.x:(last?last.x:b.playerWorldX),dist=Math.abs(a.worldX-targetX);
       if(a._hurtUntil&&now<a._hurtUntil){a._vx=0;continue;}
       if(a._behavior.flank&&contact&&dist<=10&&!a._ambushDone){a._ambushDone=true;a._ambushUntil=now+450;}
       if(a._ambushUntil){if(now<a._ambushUntil){a._vx=0;continue;}a._ambushUntil=0;}
       if(tickHeal(a,now)){a._vx=0;continue;}
       if(last&&b._doorwayGraph&&(a.routeId||'main')!==last.routeId&&!a._routeTarget){
-        const range=_eRange(a),canFire=!!contact&&dist<=range&&(!window.CoverSystem||window.CoverSystem.canFireAt(a,c.allies[0],range));
+        const range=_eRange(a),sameRoute=(a.routeId||'main')===last.routeId;
+        const canFire=!!contact&&sameRoute&&dist<=range&&(!window.CoverSystem||window.CoverSystem.canFireAt(a,c.allies[0],range));
         const ambush=(a._behavior.flank&&dist>6)||(a.role==='guard'&&dist>10),needsPosition=!canFire&&a.role!=='sniper'&&!a._behavior.recon;
-        if(ambush||needsPosition){const door=routeDoorFor(b,a,last);if(door){a._routeTarget=last.routeId;a._routeTargetDoor=door.id;}}
+        /* 追出支路必須使用玩家換路後的最後已知路線；狙擊／偵察保留原位。 */
+        const lostPursuit=!contact&&now-last.seenAt<12000&&a.role!=='sniper'&&!a._behavior.recon;
+        const contactPursuit=!!contact&&a._behavior.flank&&dist<=20;
+        if(ambush||needsPosition||lostPursuit||contactPursuit){const door=routeDoorFor(b,a,last);if(door){a._routeTarget=last.routeId;a._routeTargetDoor=door.id;}}
       }
       let movingToDoor=false;
       if(a._routeTarget){
@@ -888,7 +914,10 @@
           moveActor(a,anchor.worldX+(a.worldX<anchor.worldX?-2:2),(behavior.advance||1.4)*1.15,dt);
         }
       }
-      if(!movingToDoor&&!contact)patrolActor(b,a,now,dt);
+      if(!movingToDoor&&!contact){
+        if(last&&Math.abs(a.worldX-last.x)>1.2)moveActor(a,last.x,chaseSpeed(a),dt);
+        else patrolActor(b,a,now,dt);
+      }
       if(contact&&now>=a._nextFireAt)squadEnemyFire(a,now);
       a._vx=dt>0?(a.worldX-oldX)/dt:0;a._moveGait=Math.abs(a._vx)>=2.8?'run':'walk';if(Math.abs(a._vx)>.0001)a._moveFlipX=a._vx<0;a._lastWorldX=a.worldX;
     }
@@ -998,6 +1027,7 @@
       const pending=typeof window._getWeaponBullets==='function'?window._getWeaponBullets(c).some(function(bullet){return!bullet._resolved;}):false;
       if(!pending)endBattle(false,'ammo');
     }
+    logSweepStage(b);
     if(b.settling&&b.sweepOut&&(!btr||!btr.active)&&typeof window._completeSweepBattle==='function')window._completeSweepBattle(b);
   };
   window._bossVehicleRoadkill=function(){

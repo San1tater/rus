@@ -82,6 +82,7 @@
     const current=routeOf(b,key,actorId),next=current==='main'?'branch':'main';
     setRoute(b,key,actorId,next);
     /* 連接點沒有內部位移；只改路線，位置與深度由路線資料保持連續。 */
+    if(key==='player'&&window.BossContacts&&typeof window.BossContacts.playerRouteChanged==='function')window.BossContacts.playerRouteChanged(b,current,next);
     if(key==='player')b.playerWorldZ=routeZ(b,next,b.playerWorldX);else if(a)a.worldZ=routeZ(b,next,a.worldX);
     if(a){a._routeTarget=null;a._routeTargetDoor=null;}
     return next;

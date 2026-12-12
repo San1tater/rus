@@ -1184,7 +1184,7 @@ function initStrataRuntime(G) {
       var target = mk(W, H, dpr), dummy = mk(1, 1, dpr);
       R.paint(target.cx, dummy.cx, {
         W: W, H: H, x: x, route: rt, A: IMG, M: META, t: 0, tier: tier,
-        layers: { ground: true, ceiling: true }, transparentBase: true, heroPx: GEO.HERO_X * W
+        layers: { ground: true, ceiling: true, atmos: true, light: true }, transparentBase: true, heroPx: GEO.HERO_X * W
       });
       cx.drawImage(target.cv, 0, 0, W, H);
     }
@@ -1216,7 +1216,7 @@ function initStrataRuntime(G) {
     if (on('near') && on('propNear')) group('near', nearCtx);
     if (on('fore')) group('fore', fctx);
     if (on('atmos')) {
-      if (on('light') && env.a.sky !== 'sky_under') {
+      if (on('light') && env.a.sky !== 'sky_under' && env.t <= .01) {
         var lightChanged = envKey(env.a, 'light') !== envKey(env.b, 'light');
         group('light', bctx, env.a, lightChanged ? 1 - env.t : 1);
         if (env.t > .01 && lightChanged) group('light', bctx, env.b, env.t);
