@@ -107,7 +107,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .boss-list{position:absolute;inset:0;overflow-y:auto;padding:8px}
 .boss-card{background:#1e1813;border:1px solid #3a2f25;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
 .boss-card.locked{opacity:.5}
-.boss-avatar{flex:0 0 48px;height:48px;background:#2a1e15;border-radius:8px;display:flex;align-items:center;justify-content:center;border:1px solid #5a3a1a;overflow:hidden}
+.boss-avatar{flex:0 0 48px;height:48px;background:#1c1a16;border-radius:2px;display:flex;align-items:center;justify-content:center;border:1px solid #4a4438;overflow:hidden}
 .boss-avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .boss-info{flex:1;min-width:0}
 .boss-info .bn{font-size:13px;font-weight:bold;color:var(--c-accent)}
@@ -1352,7 +1352,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   -ms-overflow-style: none !important;
 }
 
-.boss-person-badge{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #80633b;border-radius:3px;background:linear-gradient(145deg,#30271c,#17130f);color:#e8bd70;font-size:17px;font-weight:bold;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);object-fit:cover}
+.boss-person-badge{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #4a4438;border-radius:1px;background:#1c1a16;color:#e8bd70;font-size:17px;font-weight:bold;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);object-fit:cover}
 
 /* ===== rev-hudroot:start ===== */
 /* ── Boss 螢幕外距離氣泡（探索模式 _renderFrames 同款：44px 圓環 + 僅數字） ── */
@@ -1547,3 +1547,5 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   .cc-proficiency{flex-basis:270px;height:270px}
   .skill-node-icon{width:26px;height:26px;flex-basis:26px}
 }
+.heal-plus{position:absolute;z-index:30;pointer-events:none;transform:translate(-50%,0);color:#58e27b;font:700 24px/1 Arial,sans-serif;text-shadow:0 0 4px #062b12,0 0 8px rgba(88,226,123,.7);animation:healPlusRise .95s ease-out forwards}
+@keyframes healPlusRise{0%{opacity:0;transform:translate(-50%,5px) scale(.75)}15%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-36px) scale(1.08)}}

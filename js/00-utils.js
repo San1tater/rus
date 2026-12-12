@@ -318,7 +318,7 @@ window._unitFaceTarget = function(unit, fallback){
   unit._lastFaceFlip=!!fallback;return unit._lastFaceFlip;
 };
 window._bossBubbleIcon = function(kind){
-  const file=kind==='door'?'extraction-door':(kind==='branch'?'branch-route':null);
+  const file=kind==='door'?'extraction-door':(kind==='branch'?'branch-route':(kind==='main'?'main-route':null));
   if(!file)return '';
   const path='icons/ui/'+file+'.png',suffix=typeof assetSuffix==='function'?assetSuffix(path):'';
   return '<img class="boss-bubble-icon" src="'+path+suffix+'" alt="">';
@@ -607,3 +607,14 @@ window._plowTrailSmoke = function(c, dt){
    否則釋放瞬間會大小跳變。rig 端以 GRENADE_ICON_PX / rigScale 換算 rig 單位。 */
 window.GRENADE_ICON_PX = 20;
 /* ===== rev-grenade-is-weapon:end ===== */
+
+/* 治療完成的唯一世界反饋：玩家頭頂綠色加號，不新增說明文字或彈窗。 */
+window._spawnHealPlus = function(){
+  const zone=document.getElementById('zone1');if(!zone)return;
+  const W=zone.clientWidth,H=zone.clientHeight;if(!W||!H)return;
+  const chf=typeof CHAR_HEIGHT_FACTOR==='number'?CHAR_HEIGHT_FACTOR:.58;
+  const px=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25;
+  const el=document.createElement('div');el.className='heal-plus';el.textContent='+';
+  el.style.left=(W*px)+'px';el.style.top=(H*(.95-(455.74/386)*chf)-8)+'px';
+  zone.appendChild(el);setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},1000);
+};

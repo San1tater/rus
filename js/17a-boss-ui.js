@@ -51,6 +51,10 @@ function getPlayerRightBoundaryN(){
 }
 
 let battle = null;
+let _battleLoopSerial = 0;
+function _queueBattleLoop(serial){
+  requestAnimationFrame(function(now){ battleLoop(now,serial); });
+}
 
 /* rev-fix-boss-throw-origin: Boss 戰投雷起點 = attack_melee 釋放幀的手部位置 */
 /* rev-fix-boss-throw-origin: Boss 戰投雷起點 = attack_melee 釋放幀的手部位置
@@ -1357,6 +1361,7 @@ function manualHeal(){
     battle.healTimer = null;
     if(typeof battleHeroAnim !== 'undefined') battleHeroAnim.healItem = null;
     if(typeof spawnHitFx === 'function'){ spawnHitFx('player', 0, '+' + actualHeal, 'heal'); }
+    if(actualHeal>0&&typeof window._spawnHealPlus==='function')window._spawnHealPlus();
     pushLog('<span class="pl">玩家</span> 使用 ' + itemDef(item.id).name + '，恢復 ' + actualHeal + ' 生命。', [], 'combat');
     if(typeof refreshBattleControlsLive === 'function') refreshBattleControlsLive();
   }, 2000);
@@ -1403,15 +1408,16 @@ function _syncBattleActorGeometry(){
   updateFighterPos();
 }
 
-function battleLoop(now){
+function battleLoop(now,serial){
+if(!battle||serial!==battle._loopSerial)return;
 if(battle&&battle._corpseAnimUntil){
   if(now<battle._corpseAnimUntil){
-    renderBattleHeroCanvas();renderBossBattleCanvas();requestAnimationFrame(battleLoop);return;
+    renderBattleHeroCanvas();renderBossBattleCanvas();_queueBattleLoop(serial);return;
   }
   battle._corpseAnimUntil=0;
 }
 if(!battle) return;
-if(currentTab!=='combat'){battle.lastTime=now;requestAnimationFrame(battleLoop);return;}
+if(currentTab!=='combat'){battle.lastTime=now;_queueBattleLoop(serial);return;}
 /* 備彈自動補位 / 空匣自動裝填 */
 if(!battle.settling && battle.weapon && battle.weapon.def && battle.weapon.def.cal){
 if(!battle.ammoRef || battle.ammoRef.count <= 0){
@@ -1430,7 +1436,7 @@ if(!battle.active) return;
 const dt = Math.min(0.05, Math.max(0, (now - battle.lastTime) / 1000));
 battle.lastTime = now;
 _syncBattleActorGeometry();
-if(battle.sweep){ _sweepBattleTick(now, dt); requestAnimationFrame(battleLoop); return; }
+if(battle.sweep){ _sweepBattleTick(now, dt); _queueBattleLoop(serial); return; }
 /* 真人編組結算不再依賴科幻死亡時間軸。 */
 if(battle.settling){
 if(window.BossDoorways) window.BossDoorways.finish(battle);
@@ -1507,26 +1513,8 @@ else battle.burstLeft = 0;
 }
 if(typeof updateBossBullets === 'function') updateBossBullets(dt);
 if(!battle) return;
-/* 全局煙火 */
-if(window.MuzzleFX){
-window.MuzzleFX.update(dt);
-if(fxEl){
-let _cvs = document.getElementById('boss-fx-canvas');
-if(!_cvs){
-_cvs = document.createElement('canvas');
-_cvs.id = 'boss-fx-canvas';
-_cvs.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:9;';
-fxEl.appendChild(_cvs);
-}
-if(_cvs.width !== fxEl.clientWidth || _cvs.height !== fxEl.clientHeight){
-_cvs.width = fxEl.clientWidth;
-_cvs.height = fxEl.clientHeight;
-}
-const _ctx = _cvs.getContext('2d');
-_ctx.clearRect(0, 0, _cvs.width, _cvs.height);
-window.MuzzleFX.render(_ctx, 'boss');
-}
-}
+/* 煙火只更新一次；繪製由 renderBossBattleCanvas 單層完成，避免同粒子重疊。 */
+if(window.MuzzleFX)window.MuzzleFX.update(dt);
 updateFighterPos();
 if(isBossType(battle.bossId, 'hydra')) updateHeadBarsUI();
 updateBattleHeroAnim(now);
@@ -1548,7 +1536,7 @@ refreshBattleControlsLive();
 try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
 if(window.BossDoorways) window.BossDoorways.updateUI(battle);
 if(window._bossExtractionTick)window._bossExtractionTick(now);
-requestAnimationFrame(battleLoop);
+_queueBattleLoop(serial);
 }
 
 function startBossBattle(bid, opts){
@@ -1707,9 +1695,10 @@ function startBossBattle(bid, opts){
   /* 場景已建立後再切換會話，避免舊探索事件與即時堆疊進入 Boss 區域一。 */
   if(window.CombatFeedback && typeof window.CombatFeedback.begin === 'function') window.CombatFeedback.begin('boss');
   battle.lastTime = performance.now();
+  battle._loopSerial = ++_battleLoopSerial;
   _syncBattleActorGeometry();
   try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
-  requestAnimationFrame(battleLoop);
+  _queueBattleLoop(battle._loopSerial);
 }
 
 

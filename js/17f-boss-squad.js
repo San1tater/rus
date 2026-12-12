@@ -159,6 +159,14 @@
     const arena=scene.route.nodes.find(function(n){return sceneStart>=n.x0&&sceneStart<n.x1;});
     if(arena)end=arena.x1-scene.worldX;
     if(!isFinite(end))end=scene.route.nodes[scene.route.nodes.length-1].x1-scene.worldX;
+    /* 不把實際門洞截在可行走區外；若最近的連接點在下一節點，撤離終點才延伸到該節點。 */
+    if(b._doorwayGraph&&Array.isArray(b._doorwayGraph.doors)){
+      const usable=b._doorwayGraph.doors.some(function(d){return d.worldX>=0&&d.worldX<=end-.5;});
+      if(!usable){
+        const next=b._doorwayGraph.doors.filter(function(d){return d.worldX>=0&&d.worldX>end-.5;}).sort(function(x,y){return x.worldX-y.worldX;})[0];
+        if(next){const node=scene.route.nodes.find(function(n){return next.sceneWorldX>=n.x0&&next.sceneWorldX<n.x1;});if(node)end=node.x1-scene.worldX;}
+      }
+    }
     const minEnd=start+5;
     b.worldMaxX=Math.max(minEnd,end-.5);
     /* 撤離點是地圖終點的獨立出口，與分岔門洞分開。 */
@@ -452,6 +460,7 @@
     if(!groupOf(bid)) return legacy.start(bid,opts);
     if(battle&&window._bossSquadAbort)window._bossSquadAbort();
     if(window._combatCleanup)window._combatCleanup();
+    if(window.MuzzleFX)window.MuzzleFX.clearOwner('boss');
     if(window._explore)window._explore.active=false;
     const result=legacy.start(bid,opts);
     if(!battle) return result;
@@ -706,6 +715,8 @@
     selectWeaponForRange(a,dist);
     const range=_eRange(a);
     const contact=Contacts.squadContact(b,a);
+    if(contact)window._unitSetAttackTarget(a,p);
+    else if(a._attackTarget===p)a._attackTarget=null;
     if(!contact||a._healUntil||a._reloadEnd&&now<a._reloadEnd||dist>range)return;
     if(window.CoverSystem&&!window.CoverSystem.canFireAt(a,p,range)&&!window.CoverSystem.hasExplosiveTarget(a,p))return;
     if(a.grenade&&a.grenade.count>0&&(window.CoverSystem&&window.CoverSystem.protectingCover(p,a)||Math.random()<.08)){

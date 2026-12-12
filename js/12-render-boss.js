@@ -41,20 +41,24 @@ function _bossExtendRoute(route){
   }
   return out;
 }
-function getBossStrataScene(bossId){
-  if(_BOSS_STRATA_SCENE_CACHE[bossId])return _BOSS_STRATA_SCENE_CACHE[bossId];
+function getBossStrataScene(bossId,routeId){
+  const branch=routeId==='branch',cacheKey=bossId+(branch?':branch':':main');
+  if(_BOSS_STRATA_SCENE_CACHE[cacheKey])return _BOSS_STRATA_SCENE_CACHE[cacheKey];
   const def=BOSSES[bossId];if(!def||!window.STRATA||!window.STRATA.ready())return null;
   const region=def.region,routes=window.STRATA.data()[window.STRATA.keyOf(region)]||[];if(!routes.length)return null;
-  const routeIdx=routes.length-1,route=routes[routeIdx],node=route.nodes[route.nodes.length-1];
-  const scene={region:region,routeIdx:routeIdx,worldX:node.x0+Math.min(6,node.len*.2),tier:/_ii$/.test(bossId)?2:1,route:_buildBossRouteEnvironment(_bossExtendRoute(route))};
-  _BOSS_STRATA_SCENE_CACHE[bossId]=scene;return scene;
+  let routeIdx=routes.length-1;
+  if(branch){const main=getBossStrataScene(bossId);routeIdx=(main.routeIdx-1+routes.length)%routes.length;}
+  const route=routes[routeIdx],node=route.nodes[route.nodes.length-1];
+  const worldX=node.x0+Math.min(6,node.len*.2);
+  const scene={region:region,routeIdx:routeIdx,worldX:worldX,baseWorldX:worldX,tier:/_ii$/.test(bossId)?2:1,route:_buildBossRouteEnvironment(_bossExtendRoute(route)),routeId:branch?'branch':'main'};
+  _BOSS_STRATA_SCENE_CACHE[cacheKey]=scene;return scene;
 }
 function prepareBossStrata(z1,bossId){
   const scene=getBossStrataScene(bossId);if(!scene||!z1)return null;
   window.STRATA.mount(z1);window.STRATA.preloadRoute(scene.region,scene.routeIdx);return scene;
 }
 function renderBossStrata(z1,b,now){
-  const scene=getBossStrataScene(b.bossId);if(!scene||!z1)return;
+  const scene=(b.playerRouteId==='branch'&&b._branchScene)?b._branchScene:getBossStrataScene(b.bossId);if(!scene||!z1)return;
   window.STRATA.frame({zone:z1,region:scene.region,routeIdx:scene.routeIdx,route:scene.route,worldX:scene.worldX+(b.playerWorldX||0),tier:scene.tier,t:(now||performance.now())/1000});
 }
 function updateFighterPos(){

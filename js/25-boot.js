@@ -11,6 +11,12 @@
 let currentTab = 'explore';
 let _sceneFadeTimer = null;
 
+async function _preloadExploreRegionRoutes(region){
+  if(!window.STRATA||!STRATA.ready()||typeof region!=='string'||!region)return;
+  const key=STRATA.keyOf(region),routes=STRATA.data()[key]||[];
+  await Promise.all(routes.map(function(_,idx){return STRATA.preloadRoute(region,idx);}));
+}
+
 function _applySceneFadeIn(){
   ['zone1','zone2','zone3'].forEach(function(id){
     const el = document.getElementById(id);
@@ -29,7 +35,8 @@ function _applySceneFadeIn(){
   }, 320);
 }
 
-function renderCurrentTab(){
+async function renderCurrentTab(){
+  if(currentTab === 'explore')await _preloadExploreRegionRoutes(state.activeRegion);
   if(currentTab === 'explore') renderExplore();
   else if(currentTab === 'combat') renderCombat();
   else if(currentTab === 'base') renderBase();
@@ -217,8 +224,8 @@ async function init(){
   state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
   save();
   if(window.AssetStore)await window.AssetStore.ready;
-  if(window.STRATA&&window.STRATA.ready()&&typeof state.activeRegion==='string')await window.STRATA.preloadRoute(state.activeRegion,window._explore.routeIdx||0);
-  renderCurrentTab();
+  if(typeof state.activeRegion==='string')await _preloadExploreRegionRoutes(state.activeRegion);
+  await renderCurrentTab();
   /* 先同步完整 PNG 目錄，再解碼首屏群組；收集過程本身不建立 Image。 */
   setTimeout(async function(){
     try{

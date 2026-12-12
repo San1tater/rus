@@ -6,7 +6,7 @@
   const CONNECT_RANGE_M=.8;
   const DOOR_RULES={
     factory_king:{assets:['door_factory'],types:['frame'],ids:['factory-door-A','boss-doorway','factory-door-C'],label:'門'},
-    lab_queen:{assets:['door_lab'],types:['frame'],ids:['lab-door-A','lab-doorway','lab-door-C'],label:'門'},
+    lab_queen:{assets:['door_lab','door_open','door_factory'],types:['frame'],ids:['lab-door-A','lab-doorway','lab-door-C'],label:'門'},
     road_tyrant:{assets:['rail_signal','crossing_gate'],types:['prop'],ids:['road-path-A','road-pathway','road-path-C'],label:'徑'},
     swamp_hydra:{assets:['buoy','plank_bridge'],types:['prop'],ids:['swamp-path-A','swamp-pathway','swamp-path-C'],label:'徑'},
     core_omega:{assets:['grate_open'],types:['frame'],ids:['core-door-A','core-doorway','core-door-C'],label:'門'}
@@ -55,7 +55,20 @@
         links:['main','branch'],playerNode:'main'};
     });
     b._doorwayGraph={doors:doors,routes:{main:{id:'main'},branch:{id:'branch'}}};
-    b._doorway=doors[1];b.playerRouteId=b.playerRouteId||'main';b.playerWorldZ=0;
+    const primaryDoor=doors.filter(function(d){return d.worldX>=0;}).sort(function(x,y){return Math.abs(x.worldX-start)-Math.abs(y.worldX-start);})[0]||doors[1];
+    b._doorway=primaryDoor;b.playerRouteId=b.playerRouteId||'main';b.playerWorldZ=0;
+    /* 岔路是真正的另一條通道；只對齊共用門洞，不改變門洞內外距離。 */
+    const branch=getBossStrataScene(b.bossId,'branch');
+    if(branch&&branch.routeIdx!==scene.routeIdx){
+      const branchAssets=rule.assets.concat(['door_factory','door_open','door_lab','grate_open']);
+      const branchDoors=branch.route.els.filter(function(e){return e&&rule.types.indexOf(e.t)>=0&&branchAssets.indexOf(e.a)>=0&&typeof e.x==='number';});
+      if(branchDoors.length){
+        const ref=primaryDoor,baseX=typeof branch.baseWorldX==='number'?branch.baseWorldX:branch.worldX;
+        const target=branchDoors.slice().sort(function(x,y){return Math.abs(x.x-(baseX+start))-Math.abs(y.x-(baseX+start));})[0];
+        branch.worldX=baseX+ref.sceneWorldX-target.x;b._branchScene=branch;
+        if(window.STRATA&&typeof window.STRATA.preloadRoute==='function')window.STRATA.preloadRoute(branch.region,branch.routeIdx);
+      }
+    }
     for(const a of actors(b)){a.routeId=a.routeId||'main';a.worldZ=0;}
     return b._doorwayGraph;
   }
@@ -107,6 +120,11 @@
   function updateUI(b){
     for(const s of states(b)){
       const el=document.getElementById(s.id)||mount(b,s);if(!el)continue;
+      const targetRoute=(b.playerRouteId||'main')==='branch'?'main':'branch';
+      if(el._targetRoute!==targetRoute){
+        el._targetRoute=targetRoute;
+        const icon=el.querySelector('.bub .in span');if(icon)icon.innerHTML=window._bossBubbleIcon(targetRoute);
+      }
       if(!enabled(b,s)||b.settling||b.sweep){el.classList.remove('on');continue;}
       const fx=document.getElementById('battle-fx'),H=fx?fx.clientHeight:500,px=typeof b.px==='number'?b.px:.25,srw=b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
       const xN=px+(s.worldX-b.playerWorldX)/srw*(1-px);let yN=.62;const GEO=window.STRATA_CONST&&window.STRATA_CONST.GEO;

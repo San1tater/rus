@@ -333,6 +333,11 @@ window.MuzzleFX = {
       this.fireFx.push({ x: px + 12 * scale * _dir, y: py, startTime: performance.now(), blobs: blobs, _owner: _owner });
     }
   },
+  clearOwner: function(owner){
+    if(!owner){ this.smokes.length = 0; this.fireFx.length = 0; return; }
+    this.smokes = this.smokes.filter(function(p){ return p._owner !== owner; });
+    this.fireFx = this.fireFx.filter(function(p){ return p._owner !== owner; });
+  },
   update: function(dt){
     for(let i = this.smokes.length - 1; i >= 0; i--){
       const p = this.smokes[i];
@@ -1699,7 +1704,8 @@ if(!g)return null;
 return{x:(g.ox+g.s*(m.x-200))/W,y:(g.oy+g.s*(m.y-515))/H};}
 
 function _getEnemyMuzzlePos(e,p,isRPG){
-var R=window.PuppetRig,fx=document.getElementById('combat-overlay');
+var R=window.PuppetRig,inBoss=!!(window.BossModule&&window.BossModule.battle);
+var fx=document.getElementById(inBoss?'battle-fx':'combat-overlay');
 var W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500,c=window._combat;
 if(!R||!c)return{x:1.05,y:0.55};
 var sm=c.sm||{screenRightWorld:2};
@@ -1707,7 +1713,7 @@ var cameraX=p.worldX;
 if((c.sceneType==='foot'||c.sceneType==='vehicle')&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')cameraX=window._exploreViewX();
 var rel=(e.worldX-cameraX)+(isRPG?0.5:0);
 var sx=(EXPLORE_HERO_X_RATIO+(rel/(sm.screenRightWorld||2))*(1-EXPLORE_HERO_X_RATIO))*W;
-if(rel<=0)sx=0.02*W;
+/* 左側敵人也按真實世界投影取槍口；不得把槍口與曳光起點夾到左邊界。 */
 /* rev-rpg-real-id: rig 只定義 rpg18/22/26/27/7v2，無泛用 'rpg' —— 取真實型號。 */
 var _rpgL=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
 var aw=(isRPG&&e.hasRPG&&_rpgL&&_rpgL.w)?{id:_rpgL.w,slot:'primary'}:_pmActiveWeapon(e);
@@ -2830,7 +2836,8 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
             if(tgS.isPassenger && tgS.hp <= 0 && tgS.srv){
               tgS.srv.hp = 0;
               tgS.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
-              tgS._retreating = true;
+              tgS._deathWorldX = tgS.worldX;
+              tgS._retreating = false;
               tgS._injuredDown = true;
               _notePassengerDown(tgS);
               if(typeof pushLog === 'function'){
@@ -3959,8 +3966,9 @@ a.srv.hp = 0;
 a.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
 a.srv._injuredDown = true;
 a._injuredDown = true;
+a._deathWorldX = a.worldX;
 _notePassengerDown(a);
-a._retreating = true;
+a._retreating = false;
 if(typeof pushLog === 'function'){
 var eCls = (typeof rarityClass === 'function') ? rarityClass((e && e.rarity) || '一般') : '';
 var sCls = (typeof rarityClass === 'function') ? rarityClass(a.srv.rarity || '一般') : '';

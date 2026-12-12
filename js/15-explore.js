@@ -611,10 +611,13 @@ function _tickPassengerWorld(now){
     const down = _passengerDown(it, ps, nowWall);
     if(down){
       const stamp = (ally && ally._deathStart) || it.srv._deathStart || it._deathStart || now;
+      if(typeof it._deathWorldX!=='number')it._deathWorldX=(ally&&typeof ally._deathWorldX==='number')?ally._deathWorldX:((ally&&typeof ally.worldX==='number')?ally.worldX:((typeof it.worldX==='number')?it.worldX:ex.worldX));
+      it.worldX=it._deathWorldX;if(ally)ally.worldX=it._deathWorldX;
       it._deathStart = stamp;
       it.srv._deathStart = stamp;
       if(ally) ally._deathStart = stamp;
     } else {
+      it._deathWorldX=null;
       it._deathStart = null;
       if(it.srv.hp > 0 && !it.srv._injuredDown) it.srv._deathStart = null;
     }
@@ -756,6 +759,7 @@ const _nowRp = Date.now();
     const _isDown = _checkDown(it);
     if(_isDown){
       /* 倒地時間在實際傷亡時記錄；進入鏡頭只讀取，不重新播放。 */
+      if(typeof it._deathWorldX==='number')it.screenX=_passengerProjectX(it._deathWorldX,ex,sm);
       const _allyDeath = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) ? _alliesBySrvId[it.srv.id]._deathStart : null;
       const _deathAt = it._deathStart || _allyDeath || (it.srv && it.srv._deathStart);
       const _fpD = (typeof _deathAt === 'number') ? Math.min(1, (now - _deathAt) / 350) : 1;
@@ -2299,6 +2303,7 @@ if(c && c.active && c.allies && c.allies[0] && c.allies[0].isPlayer){
 c.allies[0].hp = state.player.hp;
 }
 if(typeof refreshPlayerStats === 'function') refreshPlayerStats();
+if(typeof window._spawnHealPlus === 'function')window._spawnHealPlus();
 if(typeof pushLog === 'function' && used.length){
 pushLog('<span class="pl">玩家</span> 使用 ' + used.map(function(u){ return fmtItemSpan(u.id, u.rarity, 1); }).join('、') + ' 恢復至 ' + Math.round(state.player.hp) + ' 生命', [], 'explore');
 }

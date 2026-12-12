@@ -168,7 +168,9 @@ function cfEmit(type, opts){
     at: Date.now(), elapsed: Math.max(0, now - session.startedPerf), target: opts.targetName || targetKey,
     attack: attackKey, count: 1, detail: opts.detail || '', explosive: !!opts.explosive
   };
-  session.events.push(evt); session.counts[def.cat]++;
+  session.events.push(evt);
+  /* 殲滅是編組結果事件，不再把最後一名死者重複計入擊殺總數。 */
+  if(type !== 'annihilation') session.counts[def.cat]++;
   session.typeCounts[type] = (session.typeCounts[type] || 0) + 1;
   if(dedup) session.reported[dedup] = evt;
   if(session.events.length > 100) session.events.splice(0, session.events.length - 100);
