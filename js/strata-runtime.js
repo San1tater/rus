@@ -1179,6 +1179,15 @@ function initStrataRuntime(G) {
     bctx.clearRect(0, 0, W, H); fctx.clearRect(0, 0, W, H); nearCtx.clearRect(0, 0, W, H);
     bctx.imageSmoothingEnabled = true; fctx.imageSmoothingEnabled = true;
     function group(name, cx, envDef, alpha) { blit(cx, getCache(rt, chunk, name, envDef || env.a, W, H, dpr, tier), x, W, H, ppm, alpha); }
+    function groundAndCeilingInTransition(cx) {
+      /* 快取只保存單一環境，不能把 3.5m 交叉淡入凍結成突變。 */
+      var target = mk(W, H, dpr), dummy = mk(1, 1, dpr);
+      R.paint(target.cx, dummy.cx, {
+        W: W, H: H, x: x, route: rt, A: IMG, M: META, t: 0, tier: tier,
+        layers: { ground: true, ceiling: true }, transparentBase: true, heroPx: GEO.HERO_X * W
+      });
+      cx.drawImage(target.cv, 0, 0, W, H);
+    }
     if (on('sky')) {
       var sa = IMG[env.a.sky], sb = IMG[env.b.sky], sameSky = env.a.sky === env.b.sky;
       if (sa) { bctx.globalAlpha = sameSky ? 1 : 1 - env.t; bctx.drawImage(sa, 0, 0, sa.width || sa._sw, sa.height || sa._sh, 0, 0, W, H); bctx.globalAlpha = 1; }
@@ -1189,14 +1198,16 @@ function initStrataRuntime(G) {
     if (on('far')) R.bands(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META }, env, 'far');
     if (on('wall')) {
       var ceilingChanged = envKey(env.a, 'ceiling') !== envKey(env.b, 'ceiling');
-      if (on('ceiling')) {
-        group('ceiling', bctx, env.a, ceilingChanged ? 1 - env.t : 1);
-        if (env.t > .01 && ceilingChanged) group('ceiling', bctx, env.b, env.t);
+      if (env.t > .01) {
+        group('wall', bctx);
+        groundAndCeilingInTransition(bctx);
+      } else {
+        if (on('ceiling')) group('ceiling', bctx, env.a, 1);
+        group('wall', bctx);
       }
-      group('wall', bctx);
     }
     if (on('prop') && (on('propFar') || on('lamp'))) group('propFar', bctx);
-    if (on('ground')) group('ground', bctx);
+    if (on('ground') && env.t <= .01) group('ground', bctx);
     if (on('flat')) R.flats(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META });
     if (on('prop')) {
       if (on('propFar')) group('propFarShadow', bctx);

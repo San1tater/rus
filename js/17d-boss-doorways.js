@@ -5,7 +5,7 @@
 (function(){
   const CONNECT_RANGE_M=.8;
   const DOOR_RULES={
-    factory_king:{assets:['door_factory'],types:['frame'],ids:['factory-door-A','boss-doorway','factory-door-C'],label:'門'},
+    factory_king:{assets:['door_factory','arch_culvert','grate_open'],types:['frame'],ids:['factory-door-A','boss-doorway','factory-door-C'],label:'門'},
     lab_queen:{assets:['door_lab','door_open','door_factory'],types:['frame'],ids:['lab-door-A','lab-doorway','lab-door-C'],label:'門'},
     road_tyrant:{assets:['rail_signal','crossing_gate'],types:['prop'],ids:['road-path-A','road-pathway','road-path-C'],label:'徑'},
     swamp_hydra:{assets:['buoy','plank_bridge'],types:['prop'],ids:['swamp-path-A','swamp-pathway','swamp-path-C'],label:'徑'},
@@ -46,7 +46,8 @@
     if(candidates.length<3)return null;
     let begin=-1;
     for(let i=0;i<candidates.length-2;i++){
-      if(candidates[i].x-scene.worldX<start&&candidates[i+2].x-scene.worldX>start){begin=i;break;}
+      /* 取最後一組跨越 Boss 起點的三門，避免把下一個可用連接點截掉。 */
+      if(candidates[i].x-scene.worldX<start&&candidates[i+2].x-scene.worldX>start)begin=i;
     }
     if(begin<0)begin=Math.max(0,candidates.length-3);
     const doors=candidates.slice(begin,begin+3).map(function(e,i){

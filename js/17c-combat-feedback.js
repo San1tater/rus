@@ -182,10 +182,14 @@ function cfKill(opts){
   const scene = cfResolveScene(opts);
   if(!cfSceneAccepted(scene)) return null;
   opts.scene = scene;
+  const target = opts.target, session = CF_STATE.current;
+  const deathId = target && (target.bossMemberId || target.id);
+  if(deathId && session && session.reported['death|' + deathId]) return null;
   const emitted = cfEmit(opts.explosive ? 'blastKill' : 'kill', opts);
+  if(deathId && session) session.reported['death|' + deathId] = true;
   /* 殲滅是編組結果：同一戰鬥事件至少有兩名敵人，且已全部死亡。
      最後一名敵人死亡時額外記一次，與攻擊方式及時間間隔無關。 */
-  const target = opts.target, ev = target && typeof window._getEnemyEvent === 'function' ? window._getEnemyEvent(target) : null;
+  const ev = target && typeof window._getEnemyEvent === 'function' ? window._getEnemyEvent(target) : null;
   if(ev && !ev._cfAnnihilated && Array.isArray(ev.content) && ev.content.length >= 2 && ev.content.every(function(enemy){ return enemy && enemy.hp <= 0; })){
     ev._cfAnnihilated = true;
     cfEmit('annihilation', opts);
