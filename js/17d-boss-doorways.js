@@ -41,11 +41,14 @@
     const start=typeof BOSS_WORLD_START==='number'?BOSS_WORLD_START:95;
     const candidates=scene.route.els.filter(function(e){
       if(!e||rule.types.indexOf(e.t)<0||rule.assets.indexOf(e.a)<0||typeof e.x!=='number')return false;
-      const x=e.x-scene.worldX;return x>-180&&x<start+300;
+      const x=e.x-scene.worldX;return x>-320&&x<start+300;
     }).sort(function(a,c){return a.x-c.x;});
     if(candidates.length<3)return null;
-    let begin=candidates.findIndex(function(e){return e.x-scene.worldX>=start;});
-    if(begin<0)begin=candidates.length-3;else begin=Math.max(0,Math.min(candidates.length-3,begin-1));
+    let begin=-1;
+    for(let i=0;i<candidates.length-2;i++){
+      if(candidates[i].x-scene.worldX<start&&candidates[i+2].x-scene.worldX>start){begin=i;break;}
+    }
+    if(begin<0)begin=Math.max(0,candidates.length-3);
     const doors=candidates.slice(begin,begin+3).map(function(e,i){
       const meta=window.STRATA_META&&window.STRATA_META[e.a]||{w:1.7,h:2.45};
       return{id:rule.ids[i],asset:e.a,worldX:e.x-scene.worldX,sceneWorldX:e.x,width:meta.w||1.7,height:meta.h||2.45,source:e,label:rule.label||'門',
@@ -94,7 +97,7 @@
     let el=document.getElementById(s.id);
     if(!el){
       el=document.createElement('div');el.id=s.id;el.className='boss-doorway';
-      el.innerHTML='<div class="bub" id="'+s.id+'-bub"><div class="in"><span>'+(s.label||'門')+'</span></div></div>';scene.appendChild(el);
+      el.innerHTML='<div class="bub" id="'+s.id+'-bub"><div class="in"><span>'+window._bossBubbleIcon('branch')+'</span></div></div>';scene.appendChild(el);
       document.getElementById(s.id+'-bub').addEventListener('pointerdown',function(e){
         if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();if(typeof battle!=='undefined'&&battle)requestPlayer(battle,s.id);
       },{passive:false});

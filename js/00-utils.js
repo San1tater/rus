@@ -310,6 +310,11 @@ window._unitFaceTarget = function(unit, fallback){
   if(typeof unit._lastFaceFlip==='boolean')return unit._lastFaceFlip;
   unit._lastFaceFlip=!!fallback;return unit._lastFaceFlip;
 };
+window._bossBubbleIcon = function(kind){
+  if(kind==='door')return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18H6z M10 12h1"/></svg>';
+  if(kind==='branch')return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12v9 M12 12L5 3 M12 12l7-7 M12 12H4"/></svg>';
+  return '';
+};
 window._unitCorpseFlip = function(unit,fallback){
   if(!unit)return!!fallback;
   if(typeof unit._deathFlip==='boolean')return unit._deathFlip;

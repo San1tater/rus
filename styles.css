@@ -1376,8 +1376,15 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .boss-ghost.on{display:block}
 .boss-ghost canvas{display:block;width:100%;height:100%}
 .boss-ghost .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(57,198,192,.07) 0 1px,transparent 1px 4px)}
-.boss-ghost .lbl{position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:9px;color:#39c6c0;background:rgba(10,14,14,.88);border:1px solid rgba(57,198,192,.4);border-radius:6px;padding:2px 7px;white-space:nowrap;text-shadow:0 0 4px #000;pointer-events:none}
+.boss-ghost .lbl{position:absolute;left:50%;top:13.26%;transform:translateX(-50%);font-size:9px;color:#39c6c0;background:rgba(10,14,14,.88);border:1px solid rgba(57,198,192,.4);border-radius:6px;padding:2px 7px;white-space:nowrap;text-shadow:0 0 4px #000;pointer-events:none}
 .boss-ghost .hint{position:absolute;left:50%;top:13.26%;bottom:auto;transform:translateX(-50%);font-size:8px;color:#7a6f60;white-space:nowrap;pointer-events:none}
+.boss-extraction-smoke{position:absolute;width:44px;height:70px;transform:translate(-50%,-100%);z-index:21;display:none;pointer-events:none}
+.boss-extraction-smoke.on{display:block}
+.boss-extraction-smoke i{position:absolute;bottom:0;width:18px;height:18px;border-radius:50%;background:rgba(76,175,80,.42);filter:blur(5px);opacity:0;animation:bossGreenSmoke 2.4s infinite}
+.boss-extraction-smoke i:nth-child(1){left:2px;animation-delay:0s}
+.boss-extraction-smoke i:nth-child(2){left:14px;width:22px;height:22px;animation-delay:.55s}
+.boss-extraction-smoke i:nth-child(3){left:24px;animation-delay:1.1s}
+@keyframes bossGreenSmoke{0%{transform:translateY(0) scale(.65);opacity:0}20%{opacity:.85}70%{opacity:.5}100%{transform:translateY(-54px) scale(1.35);opacity:0}}
 /* ===== rev-hudroot:end ===== */
 
 /* ===== rev-log-unify:start ===== */

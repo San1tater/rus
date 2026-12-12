@@ -191,7 +191,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('beforeunload', save);
 
 /* ===== 初始化 ===== */
-function init(){
+async function init(){
   const loaded = load();
   if(loaded){
     if(state.garden && Array.isArray(state.garden.battleLog)) state.garden.battleLog = [];
@@ -216,6 +216,8 @@ function init(){
   if(state.player.hp <= 0) state.player.hp = state.player.maxHp;
   state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
   save();
+  if(window.AssetStore)await window.AssetStore.ready;
+  if(window.STRATA&&window.STRATA.ready()&&typeof state.activeRegion==='string')await window.STRATA.preloadRoute(state.activeRegion,window._explore.routeIdx||0);
   renderCurrentTab();
   /* 先同步完整 PNG 目錄，再解碼首屏群組；收集過程本身不建立 Image。 */
   setTimeout(async function(){

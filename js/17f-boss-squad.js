@@ -26,7 +26,7 @@
       for(const a of actorsOf(b)){
         if(a.hp<=0)continue;
         const dist=Math.abs(a.worldX-px);
-        if(b.sweep||((a.routeId||'main')===pr&&dist<=a.detectableR)){
+        if(b.sweep||((a.routeId||'main')===pr&&dist<=window.getEntityDetectableR(a))){
           a._seenByPlayer=true;
           player.set(a.id,{target:a,routeId:a.routeId||'main',x:a.worldX,z:a.worldZ||0,seenAt:now,sourceId:'player'});
         }
@@ -94,7 +94,7 @@
   function makeActor(source, bid, index){
     source=JSON.parse(JSON.stringify(source));
     const a=Object.assign({}, source);
-    a.rarity=source.primary.rarity || source.helmetRarity || '一般';
+    a.rarity=source.rarity || source.helmetRarity || '一般';
     a.eid='raider_vet'; a.bossMemberId=source.id; a.id=source.id; a.bossId=bid;
     a.name=source.name; a.isBoss=false; a.isSquadMember=true; a.isPlayer=false;
     a.hp=Math.max(1,Math.round(ENEMIES[a.eid].hp*(RARITY_MULT[a.rarity]||1))); a.maxHp=a.hp;
@@ -111,10 +111,11 @@
     Object.defineProperty(a,'_ballisticZ',{ configurable:true, get:function(){return this.worldZ||0;}, set:function(v){this.worldZ=v;} });
     a._vx=0; a._lastWorldX=a.worldX;
     a._nextFireAt=performance.now()+600+index*170;
+    a._nextRepositionAt=performance.now()+1500+index*300;a._patrolAnchorX=a.worldX;a._patrolStage=index%2;
     a._moveAnimName='idle'; a._moveAnimStart=performance.now();
     a._behavior=Object.assign({},source.behavior);
     a.hitBase=a._behavior.hitBase;
-    a.detectableR=a._behavior.recon ? 130 : (a.role==='sniper' ? 100 : 85);
+    a.detectableR=window.getEntityDetectableR(a);
     a._known=false;
     return a;
   }
@@ -152,10 +153,7 @@
     const scene=getBossStrataScene(b.bossId);if(!scene||!scene.route||!Array.isArray(scene.route.nodes)||!scene.route.nodes.length)return;
     let end=NaN;
     const doors=b._doorwayGraph&&b._doorwayGraph.doors;
-    if(doors&&doors.length){
-      const last=doors[doors.length-1],node=scene.route.nodes.find(function(n){return last.sceneWorldX>=n.x0&&last.sceneWorldX<=n.x1;});
-      if(node)end=node.x1-scene.worldX;
-    }
+    if(doors&&doors.length){const last=doors[doors.length-1];end=last.worldX+(last.width||1);}
     if(!isFinite(end))end=scene.route.nodes[scene.route.nodes.length-1].x1-scene.worldX;
     const minEnd=(typeof BOSS_WORLD_START==='number'?BOSS_WORLD_START:95)+5;
     b.worldMaxX=Math.max(minEnd,end-.5);b.extractionX=Math.max(0,b.worldMaxX-1);
@@ -455,7 +453,7 @@
     let gh=document.getElementById('boss-ghost');
     if(!gh){
       gh=document.createElement('div');gh.id='boss-ghost';gh.className='boss-ghost';
-      gh.innerHTML='<div class="lbl" id="boss-ghost-lbl">虛影</div><canvas id="boss-ghost-canvas"></canvas><div class="scan"></div><div class="hint">點擊虛影可預先瞄準</div>';
+      gh.innerHTML='<div class="lbl" id="boss-ghost-lbl">虛影</div><canvas id="boss-ghost-canvas"></canvas><div class="scan"></div>';
       scene.appendChild(gh);
       gh.addEventListener('pointerdown',function(e){
         if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();
@@ -568,7 +566,7 @@
     if(!battle||!squadOf(battle))return null;
     const b=battle,ctx=window._hitCtx&&window._hitCtx.target;
     const a=ctx&&ctx.isSquadMember?ctx:selected(b);if(!a||a.hp<=0)return null;
-    a._hurtUntil=performance.now()+250;
+    a._hurtUntil=performance.now()+250;a._alertUntil=performance.now()+5000;a._alertX=b.playerWorldX;
     const proxy={hp:a.hp,armor:a.armor},actualHp0=a.hp,actualArmor0=a.armor;
     const res=applyDamage(proxy,dmg,penMM||0,{armorProvider:window._armorProviderFor(a),part:part||null});
     a.hp=proxy.hp;a.armor=proxy.armor;
@@ -708,6 +706,24 @@
     const safe=dist>(a._behavior.medic?7:10);if(!safe)return false;
     a._healItem=med;a._healStart=now;a._healUntil=now+2000;a._nextFireAt=a._healUntil;return true;
   }
+  function patrolActor(b,a,now,dt){
+    if(a.role==='sniper'||a._behavior.recon)return;
+    if(a._alertUntil&&now<a._alertUntil&&typeof a._alertX==='number'){
+      if(Math.abs(a.worldX-a._alertX)>2)moveActor(a,a._alertX,chaseSpeed(a),dt);
+      return;
+    }
+    if(now<a._nextRepositionAt)return;
+    a._nextRepositionAt=now+2500;a._patrolStage=(a._patrolStage+1)%2;
+    const target=a._patrolAnchorX+(a._patrolStage?2:-2);
+    moveActor(a,target,a._behavior.advance||1.4,dt);
+  }
+  function combatReposition(b,a,contact,now,dt){
+    if(!contact||a._coverBinding||a._reloadEnd||now<a._nextRepositionAt)return false;
+    a._nextRepositionAt=now+2200;
+    const offset=a.id.length%2?1.5:-1.5;
+    moveActor(a,a.worldX+offset,a._behavior.advance||1.4,dt);
+    return true;
+  }
   function routeDoorFor(b,a,contact){
     if(!b._doorwayGraph||!contact)return null;
     const doors=b._doorwayGraph.doors.filter(function(d){return!d.destroyed;});
@@ -743,12 +759,13 @@
         if(door){moveActor(a,door.worldX,chaseSpeed(a),dt);movingToDoor=true;}
         else{a._routeTarget=null;a._routeTargetDoor=null;}
       }
+      const didReposition=movingToDoor?false:combatReposition(b,a,contact,now,dt);
       if(!movingToDoor&&contact&&!perhapsHeal(a,now,dist)){
         const behavior=a._behavior,binding=a._coverBinding;
-        if(behavior.cover&&!binding&&!a._reloadEnd){
+        if(behavior.cover&&!binding&&(a._reloadEnd||a._hurtUntil)){
           const cover=window.CoverSystem&&window.CoverSystem.findCover(c,a,c.allies[0]);if(cover)window.CoverSystem.reserve(c,a,cover,c.allies[0]);
         }
-        if(!binding&&!a._reloadEnd){
+        if(!didReposition&&!binding&&!a._reloadEnd){
           const preferred=behavior.preferred||16;
           if(dist>preferred+1.5)moveActor(a,contact.x+(a.worldX<contact.x?-preferred:preferred),chaseSpeed(a),dt);
           else if(dist<preferred*.48)moveActor(a,contact.x+(a.worldX<contact.x?preferred:-preferred),behavior.advance||1.4,dt);
@@ -758,6 +775,7 @@
           moveActor(a,anchor.worldX+(a.worldX<anchor.worldX?-2:2),(behavior.advance||1.4)*1.15,dt);
         }
       }
+      if(!movingToDoor&&!contact)patrolActor(b,a,now,dt);
       if(contact&&now>=a._nextFireAt)squadEnemyFire(a,now);
       a._vx=dt>0?(a.worldX-oldX)/dt:0;a._moveGait=Math.abs(a._vx)>=2.8?'run':'walk';if(Math.abs(a._vx)>.0001)a._moveFlipX=a._vx<0;a._lastWorldX=a.worldX;
     }
@@ -767,13 +785,22 @@
 
   /* 地圖終點撤離：地點氣泡只負責讀秒，普通受擊不重置，離開範圍或死亡才中止。 */
   const EXTRACTION_MS=5000;
-  function removeExtraction(){const el=document.getElementById('boss-extraction');if(el)el.remove();}
+  function removeExtraction(){const el=document.getElementById('boss-extraction');if(el)el.remove();const smoke=document.getElementById('boss-extraction-smoke');if(smoke)smoke.remove();}
+  function mountExtractionSmoke(b){
+    if(typeof b.extractionX!=='number')return null;
+    let el=document.getElementById('boss-extraction-smoke');
+    if(!el){
+      el=document.createElement('div');el.id='boss-extraction-smoke';el.className='boss-extraction-smoke';
+      el.innerHTML='<i></i><i></i><i></i>';const scene=document.querySelector('.battle-scene');if(!scene)return null;scene.appendChild(el);
+    }
+    return el;
+  }
   function mountExtraction(b){
     if(typeof b.extractionX!=='number')return null;
     let el=document.getElementById('boss-extraction');
     if(!el){
       el=document.createElement('div');el.id='boss-extraction';el.className='boss-doorway boss-extraction';
-      el.innerHTML='<div class="bub" id="boss-extraction-bub"><div class="in"><span id="boss-extraction-text">撤</span></div></div>';
+      el.innerHTML='<div class="bub" id="boss-extraction-bub"><div class="in"><span id="boss-extraction-text">'+window._bossBubbleIcon('door')+'</span></div></div>';
       const scene=document.querySelector('.battle-scene');if(!scene)return null;scene.appendChild(el);
       document.getElementById('boss-extraction-bub').addEventListener('pointerdown',function(e){
         if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();
@@ -788,10 +815,13 @@
     const el=mountExtraction(b);if(!el)return;
     if(b._extraction&&Math.abs(b.playerWorldX-b.extractionX)>1)b._extraction=null;
     const show=Math.abs(b.playerWorldX-b.extractionX)<=1;
-    el.classList.toggle('on',show);if(!show)return;
+    el.classList.toggle('on',show);
     const fx=document.getElementById('battle-fx'),H=fx?fx.clientHeight:500,px=typeof b.px==='number'?b.px:.25,srw=b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
     const xN=px+(b.extractionX-b.playerWorldX)/srw*(1-px);let yN=.68;const GEO=window.STRATA_CONST&&window.STRATA_CONST.GEO;
     if(GEO&&H>0)yN=GEO.GT-1.15*GEO.ppmSizeOf(H)*GEO.S_FAR/H;
+    const smoke=mountExtractionSmoke(b);
+    if(smoke){smoke.classList.toggle('on',Math.abs(b.playerWorldX-b.extractionX)<=20);smoke.style.left=(xN*100)+'%';smoke.style.top=(yN*100)+'%';}
+    if(!show)return;
     el.style.left=(xN*100)+'%';el.style.top=(yN*100)+'%';
     const text=document.getElementById('boss-extraction-text'),bub=document.getElementById('boss-extraction-bub');
     if(b._extraction){
@@ -821,6 +851,12 @@
     if(c&&c.allies&&c.allies[0])c.allies[0].worldX=b.playerWorldX;
     if(window.BossDoorways)window.BossDoorways.tick(b);
     const fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500;
+    if(!b.settling){
+      const clip=btr&&btr.active?btr.playerClipH:0,dx=b.playerWorldX-(typeof b._sweepPrevPlayerX==='number'?b._sweepPrevPlayerX:b.playerWorldX),speed=dt>0?Math.abs(dx)/dt:0;
+      const want=clip>0.01&&Math.abs(dx)>0.000001?(speed>3.3?'run':'walk'):'idle';
+      if(battleHeroAnim.name!==want){battleHeroAnim.name=want;battleHeroAnim.frame=0;battleHeroAnim.lastUpdate=now;battleHeroAnim.forcedEnd=0;}
+      b._sweepPrevPlayerX=b.playerWorldX;
+    }
     b.sm=computeScreenMetrics(W,H);b.px=EXPLORE_HERO_X_RATIO;b.bgPixelsPerMeter=b.sm.bgPixelsPerMeter;
     if(c)c.sm=b.sm;
     syncSelected(b);

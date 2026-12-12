@@ -11,6 +11,7 @@
       helmet:helmet, body:body,
       helmetRarity:(behavior && behavior.gearRarity) || '一般',
       bodyRarity:(behavior && behavior.gearRarity) || '一般',
+      rarity:(behavior && behavior.gearRarity) || '一般',
       behavior:behavior || {},
       grenade:null, meds:[], hasRPG:false, rpgAmmo:0, melee:{ id:'6kh2', rarity:'一般' }
     }, extra || {});
