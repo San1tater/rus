@@ -304,6 +304,7 @@ window.MuzzleFX = {
   spawn: function(px, py, scale, isEnemy, owner){
     /* [v234] owner 預設 explore，用於隔離不同場景的粒子 */
     const _owner = owner || 'explore';
+    if(window.SceneFX&&!SceneFX.isActive(_owner))return;
     const _dir = isEnemy ? -1 : 1;
     // Jet
     this.smokes.push({

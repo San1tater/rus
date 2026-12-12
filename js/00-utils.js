@@ -318,8 +318,8 @@ window._unitFaceTarget = function(unit, fallback){
   unit._lastFaceFlip=!!fallback;return unit._lastFaceFlip;
 };
 window._bossBubbleIcon = function(kind){
-  if(kind==='branch')return '<svg class="boss-bubble-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 21V3 M10 11L19 4"/><path d="M20 3l-5 1 2 4z" fill="currentColor" stroke="none"/></svg>';
-  if(kind==='main')return '<svg class="boss-bubble-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v18 M10 11L19 4"/><path d="M10 22l-4-5h8z" fill="currentColor" stroke="none"/></svg>';
+  if(kind==='branch')return '<svg class="boss-bubble-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 21V3 M10 11L19 4"/><path d="M20 3l-5 1 2 4z" fill="currentColor" stroke="none"/></svg>';
+  if(kind==='main')return '<svg class="boss-bubble-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v18 M10 11L19 4"/><path d="M10 22l-4-5h8z" fill="currentColor" stroke="none"/></svg>';
   if(kind==='door'){
     const path='icons/ui/extraction-door.png',suffix=typeof assetSuffix==='function'?assetSuffix(path):'';
     return '<img class="boss-bubble-icon" src="'+path+suffix+'" alt="">';
@@ -611,13 +611,31 @@ window._plowTrailSmoke = function(c, dt){
 window.GRENADE_ICON_PX = 20;
 /* ===== rev-grenade-is-weapon:end ===== */
 
-/* 治療完成的唯一世界反饋：玩家頭頂綠色加號，不新增說明文字或彈窗。 */
-window._spawnHealPlus = function(){
-  const zone=document.getElementById('zone1');if(!zone)return;
-  const W=zone.clientWidth,H=zone.clientHeight;if(!W||!H)return;
-  const chf=typeof CHAR_HEIGHT_FACTOR==='number'?CHAR_HEIGHT_FACTOR:.58;
-  const px=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25;
-  const el=document.createElement('div');el.className='heal-plus';el.textContent='+';
-  el.style.left=(W*px)+'px';el.style.top=(H*(.95-(455.74/386)*chf)-8)+'px';
-  zone.appendChild(el);setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},1000);
-};
+/* 場景與短暫視覺效果的唯一生命週期。切頁同時清理快取與舊效果，
+   新場景未就緒前不得建立粒子或治療標記。 */
+window.SceneFX = (function(){
+  const OWNERS={explore:'explore',combat:'boss',garden:'garden',base:'base'};
+  let active=null;
+  function activate(tab){
+    const next=OWNERS[tab]||tab;
+    if(active===next)return;
+    if(window.MuzzleFX)window.MuzzleFX.clearOwner(active);
+    document.querySelectorAll('.heal-plus').forEach(function(el){el.remove();});
+    if(window.STRATA&&typeof STRATA.invalidate==='function')STRATA.invalidate();
+    active=next;
+  }
+  function isActive(owner){return active===owner;}
+  function healPlus(){
+    if(active!=='explore'&&active!=='boss')return;
+    if(active==='boss'&&(!battle||!battle.active))return;
+    const zone=document.getElementById('zone1');if(!zone)return;
+    const W=zone.clientWidth,H=zone.clientHeight;if(!W||!H)return;
+    const chf=typeof CHAR_HEIGHT_FACTOR==='number'?CHAR_HEIGHT_FACTOR:.58;
+    const px=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25;
+    const el=document.createElement('div');el.className='heal-plus';el.textContent='+';
+    el.style.left=(W*px)+'px';el.style.top=(H*(.95-(455.74/386)*chf)-8)+'px';
+    zone.appendChild(el);setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},1000);
+  }
+  return{activate:activate,isActive:isActive,healPlus:healPlus};
+})();
+window._spawnHealPlus = function(){window.SceneFX.healPlus();};

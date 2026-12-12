@@ -42,7 +42,10 @@ function _applySceneFadeIn(){
 }
 
 async function renderCurrentTab(){
+  if(window.SceneFX)SceneFX.activate(currentTab);
+  const scene=document.getElementById('zone1');
   if(currentTab === 'explore'){
+    if(scene)scene.style.visibility='hidden';
     const region=_effectiveExploreRegion();
     await _preloadExploreRegionRoutes(region);
     const latest=_effectiveExploreRegion();
@@ -51,6 +54,7 @@ async function renderCurrentTab(){
   if(currentTab === 'explore') renderExplore();
   else if(currentTab === 'combat') renderCombat();
   else if(currentTab === 'base') renderBase();
+  if(scene)scene.style.visibility='';
   _applySceneFadeIn();
 }
 
@@ -210,6 +214,7 @@ window.addEventListener('beforeunload', save);
 
 /* ===== 初始化 ===== */
 async function init(){
+  const scene=document.getElementById('zone1');if(scene)scene.style.visibility='hidden';
   const loaded = load();
   if(loaded){
     if(state.garden && Array.isArray(state.garden.battleLog)) state.garden.battleLog = [];

@@ -1367,7 +1367,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .boss-doorway.on{display:block}
 .boss-doorway .bub{width:40px;height:40px;border-radius:50%;box-sizing:border-box;position:relative;cursor:pointer;border:2px solid #d7a84b;background:rgba(20,18,16,.95);pointer-events:auto;touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .boss-doorway .bub .in{position:absolute;inset:4px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#29231b;color:#f1c66d;font-size:12px;font-weight:bold}
-.boss-bubble-icon{display:block;width:20px;height:20px;object-fit:contain;pointer-events:none;user-select:none}
+.boss-bubble-icon{display:block;width:24px;height:24px;object-fit:contain;pointer-events:none;user-select:none}
 .boss-doorway .bub:active{transform:scale(.92)}
 .boss-doorway.active .bub{border-color:#39c6c0}
 .boss-doorway.busy .bub{border-color:#7a6f60}

@@ -477,6 +477,7 @@
   window.startBossBattle=function(bid,opts){
     opts=opts||{};
     if(!groupOf(bid)) return legacy.start(bid,opts);
+    if(window.SceneFX)SceneFX.activate('combat');
     if(battle&&window._bossSquadAbort)window._bossSquadAbort();
     if(window._combatCleanup)window._combatCleanup();
     if(window.MuzzleFX)window.MuzzleFX.clearOwner('boss');
