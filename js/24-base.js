@@ -228,7 +228,10 @@ function _layoutSkillTree(page){
           return holder && row && typeof holder._treeX === 'number' ? { x:holder._treeX, tier:Number(row.dataset.tier) } : null;
         }).filter(function(p){ return p !== null; });
         const xs = parentInfo.map(function(p){ return p.x; });
-        x = xs.length ? xs.reduce(function(a,b){ return a+b; },0) / xs.length : width / 2;
+        const bypassXs = parentInfo.filter(function(p){ return p.tier < tier - 1; }).map(function(p){ return p.x; });
+        /* 有跨級父級時以它作為直線通道；相鄰的被讓位分支再用一次折線匯入。 */
+        if(bypassXs.length) x = bypassXs.reduce(function(a,b){ return a+b; },0) / bypassXs.length;
+        else x = xs.length ? xs.reduce(function(a,b){ return a+b; },0) / xs.length : width / 2;
       }
       return { el:el, x:x };
     });
