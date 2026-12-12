@@ -22,63 +22,63 @@ const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', v
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
     name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',
-    detail:'接敵後以本車道路最高速的25%前進並開火；無穩定器車型的散佈增加會更明顯。'
+    detail:'接敵時以本車道路最高速的四分之一前進並開火；沒有穩定器的車輛更容易受行進影響。'
   },
   vehicleShortStopFire:{
     name:'短停射擊', icon:'short-stop-fire.png', cost:0, requires:[], excludes:['vehicleLowSpeedFire'], group:'vehicle', choice:'vehicleFire', default:true,
-    detail:'免費預設。車輛接敵後先停穩再開火，維持原本的射擊方式。'
+    detail:'車輛接敵後先停穩，再使用車載武器射擊。'
   },
   vehicleSManeuver:{
     name:'S形機動', icon:'s-maneuver.png', cost:2, requires:[], requiresAny:['vehicleShortStopFire','vehicleLowSpeedFire'], excludes:[], group:'vehicle',
-    detail:'支援時以 S 形路線改變前後位置，讓敵人較難持續瞄準；不需要開火或接敵。'
+    detail:'支援時沿 S 形路線改變前後位置，干擾敵人持續瞄準。'
   },
   vehicleSpallLiner:{
     name:'防崩落內襯', icon:'spall-liner.png', cost:1, requires:[], excludes:[], group:'vehicle',
-    detail:'所有車輛被擊穿後，乘員與內部部件受到的傷害降低 25%。'
+    detail:'車輛被擊穿後，乘員與內部部件受到的傷害降低 25%。'
   },
   vehicleAmmoRackService:{
     name:'彈藥架整備', icon:'ammo-rack-service.png', cost:2, requires:['vehicleSpallLiner'], excludes:[], group:'vehicle',
-    detail:'所有車輛的彈藥架耐久提高 25%，由 600 提升至 750。'
+    detail:'所有車輛的彈藥架耐久提高 25%。'
   },
   passengerFollow:{
-    name:'隨行作戰', icon:'passenger-follow.png', cost:1, requires:[], excludes:['passengerAutonomous'], group:'passenger',
+    name:'隨行作戰', icon:'passenger-follow.png', cost:0, requires:[], excludes:['passengerAutonomous'], group:'passenger', choice:'passengerDoctrine', default:true,
     detail:'載員跟隨玩家行動，不獨自離開隊形向前推進。'
   },
   passengerAutonomous:{
-    name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger',
-    detail:'載員下車後以 2.8 m/s 向前跑步，自行發現並攻擊敵人。'
+    name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger', choice:'passengerDoctrine',
+    detail:'載員下車後主動向前搜索並攻擊敵人。'
   },
   shootBurstMastery:{
     name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:['shootControlledBurst'], group:'shooting',
-    detail:'玩家、載員與守衛連發時，後座累積降低 25%；單發、射速與傷害不變。'
+    detail:'玩家、載員與守衛連續射擊時，後座影響降低 25%；單發、射速與傷害不變。'
   },
   shootBurstMasteryII:{
     name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:2, requires:['shootBurstMastery'], excludes:[], group:'shooting',
-    detail:'玩家、載員與守衛的連發後座總倍率降為 60%，不與第一級重複相乘。'
+    detail:'玩家、載員與守衛連續射擊的後座影響降至原本的 60%。'
   },
   shootControlledBurst:{
     name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:['shootBurstMastery'], group:'shooting',
-    detail:'玩家、載員與守衛使用武器原有的最短點射，打完一組後等待準星回正。'
+    detail:'玩家、載員與守衛依武器能力使用短點射或長點射，每組射擊後等待準星回正。'
   },
   shootEmergency:{
     name:'應急射擊', icon:'emergency-fire.png', cost:2, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting',
-    detail:'目標在 15 m 內時暫停點射組長限制，回到武器原本的連發判定。'
+    detail:'目標在 15 米內時可連續射擊，不受點射節奏限制。'
   },
   shootPrecision:{
     name:'精確射擊', icon:'precision-fire.png', cost:2, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting',
-    detail:'所有距離均限制為單發點射，每發之間等待既有回正判定。'
+    detail:'每次只射出一發，下一發必須等待準星回正。'
   },
   aimBody:{
     name:'身體中心', icon:'aim-body.png', cost:0, requires:[], excludes:['aimHead','aimLeg'], group:'aiming', choice:'aimPreset', default:true,
-    detail:'免費預設。玩家、載員與守衛優先瞄準身體中心。'
+    detail:'玩家、載員與守衛優先瞄準目標的身體中心。'
   },
   aimHead:{
     name:'頭部中心', icon:'aim-head.png', cost:1, requires:[], excludes:['aimBody','aimLeg'], group:'aiming', choice:'aimPreset',
-    detail:'優先瞄準面部中心以提高致命攻擊機會，但目標較小，命中率會自然下降。'
+    detail:'優先瞄準面部以提高致命攻擊機會，但目標區域更小。'
   },
   aimLeg:{
     name:'腿部中心', icon:'aim-leg.png', cost:1, requires:[], excludes:['aimBody','aimHead'], group:'aiming', choice:'aimPreset',
-    detail:'優先瞄準腿部中心，用於破壞行動或避開軀幹防護。'
+    detail:'優先瞄準腿部，適合限制行動或避開軀幹防護。'
   },
   aimAdaptive:{
     name:'適配瞄準', icon:'aim-adaptive.png', cost:2, requires:['aimBody'], excludes:[], group:'aiming',
@@ -86,39 +86,44 @@ const SKILL_DEFS = {
   },
   aimHeadFocus:{
     name:'頭部專精', icon:'aim-head-focus.png', cost:2, requires:['aimHead'], excludes:[], group:'aiming',
-    detail:'瞄準頭部時，有效命中率提高 15%；仍使用原有散佈公式。'
+    detail:'瞄準頭部時，有效命中率提高 15%。'
   },
   aimLegFocus:{
     name:'腿部專精', icon:'aim-leg-focus.png', cost:2, requires:['aimLeg'], excludes:[], group:'aiming',
-    detail:'瞄準腿部時，有效命中率提高 15%；仍使用原有散佈公式。'
+    detail:'瞄準腿部時，有效命中率提高 15%。'
   },
   logisticsElite:{
     name:'精銳後勤', icon:'logistics-elite.png', cost:1, requires:[], excludes:['logisticsFrugal','logisticsReady'], group:'logistics', choice:'logistics',
-    detail:'自動選擇時傳奇優先、降序遞補，不排除稀有度；Boss 手動順序優先，留空由本策略分配。'
+    detail:'按傳奇、精品、庫存、一般、破舊順序使用彈藥與投擲物；Boss 手動指定順序優先，留空才自動分配。'
   },
   logisticsFrugal:{
     name:'節約後勤', icon:'logistics-frugal.png', cost:0, requires:[], excludes:['logisticsElite','logisticsReady'], group:'logistics', choice:'logistics', default:true,
-    detail:'免費預設策略；自動選擇時破舊優先、升序遞補，並排除精品與傳奇；Boss 手動順序優先，留空由本策略分配。'
+    detail:'按破舊、一般、庫存順序使用彈藥與投擲物，保留精品與傳奇；Boss 手動指定順序優先，留空才自動分配。'
   },
   logisticsReady:{
     name:'戰備後勤', icon:'logistics-ready.png', cost:1, requires:[], excludes:['logisticsElite','logisticsFrugal'], group:'logistics', choice:'logistics',
-    detail:'保留傳奇彈藥與投擲物，其餘自動選擇按精品、庫存、一般、破舊順序使用；Boss 手動順序優先，留空由本策略分配。'
+    detail:'保留傳奇，其餘按精品、庫存、一般、破舊順序使用；Boss 手動指定順序優先，留空才自動分配。'
   }
 };
-function hasSkill(id){
+/* 實際選中與生效狀態分開：前置、互斥、退款和點擊操作只讀前者；
+   當一個 choice 沒有實際選項時，免費的基礎行為仍由後者提供。 */
+function isSkillSelected(id){
   return !!(state.player && Array.isArray(state.player.skills) && state.player.skills.indexOf(id) !== -1);
+}
+function hasSkill(id){
+  if(isSkillSelected(id)) return true;
+  const def = SKILL_DEFS[id];
+  if(!def || !def.default || !def.choice || !state.player || !Array.isArray(state.player.skills)) return false;
+  const selected = state.player.skills.some(function(sid){
+    return SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === def.choice;
+  });
+  return !selected;
 }
 function ensureSkillDefaults(){
   if(!state.player) return false;
-  if(!Array.isArray(state.player.skills)) state.player.skills = [];
-  let changed = false;
-  for(const defaultId in SKILL_DEFS){
-    const def = SKILL_DEFS[defaultId];
-    if(!def.default || !def.choice) continue;
-    const active = state.player.skills.some(function(id){ return SKILL_DEFS[id] && SKILL_DEFS[id].choice === def.choice; });
-    if(!active){ state.player.skills.push(defaultId); changed = true; }
-  }
-  return changed;
+  if(!Array.isArray(state.player.skills)){ state.player.skills = []; return true; }
+  /* 取消過的基礎選項只保留生效回退，不再重新寫入選中狀態。 */
+  return false;
 }
 function getSkillPoints(){
   if(!state.player || !Array.isArray(state.player.skills)) return 0;
@@ -136,7 +141,7 @@ function _skillRemovalSet(id){
       if(!def) continue;
       let invalid = (def.requires || []).some(function(req){ return remove.has(req); });
       if(!invalid && def.requiresAny && def.requiresAny.length){
-        const remaining = def.requiresAny.filter(function(req){ return hasSkill(req) && !remove.has(req); });
+        const remaining = def.requiresAny.filter(function(req){ return isSkillSelected(req) && !remove.has(req); });
         invalid = remaining.length === 0;
       }
       if(invalid && !remove.has(sid)){ remove.add(sid); changed = true; }
@@ -146,11 +151,11 @@ function _skillRemovalSet(id){
 }
 function canUnlockSkill(id){
   const def = SKILL_DEFS[id];
-  if(!def || hasSkill(id)) return false;
-  if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return hasSkill(req); })) return false;
+  if(!def || isSkillSelected(id)) return false;
+  if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isSkillSelected(req); })) return false;
   if(getSkillPoints() < def.cost) return false;
-  for(const req of def.requires || []) if(!hasSkill(req)) return false;
-  for(const blocked of def.excludes || []) if(hasSkill(blocked)) return false;
+  for(const req of def.requires || []) if(!isSkillSelected(req)) return false;
+  for(const blocked of def.excludes || []) if(isSkillSelected(blocked)) return false;
   return true;
 }
 function unlockSkill(id){
@@ -161,7 +166,7 @@ function unlockSkill(id){
   return true;
 }
 function refundSkill(id){
-  if(!hasSkill(id)) return false;
+  if(!isSkillSelected(id)) return false;
   const remove = _skillRemovalSet(id);
   state.player.skills = state.player.skills.filter(function(sid){ return !remove.has(sid); });
   save();
@@ -180,7 +185,7 @@ function defaultState(){
       equippedRarity:{backpack:'傳奇'},
       throwableStock:0,
       deadUntil:0,
-      skills:['logisticsFrugal','vehicleShortStopFire','aimBody']
+      skills:['logisticsFrugal','vehicleShortStopFire','aimBody','passengerFollow']
     },
     inventory:{},logs:[],pendingSalvageEquipped:{},
     proficiency:{

@@ -69,7 +69,7 @@ function _bindPrefEvents(container){
 function skillNodeHTML(id){
   const def = SKILL_DEFS[id];
   const unlocked = hasSkill(id), available = canUnlockSkill(id);
-  const excluded = !unlocked && (def.excludes || []).some(function(sid){ return hasSkill(sid); });
+  const excluded = !unlocked && (def.excludes || []).some(function(sid){ return isSkillSelected(sid); });
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
   const actionable = unlocked || available;
   const stateText = unlocked ? '已解鎖' : (excluded ? '路線互斥' : (available ? '可解鎖' : '尚未解鎖'));
@@ -91,7 +91,7 @@ function _bindSkillNode(node, page){
   const clearTimer = function(){ if(timer){ clearTimeout(timer); timer = null; } };
   const activate = function(){
     if(node._suppressClickUntil && performance.now() < node._suppressClickUntil) return;
-    const changed = hasSkill(id) ? refundSkill(id) : unlockSkill(id);
+    const changed = isSkillSelected(id) ? refundSkill(id) : unlockSkill(id);
     if(changed) _renderControlCenterPage(page);
   };
   node.onclick = activate;
