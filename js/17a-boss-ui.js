@@ -372,6 +372,9 @@ window._finishSweepBattle = function(b){
 };
 
 window._sweepReturnToCombat = function(){
+  if(battle&&typeof window._bossSquadAbort==='function')window._bossSquadAbort();
+  battle=null;
+  if(typeof _cleanBossFxCanvases==='function')_cleanBossFxCanvases();
   closeModal();
   currentTab = 'combat';
   $$('.tab').forEach(function(x){ x.classList.toggle('active', x.dataset.tab === 'combat'); });
@@ -1377,7 +1380,14 @@ window._battleMoveLock = function(now){
   return 0;
 };
 function battleLoop(now){
+if(battle&&battle._corpseAnimUntil){
+  if(now<battle._corpseAnimUntil){
+    renderBattleHeroCanvas();renderBossBattleCanvas();requestAnimationFrame(battleLoop);return;
+  }
+  battle._corpseAnimUntil=0;
+}
 if(!battle) return;
+if(currentTab!=='combat'){battle.lastTime=now;requestAnimationFrame(battleLoop);return;}
 /* 備彈自動補位 / 空匣自動裝填 */
 if(!battle.settling && battle.weapon && battle.weapon.def && battle.weapon.def.cal){
 if(!battle.ammoRef || battle.ammoRef.count <= 0){

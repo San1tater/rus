@@ -83,7 +83,7 @@ function getUnitAnimState(unit, now){
   if(!unit) return { name: 'idle', startTime: now };
   const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
   if(moving){
-    const moveName = unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk';
+    const moveName = unit._moveGait || (unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk');
     return updatePuppetMoveState(unit, moveName, now);
   }
   if(unit._hurtUntil && now < unit._hurtUntil){
@@ -1412,6 +1412,7 @@ function _tickAI(dt, now){
   for(let i = c.enemies.length - 1; i >= 0; i--){
     const e = c.enemies[i];
     if(e.hp <= 0){ c.enemies.splice(i, 1); continue; }
+      if(e.isStructure)continue;
       /* rev-veh-sweep: Boss 不跑步兵 AI（它有自己的狀態機），
          且 bossTarget.hp 是唯讀 getter，禁止 e.hp = 0。
          載具接觸即必殺 —— 與探索 roadkill 同一條「車頭越過目標近緣」判定。 */
@@ -1419,8 +1420,9 @@ function _tickAI(dt, now){
         if(_isVeh){
           var _hlB = (typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6;
           var _boxB = (typeof window._getTargetBox === 'function') ? window._getTargetBox(e) : null;
-          var _bHalf = (_boxB && _boxB.L > 0) ? _boxB.L / 2 : 2;
-          if(e.worldX - _bHalf <= p.worldX + _hlB){
+          var _bHalf = (_boxB && _boxB.L > 0) ? _boxB.L / 2 : 2,_zHalf=(_boxB&&_boxB.D>0?_boxB.D:0)/2;
+          const _zRoad=!_isVeh||Math.abs((e._ballisticZ||0)-(p._ballisticZ||0))<=_zHalf;
+          if(_zRoad&&e.worldX - _bHalf <= p.worldX + _hlB){
             c.enemies.splice(i, 1);
             if(typeof window._bossVehicleRoadkill === 'function') window._bossVehicleRoadkill();
           }
@@ -1428,7 +1430,8 @@ function _tickAI(dt, now){
         continue;
       }
       
-    if(_isVeh && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
+    const _roadZHalf=(typeof window._getTargetBox==='function'&&window._getTargetBox(e)&&window._getTargetBox(e).D>0)?window._getTargetBox(e).D/2:0;
+    if(_isVeh && Math.abs((e._ballisticZ||0)-(p._ballisticZ||0))<=_roadZHalf && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
       e.hp = 0;
       e.gone = true;
 e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取補 roll */
@@ -1438,7 +1441,8 @@ e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取�
       continue;
     }
     /* rev142: 敵人的靠近與開火都用 canEngage 統一判定 */
-    const r = _eRange(e);
+    const r = _eRange(e),_moveStep=e.isSquadMember?2.8:1.4;
+    if(e.isSquadMember)e._moveGait='run';
     let _anyTarget142 = false;
     for(let _ai142 = 0; _ai142 < c.allies.length; _ai142++){
       const _a142 = c.allies[_ai142];
@@ -1449,7 +1453,7 @@ e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取�
     if(_coverBoundEnemy){
       /* 已到達者可在掩體後還擊；移動由共享槽位狀態機負責。 */
     } else if(window.CoverSystem && window.CoverSystem.shouldAdvance(e) && e.worldX > p.worldX){
-      e.worldX = Math.max(p.worldX + 0.5, e.worldX - 1.4 * dt);
+      e.worldX = Math.max(p.worldX + 0.5, e.worldX - _moveStep * dt);
     } else if(!_anyTarget142 && e.worldX > p.worldX){
       /* 敵人沒發現玩家（不在 getEntityDetectableR(p) 內）→ 原地待命，不主動靠近 */
       const _detectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(p) : 80;
@@ -1466,7 +1470,7 @@ e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取�
             _minAllowedX = _aH25.worldX + 0.5;
           }
         }
-        e.worldX -= Math.min(8, 1.4 * dt);
+        e.worldX -= Math.min(8, _moveStep * dt);
         if(e.worldX < _minAllowedX) e.worldX = _minAllowedX;
       }
     }

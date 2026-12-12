@@ -750,6 +750,7 @@ const _bulletRef = window._weaponFire({
             const before=tgt.hp;
             tgt.hp=Math.max(0,tgt.hp-baseDmg);
             _hpLost=before-tgt.hp;_shown=_hpLost;
+            if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(tgt);
             _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
           } else if(tgt.isBoss){
             var _h0 = battle.bossHp, _a0 = battle.bossArmor, _s0 = battle.shieldHp || 0;
@@ -791,6 +792,10 @@ const _bulletRef = window._weaponFire({
     });
     /* 射程閘門或參數錯誤會返回 null：這不是成功開火，不得扣彈或上報 ok。 */
     if(!_bulletRef){ _restoreShotAmmo(); return false; }
+    if(c.sweep){
+      if(typeof window._bossSweepNoteTarget==='function')window._bossSweepNoteTarget(target,wid);
+      if(target.isStructure&&typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(target);
+    }
     /* rev-atgm-flighttime: 供 _fireMuzzle 计算导弹视觉速度 */
     const _flightSec = (_bulletRef && typeof _bulletRef.flightTimeSec === 'number' && _bulletRef.flightTimeSec > 0) ? _bulletRef.flightTimeSec : 1;
     return { ok: true, ammoId: _usedAmmoId, reloadMs: _calcReloadMs(wid), flightTimeSec: _flightSec, realSpeedMps: _spd };

@@ -3,7 +3,7 @@
 /* 門洞是路網連接點，不是通道：沒有內部距離、通行時間、占用或容量。
    main／branch 在連接點共用位置；離開連接點後，路線才在世界 z 上分開。 */
 (function(){
-  const CONNECT_RANGE_M=.8,BRANCH_Z=2.4,DOOR_JOIN_M=1;
+  const CONNECT_RANGE_M=.8;
   const DOOR_RULES={
     factory_king:{assets:['door_factory'],types:['frame'],ids:['factory-door-A','boss-doorway','factory-door-C'],label:'門'},
     lab_queen:{assets:['door_lab'],types:['frame'],ids:['lab-door-A','lab-doorway','lab-door-C'],label:'門'},
@@ -22,14 +22,7 @@
   function setRoute(b,key,actorId,route){if(key==='player'){b.playerRouteId=route;if(b._doorway)b._doorway.playerNode=route;}else{const a=actorOf(b,actorId);if(a){a.routeId=route;a._doorNode=route;}}}
   function worldX(b,key,actorId){if(key==='player')return b.playerWorldX;const a=actorOf(b,actorId);return a?a.worldX:b.bossWorldX;}
   function routeZ(b,route,x){
-    if(route!=='branch')return 0;
-    const doors=states(b);if(doors.length<3)return 0;
-    for(let i=0;i<doors.length-1;i++){
-      const a=doors[i].worldX,c=doors[i+1].worldX,start=a+DOOR_JOIN_M,end=c-DOOR_JOIN_M;
-      if(x<start||x>end)continue;
-      const t=(x-start)/(end-start),sign=i%2===0?1:-1;
-      return sign*BRANCH_Z*Math.sin(Math.PI*t);
-    }
+    /* 門洞只是連接點，支路不是坡道；沒有實際高度資料時一律維持原地面平面。 */
     return 0;
   }
   function syncDepth(b){
@@ -128,6 +121,6 @@
     clip:function(b,key,fromX,toX){return toX;},
     crosses:function(){return false;},updateUI:updateUI,
     hasPlan:function(){return false;},hasActorPlan:function(){return false;},controlsBoss:function(){return false;},
-    interactRange:CONNECT_RANGE_M,branchZ:BRANCH_Z
+    interactRange:CONNECT_RANGE_M
   };
 })();

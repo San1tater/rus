@@ -204,28 +204,20 @@ function rollEnemyLoot(en){
   /* rev-fix-enemy-loot-ammo: 武器本身掉落与弹药状态解耦
    * - 武器：始终按原概率掉
    * - 弹药：仅在还有剩余弹时掉（打光不掉），掉落量按剩余估算 */
-  if(en.primaryWeapon && Math.random() < baseChance * 0.90){
-    L.push({id: en.primaryWeapon.id, rarity: en.primaryWeapon.rarity, count: 1});
+  if(en.primaryWeapon){
     var _pwL = en.primaryWeapon;
-    var _pwHasAmmo = ((_pwL.ammoInMag || 0) + (_pwL.magsLeft || 0)) > 0;
-    if(_pwHasAmmo && _pwL.ammoId && Math.random() < 0.60){
-      var _pwRemain = (_pwL.ammoInMag || 0) + (_pwL.magsLeft || 0) * (_pwL.magSize || 0);
-      var _pwDrop = Math.min(_pwRemain, rndInt(15, 35));
-      if(_pwDrop > 0){
-        L.push({id: _pwL.ammoId, rarity: _getAmmoRarity(_pwL.ammoId), count: _pwDrop});
-      }
+    if(Math.random() < baseChance * 0.90)L.push({id: _pwL.id, rarity: _pwL.rarity, count: 1});
+    var _pwRemain = (_pwL.ammoInMag || 0) + (_pwL.magsLeft || 0) * (_pwL.magSize || 0);
+    if(_pwRemain > 0 && _pwL.ammoId && Math.random() < 0.60){
+      L.push({id: _pwL.ammoId, rarity: _getAmmoRarity(_pwL.ammoId), count: Math.max(1,Math.round(_pwRemain*rnd(.55,.95)))});
     }
   }
-  if(en.secondaryWeapon && Math.random() < baseChance * 0.60){
-    L.push({id: en.secondaryWeapon.id, rarity: en.secondaryWeapon.rarity, count: 1});
+  if(en.secondaryWeapon){
     var _swL = en.secondaryWeapon;
-    var _swHasAmmo = ((_swL.ammoInMag || 0) + (_swL.magsLeft || 0)) > 0;
-    if(_swHasAmmo && _swL.ammoId && Math.random() < 0.60){
-      var _swRemain = (_swL.ammoInMag || 0) + (_swL.magsLeft || 0) * (_swL.magSize || 0);
-      var _swDrop = Math.min(_swRemain, rndInt(10, 25));
-      if(_swDrop > 0){
-        L.push({id: _swL.ammoId, rarity: _getAmmoRarity(_swL.ammoId), count: _swDrop});
-      }
+    if(Math.random() < baseChance * 0.60)L.push({id: _swL.id, rarity: _swL.rarity, count: 1});
+    var _swRemain = (_swL.ammoInMag || 0) + (_swL.magsLeft || 0) * (_swL.magSize || 0);
+    if(_swRemain > 0 && _swL.ammoId && Math.random() < 0.60){
+      L.push({id: _swL.ammoId, rarity: _getAmmoRarity(_swL.ammoId), count: Math.max(1,Math.round(_swRemain*rnd(.55,.95)))});
     }
   }
   if(en.helmet && Math.random() < baseChance * 0.40){
@@ -234,12 +226,24 @@ function rollEnemyLoot(en){
   if(en.body && Math.random() < baseChance * 0.35){
     L.push({id: en.body, rarity: en.bodyRarity || '一般', count: 1});
   }
+  if(en.melee && Math.random() < baseChance * 0.35)L.push({id:en.melee.id,rarity:en.melee.rarity || '一般',count:1});
   if(en.grenade && en.grenade.count > 0 && Math.random() < 0.70){
     L.push({id: en.grenade.id, rarity: en.grenade.rarity || '一般', count: en.grenade.count});
   }
   if(Array.isArray(en.meds)){
     for(const med of en.meds){
       if(med && med.count > 0 && Math.random() < 0.55)L.push({id:med.id,rarity:med.rarity || '一般',count:med.count});
+    }
+  }
+  if(!L.length){
+    const fw=en.primaryWeapon||en.secondaryWeapon||en.melee;
+    if(fw)L.push({id:fw.id,rarity:fw.rarity || '一般',count:1});
+    else if(en.helmet)L.push({id:en.helmet,rarity:en.helmetRarity || '一般',count:1});
+    else if(en.body)L.push({id:en.body,rarity:en.bodyRarity || '一般',count:1});
+    else if(en.grenade && en.grenade.count > 0)L.push({id:en.grenade.id,rarity:en.grenade.rarity || '一般',count:en.grenade.count});
+    else if(Array.isArray(en.meds)){
+      const med=en.meds.find(function(m){return m && m.count > 0;});
+      if(med)L.push({id:med.id,rarity:med.rarity || '一般',count:med.count});
     }
   }
   return L;

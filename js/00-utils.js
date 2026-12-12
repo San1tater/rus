@@ -283,6 +283,7 @@ window._unitFaceTarget = function(unit, fallback){
   if(typeof unit._deathFlip === 'boolean')return unit._deathFlip;
   const dead=(typeof unit.hp==='number'&&unit.hp<=0)||(unit===battle&&unit.playerHp<=0);
   if(dead)return window._unitCorpseFlip(unit,fallback);
+  if(unit===battle&&typeof unit.moveDir==='number'&&unit.moveDir!==0){unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;}
   let target=unit._attackTarget;
   if(unit===battle&&!unit.sweep&&typeof window._bossSquadSelected==='function')target=window._bossSquadSelected(unit)||target;
   if(target&&typeof target.hp==='number'&&target.hp<=0)target=null;
