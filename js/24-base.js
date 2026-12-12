@@ -174,7 +174,8 @@ function _proficiencyTile(label, value){
 }
 
 function _proficiencyGroup(title, items){
-  let html = '<div class="cc-prof-group"><div class="cc-prof-title">' + title + '</div><div class="cc-prof-grid">';
+  const rows = Math.ceil(items.length / 3);
+  let html = '<div class="cc-prof-group" style="--prof-rows:' + rows + '"><div class="cc-prof-title">' + title + '</div><div class="cc-prof-grid">';
   for(const item of items) html += _proficiencyTile(item[0], item[1]);
   return html + '</div></div>';
 }
