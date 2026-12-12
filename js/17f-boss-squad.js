@@ -57,8 +57,10 @@
   window.BossContacts=Contacts;
 
   window.bossIcon=function(id){
-    const base=String(id||'').replace(/_ii$/,'');
-    return '<img class="boss-person-badge" src="icons/bosses/'+base+'.png" alt="">';
+    const base=String(id||'').replace(/_ii$/,''),path='icons/bosses/'+base+'.png';
+    const suffix=typeof assetSuffix==='function'?assetSuffix(path):'';
+    const tier=String(id||'').indexOf('_ii')>=0?' boss-ii-tint':'';
+    return '<img class="boss-person-badge'+tier+'" src="'+path+suffix+'" alt="">';
   };
 
   function squadOf(b){ return b && b._squad ? b._squad : null; }
