@@ -569,9 +569,14 @@ function initStrataComposer(G) {
     var visWalls = [], visFrames = [];
     var i, e;
     for (i = 0; i < idx.walls.length; i++) { e = idx.walls[i]; if (e.x1 > wl - 2 && e.x0 < wr + 2) visWalls.push(e); }
-    for (i = 0; i < idx.frames.length; i++) { e = idx.frames[i]; if (e.x > wl - 4 && e.x < wr + 4) visFrames.push(e); }
+    for (i = 0; i < idx.frames.length; i++) {
+      e = idx.frames[i];
+      /* 門窗／窗光與牆體共用實際素材邊界；半個門框進鏡頭也要保留。 */
+      var frameHalf = (M[e.a] && M[e.a].w ? M[e.a].w : 1) * .5;
+      if (e.x + frameHalf > wl && e.x - frameHalf < wr) visFrames.push(e);
+    }
 
-    if (on('wall') && visWalls.length) {
+    if (on('wall') && (visWalls.length || visFrames.length)) {
       var ck = W + 'x' + H, slot = _wcMap[ck];
       if (!slot) { var ncv = mkCanvas(W, H); slot = _wcMap[ck] = { cv: ncv, cx: ncv ? ncv.getContext('2d') : null }; }
       var _wc = slot.cv, wc = slot.cx;
@@ -751,8 +756,8 @@ function initStrataComposer(G) {
     if (on('prop') && on('lamp')) {
       for (i = 0; i < idx.lamps.length; i++) {
         var lp = idx.lamps[i], la = A[lp.a], lm = M[lp.a]; if (!la || !lm) continue;
-        var lx = sx(lp.x); if (lx < -120 || lx > W + 120) continue;
-        var lw = lm.w * kFar, lh = lm.h * kFar;
+        var lx = sx(lp.x), lw = lm.w * kFar, lh = lm.h * kFar;
+        if (lx + lw / 2 < 0 || lx - lw / 2 > W) continue;
         back.drawImage(la, 0, 0, la.width || la._sw, la.height || la._sh, lx - lw / 2, H * .04, lw, lh);
       }
     }
@@ -1179,15 +1184,6 @@ function initStrataRuntime(G) {
     bctx.clearRect(0, 0, W, H); fctx.clearRect(0, 0, W, H); nearCtx.clearRect(0, 0, W, H);
     bctx.imageSmoothingEnabled = true; fctx.imageSmoothingEnabled = true;
     function group(name, cx, envDef, alpha) { blit(cx, getCache(rt, chunk, name, envDef || env.a, W, H, dpr, tier), x, W, H, ppm, alpha); }
-    function groundAndCeilingInTransition(cx) {
-      /* 快取只保存單一環境，不能把 3.5m 交叉淡入凍結成突變。 */
-      var target = mk(W, H, dpr), dummy = mk(1, 1, dpr);
-      R.paint(target.cx, dummy.cx, {
-        W: W, H: H, x: x, route: rt, A: IMG, M: META, t: 0, tier: tier,
-        layers: { ground: true, ceiling: true, atmos: true, light: true }, transparentBase: true, heroPx: GEO.HERO_X * W
-      });
-      cx.drawImage(target.cv, 0, 0, W, H);
-    }
     if (on('sky')) {
       var sa = IMG[env.a.sky], sb = IMG[env.b.sky], sameSky = env.a.sky === env.b.sky;
       if (sa) { bctx.globalAlpha = sameSky ? 1 : 1 - env.t; bctx.drawImage(sa, 0, 0, sa.width || sa._sw, sa.height || sa._sh, 0, 0, W, H); bctx.globalAlpha = 1; }
@@ -1198,16 +1194,14 @@ function initStrataRuntime(G) {
     if (on('far')) R.bands(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META }, env, 'far');
     if (on('wall')) {
       var ceilingChanged = envKey(env.a, 'ceiling') !== envKey(env.b, 'ceiling');
-      if (env.t > .01) {
-        group('wall', bctx);
-        groundAndCeilingInTransition(bctx);
-      } else {
-        if (on('ceiling')) group('ceiling', bctx, env.a, 1);
-        group('wall', bctx);
+      if (on('ceiling')) {
+        group('ceiling', bctx, env.a, ceilingChanged ? 1 - env.t : 1);
+        if (env.t > .01 && ceilingChanged) group('ceiling', bctx, env.b, env.t);
       }
+      group('wall', bctx);
     }
     if (on('prop') && (on('propFar') || on('lamp'))) group('propFar', bctx);
-    if (on('ground') && env.t <= .01) group('ground', bctx);
+    if (on('ground')) group('ground', bctx);
     if (on('flat')) R.flats(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META });
     if (on('prop')) {
       if (on('propFar')) group('propFarShadow', bctx);
@@ -1216,7 +1210,7 @@ function initStrataRuntime(G) {
     if (on('near') && on('propNear')) group('near', nearCtx);
     if (on('fore')) group('fore', fctx);
     if (on('atmos')) {
-      if (on('light') && env.a.sky !== 'sky_under' && env.t <= .01) {
+      if (on('light') && env.a.sky !== 'sky_under') {
         var lightChanged = envKey(env.a, 'light') !== envKey(env.b, 'light');
         group('light', bctx, env.a, lightChanged ? 1 - env.t : 1);
         if (env.t > .01 && lightChanged) group('light', bctx, env.b, env.t);
