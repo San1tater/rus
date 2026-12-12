@@ -21,7 +21,7 @@ const SAVE_KEY = 'wasteland_save_v17_5';
 const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', vehicle:'載具', passenger:'載員' };
 const SKILL_DEFS = {
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', icon:'low-speed-fire.png', cost:1, requires:[], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',
+    name:'低速移動射擊', icon:'low-speed-fire.png', cost:2, requires:['vehicleShortStopFire'], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',
     detail:'接敵時以本車道路最高速的四分之一前進並開火；沒有穩定器的車輛更容易受行進影響。'
   },
   vehicleShortStopFire:{
@@ -29,7 +29,7 @@ const SKILL_DEFS = {
     detail:'車輛接敵後先停穩，再使用車載武器射擊。'
   },
   vehicleSManeuver:{
-    name:'S形機動', icon:'s-maneuver.png', cost:2, requires:[], requiresAny:['vehicleShortStopFire','vehicleLowSpeedFire'], excludes:[], group:'vehicle',
+    name:'S形機動', icon:'s-maneuver.png', cost:4, requires:[], requiresAny:['vehicleShortStopFire','vehicleLowSpeedFire'], excludes:[], group:'vehicle',
     detail:'支援時沿 S 形路線改變前後位置，干擾敵人持續瞄準。'
   },
   vehicleSpallLiner:{
@@ -45,27 +45,31 @@ const SKILL_DEFS = {
     detail:'載員跟隨玩家行動，不獨自離開隊形向前推進。'
   },
   passengerAutonomous:{
-    name:'自主清掃', icon:'passenger-autonomous.png', cost:1, requires:[], excludes:['passengerFollow'], group:'passenger', choice:'passengerDoctrine',
+    name:'自主清掃', icon:'passenger-autonomous.png', cost:2, requires:['passengerFollow'], excludes:['passengerFollow'], group:'passenger', choice:'passengerDoctrine',
     detail:'載員下車後主動向前搜索並攻擊敵人。'
   },
+  shootBasicTraining:{
+    name:'基礎訓練', icon:'basic-training.png', cost:0, requires:[], excludes:['shootBurstMastery','shootControlledBurst'], group:'shooting', choice:'shootingDoctrine', default:true,
+    detail:'連續射擊會依次進入點射、短點射、長點射與掃射；停火約 0.6 秒後重新從點射開始。'
+  },
   shootBurstMastery:{
-    name:'連發精通', icon:'burst-mastery.png', cost:1, requires:[], excludes:['shootControlledBurst'], group:'shooting',
+    name:'連發精通', icon:'burst-mastery.png', cost:2, requires:['shootBasicTraining'], excludes:['shootControlledBurst','shootBasicTraining'], group:'shooting', choice:'shootingDoctrine',
     detail:'玩家、載員與守衛連續射擊時，後座影響降低 25%；單發、射速與傷害不變。'
   },
   shootBurstMasteryII:{
-    name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:2, requires:['shootBurstMastery'], excludes:[], group:'shooting',
+    name:'連發精通Ⅱ', icon:'burst-mastery-ii.png', cost:4, requires:['shootBurstMastery'], excludes:[], group:'shooting',
     detail:'玩家、載員與守衛連續射擊的後座影響降至原本的 60%。'
   },
   shootControlledBurst:{
-    name:'點射精通', icon:'controlled-burst.png', cost:1, requires:[], excludes:['shootBurstMastery'], group:'shooting',
+    name:'點射精通', icon:'controlled-burst.png', cost:2, requires:['shootBasicTraining'], excludes:['shootBurstMastery','shootBasicTraining'], group:'shooting', choice:'shootingDoctrine',
     detail:'玩家、載員與守衛依武器能力使用短點射或長點射，每組射擊後等待準星回正。'
   },
   shootEmergency:{
-    name:'應急射擊', icon:'emergency-fire.png', cost:2, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting',
+    name:'應急射擊', icon:'emergency-fire.png', cost:4, requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting',
     detail:'目標在 15 米內時可連續射擊，不受點射節奏限制。'
   },
   shootPrecision:{
-    name:'精確射擊', icon:'precision-fire.png', cost:2, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting',
+    name:'精確射擊', icon:'precision-fire.png', cost:4, requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting',
     detail:'每次只射出一發，下一發必須等待準星回正。'
   },
   aimBody:{
@@ -73,27 +77,27 @@ const SKILL_DEFS = {
     detail:'玩家、載員與守衛優先瞄準目標的身體中心。'
   },
   aimHead:{
-    name:'頭部中心', icon:'aim-head.png', cost:1, requires:[], excludes:['aimBody','aimLeg'], group:'aiming', choice:'aimPreset',
+    name:'頭部中心', icon:'aim-head.png', cost:2, requires:['aimBody'], excludes:['aimBody','aimLeg'], group:'aiming', choice:'aimPreset',
     detail:'優先瞄準面部以提高致命攻擊機會，但目標區域更小。'
   },
   aimLeg:{
-    name:'腿部中心', icon:'aim-leg.png', cost:1, requires:[], excludes:['aimBody','aimHead'], group:'aiming', choice:'aimPreset',
+    name:'腿部中心', icon:'aim-leg.png', cost:2, requires:['aimBody'], excludes:['aimBody','aimHead'], group:'aiming', choice:'aimPreset',
     detail:'優先瞄準腿部，適合限制行動或避開軀幹防護。'
   },
   aimAdaptive:{
-    name:'適配瞄準', icon:'aim-adaptive.png', cost:2, requires:['aimBody'], excludes:[], group:'aiming',
+    name:'適配瞄準', icon:'aim-adaptive.png', cost:4, tier:3, requires:['aimBody'], excludes:[], group:'aiming',
     detail:'依武器、彈藥穿深與目標防護，自動選擇頭部、身體或腿部。'
   },
   aimHeadFocus:{
-    name:'頭部專精', icon:'aim-head-focus.png', cost:2, requires:['aimHead'], excludes:[], group:'aiming',
+    name:'頭部專精', icon:'aim-head-focus.png', cost:4, requires:['aimHead'], excludes:[], group:'aiming',
     detail:'瞄準頭部時，有效命中率提高 15%。'
   },
   aimLegFocus:{
-    name:'腿部專精', icon:'aim-leg-focus.png', cost:2, requires:['aimLeg'], excludes:[], group:'aiming',
+    name:'腿部專精', icon:'aim-leg-focus.png', cost:4, requires:['aimLeg'], excludes:[], group:'aiming',
     detail:'瞄準腿部時，有效命中率提高 15%。'
   },
   logisticsElite:{
-    name:'精銳後勤', icon:'logistics-elite.png', cost:1, requires:[], excludes:['logisticsFrugal','logisticsReady'], group:'logistics', choice:'logistics',
+    name:'精銳後勤', icon:'logistics-elite.png', cost:2, requires:['logisticsFrugal'], excludes:['logisticsFrugal','logisticsReady'], group:'logistics', choice:'logistics',
     detail:'按傳奇、精品、庫存、一般、破舊順序使用彈藥與投擲物；Boss 手動指定順序優先，留空才自動分配。'
   },
   logisticsFrugal:{
@@ -101,7 +105,7 @@ const SKILL_DEFS = {
     detail:'按破舊、一般、庫存順序使用彈藥與投擲物，保留精品與傳奇；Boss 手動指定順序優先，留空才自動分配。'
   },
   logisticsReady:{
-    name:'戰備後勤', icon:'logistics-ready.png', cost:1, requires:[], excludes:['logisticsElite','logisticsFrugal'], group:'logistics', choice:'logistics',
+    name:'戰備後勤', icon:'logistics-ready.png', cost:2, requires:['logisticsFrugal'], excludes:['logisticsElite','logisticsFrugal'], group:'logistics', choice:'logistics',
     detail:'保留傳奇，其餘按精品、庫存、一般、破舊順序使用；Boss 手動指定順序優先，留空才自動分配。'
   }
 };
@@ -154,7 +158,10 @@ function canUnlockSkill(id){
   if(!def || isSkillSelected(id)) return false;
   if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isSkillSelected(req); })) return false;
   if(getSkillPoints() < def.cost) return false;
-  for(const req of def.requires || []) if(!isSkillSelected(req)) return false;
+  for(const req of def.requires || []){
+    /* 基礎訓練類前置可由生效回退滿足；其餘前置仍要求實際研發。 */
+    if(!isSkillSelected(req) && !(SKILL_DEFS[req] && SKILL_DEFS[req].default && hasSkill(req))) return false;
+  }
   for(const blocked of def.excludes || []) if(isSkillSelected(blocked)) return false;
   return true;
 }
@@ -185,7 +192,7 @@ function defaultState(){
       equippedRarity:{backpack:'傳奇'},
       throwableStock:0,
       deadUntil:0,
-      skills:['logisticsFrugal','vehicleShortStopFire','aimBody','passengerFollow']
+      skills:['shootBasicTraining','logisticsFrugal','vehicleShortStopFire','aimBody','passengerFollow']
     },
     inventory:{},logs:[],pendingSalvageEquipped:{},
     proficiency:{
