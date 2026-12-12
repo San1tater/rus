@@ -1543,15 +1543,13 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   .skill-node-name{font-size:10px}
 }
 @media(max-height:650px){
-  .skill-tech{--skill-size:48px;flex-basis:250px;height:250px}
+  .skill-tech{--skill-size:56px;flex-basis:254px;height:254px}
   .skill-tech-track{gap:14px}
   .cc-proficiency{flex-basis:250px;height:250px}
-  .skill-node{padding:4px}
-  .skill-node-icon{width:18px;height:18px;flex-basis:18px}
-  .skill-node-name{font-size:9px}
+  .skill-node-icon{width:26px;height:26px;flex-basis:26px}
 }
 @media(max-height:600px){
-  .cc-proficiency{flex-basis:180px;height:180px}
+  .cc-proficiency{flex-basis:176px;height:176px}
   .cc-prof-group{margin-bottom:4px}
   .cc-prof-title{padding-top:3px}
   .cc-prof-grid{gap:1px 8px}

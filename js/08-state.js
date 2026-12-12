@@ -175,7 +175,23 @@ function unlockSkill(id){
 function refundSkill(id){
   if(!isSkillSelected(id)) return false;
   const remove = _skillRemovalSet(id);
+  const removedDef = SKILL_DEFS[id];
   state.player.skills = state.player.skills.filter(function(sid){ return !remove.has(sid); });
+  /* 取消互斥分支時，基礎選項恢復為實際選中；直接取消基礎本身則保留回退。 */
+  if(removedDef && removedDef.choice && !removedDef.default){
+    const hasChoice = state.player.skills.some(function(sid){
+      return SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === removedDef.choice;
+    });
+    if(!hasChoice){
+      for(const defaultId in SKILL_DEFS){
+        const def = SKILL_DEFS[defaultId];
+        if(def.default && def.choice === removedDef.choice){
+          state.player.skills.push(defaultId);
+          break;
+        }
+      }
+    }
+  }
   save();
   return true;
 }
