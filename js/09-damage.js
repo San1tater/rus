@@ -455,6 +455,13 @@ window._predictTargetPoint = function(tgtWorldX, tgtVx, flightSec){
   return (tgtWorldX || 0) + (tgtVx || 0) * (flightSec || 0);
 };
 
+/* Boss 的彈道擁有者是 battle，但玩家代理與相機資料在編組 combat；
+   探索與後院仍沿用原有 owner，避免把不存在的 owner.allies 當成世界原點。 */
+function _ballisticScene(owner){
+  if(owner&&owner._squad&&owner._squad.combat)return owner._squad.combat;
+  return owner||window._combat;
+}
+
 /* 發射一次 */
 /* ===== rev-fire-aim:start ===== */
 /* 發射一次 —— 命中層唯一入口。
@@ -592,7 +599,7 @@ _hitDetected: false
 };
 /* 敵人曳光在發射當下建立，使用與實彈相同的槍口與預定撞點。 */
 if(_bullet.isEnemyBullet && !_bullet.isRPG){
-  var _ccF = (cfg.owner && cfg.owner.tracers) ? cfg.owner : window._combat;
+  var _ccF = _ballisticScene(cfg.owner);
   if(_ccF && _ccF.sm && _ccF.tracers){
     var _pWXf = (_ccF.allies && _ccF.allies[0]) ? _ccF.allies[0].worldX : 0;
     var _chff = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
@@ -768,7 +775,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
       try { b.onTracer(_tracerX, _tracerY, tgt, _part); } catch(e){ console.warn('[wpTrace]', e); }
     }
     if(b.isEnemyBullet && !b.isRPG){
-      var _ccE = (owner && owner.tracers) ? owner : window._combat;
+      var _ccE = _ballisticScene(owner);
       if(_ccE && _ccE.sm && _ccE.tracers){
         var _pWXe = (_ccE.allies && _ccE.allies[0]) ? _ccE.allies[0].worldX : 0;
         var _chfe = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
@@ -850,7 +857,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
        射失=(impactX,0)，與 _rpgGroundBurst 完全同點。上限 t 沿用 T1/APS 夾止。 */
     var _mvD = (window.MISSILE_VISUAL && b.ammoId) ? window.MISSILE_VISUAL[b.ammoId] : null;
     if(_mvD && b.ammoId !== '9m14'){
-      var _ccT = (owner && owner.sm) ? owner : window._combat;
+      var _ccT = _ballisticScene(owner);
       if(_ccT && _ccT.sm){
         var _t0T = (typeof b._trailT === 'number') ? b._trailT : 0;
         var _tEnd = _progress, _lineB = b;
@@ -908,7 +915,7 @@ b._trailT = _tEnd;
       var _sxM = (typeof b.startX === 'number') ? b.startX : 0;
       var _syM = (typeof b.startY === 'number') ? b.startY : 1.3;
       var _dxM2 = b.impactX - _sxM, _dyM2 = b.impactY - _syM;
-      var _ccMM = (owner && owner.sm) ? owner : window._combat;
+      var _ccMM = _ballisticScene(owner);
       var _pWXMM = (_ccMM && _ccMM.allies && _ccMM.allies[0]) ? _ccMM.allies[0].worldX : 0;
       var _srwMM = (_ccMM && _ccMM.sm) ? _ccMM.sm.screenRightWorld : 2;
       var _hrMM = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
@@ -927,7 +934,7 @@ b._trailT = _tEnd;
       _groundY = Math.max(0, _syM + _dyM2 * _tAct);
       var _groundZ = _sz + (_ez - _sz) * _tAct;
       if(b.isEnemyBullet && !b.isRPG){
-        var _ccM = (owner && owner.tracers) ? owner : window._combat;
+        var _ccM = _ballisticScene(owner);
         if(_ccM && _ccM.sm && _ccM.tracers){
           var _pWXm = (_ccM.allies && _ccM.allies[0]) ? _ccM.allies[0].worldX : 0;
           var _chfm = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;

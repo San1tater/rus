@@ -212,7 +212,13 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     const t = targets[ti];
     const enemy = t.enemy;
     let res;
-    if(enemy.isBoss){
+    if(enemy.isStructure){
+      const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(enemy,{
+        hitX:P.x,penMM:0,caliberMM:0,wid:wid,ammoId:usedAmmoId,blastKey:sp.fragKey
+      }):null;
+      res={hpLost:effect?Math.max(0,effect.hpLost):0,armorLost:0};
+      if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(enemy);
+    } else if(enemy.isBoss){
       /* Boss 走統一管線；破片暴擊已由引擎逐片擲，此處傳 false 避免雙重。 */
       res = window._applyExplosionToBox(enemy, P, {
         fragments: spec.frags, fragEff: spec.eff, pen: spec.pen, maxR: sp.maxR, crit: _crit,
@@ -721,6 +727,7 @@ const _bulletRef = window._weaponFire({
       weaponId: wid,
       ammoId: _usedAmmoId,
       target: target,
+      targetWorldX: target.isStructure&&typeof window._bossStructureAimX==='function'?window._bossStructureAimX(target):target.worldX,
       attacker: p,
       startX: _mzStartX,
       startY: _mzStartY,
@@ -747,10 +754,13 @@ const _bulletRef = window._weaponFire({
           }
           var _shown = 0, _hpLost = 0;
           if(tgt.isStructure){
-            const before=tgt.hp;
-            tgt.hp=Math.max(0,tgt.hp-baseDmg);
-            _hpLost=before-tgt.hp;_shown=_hpLost;
+            const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(tgt,{
+              hitX:hitX,penMM:penMM,caliberMM:(typeof VEHICLE_WEAPON_CALIBER_MM!=='undefined'&&VEHICLE_WEAPON_CALIBER_MM[wid])||0,
+              wid:wid,ammoId:_usedAmmoId,blastKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30
+            }):null;
+            _hpLost=effect?Math.max(0,effect.hpLost):0;_shown=_hpLost;
             _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
+            if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(tgt);
           } else if(tgt.isBoss){
             var _h0 = battle.bossHp, _a0 = battle.bossArmor, _s0 = battle.shieldHp || 0;
             var _pB = (typeof part === 'string' && part) ? part

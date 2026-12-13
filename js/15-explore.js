@@ -2126,12 +2126,8 @@ window.renderExplore = function(){
   z1.style.setProperty('--scene-ground-line', ((1 - window.SceneModel.groundLine) * 100) + '%');
   const b = window.BTRSupport;
   if(!b || !b.active){
-    const rgs = (typeof getActiveRegions === 'function') ? getActiveRegions() : ['廢棄工廠'];
-    /* rev-fix-map-region: activeRegion 不在激活列表中時切換到首個有效區域 */
-    if(!state.activeRegion || rgs.indexOf(state.activeRegion) === -1){
-      state.activeRegion = rgs[0] || '廢棄工廠';
-    }
-    const region = state.activeRegion;
+    /* 當前地區恢復與下一張圖的激活清單分開，統一由啟動入口判定。 */
+    const region = _effectiveExploreRegion();
     const ex = window._explore;
     const _needStart = (!ex.active) || (ex.region !== region);
     if(_needStart || !z1.querySelector('.scene')){

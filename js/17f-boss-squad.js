@@ -262,8 +262,11 @@
     return cv;
   }
   function placeAimMarker(parent,x,y){
+    /* canvas 的子節點只是後備內容，不能用作可見圖層。 */
+    const host=parent&&parent.tagName==='CANVAS'?parent.parentNode:parent;
     let mk=document.getElementById('aim-marker');
-    if(!mk){ mk=document.createElement('div');mk.id='aim-marker';mk.className='aim-marker';parent.appendChild(mk); }
+    if(!mk){ mk=document.createElement('div');mk.id='aim-marker';mk.className='aim-marker'; }
+    if(host&&mk.parentNode!==host)host.appendChild(mk);
     mk.style.left=x+'px';mk.style.top=y+'px';
     if(mk._timer)clearTimeout(mk._timer);
     mk._timer=setTimeout(function(){if(mk.parentNode)mk.parentNode.removeChild(mk);},1000);
@@ -1074,7 +1077,7 @@
     renderBossStrata(document.getElementById('zone1'),b,now);
     updateFighterPos();updateBattleHeroAnim(now);updateBattleBossAnim(now);renderBattleHeroCanvas();renderBossBattleCanvas();
     if(window.MuzzleFX)window.MuzzleFX.update(dt);
-    const dist=Math.abs(b.bossWorldX-b.playerWorldX),tot=aliveActors(b).reduce(function(n,a){return n+a.maxHp+a.maxArmor;},0),cur=aliveActors(b).reduce(function(n,a){return n+a.hp+a.armor;},0),pct=Math.round(cur/Math.max(1,tot)*100);
+    const dist=Math.abs(b.bossWorldX-b.playerWorldX),tot=actorsOf(b).reduce(function(n,a){return n+a.maxHp+a.maxArmor;},0),cur=aliveActors(b).reduce(function(n,a){return n+Math.max(0,a.hp)+Math.max(0,a.armor||0);},0),pct=Math.round(cur/Math.max(1,tot)*100);
     const key=(b.sweepOut?'sweepOut':(ph||'idle')),ammoOut=!!(b.resultData&&b.resultData.outcome==='ammo'),txt={enter:'載具出擊',arrive:'準備登車',sink:'登車完成',center:'前往目標',support:'交戰中',sweepOut:ammoOut?'彈藥耗盡，正在返回':'編組已清除，正在返回',idle:'待命'}[key]||key;
     const lp=document.getElementById('sweep-live-phase');if(lp)lp.textContent=txt;
     const nums=document.getElementById('sweep-live-nums');if(nums)nums.textContent='距離 '+window._fmtDistN(dist)+' m · '+Math.round(b._worldSpeed*3.6)+' km/h · ×'+b.sweep.total;

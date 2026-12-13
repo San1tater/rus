@@ -1034,9 +1034,7 @@ function initStrataRuntime(G) {
     /* 世界環境已按節點鋪設，因此整個靜態世界只需光柵化一次，不做整幅環境淡化。 */
     world: { side:'back', scale:SM.worldScrollScale, layers:{
       wall:true, wallBody:true, ceiling:true, ground:true, flat:true,
-      prop:true, propFar:true, propWalk:true, lamp:true } },
-    near:  { side:'front', scale:SM.worldScrollScale, layers:{ near:true, propNear:true } },
-    fore:  { side:'front', scale:SM.worldScrollScale, layers:{ fore:true } }
+      prop:true, propFar:true, propWalk:true, lamp:true } }
   };
   function mk(w, h, dpr) {
     var cv = document.createElement('canvas');
@@ -1057,23 +1055,7 @@ function initStrataRuntime(G) {
     }
   }
   function dropCaches() { CACHE = {}; CACHE_BYTES = 0; WARM_SIG = ''; R.invalidate(); }
-  var EMPTY_GROUP_FLAGS = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
-  function emptyGroup(rt, name) {
-    if (name === 'world' || !EMPTY_GROUP_FLAGS) return false;
-    var f = EMPTY_GROUP_FLAGS.get(rt);
-    if (!f) {
-      f = { near:true, fore:true };
-      for (var i = 0; i < rt.els.length; i++) {
-        var e = rt.els[i];
-        if (e.t === 'prop' && !e.combatCover && e.d === 'near') f.near = false;
-        if (e.t === 'fore') f.fore = false;
-      }
-      EMPTY_GROUP_FLAGS.set(rt, f);
-    }
-    return !!f[name];
-  }
   function getCache(rt, chunk, name, env, W, H, dpr, tier, allowBuild) {
-    if (emptyGroup(rt, name, env)) return null;
     var def = GROUPS[name], origin = chunk * CFG.chunkM;
     var key = [routeKey(rt), chunk, name, W, H, dpr, tier].join('@');
     var hit = CACHE[key];
@@ -1183,7 +1165,7 @@ function initStrataRuntime(G) {
     function group(name, cx, envDef, alpha) {
       var envDef2 = envDef || env.a;
       var e = getCache(rt, chunk, name, envDef2, W, H, dpr, tier, false);
-      if (!e && !emptyGroup(rt, name, envDef2)) cacheMiss = true;
+      if (!e) cacheMiss = true;
       blit(cx, e, x, W, H, ppm, alpha);
     }
     if (on('sky')) R.sky(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META });
@@ -1191,8 +1173,13 @@ function initStrataRuntime(G) {
     if (on('vista')) R.bands(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META }, env, 'vista');
     if (on('far')) R.bands(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META }, env, 'far');
     if (on('wall') || on('ceiling') || on('ground') || on('flat') || on('prop')) group('world', bctx);
-    if (on('near') && on('propNear')) group('near', nearCtx);
-    if (on('fore')) group('fore', fctx);
+    /* 高對比近景與前景直接按世界座標投影，避免整張快取重取樣造成跳變。 */
+    if ((on('near') && on('propNear')) || on('fore')) {
+      R.paint(bctx, fctx, Object.assign({}, o, {
+        A:IMG, M:META, clear:false, transparentBase:true, nearCtx:nearCtx,
+        layers:layerSet({ near:on('near'), propNear:on('propNear'), fore:on('fore') })
+      }));
+    }
     /* 光與調色必須直接合成到實際世界畫布；透明快取無法保存 lighter／overlay 的底色關係。 */
     if (on('atmos') && (on('light') || on('vignette') || on('grade'))) {
       R.paint(bctx, fctx, Object.assign({}, o, {

@@ -105,13 +105,13 @@ window._bossAimMeters=function(){
 function spawnHitFx(x,y,txt,cls,sparkX,sparkY){
   const layer=document.getElementById('battle-fx');if(!layer)return;
   const b=typeof battle!=='undefined'?battle:null,isMiss=String(txt).toUpperCase()==='MISS';
+  const target=b?(x==='boss'?b.bossTarget:(x==='player'?((b._squad&&b._squad.combat.allies[0])||{isPlayer:true,hp:b.playerHp,armor:b.playerArmor}):null)):null;
   if(!isMiss&&cls!=='miss'&&cls!=='heal'&&typeof window._spawnHitSpark==='function'){
     const sx=typeof sparkX==='number'?sparkX:(typeof x==='number'?x:null),sy=typeof sparkY==='number'?sparkY:(typeof y==='number'?y:null);
-    if(sx!==null&&sy!==null&&b)window._spawnHitSpark(b,sx*(layer.clientWidth||400),sy*(layer.clientHeight||500),cls==='crit',cls);
+    if(sx!==null&&sy!==null&&b)window._spawnHitSpark(b,sx*(layer.clientWidth||400),sy*(layer.clientHeight||500),cls==='crit',cls,false,target);
   }
   if(!b)return;
   if(window.CombatFeedback&&!isMiss){
-    const target=x==='boss'?b.bossTarget:(x==='player'?{isPlayer:true,hp:b.playerHp,armor:b.playerArmor}:null);
     window.CombatFeedback.legacyOutcome(target,cls,{scene:'boss',weakPoint:cls==='weak',attackId:window._hitCtx&&window._hitCtx.bullet});
   }
 }
