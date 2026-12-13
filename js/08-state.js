@@ -109,7 +109,7 @@ const SKILL_DEFS = {
     detail:'優先瞄準腿部，適合限制行動或避開軀幹防護。'
   },
   aimAdaptive:{
-    name:'適配瞄準', icon:'aim-adaptive.png', tier:3, requires:['aimBody'], excludes:[], group:'aiming',
+    name:'適配瞄準', icon:'aim-adaptive.png', tier:3, requires:['aimBody'], requiresEffective:['aimBody'], excludes:[], group:'aiming',
     detail:'依武器、彈藥穿深與目標防護，自動選擇頭部、身體或腿部。'
   },
   aimHeadFocus:{
@@ -155,6 +155,9 @@ function isResearched(id){
 function isEffective(id){
   const def = SKILL_DEFS[id];
   if(!def || !isResearched(id)) return false;
+  for(const req of def.requiresEffective || []){
+    if(!isEffective(req)) return false;
+  }
   if(def.default && def.choice){
     const replaced = state.player.skills.some(function(sid){
       return sid !== id && SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === def.choice;
@@ -186,6 +189,7 @@ function getSkillPoints(){
 function canResearch(id){
   const def = SKILL_DEFS[id];
   if(!def || isResearched(id)) return false;
+  for(const req of def.requiresEffective || []) if(!isEffective(req)) return false;
   if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isResearched(req); })) return false;
   for(const req of def.requires || []) if(!isResearched(req)) return false;
   for(const blocked of def.excludes || []){
