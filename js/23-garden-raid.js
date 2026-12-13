@@ -29,6 +29,8 @@ function _gardenRaidCheck(){
 /* ===== 離線模擬 ===== */
 function _gardenRaidSimulateOffline(guards, region, enemies){
   const guardUnits = [];
+  const _charPx = (typeof window.GARDEN_CHAR_PX === 'number' && window.GARDEN_CHAR_PX > 0) ? window.GARDEN_CHAR_PX : 56;
+  const _gridPitchM = 68 / (_charPx / 1.7);
   for(const g of guards){
     const s = g.srv;
     const maxHp = servantMaxHp(s);
@@ -43,7 +45,7 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
       const d = ARMOR[id];
       if(d && d.level) armorLevel = Math.max(armorLevel, d.level);
     }
-        const hitRate = servantHitRate(s);
+    const hitRate = servantHitRate(s);
     const ammoId = g.ammoId;
     const ammoRarity = g.ammoRarity || '一般';
     const critRate = servantCritRate(g.weaponRarity, ammoRarity);
@@ -58,6 +60,8 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
     guardUnits.push({
       srv: s, name: servantLabel(s) + ' Lv.' + s.lv,
       rpm: (g.weaponDef && g.weaponDef.rpm) || 600,
+      /* 離線沒有 DOM；按現行四欄、64px 格＋4px 間距還原守衛水平位置。 */
+      worldX: (((g.towerIdx || 0) % 4) - 1.5) * _gridPitchM,
       hp: maxHp, maxHp: maxHp,
       armor: armor, maxArmor: armor, armorLevel: armorLevel,
       alive: true, isGuard: true,
@@ -65,7 +69,9 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
       weaponId: g.weaponId, towerIdx: g.towerIdx, towerCfg: g.towerCfg,
       ammoId: ammoId, ammoRarity: ammoRarity, ammoStock: stock,
       ammoBudget: budget, ammoUsed: 0, magCap: magCap,
-      /* rev-fix-raid-offline-guard-armor: 與步戰一致 — 記錄裝備以計算部位護甲 */
+      ammoPool: g.ammoPool || null,
+      _magazine: { inMag: Math.min(magCap, budget) },
+      _reloadEnd: 0, _reloadStart: 0, nextFireAt: 300 + Math.random() * 500,
       equipped: { head: (eqCfg && eqCfg.head) || null, top: (eqCfg && eqCfg.top) || null },
       equippedRarity: { head: (eqRar && eqRar.head) || '一般', top: (eqRar && eqRar.top) || '一般' },
       hitRate: hitRate, critRate: critRate, critMult: critMult,
@@ -80,111 +86,48 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
     return {
       id: _eid, name: _ename,
       dmg: _dmg, pen: _pen, armorLevel: e.armorLevel || 1,
-      /* rev-fix-raid-offline-enemy-armor: 與步戰一致 — 記錄裝備以計算部位護甲 */
       helmet: e.helmet || null,
       body: e.body || null,
       helmetRarity: e.helmetRarity || '一般',
       bodyRarity: e.bodyRarity || '一般',
       rarity: e.rarity || '一般',
       ammoId: (e.primaryWeapon && e.primaryWeapon.ammoId) || null,
-      /* rev-fix-enemy-3mags: 引用原始武器对象，离线模拟共用弹药状态 */
       primaryWeapon: e.primaryWeapon || null,
       secondaryWeapon: e.secondaryWeapon || null,
       melee: e.melee || null,
       _activeWeapon: null,
       _reloadEnd: 0,
-      weaponId: (e.primaryWeapon && e.primaryWeapon.id) || null, rpm: 300, hp: e.maxHp, maxHp: e.maxHp,
-      armor: e.armor || 0, maxArmor: e.maxArmor || 0, alive: true, isGuard: false
+      weaponId: (e.primaryWeapon && e.primaryWeapon.id) || null,
+      rpm: 300, hp: e.maxHp, maxHp: e.maxHp,
+      armor: e.armor || 0, maxArmor: e.maxArmor || 0,
+      alive: true, isGuard: false,
+      worldX: 50, walkSpeed: 1.4, nextFireAt: 800 + Math.random() * 500,
+      hasRPG: !!e.hasRPG, rpgAmmo: e.rpgAmmo || 0,
+      rpgRarity: e.rpgRarity || null, rpgWeaponId: e.rpgWeaponId || null,
+      rpgAmmoId: e.rpgAmmoId || null, rpgDmg: e.rpgDmg || 0,
+      rpgPenMM: e.rpgPenMM || 0, grenade: e.grenade || null
     };
   });
-  const MODE_CAP = { '點射': 1, '短點射': 3, '長點射': 7, '掃射': 99, '近戰': 1, '投擲': 1 };
-  function pickFireMode(g, aliveE){
-    const def = g.weaponDef;
-    if(!def || !def.modes) return '點射';
-    if(typeof isSemiAutoOnly === 'function' && isSemiAutoOnly(def)) return '點射';
-    if(aliveE >= 3 && def.modes.indexOf('掃射') !== -1) return '掃射';
-    if(aliveE >= 2 && def.modes.indexOf('短點射') !== -1) return '短點射';
-    return '點射';
-  }
   function guardsAlive(){ return guardUnits.some(function(u){ return u.alive; }); }
   function enemiesAlive(){ return enemyUnits.some(function(u){ return u.alive; }); }
-  /* rev-fix-offline-fire-chain: 復用在線 _getFireChainMode 的 _chainShots 狀態機 */
+
+  const STEP_MS = 50;
+  const MAX_SIM_MS = 180000;
+  const _ballisticOwner = {};
   let _simTime = 0;
-  const SIM_SHOT_INTERVAL_MS = 100;
-  function guardFireGate(fromU, toU){
-    if(!fromU.isGuard || typeof _skillPointCap !== 'function') return true;
-    const cap = _skillPointCap(fromU.weaponDef, toU, fromU);
-    if(!cap || (fromU._chainShots || 0) < cap) return true;
-    if(_simTime - (fromU._chainLast || 0) <= 600){ _simTime += SIM_SHOT_INTERVAL_MS; return false; }
-    fromU._chainShots = 0;
-    return true;
+
+  function _allProxies(){
+    const out = [];
+    for(const g of guardUnits) out.push(window._raidWpProxy(g));
+    for(const e of enemyUnits) out.push(window._raidWpProxy(e));
+    return out;
   }
-  function executeShot(fromU, toU, isEnemy){
-    if(!toU.alive) return;
-    if(_simTime - (fromU._chainLast || 0) > 600) fromU._chainShots = 0;
-    fromU._chainShots = (fromU._chainShots || 0) + 1;
-    fromU._chainLast = _simTime;
-    const _cn = fromU._chainShots;
-    let _chainMode;
-    if(_cn <= 1) _chainMode = '點射';
-    else if(_cn <= 3) _chainMode = '短點射';
-    else if(_cn <= 7) _chainMode = '長點射';
-    else _chainMode = '掃射';
-    let _hrVal;
-    if(fromU.isGuard){
-            _hrVal = (typeof servantHitRate === 'function') ? servantHitRate(fromU.srv) : fromU.hitRate;
-    } else {
-      /* rev-hr-pure-raid: 模式係數已由 09 burstMult 表達，不再乘。 */
-      _hrVal = 55;
-    }
-    _simTime += SIM_SHOT_INTERVAL_MS;
-/* 幾何判定：與線上同一套（aimY + 連射累積 + Y/Z 散佈 → 高度段部位）
-   不再用額外 random 判命中 —— scatter3D 已按 hr 標定通過率。 */
-var _raidPart = "top";
-{
-/* rev-raid-offline-geom: 與線上同一條幾何 —— 交戰距離 → 角散佈 → slab 求交，
-   部位由實際入射高度決定。舊版三處與線上分歧：
-     缺 opts.dist（距離軸恆 15m）、矩形閘門 |z|>D/2（非真實輪廓）、
-     部位取 aimY 比例（非 hit.y）。
-   離線無 worldX：以目標為原點、攻擊者置於 -交戰距離，幾何等價。
-   交戰距離 = min(自身射程, 目標可被發現半徑) —— 來襲方走到自身射程即停。 */
-var _boxR = (typeof window._getTargetBox === "function") ? window._getTargetBox(toU) : null;
-if(!_boxR) _boxR = { L:0.5, H:1.7, D:0.5, yFoot:0 };
-var _widR = fromU.weaponId || (fromU.weaponDef && fromU.weaponDef.id) || null;
-var _wdR = fromU.weaponDef || ((typeof WEAPONS !== "undefined" && _widR) ? WEAPONS[_widR] : null);
-var _rngR = (typeof _rangeOfWeaponDef === "function" && _wdR) ? _rangeOfWeaponDef(_wdR) : 15;
-var _sdR = (typeof SERVANT_DETECTABLE_R === "number") ? SERVANT_DETECTABLE_R : 80;
-var _edR = (typeof ENEMY_DETECTABLE_R !== "undefined" && ENEMY_DETECTABLE_R[toU.rarity]) ? ENEMY_DETECTABLE_R[toU.rarity] : 225;
-var _detR = toU.isGuard ? _sdR : _edR;
-var _distR = Math.max(0.5, Math.min(_rngR, _detR));
-var _bfR = (typeof window._getWeaponBurstFactor === "function") ? window._getWeaponBurstFactor(_widR, null) : 0.08;
-if(fromU.isGuard && _cn > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')) _bfR *= hasSkill('shootBurstMasteryII') ? 0.60 : 0.75;
-var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null) : 0.85;
-if(fromU.isGuard && typeof window._skillAimSolution === 'function'){
-  const _aimSkill = window._skillAimSolution(_widR, fromU.ammoId, toU, fromU, _aimR, _hrVal, 'ally');
-  _aimR = _aimSkill.aimY;
-  _hrVal = _aimSkill.hr;
-}
-var _tfR = Math.max(0.05, (_distR - _boxR.L/2)/_distR);
-var _scR = window._calcWeaponScatter3D(_rngR, _hrVal, _cn, _bfR, _boxR, _tfR,
-  { weaponId:_widR, weaponType:(_wdR && _wdR.type) || null, scope:(_wdR && _wdR.scope) || null, platform:"handheld", dist:_distR });
-var _footR = (typeof _boxR.yFoot === "number") ? _boxR.yFoot : 0;
-var _hitR = (typeof window._raySegFrontFace === "function")
-  ? window._raySegFrontFace(-_distR, 1.3, 0, 0, _footR + _aimR + (_scR.sy || 0), (_scR.sz || 0), 0, _boxR, toU)
-  : null;
-if(!_hitR) return;
-if(!toU.isVehicle && !toU.isBoss && typeof window._humanSilhouetteBands === "function"){
-  var _sbR = window._humanSilhouetteBands(), _kR = _boxR.H/1.7;
-  for(var _biR = 0; _biR < _sbR.length; _biR++){
-    if(_hitR.y >= _footR + _sbR[_biR].y0*_kR && _hitR.y < _footR + _sbR[_biR].y1*_kR){ _raidPart = _sbR[_biR].part; break; }
-  }
-} else if(typeof window._partFromYRatio === "function"){
-  _raidPart = window._partFromYRatio((_hitR.y - _footR)/_boxR.H);
-}
-}
-    /* rev-fix-attack-unify: 統一結算 */
+  function _applyAttack(fromU, toU, part, attackOverride){
+    if(!toU || !toU.alive) return null;
     let atkInfo;
-    if(fromU.isGuard){
+    if(attackOverride){
+      atkInfo = attackOverride;
+    } else if(fromU.isGuard){
       atkInfo = {
         ammoId: fromU.ammoId,
         ammoRarity: fromU.ammoRarity,
@@ -201,85 +144,262 @@ if(!toU.isVehicle && !toU.isBoss && typeof window._humanSilhouetteBands === "fun
         fallbackDmg: fromU.dmg || 10
       };
     }
-    const r = _resolveSingleAttack(atkInfo, toU, { part: _raidPart });
+    const r = _resolveSingleAttack(atkInfo, toU, { part: part || 'top' });
     toU.hp = Math.max(0, toU.hp - r.hpLost);
     toU.armor = Math.max(0, (toU.armor || 0) - r.armorLost);
-    const shown = r.totalShown;
-    fromU.dmgDone = (fromU.dmgDone || 0) + shown;
+    fromU.dmgDone = (fromU.dmgDone || 0) + r.totalShown;
     if(fromU.isGuard && fromU.srv) servantAddExp(fromU.srv, 2);
-    /* rev-fix-offline-dead-code-removed: 移除 _stopFire 死標記（無讀取點） */
     if(toU.hp <= 0) toU.alive = false;
+    return r;
   }
-  let round = 0;
-  const maxRounds = 30;
-  while(guardsAlive() && enemiesAlive() && round < maxRounds){
-    round++;
+  /* 離線不保留視覺飛行；發射、散佈、碰撞與部位仍由 09 的共用核心完成。 */
+  function _fireCore(fromU, toU, cfg){
+    if(!fromU || !toU || !toU.alive || typeof window._weaponFire !== 'function') return false;
+    cfg = cfg || {};
+    const wid = cfg.weaponId || fromU.weaponId || (fromU.weaponDef && fromU.weaponDef.id) || null;
+    const wd = cfg.weaponDef || fromU.weaponDef || ((typeof WEAPONS !== 'undefined' && wid) ? WEAPONS[wid] : null);
+    const ammoId = cfg.ammoId !== undefined ? cfg.ammoId : (fromU.ammoId || null);
+    const ammoDef = ammoId && typeof AMMO !== 'undefined' ? AMMO[ammoId] : null;
+    const range = cfg.weaponRange || (typeof _rangeOfWeaponDef === 'function' && wd ? _rangeOfWeaponDef(wd) : 15);
+    const cal = wd && wd.cal;
+    const speed = cfg.flightSpeed || (ammoDef && ammoDef.speed) || (cal && typeof AMMO_SPEED_MS !== 'undefined' && AMMO_SPEED_MS[cal]) || 500;
+    const targetProxy = window._raidWpProxy(toU);
+    let bullet = null;
+    bullet = window._weaponFire({
+      owner: _ballisticOwner,
+      skillOwner: fromU.isGuard ? 'ally' : null,
+      attacker: window._raidWpProxy(fromU),
+      weaponId: wid,
+      ammoId: ammoId,
+      target: targetProxy,
+      startX: fromU.worldX || 0,
+      startY: 1.3,
+      targetWorldX: toU.worldX || 0,
+      targetVx: toU._vx || 0,
+      targetY: 0,
+      flightSpeed: speed,
+      hr: cfg.hr,
+      burstCount: cfg.burstCount || 1,
+      weaponRange: range,
+      guidanceMode: 'none',
+      isRPG: !!cfg.isRPG,
+      isEnemyBullet: !fromU.isGuard,
+      onHit: function(wx, wy, proxy, part){
+        const unit = (proxy && proxy._raidUnit) || toU;
+        if(cfg.onHit) cfg.onHit(unit, part, bullet);
+        else _applyAttack(fromU, unit, part, null);
+      },
+      onMiss: cfg.onMiss || null
+    });
+    if(!bullet) return false;
+    bullet.startTime = performance.now() - bullet.flightTimeSec * 1000 - 1;
+    window._tickWeaponBullets(_ballisticOwner, STEP_MS / 1000, _allProxies());
+    return true;
+  }
+  function _executeGun(fromU, toU){
+    _getFireChainMode(fromU, _simTime);
+    const hr = fromU.isGuard ? servantHitRate(fromU.srv) : 55;
+    return _fireCore(fromU, toU, { hr: hr, burstCount: fromU._chainShots || 1 });
+  }
+  function _rpgSplash(e, mainTarget, impactX, impactY, dmg, ammoId, weaponRarity, ammoRarity){
+    const nearby = [];
     for(const g of guardUnits){
-      if(!g.alive) continue;
-      if(!enemiesAlive()) break;
-      if(g.ammoId && (g.ammoBudget - g.ammoUsed) <= 0) continue;
-      const aliveE = enemyUnits.filter(function(e){ return e.alive; }).length;
-      const mode = pickFireMode(g, aliveE);
-      let shots = MODE_CAP[mode] || 1;
-      shots = Math.min(shots, g.magCap);
-      if(g.ammoId) shots = Math.min(shots, g.ammoBudget - g.ammoUsed);
-      for(let i = 0; i < shots; i++){
-        const aliveTargets = enemyUnits.filter(function(e){ return e.alive; });
-        if(!aliveTargets.length) break;
-        const target = aliveTargets[Math.floor(Math.random() * aliveTargets.length)];
-        if(!guardFireGate(g, target)) break;
-        if(g.ammoId){ if(g.ammoUsed >= g.ammoBudget) break; g.ammoUsed++; }
-        executeShot(g, target, false);
-      }
+      if(g === mainTarget || !g.alive) continue;
+      nearby.push({ target: g, worldX: g.worldX || 0 });
     }
-    if(!enemiesAlive()) break;
-    if(!guardsAlive()) break;
-    for(const e of enemyUnits){
-      if(!e.alive) continue;
-      const aliveTargets = guardUnits.filter(function(g){ return g.alive; });
-      if(!aliveTargets.length) break;
-      /* rev-fix-enemy-3mags-offline: 弹药检查 + 换弹 + 切武器 */
-      var _simFireRes = (typeof _enemyTryFire === 'function') ? _enemyTryFire(e, _simTime) : null;
-      if(!_simFireRes || !_simFireRes.ok) continue;
-      if(_simFireRes.melee){
-        /* rev-melee-geom: 與線上同一條幾何。離線無 worldX → 以目標為原點、
-           攻擊者置於 -近戰射程，幾何等價。舊版固定 0.55×MODE_ACCURACY 機率。 */
-        const _curW = _simFireRes.weapon;
-        const _mDef = (typeof WEAPONS !== 'undefined' && _curW.id) ? WEAPONS[_curW.id] : null;
-        if(!_mDef) continue;
-        const _mRng = (typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(_mDef) : 0.75;
-        const _mT = aliveTargets[Math.floor(Math.random() * aliveTargets.length)];
-        var _msM = (_mT && typeof window._meleeStrike === 'function')
-          ? window._meleeStrike(-_mRng, _mT, { weaponId:_curW.id, weaponType:'近戰', hr:55, range:_mRng, dist:_mRng })
-          : null;
-        if(_msM){
-          const _mdmg = Math.round((_mDef.dmg || 25) * ((typeof RARITY_MULT !== 'undefined' && RARITY_MULT[e.rarity]) || 1));
-          const _mProxy = { hp: _mT.hp, armor: _mT.armor || 0 };
-          var _ctxM = window._hitCtx;
-          window._hitCtx = { target:_mProxy, part:_msM.part, face:_msM.face, x:_msM.x, y:_msM.y, z:_msM.z, isDirect:true, melee:true };
-          try {
-            applyDamage(_mProxy, _mdmg, _mDef.penMM || 3, {
-              part: _msM.part,
-              armorProvider: function(part){
-                if(part === 'head' || part === 'face'){ const h2 = _mT.equipped && _mT.equipped.head; return h2 ? armorMMForSlot(h2, part) : 0; }
-                if(part === 'top'){ const t3 = _mT.equipped && _mT.equipped.top; return t3 ? armorMMForSlot(t3, 'top') : 0; }
-                return 0;
-              }
-            });
-          } finally { window._hitCtx = _ctxM; }
-          _mT.hp = _mProxy.hp;
-          if(_mT.armor !== undefined) _mT.armor = _mProxy.armor;
-          if(_mT.hp <= 0) _mT.alive = false;
-        }
-        _simTime += 500;
+    if(!nearby.length || typeof window._raidRpgSplash !== 'function') return;
+    window._raidRpgSplash(mainTarget, impactX, nearby, dmg, _charPx, {
+      maxR: 8, ammoId: ammoId, hitY: impactY,
+      crit: {
+        rate: (typeof calcCritRate === 'function') ? calcCritRate(weaponRarity, ammoRarity) : 0.1,
+        mult: (typeof calcCritMult === 'function') ? calcCritMult(weaponRarity, ammoRarity) : 1.5
+      },
+      armorProviderFn: function(g){
+        return (typeof window._armorProviderFor === 'function') ? window._armorProviderFor(g) : null;
+      },
+      onHit: function(g){ if(g.hp <= 0) g.alive = false; }
+    });
+  }
+  function _executeRpg(e, target){
+    const loadout = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(e) : null;
+    const weaponId = (loadout && loadout.w) || e.rpgWeaponId || 'rpg18';
+    const ammoId = (loadout && loadout.a) || e.rpgAmmoId || 'pg18';
+    const ammoDef = (typeof AMMO !== 'undefined' && AMMO[ammoId]) ? AMMO[ammoId] : null;
+    const weaponRarity = e.rpgRarity || e.rarity || '一般';
+    const ammoRarity = ammoDef ? (ammoDef.rarity || '一般') : weaponRarity;
+    const baseDmg = ammoDef ? Math.round((ammoDef.dmg || 100) * ((typeof RARITY_MULT !== 'undefined' && RARITY_MULT[ammoRarity]) || 1)) : (e.rpgDmg || 100);
+    const penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM : (ammoDef ? (ammoDef.penMM || 0) : 600);
+    const attack = { ammoId: ammoId, ammoRarity: ammoRarity, weaponRarity: weaponRarity, penMM: penMM, fallbackDmg: baseDmg };
+    return _fireCore(e, target, {
+      weaponId: weaponId,
+      weaponDef: (typeof WEAPONS !== 'undefined') ? WEAPONS[weaponId] : null,
+      ammoId: ammoId,
+      weaponRange: (typeof RPG_COMBAT_RANGE !== 'undefined') ? RPG_COMBAT_RANGE : 150,
+      flightSpeed: (ammoDef && ammoDef.speed) || undefined,
+      hr: Math.round((e.hitBase || 0.6) * 100),
+      burstCount: 1,
+      isRPG: true,
+      onHit: function(unit, part){
+        const r = _applyAttack(e, unit, part, attack);
+        if(r) _rpgSplash(e, unit, unit.worldX || 0, 0.85, r.baseDmg, ammoId, weaponRarity, ammoRarity);
+      },
+      onMiss: function(impactX, impactY, impactZ){
+        _rpgSplash(e, { worldX: impactX }, impactX, 0, 0, ammoId, weaponRarity, ammoRarity);
+      }
+    });
+  }
+
+  while(guardsAlive() && enemiesAlive() && _simTime < MAX_SIM_MS){
+    _simTime += STEP_MS;
+    for(const g of guardUnits){
+      if(!g.alive || _simTime < g.nextFireAt) continue;
+      const range = (typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(g.weaponDef) : 15;
+      const alive = enemyUnits.filter(function(e){
+        if(!e.alive) return false;
+        const dist = Math.abs((e.worldX || 0) - (g.worldX || 0));
+        return (typeof window.canEngage === 'function') ? window.canEngage(range, e, dist) : dist <= range;
+      });
+      if(!alive.length) continue;
+      let target = null;
+      const rpgTargets = alive.filter(function(e){ return e.hasRPG && e.rpgAmmo > 0; });
+      if(rpgTargets.length){
+        rpgTargets.sort(function(a,b){ return Math.abs(a.worldX-g.worldX)-Math.abs(b.worldX-g.worldX); });
+        target = rpgTargets[0];
+      } else {
+        alive.sort(function(a,b){ return Math.abs(a.worldX-g.worldX)-Math.abs(b.worldX-g.worldX); });
+        target = alive[0];
+      }
+      const cap = (typeof _skillPointCap === 'function') ? _skillPointCap(g.weaponDef, target, g) : 0;
+      if(typeof _skillFireGate === 'function' && !_skillFireGate(g, cap, _simTime)){
+        g.nextFireAt = (g._chainLast || 0) + (g._chainResetMs || 600);
         continue;
       }
-      const target = aliveTargets[Math.floor(Math.random() * aliveTargets.length)];
-      if(_simFireRes.weapon && _simFireRes.weapon.id){ e.weaponId = _simFireRes.weapon.id; e.ammoId = _simFireRes.weapon.ammoId || null; e.weaponDef = (typeof WEAPONS !== 'undefined') ? WEAPONS[_simFireRes.weapon.id] : null; }
-executeShot(e, target, true);
+      if(g.ammoId){
+        if(g.ammoPool && g.ammoPool.remaining <= 0) continue;
+        if(g._reloadEnd && _simTime < g._reloadEnd) continue;
+        if(g._magazine.inMag <= 0){
+          const remaining = g.ammoBudget - g.ammoUsed;
+          if(remaining <= 0) continue;
+          g._magazine.inMag = Math.min(g.magCap, remaining);
+          g._reloadEnd = _simTime + 1000;
+          g._reloadStart = _simTime;
+          g.nextFireAt = g._reloadEnd;
+          continue;
+        }
+        g._magazine.inMag--;
+        g.ammoUsed++;
+        if(g.ammoPool) g.ammoPool.remaining = Math.max(0, g.ammoPool.remaining - 1);
+      }
+      _executeGun(g, target);
+      if(cap && (g._chainShots || 0) >= cap) g.nextFireAt = (g._chainLast || 0) + (g._chainResetMs || 600);
+      else g.nextFireAt = _simTime + Math.max(120, 60000 / g.rpm);
+    }
+    if(!enemiesAlive() || !guardsAlive()) break;
+
+    for(const e of enemyUnits){
+      if(!e.alive || _simTime < e.nextFireAt) continue;
+      const detect = (typeof GARDEN_GUARD_DETECTABLE_R !== 'undefined') ? GARDEN_GUARD_DETECTABLE_R : 40;
+      const detected = guardUnits.filter(function(g){
+        return g.alive && Math.abs((g.worldX || 0) - (e.worldX || 0)) <= detect;
+      });
+      if(!detected.length) continue;
+      if(e.hasRPG && e.rpgAmmo > 0){
+        const rpgRange = (typeof RPG_COMBAT_RANGE !== 'undefined') ? RPG_COMBAT_RANGE : 150;
+        const targets = guardUnits.filter(function(g){
+          if(!g.alive) return false;
+          const dist = Math.abs((g.worldX || 0) - (e.worldX || 0));
+          return (typeof window.canEngage === 'function') ? window.canEngage(rpgRange, g, dist) : dist <= rpgRange;
+        });
+        if(targets.length){
+          targets.sort(function(a,b){ return Math.abs(a.worldX-e.worldX)-Math.abs(b.worldX-e.worldX); });
+          e.rpgAmmo--;
+          _executeRpg(e, targets[0]);
+          e.nextFireAt = _simTime + 5000;
+          continue;
+        }
+      }
+      const fireRes = (typeof _enemyTryFire === 'function') ? _enemyTryFire(e, _simTime) : null;
+      if(!fireRes || !fireRes.ok){
+        e.nextFireAt = (e._reloadEnd && e._reloadEnd > _simTime) ? e._reloadEnd : _simTime + STEP_MS;
+        continue;
+      }
+      const curW = fireRes.weapon;
+      if(!curW) continue;
+      if(curW.id){
+        e.weaponId = curW.id;
+        e.ammoId = curW.ammoId || null;
+        e.weaponDef = (typeof WEAPONS !== 'undefined') ? WEAPONS[curW.id] : null;
+        if(typeof curW.dmg === 'number') e.dmg = curW.dmg;
+        if(typeof curW.penMM === 'number') e.pen = curW.penMM;
+      }
+      if(fireRes.melee){
+        const mDef = (typeof WEAPONS !== 'undefined' && curW.id) ? WEAPONS[curW.id] : null;
+        if(!mDef) continue;
+        const targets = guardUnits.filter(function(g){ return g.alive; });
+        targets.sort(function(a,b){ return Math.abs(a.worldX-e.worldX)-Math.abs(b.worldX-e.worldX); });
+        const target = targets[0] || null;
+        const range = (typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(mDef) : 0.75;
+        const strike = (target && Math.abs(target.worldX-e.worldX) <= range && typeof window._meleeStrike === 'function')
+          ? window._meleeStrike(e.worldX, target, { weaponId:curW.id, weaponType:'近戰', hr:55, range:range, dist:Math.abs(target.worldX-e.worldX) })
+          : null;
+        if(strike){
+          const dmg = Math.round((mDef.dmg || 25) * ((typeof RARITY_MULT !== 'undefined' && RARITY_MULT[e.rarity]) || 1));
+          const proxy = { hp:target.hp, armor:target.armor || 0 };
+          const oldCtx = window._hitCtx;
+          window._hitCtx = { target:proxy, part:strike.part, face:strike.face, x:strike.x, y:strike.y, z:strike.z, isDirect:true, melee:true };
+          try {
+            applyDamage(proxy, dmg, mDef.penMM || 3, {
+              part:strike.part,
+              armorProvider:(typeof window._armorProviderFor === 'function') ? window._armorProviderFor(target) : null
+            });
+          } finally { window._hitCtx = oldCtx; }
+          target.hp = proxy.hp;
+          target.armor = proxy.armor;
+          if(target.hp <= 0) target.alive = false;
+        }
+        e.nextFireAt = _simTime + Math.max(500, 60000 / (mDef.rpm || 120));
+        continue;
+      }
+      const range = (typeof _rangeOfWeaponDef === 'function' && e.weaponDef) ? _rangeOfWeaponDef(e.weaponDef) : 15;
+      const targets = guardUnits.filter(function(g){
+        if(!g.alive) return false;
+        const dist = Math.abs((g.worldX || 0) - (e.worldX || 0));
+        return (typeof window.canEngage === 'function') ? window.canEngage(range, g, dist) : dist <= range;
+      });
+      if(!targets.length) continue;
+      targets.sort(function(a,b){ return Math.abs(a.worldX-e.worldX)-Math.abs(b.worldX-e.worldX); });
+      if(_executeGun(e, targets[0])) _enemyCommitFire(e, curW);
+      e.nextFireAt = _simTime + Math.max(200, 60000 / e.rpm);
+    }
+
+    /* 與線上 renderLoop 同一條接近規則：未發現或超出當前武器射程才移動。 */
+    for(const e of enemyUnits){
+      if(!e.alive) continue;
+      let nearest = null, nearestDist = Infinity;
+      for(const g of guardUnits){
+        if(!g.alive) continue;
+        const dist = Math.abs((g.worldX || 0) - (e.worldX || 0));
+        if(dist < nearestDist){ nearestDist = dist; nearest = g; }
+      }
+      e._vx = 0;
+      if(!nearest) continue;
+      const wd = (typeof WEAPONS !== 'undefined' && e.weaponId) ? WEAPONS[e.weaponId] : null;
+      const range = (typeof _rangeOfWeaponDef === 'function' && wd) ? _rangeOfWeaponDef(wd) : 15;
+      const detect = (typeof GARDEN_GUARD_DETECTABLE_R !== 'undefined') ? GARDEN_GUARD_DETECTABLE_R : 40;
+      if(nearestDist > detect || nearestDist > range){
+        const dir = nearest.worldX > e.worldX ? 1 : -1;
+        const speed = e.walkSpeed || 1.4;
+        e.worldX += dir * speed * STEP_MS / 1000;
+        e._vx = dir * speed;
+      }
     }
   }
-  return { guards: guardUnits, enemies: enemyUnits, win: !enemiesAlive() && guardsAlive(), rounds: round };
+  return {
+    guards: guardUnits, enemies: enemyUnits,
+    win: !enemiesAlive() && guardsAlive(),
+    rounds: Math.max(1, Math.ceil(_simTime / 1000)),
+    durationMs: _simTime
+  };
 }
 
 function _offlineGardenRaidSettle(baseTime, now){
@@ -288,22 +408,24 @@ function _offlineGardenRaidSettle(baseTime, now){
   let curLast = raid.lastAt;
   if(curLast < baseTime) curLast = baseTime;
   if(now - curLast < GARDEN_RAID_INTERVAL_MS) return 0;
-  let count = 0;
+  const dueTimes = [];
   let maxIter = 24;
   while(now - curLast >= GARDEN_RAID_INTERVAL_MS && maxIter > 0){
     maxIter--;
     curLast += GARDEN_RAID_INTERVAL_MS;
-    count++;
+    dueTimes.push(curLast);
   }
+  const count = dueTimes.length;
   if(count === 0) return 0;
   raid.lastAt = curLast;
   raid.count += count;
-  for(let i = 0; i < count; i++){
+  for(const occurredAt of dueTimes){
     const guards = _gardenRaidCollectGuards();
     if(!guards.length) continue;
     const gen = _gardenRaidGenEnemies();
     if(!gen.enemies.length) continue;
     const sim = _gardenRaidSimulateOffline(guards, gen.region, gen.enemies);
+    sim.occurredAt = occurredAt;
     try {
       _gardenRaidApplyResult(sim, gen.region);
     } catch(e){
@@ -347,6 +469,14 @@ if(typeof s.hp === 'number' && s.hp <= 0) continue;
         ammoRarity: resolved.rarity
       });
     }
+  }
+  /* 同種彈藥由所有守衛共享實際庫存；不能只讀一次總量後各自完整使用。 */
+  const ammoPools = {};
+  for(const g of result){
+    if(!g.ammoId) continue;
+    const key = g.ammoId + '@' + (g.ammoRarity || '一般');
+    if(!ammoPools[key]) ammoPools[key] = { remaining: invCount(g.ammoId, g.ammoRarity || '一般') };
+    g.ammoPool = ammoPools[key];
   }
   return result;
 }
@@ -576,6 +706,7 @@ function _gardenRaidLogBattle(sim, region){
   for(const gd of sim.guards) totalDmg += (gd.dmgDone || 0);
   const _summary = {
     rounds: sim.rounds,
+    durationMs: sim.durationMs || 0,
     /* rev-fix-raid-initial-count: 用初始敵人數，避免戰鬥中 splice 後為 0 */
     enemyCount: sim.initialEnemyCount || sim.enemies.length,
     guardTotal: sim.guards.length,
@@ -591,7 +722,7 @@ function _gardenRaidLogBattle(sim, region){
   /* rev-fix-raid-battleLog: 有活動 entry 則更新，否則新建（離線模擬） */
   var _entry = window._raidActiveBattleEntry;
   if(!_entry){
-    _entry = { t: Date.now(), win: sim.win, region: region, kills: [], status: [], summary: null };
+    _entry = { t: sim.occurredAt || Date.now(), win: sim.win, region: region, kills: [], status: [], summary: null };
     if(!Array.isArray(g.battleLog)) g.battleLog = [];
     g.battleLog.push(_entry);
     if(g.battleLog.length > 30) g.battleLog.splice(0, g.battleLog.length - 30);
@@ -780,6 +911,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         equipped: equipped, equippedRarity: equippedRarity, weaponSlot: weaponSlot,
         ammoId: ammoId, ammoRarity: ammoRarity, ammoStock: stock,
         ammoBudget: budget, ammoUsed: 0, magCap: magCap,
+        ammoPool: g.ammoPool || null,
         _magazine: { inMag: Math.min(magCap, budget) },
         _reloadEnd: 0, _reloadStart: 0,
         hitRate: hitRate, critRate: critRate, critMult: critMult,
@@ -1083,7 +1215,7 @@ function drawBullet(b){
     const _wTypeP12 = _wDefP12 ? _wDefP12.type : null;
     if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid", window._unitShotDirection(fromU,toU));
   }
-
+  return _b;
 }
 
     /* rev-fix-raid-rpg-fire: 後院版 RPG，走 applyDamage + 濺射 */
@@ -1560,6 +1692,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             continue;
           }
           if(g.ammoId){
+            if(g.ammoPool && g.ammoPool.remaining <= 0) continue;
             if(g._reloadEnd && now < g._reloadEnd) continue;
             if(!g._magazine) g._magazine = { inMag: 0 };
             if(g._magazine.inMag <= 0){
@@ -1573,6 +1706,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             }
             g._magazine.inMag--;
             g.ammoUsed++;
+            if(g.ammoPool) g.ammoPool.remaining = Math.max(0, g.ammoPool.remaining - 1);
           }
           const _gMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(g, now) : '點射';
           const _gHitRate = (typeof servantHitRate === 'function')
@@ -1614,7 +1748,13 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
           var _eFireRes = (typeof _enemyTryFire === 'function') ? _enemyTryFire(e, now) : null;
           if(!_eFireRes || !_eFireRes.ok) continue;
           var _curW = _eFireRes.weapon;
-if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e.weaponDef = (typeof WEAPONS !== 'undefined') ? WEAPONS[_curW.id] : null; }
+if(_curW && _curW.id){
+            e.weaponId = _curW.id;
+            e.ammoId = _curW.ammoId || null;
+            e.weaponDef = (typeof WEAPONS !== 'undefined') ? WEAPONS[_curW.id] : null;
+            if(typeof _curW.dmg === 'number') e.dmg = _curW.dmg;
+            if(typeof _curW.penMM === 'number') e.pen = _curW.penMM;
+          }
           if(!_curW) continue;
           if(_eFireRes.melee){
             /* rev-melee-geom: 與探索同一條幾何（09 _meleeStrike）。
@@ -1676,7 +1816,8 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
           const _hb = 0.55;
           /* rev-hr-pure-raid: 同上，模式係數不再於此乘。 */
 const hc = _hb;
-          spawnBullet(e, target, hc * 100, true);
+          const _enemyBullet = spawnBullet(e, target, hc * 100, true);
+          if(_enemyBullet) _enemyCommitFire(e, _curW);
           e.nextFireAt = now + Math.max(200, 60000 / e.rpm);
         }
         if(!enemiesAlive()){

@@ -217,7 +217,6 @@ async function init(){
   const scene=document.getElementById('zone1');if(scene)scene.style.visibility='hidden';
   const loaded = load();
   if(loaded){
-    if(state.garden && Array.isArray(state.garden.battleLog)) state.garden.battleLog = [];
     const elapsed = Date.now() - (state.lastSeen || Date.now());
     if(elapsed > 60000){
       offlineSettle();

@@ -151,7 +151,9 @@ function _openBattleLogDetail(entry){
   const win = entry.win;
   let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?'⚔️ 勝利':'💀 失敗') + '</div>';
   body += '<div class="detail-sub">' + _esc(entry.region || '') + '</div>';
-  body += '<div class="stat-line"><span class="k">回合</span><span class="v">' + (_s.rounds||0) + '</span></div>';
+  body += _s.durationMs
+    ? '<div class="stat-line"><span class="k">時長</span><span class="v">' + Math.max(1, Math.round(_s.durationMs / 1000)) + ' 秒</span></div>'
+    : '<div class="stat-line"><span class="k">回合</span><span class="v">' + (_s.rounds||0) + '</span></div>';
   body += '<div class="stat-line"><span class="k">守衛</span><span class="v">' + (_s.guardAlive||0) + ' / ' + (_s.guardTotal||0) + '</span></div>';
   body += '<div class="stat-line"><span class="k">敵人</span><span class="v">' + (_s.enemyCount||0) + '</span></div>';
   body += '<div class="stat-line"><span class="k">彈藥</span><span class="v">' + (_s.ammoUsed||0) + ' 發</span></div>';
@@ -205,8 +207,10 @@ function _gardenBattleLogHtml(battleLog, includeStatusTime){
       const sum = entry.summary;
       const text = (entry.win ? '⚔️ 防禦成功' : '💀 後院失守') + ' · ' + (entry.region || '')
         + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
+      const time = _gardenLogTime(entry.t);
       html += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i
-        + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">' + text + '</div>';
+        + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">'
+        + (time ? '<span class="gl-time">' + time + '</span> ' : '') + text + '</div>';
     }
   }
   return html;
