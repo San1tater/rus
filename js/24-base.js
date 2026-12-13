@@ -73,7 +73,7 @@ function skillNodeHTML(id){
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
   const actionable = unlocked || available;
   const stateText = unlocked ? '已解鎖' : (excluded ? '路線互斥' : (available ? '可解鎖' : '尚未解鎖'));
-  return '<div class="skill-node ' + stateClass + (def.cost === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
+  return '<div class="skill-node ' + stateClass + (skillCost(id) === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
     + '</div></div>';
@@ -124,16 +124,7 @@ function _bindSkillNode(node, page){
   };
 }
 
-function _skillTierOf(id, seen){
-  seen = seen || new Set();
-  if(seen.has(id)) return 1;
-  seen.add(id);
-  const def = SKILL_DEFS[id];
-  if(def.tier) return def.tier;
-  const parents = (def.requires || []).concat(def.requiresAny || []);
-  if(!parents.length) return 1;
-  return 1 + Math.max.apply(null, parents.map(function(parent){ return _skillTierOf(parent, new Set(seen)); }));
-}
+function _skillTierOf(id){ return skillTier(id); }
 
 let _skillActiveGroup = 'shooting';
 
@@ -249,9 +240,13 @@ function _layoutSkillTree(page){
           const siblings = children[parents[0]] || [id], total = siblings.reduce(function(s,child){ return s + branchWeight(child); },0);
           const index = Math.max(0, siblings.indexOf(id)), before = siblings.slice(0,index).reduce(function(s,child){ return s + branchWeight(child); },0), weight = branchWeight(id);
           /* 同一父級的兄弟按後置數量分配空間，避免碰撞回推把主鏈推歪。 */
-          left = parentInfo[0].left + (parentInfo[0].right - parentInfo[0].left) * before / total;
-          right = parentInfo[0].left + (parentInfo[0].right - parentInfo[0].left) * (before + weight) / total;
-          x = (left + right) / 2;
+          if(siblings.length === 1){
+            left = parentInfo[0].x; right = parentInfo[0].x; x = parentInfo[0].x;
+          } else {
+            left = parentInfo[0].left + (parentInfo[0].right - parentInfo[0].left) * before / total;
+            right = parentInfo[0].left + (parentInfo[0].right - parentInfo[0].left) * (before + weight) / total;
+            x = (left + right) / 2;
+          }
         } else {
           x = parentInfo.length ? parentInfo.reduce(function(s,p){ return s + p.x; },0) / parentInfo.length : width / 2;
           left = parentInfo.length ? Math.min.apply(null,parentInfo.map(function(p){ return p.left; })) : x;
@@ -277,7 +272,9 @@ function _layoutSkillTree(page){
         if(!holder || typeof holder._treeX !== 'number') continue;
         const px = holder._treeX;
         if(Math.abs(item.x - px) >= minGap) continue;
-        if(px < 50 && px + minGap <= maxCenter) item.x = px + minGap;
+        if(item.x >= px && px + minGap <= maxCenter) item.x = px + minGap;
+        else if(item.x < px && px - minGap >= minCenter) item.x = px - minGap;
+        else if(px + minGap <= maxCenter) item.x = px + minGap;
         else if(px - minGap >= minCenter) item.x = px - minGap;
       }
     }
@@ -312,7 +309,7 @@ function _drawSkillTreeLinks(page){
   for(const node of nodes){
     const def = SKILL_DEFS[node.getAttribute('data-skill-node')];
     const target = node.getBoundingClientRect();
-    const parents = (def.requires || []).concat(def.requiresAny || []);
+    const parents = def.chain ? [def.chain] : (def.requires || []).concat(def.requiresAny || []);
     for(const parentId of parents){
       const parent = track.querySelector('[data-skill-node="' + parentId + '"]');
       if(!parent) continue;

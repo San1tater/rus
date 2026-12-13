@@ -57,9 +57,12 @@ function _getFireChainMode(unit, nowMs){
 }
 
 function _skillPointCap(def, target, unit){
-  if(typeof hasSkill !== 'function' || !hasSkill('shootControlledBurst')) return 0;
-  if(hasSkill('shootEmergency') && !hasSkill('shootPrecision') && target && unit && Math.abs(target.worldX - unit.worldX) <= 15) return 0;
-  if(hasSkill('shootPrecision')) return 1;
+  if(typeof hasSkill !== 'function') return 0;
+  const player = !!(unit && unit.isPlayer);
+  const controlled = player ? hasSkill('shootControlledBurst') : hasSkill('passengerShootControlled');
+  if(!controlled) return 0;
+  if(player && hasSkill('shootEmergency') && !hasSkill('shootPrecision') && target && unit && Math.abs(target.worldX - unit.worldX) <= 15) return 0;
+  if(player && hasSkill('shootPrecision')) return 1;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('短點射') !== -1) return 3;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('長點射') !== -1) return 7;
   return 1;
@@ -83,7 +86,7 @@ function getUnitAnimState(unit, now){
   if(!unit) return { name: 'idle', startTime: now };
   const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
   if(moving){
-    const moveName = unit._moveGait || (unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk');
+    const moveName = unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk';
     return updatePuppetMoveState(unit, moveName, now);
   }
   if(unit._hurtUntil && now < unit._hurtUntil){
@@ -301,11 +304,10 @@ function _retreatPassenger(a, c){
 window.MuzzleFX = {
   smokes: [],
   fireFx: [],
-  spawn: function(px, py, scale, isEnemy, owner, dir){
-    /* [v234] owner 預設 explore，用於隔離不同場景的粒子；方向取本次射擊向量，不取陣營。 */
+  spawn: function(px, py, scale, isEnemy, owner){
+    /* [v234] owner 預設 explore，用於隔離不同場景的粒子 */
     const _owner = owner || 'explore';
-    if(window.SceneFX&&!SceneFX.isActive(_owner))return;
-    const _dir = dir === -1 ? -1 : (dir === 1 ? 1 : (isEnemy ? -1 : 1));
+    const _dir = isEnemy ? -1 : 1;
     // Jet
     this.smokes.push({
       x: px, y: py + (Math.random() - 0.5) * 8 * scale,
@@ -334,11 +336,6 @@ window.MuzzleFX = {
       this.fireFx.push({ x: px + 12 * scale * _dir, y: py, startTime: performance.now(), blobs: blobs, _owner: _owner });
     }
   },
-  clearOwner: function(owner){
-    if(!owner){ this.smokes.length = 0; this.fireFx.length = 0; return; }
-    this.smokes = this.smokes.filter(function(p){ return p._owner !== owner; });
-    this.fireFx = this.fireFx.filter(function(p){ return p._owner !== owner; });
-  },
   update: function(dt){
     for(let i = this.smokes.length - 1; i >= 0; i--){
       const p = this.smokes[i];
@@ -352,6 +349,15 @@ window.MuzzleFX = {
     const nowMs = performance.now();
     for(let i = this.fireFx.length - 1; i >= 0; i--){
       if(nowMs > this.fireFx[i].startTime + 60) this.fireFx.splice(i, 1);
+    }
+  },
+  clearOwner: function(owner){
+    if(owner == null) return;
+    for(let i = this.smokes.length - 1; i >= 0; i--){
+      if(this.smokes[i]._owner === owner) this.smokes.splice(i, 1);
+    }
+    for(let i = this.fireFx.length - 1; i >= 0; i--){
+      if(this.fireFx[i]._owner === owner) this.fireFx.splice(i, 1);
     }
   },
   render: function(ctx, owner){
@@ -1418,7 +1424,6 @@ function _tickAI(dt, now){
   for(let i = c.enemies.length - 1; i >= 0; i--){
     const e = c.enemies[i];
     if(e.hp <= 0){ c.enemies.splice(i, 1); continue; }
-      if(e.isStructure)continue;
       /* rev-veh-sweep: Boss 不跑步兵 AI（它有自己的狀態機），
          且 bossTarget.hp 是唯讀 getter，禁止 e.hp = 0。
          載具接觸即必殺 —— 與探索 roadkill 同一條「車頭越過目標近緣」判定。 */
@@ -1426,9 +1431,8 @@ function _tickAI(dt, now){
         if(_isVeh){
           var _hlB = (typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6;
           var _boxB = (typeof window._getTargetBox === 'function') ? window._getTargetBox(e) : null;
-          var _bHalf = (_boxB && _boxB.L > 0) ? _boxB.L / 2 : 2,_zHalf=(_boxB&&_boxB.D>0?_boxB.D:0)/2;
-          const _zRoad=!_isVeh||Math.abs((e._ballisticZ||0)-(p._ballisticZ||0))<=_zHalf;
-          if(_zRoad&&e.worldX - _bHalf <= p.worldX + _hlB){
+          var _bHalf = (_boxB && _boxB.L > 0) ? _boxB.L / 2 : 2;
+          if(e.worldX - _bHalf <= p.worldX + _hlB){
             c.enemies.splice(i, 1);
             if(typeof window._bossVehicleRoadkill === 'function') window._bossVehicleRoadkill();
           }
@@ -1436,8 +1440,7 @@ function _tickAI(dt, now){
         continue;
       }
       
-    const _roadZHalf=(typeof window._getTargetBox==='function'&&window._getTargetBox(e)&&window._getTargetBox(e).D>0)?window._getTargetBox(e).D/2:0;
-    if(_isVeh && Math.abs((e._ballisticZ||0)-(p._ballisticZ||0))<=_roadZHalf && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
+    if(_isVeh && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
       e.hp = 0;
       e.gone = true;
 e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取補 roll */
@@ -1447,8 +1450,7 @@ e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取�
       continue;
     }
     /* rev142: 敵人的靠近與開火都用 canEngage 統一判定 */
-    const r = _eRange(e),_moveStep=e.isSquadMember?2.8:1.4;
-    if(e.isSquadMember)e._moveGait='run';
+    const r = _eRange(e);
     let _anyTarget142 = false;
     for(let _ai142 = 0; _ai142 < c.allies.length; _ai142++){
       const _a142 = c.allies[_ai142];
@@ -1459,7 +1461,7 @@ e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取�
     if(_coverBoundEnemy){
       /* 已到達者可在掩體後還擊；移動由共享槽位狀態機負責。 */
     } else if(window.CoverSystem && window.CoverSystem.shouldAdvance(e) && e.worldX > p.worldX){
-      e.worldX = Math.max(p.worldX + 0.5, e.worldX - _moveStep * dt);
+      e.worldX = Math.max(p.worldX + 0.5, e.worldX - 1.4 * dt);
     } else if(!_anyTarget142 && e.worldX > p.worldX){
       /* 敵人沒發現玩家（不在 getEntityDetectableR(p) 內）→ 原地待命，不主動靠近 */
       const _detectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(p) : 80;
@@ -1476,7 +1478,7 @@ e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取�
             _minAllowedX = _aH25.worldX + 0.5;
           }
         }
-        e.worldX -= Math.min(8, _moveStep * dt);
+        e.worldX -= Math.min(8, 1.4 * dt);
         if(e.worldX < _minAllowedX) e.worldX = _minAllowedX;
       }
     }
@@ -1705,8 +1707,7 @@ if(!g)return null;
 return{x:(g.ox+g.s*(m.x-200))/W,y:(g.oy+g.s*(m.y-515))/H};}
 
 function _getEnemyMuzzlePos(e,p,isRPG){
-var R=window.PuppetRig,inBoss=!!(window.BossModule&&window.BossModule.battle);
-var fx=document.getElementById(inBoss?'battle-fx':'combat-overlay');
+var R=window.PuppetRig,fx=document.getElementById('combat-overlay');
 var W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500,c=window._combat;
 if(!R||!c)return{x:1.05,y:0.55};
 var sm=c.sm||{screenRightWorld:2};
@@ -1714,7 +1715,7 @@ var cameraX=p.worldX;
 if((c.sceneType==='foot'||c.sceneType==='vehicle')&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')cameraX=window._exploreViewX();
 var rel=(e.worldX-cameraX)+(isRPG?0.5:0);
 var sx=(EXPLORE_HERO_X_RATIO+(rel/(sm.screenRightWorld||2))*(1-EXPLORE_HERO_X_RATIO))*W;
-/* 左側敵人也按真實世界投影取槍口；不得把槍口與曳光起點夾到左邊界。 */
+if(rel<=0)sx=0.02*W;
 /* rev-rpg-real-id: rig 只定義 rpg18/22/26/27/7v2，無泛用 'rpg' —— 取真實型號。 */
 var _rpgL=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
 var aw=(isRPG&&e.hasRPG&&_rpgL&&_rpgL.w)?{id:_rpgL.w,slot:'primary'}:_pmActiveWeapon(e);
@@ -1827,7 +1828,7 @@ function _firePlayer(p, t, now, w){
   if(w.def.cal && typeof window._weaponFire === 'function'){
     const _spdF = (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(w.def.cal) : 800;
     const _fxElP = document.getElementById('combat-overlay');
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t));
+    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore');
     const _burstCountF = (c._chainShots || 1);
     if(window.CoverSystem) window.CoverSystem.noteShot(p, t, c._playerMag.inMag + 1);
     window._weaponFire({
@@ -1897,7 +1898,7 @@ function _firePlayer(p, t, now, w){
     isFast = true;
 
     const _fxElP = document.getElementById('combat-overlay');
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t));
+    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore');
   } else {
     _tx = hit ? tx : (tx + 0.15);
     duration = Math.max(50, (distPx / (2000 + _approachPx)) * 1000);
@@ -2099,7 +2100,7 @@ taken++;
   /* rev-weapon-core-firePassenger: 載員枪械走统一武器核心（预判 + AABB 偏移 + 轨迹碰撞） */
   if(def.cal && typeof window._weaponFire === 'function'){
     const _fxElA = document.getElementById('combat-overlay');
-    if(window.MuzzleFX && mz) window.MuzzleFX.spawn(mz.x * (_fxElA? _fxElA.clientWidth : 400), mz.y * (_fxElA? _fxElA.clientHeight : 500), def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(a,t));
+    if(window.MuzzleFX && mz) window.MuzzleFX.spawn(mz.x * (_fxElA? _fxElA.clientWidth : 400), mz.y * (_fxElA? _fxElA.clientHeight : 500), def.type === '機槍' ? 1.2 : 1.0, false, 'explore');
 
     if(window.CoverSystem) window.CoverSystem.noteShot(a, t, a._magazine.inMag + 1);
     window._weaponFire({
@@ -2335,7 +2336,7 @@ if(w){
     const _fxElE2 = document.getElementById('combat-overlay');
     const _mzE2 = _getEnemyMuzzlePos(e, p);
     const _wTypeE2 = WEAPONS[w.id].type;
-    if(window.MuzzleFX) window.MuzzleFX.spawn(_mzE2.x * (_fxElE2? _fxElE2.clientWidth : 400), _mzE2.y * (_fxElE2? _fxElE2.clientHeight : 500), _wTypeE2 === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p));
+    if(window.MuzzleFX) window.MuzzleFX.spawn(_mzE2.x * (_fxElE2? _fxElE2.clientWidth : 400), _mzE2.y * (_fxElE2? _fxElE2.clientHeight : 500), _wTypeE2 === '機槍' ? 1.2 : 1.0, true, 'explore');
 
     const _wRarE2 = e.rarity || '一般';
     const _aRarE2 = (w.ammoId && typeof AMMO !== 'undefined' && AMMO[w.ammoId]) ? AMMO[w.ammoId].rarity : '一般';
@@ -2500,7 +2501,7 @@ if(w){
     c.tracers.push({ sx: mz.x, sy: mz.y, tx: _tx, ty: _ty, born: performance.now(), dur: 200, color: window._rarityBulletColor(_rar), hit: hit, _target: p });
     const _fxElE = document.getElementById('combat-overlay');
     const _wTypeE = (w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id]) ? WEAPONS[w.id].type : null;
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElE? _fxElE.clientWidth : 400), mz.y * (_fxElE? _fxElE.clientHeight : 500), _wTypeE === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p));
+    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElE? _fxElE.clientWidth : 400), mz.y * (_fxElE? _fxElE.clientHeight : 500), _wTypeE === '機槍' ? 1.2 : 1.0, true, 'explore');
   } else {
     _tx = tx;
     duration = Math.max(50, (distPx / (1200 + _approachPx)) * 1000);
@@ -2837,8 +2838,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
             if(tgS.isPassenger && tgS.hp <= 0 && tgS.srv){
               tgS.srv.hp = 0;
               tgS.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
-              tgS._deathWorldX = tgS.worldX;
-              tgS._retreating = false;
+              tgS._retreating = true;
               tgS._injuredDown = true;
               _notePassengerDown(tgS);
               if(typeof pushLog === 'function'){
@@ -3967,9 +3967,8 @@ a.srv.hp = 0;
 a.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
 a.srv._injuredDown = true;
 a._injuredDown = true;
-a._deathWorldX = a.worldX;
 _notePassengerDown(a);
-a._retreating = false;
+a._retreating = true;
 if(typeof pushLog === 'function'){
 var eCls = (typeof rarityClass === 'function') ? rarityClass((e && e.rarity) || '一般') : '';
 var sCls = (typeof rarityClass === 'function') ? rarityClass(a.srv.rarity || '一般') : '';

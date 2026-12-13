@@ -395,7 +395,13 @@ window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim,
   }
   const wd = (typeof WEAPONS !== 'undefined') ? WEAPONS[wid] : null;
   if(wd && (wd.slot === 'rpg' || wd.slot === 'throwable' || wd.slot === 'melee')) return { aimY:baseAim, hr:baseHr, mode:null };
-  let mode = hasSkill('aimAdaptive') ? 'adaptive' : (hasSkill('aimHead') ? 'head' : (hasSkill('aimLeg') ? 'leg' : (hasSkill('aimBody') ? 'body' : null)));
+  const allied = skillOwner === 'ally';
+  let mode;
+  if(allied){
+    mode = hasSkill('passengerAimHead') ? 'head' : (hasSkill('passengerAimLeg') ? 'leg' : (hasSkill('passengerAimBody') ? 'body' : null));
+  } else {
+    mode = hasSkill('aimAdaptive') ? 'adaptive' : (hasSkill('aimHead') ? 'head' : (hasSkill('aimLeg') ? 'leg' : (hasSkill('aimBody') ? 'body' : null)));
+  }
   if(!mode) return { aimY:baseAim, hr:baseHr, mode:null };
   if(mode === 'adaptive'){
     const ammo = (typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
@@ -413,7 +419,7 @@ window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim,
   const segment = HIT_PART_SEGMENTS.find(function(s){ return s.part === part; });
   const ratio = segment ? (segment.lo + segment.hi) / 2 : 0.625;
   let hr = (typeof baseHr === 'number') ? baseHr : 50;
-  if((mode === 'head' && hasSkill('aimHeadFocus')) || (mode === 'leg' && hasSkill('aimLegFocus'))) hr = Math.min(99, hr * 1.15);
+  if(!allied && ((mode === 'head' && hasSkill('aimHeadFocus')) || (mode === 'leg' && hasSkill('aimLegFocus')))) hr = Math.min(99, hr * 1.15);
   return { aimY:box.H * ratio, hr:hr, mode:mode };
 };
 
@@ -488,8 +494,10 @@ var _tvx0 = (typeof _tvx==='number'&&isFinite(_tvx)) ? _tvx : 0;
 var _close0 = _spd - _sgn0*_tvx0;
 var _flightSec = (_close0>1) ? Math.max(0.016, Math.abs(_dx0)/_close0) : Math.max(0.016, _dist/_spd);
 var _bf = (typeof cfg.burstFactor==='number') ? cfg.burstFactor : window._getWeaponBurstFactor(cfg.weaponId, cfg.vid);
-if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount || 1) > 1 && typeof hasSkill === 'function' && hasSkill('shootBurstMastery')){
-  _bf *= hasSkill('shootBurstMasteryII') ? 0.60 : 0.75;
+if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount || 1) > 1 && typeof hasSkill === 'function'){
+  const allied = cfg.skillOwner === 'ally';
+  const mastered = allied ? hasSkill('passengerShootBurst') : hasSkill('shootBurstMastery');
+  if(mastered) _bf *= (!allied && hasSkill('shootBurstMasteryII')) ? 0.60 : 0.75;
 }
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,
 mode:cfg.mode, platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist };
@@ -1487,18 +1495,6 @@ window._blastChargeKg = function(idOrDef){
   return e ? e.kg * e.tnt : 0;
 };
 window.BLAST_CHARGE = BLAST_CHARGE;
-/* 聚能彈的物理裝藥資料：射流與一般爆震分開，避免把 HEAT 當成同重量高爆。
-   kg 已是 TNT 當量；blastShare 是未進入定向射流的爆炸份額。 */
-const SHAPED_BLAST_CHARGE = {
-  '3bk29':  { kg:1.6, blastShare:.45 },
-  'pg15v':  { kg:.7,  blastShare:.45 },
-  '9m14':   { kg:2.6, blastShare:.45 },
-  '9m113':  { kg:2.7, blastShare:.45 },
-  '9m112':  { kg:4.5, blastShare:.45 },
-  '9m119m': { kg:4.5, blastShare:.45 },
-  '9m117m1':{ kg:3.0, blastShare:.45 }
-};
-window._shapedBlastCharge = function(id){ return id && SHAPED_BLAST_CHARGE[id] ? SHAPED_BLAST_CHARGE[id] : null; };
 /* ===== rev-blast-op:end ===== */
 /* ===== rev-melee-geometry:start ===== */
 /* 近戰 = 接觸幀的一條短射線，與射擊同一條幾何模型。
