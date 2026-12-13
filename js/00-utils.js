@@ -180,6 +180,10 @@ window._currentWorldSpeed = function(){
   }
   var b = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle : null;
   if(b && b.active && b.sweep && typeof b._worldSpeed === 'number') return b._worldSpeed;
+  if(b && b.active && !b.sweep && b.moveDir){
+    var step = (typeof PLAYER_MOVE_SPEED_MPS !== 'undefined') ? PLAYER_MOVE_SPEED_MPS : 5;
+    return Math.abs(step);
+  }
   return (window._explore && window._explore._currentSpeed) || 0;
 };
 window.canEngage = function(attackerRange, targetOrR, dist){

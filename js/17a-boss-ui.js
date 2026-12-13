@@ -1128,7 +1128,8 @@ if(typeof window._weaponFire !== 'function' || !battle.bossTarget) return false;
 battle.ammoInMag--;
 const mz = getPlayerMuzzlePos();
 const _fxElB = document.getElementById('battle-fx');
-if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x*(_fxElB?_fxElB.clientWidth:400), mz.y*(_fxElB?_fxElB.clientHeight:500), w.def.type==='機槍'?1.2:1.0, false, 'boss', window._unitShotDirection(battle,battle.bossTarget));
+const _mwB = (typeof window._bossMuzzleWorldFromN === 'function') ? window._bossMuzzleWorldFromN(battle,mz) : null;
+if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x*(_fxElB?_fxElB.clientWidth:400), mz.y*(_fxElB?_fxElB.clientHeight:500), w.def.type==='機槍'?1.2:1.0, false, 'boss', window._unitShotDirection(battle,battle.bossTarget), _mwB);
 const _spd = (window.AMMO_SPEED_MS && window.AMMO_SPEED_MS[def.cal]) || 800;
 const hitRate = getHitRate(def.type);
 const _aRef = battle.ammoRef;
@@ -1369,8 +1370,8 @@ function manualHeal(){
 }
 
 /* rev-move-lock-graded: 移動鎖唯一真相 —— 直接讀 battleHeroAnim（渲染用的同一份狀態）。
-   0 = 自由；1 = committed 動作動畫播放中（僅擋前進，後退保留逃生豁免）；
-   2 = 受擊 hurt（雙向硬鎖，不管搖桿方向）。
+   0 = 自由；1 = committed 動作或受擊（僅擋前進，後退保留逃生豁免）；
+   受擊不再另設雙向硬鎖。
    舊版 canMove 逐一列舉 consuming / reloading / firing / shotLockUntil：
    點擊切換武器（switch_* 900ms、投擲欄 idle+900ms）完全沒進閘門；
    近戰／投擲射擊鎖 350ms 短於動畫 571ms，尾段仍可行走；hurt 更被排除在鎖之外。
@@ -1379,7 +1380,7 @@ function manualHeal(){
 window._battleMoveLock = function(now){
   if(typeof battleHeroAnim === 'undefined' || !battleHeroAnim) return 0;
   var a = battleHeroAnim, n = a.name;
-  if(n === 'hurt') return 2;
+  if(n === 'hurt') return 1;
   if(n === 'walk' || n === 'run' || n === 'dead') return 0;
   if(a.forcedEnd && a.forcedEnd > now) return 1;
   var def = (typeof GAME_ANIMS !== 'undefined') ? GAME_ANIMS[n] : null;
@@ -1415,6 +1416,10 @@ if(battle&&battle._corpseAnimUntil){
     renderBattleHeroCanvas();renderBossBattleCanvas();_queueBattleLoop(serial);return;
   }
   battle._corpseAnimUntil=0;
+  if(battle._pendingResult){
+    const result=battle._pendingResult;battle._pendingResult=null;
+    showBattleResult(result.bossDef,battle,result.victory,result.loot);return;
+  }
 }
 if(!battle) return;
 if(currentTab!=='combat'){battle.lastTime=now;_queueBattleLoop(serial);return;}
@@ -1451,7 +1456,7 @@ const hasMoveInput = (battle.moveDir !== 0);
 if(hasMoveInput)battleHeroAnim._moveFlipX=battle.moveDir<0;
 /* rev-detect: 後退輸入立即取消殘餘連射，避免被 burst 卡住無法後退 */
 if(hasMoveInput && battle.moveDir < 0){ battle.burstLeft = 0; battle.fireHeld = false; }
-/* rev-move-lock-graded: 1 = 動作動畫播放中（僅擋前進）；2 = 受擊（雙向硬鎖）。
+/* rev-move-lock-graded: 動作與受擊只擋前進，後退保留逃生豁免。
    治療中斷只有後退觸發，且硬鎖期間不中斷 —— 否則推搖桿前進會瞬間取消治療。 */
 const _moveLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(now) : 0;
 if(battle.moveDir < 0 && battle.consuming && _moveLock < 2) interruptHeal();

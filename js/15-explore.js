@@ -244,6 +244,11 @@ function _renderBg(){
   const _ri = (node.routeIdx !== undefined) ? node.routeIdx : (ex.routeIdx || 0);
   if(window.STRATA && window.STRATA.ready()){
     const zone = document.getElementById('zone1');
+    if(!window.STRATA.routeReady(_region,_ri)){
+      if(zone)zone.style.visibility='hidden';
+      return;
+    }
+    if(zone)zone.style.visibility='';
     window.STRATA.mount(zone);
     window.STRATA.setRoute(_region, _ri);
     window.STRATA.frameNode(zone, node, window._exploreViewX(ex), _region, _ri);
@@ -269,7 +274,14 @@ function _updateBgTransform(){
   const ex = window._explore;
   if(window.STRATA && window.STRATA.ready()){
     const node = ex.nodes[_curNodeIdx()];
-    window.STRATA.frameNode(z1, node, window._exploreViewX(ex), ex.region, ex.routeIdx || 0);
+    const region = (node && node.region) || ex.region;
+    const routeIdx = (node && node.routeIdx !== undefined) ? node.routeIdx : (ex.routeIdx || 0);
+    if(!window.STRATA.routeReady(region,routeIdx)){
+      z1.style.visibility='hidden';
+      return;
+    }
+    z1.style.visibility='';
+    window.STRATA.frameNode(z1, node, window._exploreViewX(ex), region, routeIdx);
     if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
     return;
   }

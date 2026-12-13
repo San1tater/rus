@@ -512,7 +512,6 @@ function openDistilleryDetail(idx, returnFn){
     h += '<button class="btn" id="ds-toggle" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">' + (_enabled ? '暫停' : '開始') + '</button>';
     h += '<button class="btn danger" id="ds-del" style="padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button>';
     h += '</div>';
-    h += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
     h += _gardenPlotOwnersHtml(idx, 'farmer');
 
     h += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">配方</div>';
@@ -693,7 +692,6 @@ function openCompostDetail(idx, returnFn){
   let body = "";
   const _cpIcon = _getPlotTypeIconHtml('compost', 24);
   body += "<div style=\"display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold\">" + _cpIcon + "<span>堆肥區</span><button class=\"btn danger\" id=\"cp-del\" style=\"margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto\">拆除</button></div>";
-  body += "<div class=\"detail-sub\">" + plotCoordName(idx) + "</div>";
   body += _gardenPlotOwnersHtml(idx, "farmer");
   body += "<div style=\"font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px\">堆肥值</div>";
   body += "<div style=\"padding:10px;background:#1a1510;border:1px solid #2a231c;border-radius:5px;font-size:14px;color:#7ee07e;font-weight:bold;text-align:center\">💩 " + compostValue + "</div>";
@@ -810,7 +808,6 @@ let body = '';
 body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold">'
 + _getPlotTypeIconHtml('tower', 24) + '<span>哨塔</span>'
 + '<button class="btn" id="tower-del" style="margin-left:auto;flex:0 0 auto">拆除</button></div>';
-body += '<div class="detail-sub">' + plotCoordName(idx) + '</div>';
 body += _gardenPlotOwnersHtml(idx, 'guard');
 body += '<div class="st-pd-section-title">防護 + 彈藥</div>';
 body += '<div class="st-pd-row">';
@@ -893,7 +890,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   const plot = plots[idx];
   if(!plot) return;
   const cfg = _gardenTowerInit(plot);
-  const ammos = Object.keys(AMMO).filter(function(a){ return AMMO[a].cal === wDef.cal; });
+  const ammos = Object.keys(AMMO).filter(function(a){ return AMMO[a].cal === wDef.cal && invCount(a, AMMO[a].rarity) > 0; });
   ammos.sort(function(a, b){
     const ra = RARITY_ORDER.indexOf(AMMO[b].rarity) - RARITY_ORDER.indexOf(AMMO[a].rarity);
     if(ra !== 0) return ra;
@@ -902,7 +899,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   let body = '<div class="item-row" data-amid=""><div class="icon">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
   for(const a of ammos){
     const d = AMMO[a];
-    body += '<div class="item-row" data-amid="' + a + '"><div class="icon" style="background:' + rarityBg(d.rarity) + '">' + itemIcon(a, 30) + '</div><div class="info"><div class="nm ' + rarityClass(d.rarity) + '">' + d.name + '</div><div class="sub">' + d.rarity + ' · 穿甲 ' + (d.penMM||0) + ' · 傷害 ' + (d.dmg||0) + '</div></div></div>';
+    body += '<div class="item-row" data-amid="' + a + '"><div class="icon" style="background:' + rarityBg(d.rarity) + '">' + itemIcon(a, 30) + '</div><div class="info"><div class="nm ' + rarityClass(d.rarity) + '">' + d.name + '</div><div class="sub">' + d.rarity + ' · 穿甲 ' + (d.penMM||0) + ' · 傷害 ' + (d.dmg||0) + '</div></div><div class="cnt">×' + invCount(a, d.rarity) + '</div></div>';
   }
   const bd = openModal({ title: '選擇彈藥', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
   const rows = bd.querySelectorAll('.item-row[data-amid]');

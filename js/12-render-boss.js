@@ -75,9 +75,23 @@ window._bossScreenMetrics=function(){
   const px=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=b&&b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
   return{W:W,H:H,ppm:ppm,px:px,srw:srw};
 };
-window._bossWorldToScreenN=function(wx,wy){
+window._bossWorldToScreenN=function(wx,wy,wz){
   const b=typeof battle!=='undefined'?battle:null;if(!b)return{x:.75,y:.6};const m=window._bossScreenMetrics();
-  return{x:m.px+(wx-b.playerWorldX)/m.srw*(1-m.px),y:.95-wy*m.ppm/m.H};
+  const ground=(typeof wz==='number'&&window.SceneModel&&SceneModel.groundYRatio)
+    ? SceneModel.groundYRatio(wz,.95,m.ppm,m.H) : .95;
+  return{x:m.px+(wx-b.playerWorldX)/m.srw*(1-m.px),y:ground-wy*m.ppm/m.H};
+};
+/* 玩家與敵人共用：把 PuppetRig 的槍口位置反算為世界錨點。 */
+window._bossMuzzleWorldFromN=function(unit,mz){
+  const b=typeof battle!=='undefined'?battle:null;
+  if(!b||!unit||!mz)return null;
+  const m=window._bossScreenMetrics(),isPlayer=unit===b;
+  const ux=isPlayer?b.playerWorldX:unit.worldX;
+  if(typeof ux!=='number')return null;
+  const centerN=isPlayer?m.px:m.px+(ux-b.playerWorldX)/m.srw*(1-m.px);
+  const wz=(typeof unit.worldZ==='number')?unit.worldZ:0;
+  const ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(wz,.95,m.ppm,m.H):.95;
+  return{x:ux+(mz.x-centerN)*m.srw/(1-m.px),y:(ground-mz.y)*m.H/m.ppm,z:wz};
 };
 window._bossAimMeters=function(){
   const b=typeof battle!=='undefined'?battle:null;if(!b)return{aimY:.85,aimZ:0,aimWX:0};

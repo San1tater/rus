@@ -18,9 +18,11 @@ function _effectiveExploreRegion(){
 }
 
 async function _preloadExploreRegionRoutes(region){
-  if(!window.STRATA||!STRATA.ready()||typeof region!=='string'||!region)return;
+  if(!window.STRATA||!STRATA.ready()||typeof region!=='string'||!region)return false;
   const key=STRATA.keyOf(region),routes=STRATA.data()[key]||[];
+  if(!routes.length)return false;
   await Promise.all(routes.map(function(_,idx){return STRATA.preloadRoute(region,idx);}));
+  return routes.every(function(_,idx){return STRATA.routeReady(region,idx);});
 }
 
 function _applySceneFadeIn(){
@@ -44,17 +46,20 @@ function _applySceneFadeIn(){
 async function renderCurrentTab(){
   if(window.SceneFX)SceneFX.activate(currentTab);
   const scene=document.getElementById('zone1');
+  let sceneReady = true;
   if(currentTab === 'explore'){
     if(scene)scene.style.visibility='hidden';
     const region=_effectiveExploreRegion();
-    await _preloadExploreRegionRoutes(region);
+    sceneReady = await _preloadExploreRegionRoutes(region);
     const latest=_effectiveExploreRegion();
-    if(latest!==region)await _preloadExploreRegionRoutes(latest);
+    if(latest!==region)sceneReady = await _preloadExploreRegionRoutes(latest);
   }
-  if(currentTab === 'explore') renderExplore();
-  else if(currentTab === 'combat') renderCombat();
-  else if(currentTab === 'base') renderBase();
-  if(scene)scene.style.visibility='';
+  if(sceneReady){
+    if(currentTab === 'explore') renderExplore();
+    else if(currentTab === 'combat') renderCombat();
+    else if(currentTab === 'base') renderBase();
+  }
+  if(scene&&sceneReady)scene.style.visibility='';
   _applySceneFadeIn();
 }
 

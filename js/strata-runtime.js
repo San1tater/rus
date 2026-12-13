@@ -998,18 +998,14 @@ function initStrataRuntime(G) {
     for (var k in on) l[k] = on[k]; return l;
   }
   var GROUPS = {
-    wall:     { side: 'back',  scale: SM.worldScrollScale, layers: { wall: true, wallBody: true, ceiling: false } },
-    ceiling:  { side: 'back',  scale: SM.worldScrollScale, env: 1, layers: { wall: true, wallBody: false, ceiling: true } },
-    ground:   { side: 'back',  scale: SM.worldScrollScale,          ground: 1, layers: { ground: true } },
-    propFar:  { side: 'back',  scale: SM.worldScrollScale, layers: { prop: true, propFar: true, lamp: true }, shadowMode: 'skip' },
-    propFarShadow: { side: 'back', scale: SM.worldScrollScale, layers: { prop: true, propFar: true }, shadowMode: 'only' },
-    propWalk: { side: 'back',  scale: SM.worldScrollScale, layers: { prop: true, propWalk: true } },
-    near:     { side: 'front', scale: SM.worldScrollScale, layers: { near: true, propNear: true } },
-    fore:     { side: 'front', scale: SM.worldScrollScale, layers: { fore: true } },
-    light:    { side: 'back',  scale: SM.worldScrollScale,  env: 1, lightOnly: 1,
-                layers: { atmos: true, light: true } },
-    grade:    { side: 'back',  scale: SM.worldScrollScale,          fixed: 1,
-                layers: { atmos: true, vignette: true, grade: true } }
+    /* 同一世界環境只光柵化一次；近景、前景與固定濾鏡仍分層合成。 */
+    back: { side:'back', scale:SM.worldScrollScale, layers:{ sky:true, vista:true, far:true,
+      wall:true, wallBody:true, ceiling:true, ground:true, flat:true,
+      prop:true, propFar:true, propWalk:true, atmos:true, light:true } },
+    near: { side:'front', scale:SM.worldScrollScale, layers:{ near:true, propNear:true } },
+    fore: { side:'front', scale:SM.worldScrollScale, layers:{ fore:true } },
+    grade:{ side:'back', scale:SM.worldScrollScale, fixed:1,
+      layers:{ atmos:true, vignette:true, grade:true } }
   };
   function mk(w, h, dpr) {
     var cv = document.createElement('canvas');
@@ -1038,6 +1034,7 @@ function initStrataRuntime(G) {
   function dropCaches() { CACHE = {}; CACHE_BYTES = 0; WARM_SIG = ''; R.invalidate(); }
   var EMPTY_GROUP_FLAGS = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
   function emptyGroup(rt, name, env) {
+    if (name === 'back') return false;
     if (name === 'light' && env.sky === 'sky_under') return true;
     if (name === 'ceiling' && !env.ceil) return true;
     if (name === 'grade' || name === 'ground') return false;
@@ -1063,13 +1060,30 @@ function initStrataRuntime(G) {
     return !!f[name];
   }
 
-  function getCache(rt, chunk, name, env, W, H, dpr, tier) {
+  /* 節點邊界代表另一段世界環境，單一 envOverride 快取不能覆蓋這段視窗。 */
+  function chunkHasEnvBoundary(rt, chunk) {
+    if (!rt || !rt.nodes) return false;
+    var x0 = chunk * CFG.chunkM, x1 = x0 + CFG.chunkM;
+    for (var i = 1; i < rt.nodes.length; i++) {
+      var x = rt.nodes[i].x0;
+      if (x >= x0 && x <= x1) return true;
+    }
+    return false;
+  }
+  function envSig(env) {
+    if (!env) return '-';
+    return [env.sky || '', env.ceil || '', (env.vista || []).join(','), (env.far || []).join(',')].join('|');
+  }
+  function getCache(rt, chunk, name, env, W, H, dpr, tier, allowBuild) {
     if (emptyGroup(rt, name, env)) return null;
     var def = GROUPS[name], origin = def.fixed ? 0 : chunk * CFG.chunkM;
     var ek = def.env ? envKey(env, name) : '-';
+    if (chunkHasEnvBoundary(rt, chunk)) ek = envSig(env) + '@' + ek;
     var key = [routeKey(rt), def.fixed ? 'screen' : chunk, name, ek, W, H, dpr, tier].join('@');
     var hit = CACHE[key];
     if (hit) { hit.used = ++CLOCK; STATS.cacheHits++; return hit; }
+    /* 正式幀只查快取；缺快取時由原始渲染承接，背景再補建。 */
+    if (allowBuild === false) return null;
     STATS.cacheMisses++; STATS.cacheBuilds++; if (IN_FRAME) { STATS.coldFrameBuilds++; if (MISS_KEYS.length < 24) MISS_KEYS.push(key); }
     var ppm = GEO.ppmOf(H), maxScale = def.scale;
     var W2 = def.fixed ? W : Math.ceil(W + CFG.chunkM * ppm * maxScale + 8);
@@ -1102,12 +1116,10 @@ function initStrataRuntime(G) {
     if (e.fixed) { cx.drawImage(e.cv, 0, 0, e.cv.width, e.cv.height, 0, 0, W, H); STATS.cacheBlits++; cx.globalAlpha = previousAlpha; return; }
     var delta = (x - e.origin) * ppm;
     if (e.ground) {
-      var rows = R.rowsFor(H);
-      for (var i = 0; i < rows.length; i++) {
-        var r = rows[i], sx = delta * e.scale * e.dpr, sy = r.y * e.dpr;
-        cx.drawImage(e.cv, sx, sy, W * e.dpr, r.h * e.dpr, 0, r.y, W, r.h);
-        STATS.cacheBlits++; STATS.groundRows++;
-      }
+      /* 逐行只是相同變換的重複 drawImage；一次完整繪製的像素完全相同。 */
+      var sx = delta * e.scale * e.dpr;
+      cx.drawImage(e.cv, sx, 0, W * e.dpr, H * e.dpr, 0, 0, W, H);
+      STATS.cacheBlits++; STATS.groundRows++;
     } else {
       var dx = delta * e.scale * e.dpr;
       cx.drawImage(e.cv, dx, 0, W * e.dpr, H * e.dpr, 0, 0, W, H); STATS.cacheBlits++;
@@ -1131,7 +1143,10 @@ function initStrataRuntime(G) {
   function ensureScene(rt, x, W, H, dpr, tier) {
     if (!assetsReady(rt)) return false;
     var env = envOf(rt, x, W, H), chunk = Math.floor(x / CFG.chunkM);
-    for (var k in GROUPS) getCache(rt, chunk, k, env.a, W, H, dpr, tier);
+    for (var k in GROUPS) {
+      getCache(rt, chunk, k, env.a, W, H, dpr, tier);
+      if (chunkHasEnvBoundary(rt, chunk) && envSig(env.a) !== envSig(env.b)) getCache(rt, chunk, k, env.b, W, H, dpr, tier);
+    }
     return true;
   }
   var WARM_JOBS = [], WARM_RESOLVE = null;
@@ -1152,7 +1167,10 @@ function initStrataRuntime(G) {
       var chunk = baseChunk + c;
       if (chunk * CFG.chunkM > rt.len + CFG.chunkM) continue;
       var env = envOf(rt, chunk * CFG.chunkM, W, H);
-      for (var name in GROUPS) WARM_JOBS.push({ rt: rt, chunk: chunk, name: name, env: env.a, W: W, H: H, dpr: dpr, tier: tier });
+      for (var name in GROUPS) {
+        WARM_JOBS.push({ rt: rt, chunk: chunk, name: name, env: env.a, W: W, H: H, dpr: dpr, tier: tier });
+        if (chunkHasEnvBoundary(rt, chunk) && envSig(env.a) !== envSig(env.b)) WARM_JOBS.push({ rt: rt, chunk: chunk, name: name, env: env.b, W: W, H: H, dpr: dpr, tier: tier });
+      }
     }
     if (!WARM_JOBS.length) return Promise.resolve(true);
     return new Promise(function (resolve) {
@@ -1163,7 +1181,7 @@ function initStrataRuntime(G) {
   function scheduleWarm(rt) {
     if (IDLE || !rt || rt !== _route || !_W || !assetsReady(rt)) return;
     var speed = (typeof G._currentWorldSpeed === 'function') ? Math.abs(G._currentWorldSpeed()) : 0;
-    var ahead = speed > 8 ? 4 : 1;
+    var ahead = speed > 8 ? 4 : (speed > 2 ? 3 : 1);
     if (CFG.warmAhead !== ahead) { CFG.warmAhead = ahead; WARM_SIG = ''; }
     var tier = /II$/.test(_rk) ? 2 : 1;
     var sig = [routeKey(rt), Math.floor(_x / CFG.chunkM), _W, _H, _dpr, tier, ahead].join('@');
@@ -1183,40 +1201,26 @@ function initStrataRuntime(G) {
     var nearCtx = o.nearCtx || fctx;
     bctx.clearRect(0, 0, W, H); fctx.clearRect(0, 0, W, H); nearCtx.clearRect(0, 0, W, H);
     bctx.imageSmoothingEnabled = true; fctx.imageSmoothingEnabled = true;
-    function group(name, cx, envDef, alpha) { blit(cx, getCache(rt, chunk, name, envDef || env.a, W, H, dpr, tier), x, W, H, ppm, alpha); }
-    if (on('sky')) {
-      var sa = IMG[env.a.sky], sb = IMG[env.b.sky], sameSky = env.a.sky === env.b.sky;
-      if (sa) { bctx.globalAlpha = sameSky ? 1 : 1 - env.t; bctx.drawImage(sa, 0, 0, sa.width || sa._sw, sa.height || sa._sh, 0, 0, W, H); bctx.globalAlpha = 1; }
-      else { bctx.fillStyle = '#0d0b0a'; bctx.fillRect(0, 0, W, H); }
-      if (!sameSky && env.t > .01 && sb) { bctx.globalAlpha = env.t; bctx.drawImage(sb, 0, 0, sb.width || sb._sw, sb.height || sb._sh, 0, 0, W, H); bctx.globalAlpha = 1; }
-    } else { bctx.fillStyle = '#0b0a09'; bctx.fillRect(0, 0, W, H); }
-    if (on('vista')) R.bands(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META }, env, 'vista');
-    if (on('far')) R.bands(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META }, env, 'far');
-    if (on('wall')) {
-      var ceilingChanged = envKey(env.a, 'ceiling') !== envKey(env.b, 'ceiling');
-      if (on('ceiling')) {
-        group('ceiling', bctx, env.a, ceilingChanged ? 1 - env.t : 1);
-        if (env.t > .01 && ceilingChanged) group('ceiling', bctx, env.b, env.t);
-      }
-      group('wall', bctx);
+    var cacheMiss = false;
+    function group(name, cx, envDef, alpha) {
+      var envDef2 = envDef || env.a;
+      var e = getCache(rt, chunk, name, envDef2, W, H, dpr, tier, false);
+      if (!e && !emptyGroup(rt, name, envDef2)) cacheMiss = true;
+      blit(cx, e, x, W, H, ppm, alpha);
     }
-    if (on('prop') && (on('propFar') || on('lamp'))) group('propFar', bctx);
-    if (on('ground')) group('ground', bctx);
-    if (on('flat')) R.flats(bctx, { W: W, H: H, x: x, route: rt, A: IMG, M: META });
-    if (on('prop')) {
-      if (on('propFar')) group('propFarShadow', bctx);
-      if (on('propWalk')) group('propWalk', bctx);
+    function groupEnv(name, cx) {
+      var changed = chunkHasEnvBoundary(rt, chunk) && env.t > .001 && envSig(env.a) !== envSig(env.b);
+      if (changed) {
+        group(name, cx, env.a, 1 - env.t);
+        group(name, cx, env.b, env.t);
+      } else group(name, cx, env.a, 1);
     }
-    if (on('near') && on('propNear')) group('near', nearCtx);
-    if (on('fore')) group('fore', fctx);
-    if (on('atmos')) {
-      if (on('light') && env.a.sky !== 'sky_under') {
-        var lightChanged = envKey(env.a, 'light') !== envKey(env.b, 'light');
-        group('light', bctx, env.a, lightChanged ? 1 - env.t : 1);
-        if (env.t > .01 && lightChanged) group('light', bctx, env.b, env.t);
-      }
-      if (on('vignette') || on('grade')) group('grade', bctx);
-    }
+    groupEnv('back', bctx);
+    if (on('near') && on('propNear')) groupEnv('near', nearCtx);
+    if (on('fore')) groupEnv('fore', fctx);
+    if (on('atmos') && (on('vignette') || on('grade'))) group('grade', bctx);
+    /* 缺快取時不在正式幀同步建立；先以原始渲染呈現完整世界。 */
+    if (cacheMiss) return R.paint(bctx, fctx, Object.assign({}, o, { A:IMG, M:META }));
     return { env: env, node: env.node, ppm: ppm };
   }
 
@@ -1274,6 +1278,11 @@ function initStrataRuntime(G) {
       var rt = typeof region === 'object' ? region : routeOf(region, ri);
       if (!rt) return Promise.resolve([]);
       return load(assetsOfRoute(rt)).then(function (a) { scheduleWarm(rt); return a; });
+    },
+    /* 首屏與治療中的背景更新共用：只有實際路線素材完成後才允許出圖。 */
+    routeReady: function (region, ri) {
+      var rt = typeof region === 'object' ? region : routeOf(region, ri);
+      return !!(DATA && META && rt && assetsReady(rt));
     },
     preloadAll: function () {
       if (!DATA) return Promise.resolve([]);
