@@ -188,7 +188,11 @@ function canResearch(id){
   if(!def || isResearched(id)) return false;
   if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isResearched(req); })) return false;
   for(const req of def.requires || []) if(!isResearched(req)) return false;
-  for(const blocked of def.excludes || []) if(isResearched(blocked)) return false;
+  for(const blocked of def.excludes || []){
+    /* 互斥只發生於同層且目前生效的選項；固有父級不阻擋子級研發。 */
+    if(skillTier(blocked) !== skillTier(id)) continue;
+    if(isResearched(blocked) && isEffective(blocked)) return false;
+  }
   return getSkillPoints() >= skillCost(id);
 }
 function canRefund(id){ return skillTier(id) > 1 && isResearched(id); }
