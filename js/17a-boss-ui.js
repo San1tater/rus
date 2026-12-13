@@ -1370,8 +1370,8 @@ function manualHeal(){
 }
 
 /* rev-move-lock-graded: 移動鎖唯一真相 —— 直接讀 battleHeroAnim（渲染用的同一份狀態）。
-   0 = 自由；1 = committed 動作或受擊（僅擋前進，後退保留逃生豁免）；
-   受擊不再另設雙向硬鎖。
+   0 = 自由；1 = committed 動作或短暫 hitstop（僅擋前進，後退保留逃生豁免）；
+   受擊以獨立時間戳恢復，不把整段 hurt 動畫或本次搖桿輸入全部鎖死。
    舊版 canMove 逐一列舉 consuming / reloading / firing / shotLockUntil：
    點擊切換武器（switch_* 900ms、投擲欄 idle+900ms）完全沒進閘門；
    近戰／投擲射擊鎖 350ms 短於動畫 571ms，尾段仍可行走；hurt 更被排除在鎖之外。
@@ -1380,7 +1380,10 @@ function manualHeal(){
 window._battleMoveLock = function(now){
   if(typeof battleHeroAnim === 'undefined' || !battleHeroAnim) return 0;
   var a = battleHeroAnim, n = a.name;
-  if(n === 'hurt') return 1;
+  if(n === 'hurt'){
+    const b = (typeof battle !== 'undefined') ? battle : null;
+    return b && typeof b._hurtMoveLockUntil === 'number' && now < b._hurtMoveLockUntil ? 1 : 0;
+  }
   if(n === 'walk' || n === 'run' || n === 'dead') return 0;
   if(a.forcedEnd && a.forcedEnd > now) return 1;
   var def = (typeof GAME_ANIMS !== 'undefined') ? GAME_ANIMS[n] : null;

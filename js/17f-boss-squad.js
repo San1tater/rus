@@ -237,8 +237,8 @@
         const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
         const list=Contacts.targets(battle).slice().sort(function(a,c){ return Math.abs(a.worldX-battle.playerWorldX)-Math.abs(c.worldX-battle.playerWorldX); });
         for(const a of list){
-          const rect=actorRect(battle,a);
-          if(x<rect.x || x>rect.x+rect.w || y<rect.y || y>rect.y+rect.h) continue;
+          const hit=actorPointerRect(battle,a),rect=hit.aim;
+          if(x<hit.x || x>hit.x+hit.w || y<hit.y || y>hit.y+hit.h) continue;
           selectActor(battle,a,false,true);
           const u=Math.max(0,Math.min(1,(x-rect.x)/rect.w));
           const v=Math.max(0,Math.min(1,1-(y-rect.y)/rect.h));
@@ -270,6 +270,18 @@
     if(a.hp<=0) return {name:'dead',startTime:a._deathStart||now};
     if(a._healUntil && now<a._healUntil) return {name:'heal_melee',startTime:a._healStart||now};
     return getUnitAnimState(a,now);
+  }
+  /* 輸入命中使用實際人偶與武器邊界；瞄準幾何仍沿用原 actorRect。 */
+  function actorPointerRect(b,a){
+    const r=actorRect(b,a),now=performance.now(),an=actorAnim(a,now),frame=computeAnimFrame(an.name,an.startTime,now);
+    const m=window._bossScreenMetrics(),eq=equipForRender(a),w=(typeof _enemyActiveWeapon==='function')?_enemyActiveWeapon(a):a.primaryWeapon;
+    const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
+    const flip=window._unitFaceTarget(a,a.worldX>=b.playerWorldX);
+    const cfg=slot&&window.PuppetRig?PuppetRig.weaponCfg(slot,eq[slot]):null;
+    const bb=window.PuppetRig?PuppetRig.bbox(an.name,frame,flip,cfg,{head:eq.head,top:eq.top}):null;
+    if(!bb)return{x:r.x,y:r.y,w:r.w,h:r.h,aim:r};
+    const s=m.H*CHAR_HEIGHT_FACTOR/386,cx=r.x+r.w/2;
+    return{x:cx+s*(bb.x0-200),y:r.groundY+s*(bb.y0-515),w:s*bb.w,h:s*bb.h,aim:r};
   }
   function equipForRender(a){
     const w=(typeof _enemyActiveWeapon==='function') ? _enemyActiveWeapon(a) : a.primaryWeapon;
@@ -668,6 +680,12 @@
     }
     syncSweepStructures(b);b._collapseInProgress=false;
   }
+  function hurtPlayer(b,duration){
+    const now=performance.now(),ms=Math.max(0,duration||500);
+    b._hurtUntil=now+ms;
+    /* 受擊只造成短暫 hitstop，不鎖死整段搖桿輸入。 */
+    b._hurtMoveLockUntil=now+Math.min(120,ms);
+  }
   function actorDeath(b,a){
     if(a&&a.isStructure){collapseDoorway(b,a);return;}
     if(!a || a._deathReported) return;
@@ -767,7 +785,7 @@
         if(!battle||battle.settling||a.hp<=0||p.hp<=0||Math.abs(a.worldX-p.worldX)>_eRange(a))return;
         const ms=window._meleeStrike(a.worldX,p,{weaponId:w.id,weaponType:'近戰',hr:Math.round(a._behavior.hitBase*100),range:_eRange(a)});if(!ms)return;
         const prev=window._hitCtx;window._hitCtx={target:p,attacker:a,part:ms.part,x:ms.x,y:ms.y,z:ms.z,isDirect:true,melee:true};
-        try{const r=_resolveSingleAttack({ammoId:null,ammoRarity:'一般',weaponRarity:a.rarity,penMM:wd.penMM||3,fallbackDmg:wd.dmg||25},p,{part:ms.part});p.hp=Math.max(0,p.hp-r.hpLost);p.armor=Math.max(0,p.armor-r.armorLost);spawnHitFx('player',0,'-'+r.totalShown,r.crit?'crit':'',battle.px,battle.py);battle._hurtUntil=performance.now()+500;c._hurtUntil=battle._hurtUntil;if(p.hp<=0)endBattle(false);}finally{window._hitCtx=prev;}
+        try{const r=_resolveSingleAttack({ammoId:null,ammoRarity:'一般',weaponRarity:a.rarity,penMM:wd.penMM||3,fallbackDmg:wd.dmg||25},p,{part:ms.part});p.hp=Math.max(0,p.hp-r.hpLost);p.armor=Math.max(0,p.armor-r.armorLost);spawnHitFx('player',0,'-'+r.totalShown,r.crit?'crit':'',battle.px,battle.py);hurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;if(p.hp<=0)endBattle(false);}finally{window._hitCtx=prev;}
       },357);return;
     }
     _enemyCommitFire(a,w);
@@ -784,7 +802,7 @@
         const r=_resolveSingleAttack({ammoId:ammo.id,ammoRarity:ammo.rarity,weaponRarity:w.rarity,penMM:ammo.def.penMM||0,fallbackDmg:ammo.def.dmg},tgt);
         tgt.hp=Math.max(0,tgt.hp-r.hpLost);tgt.armor=Math.max(0,tgt.armor-r.armorLost);
         spawnHitFx('player',0,'-'+r.totalShown+(r.crit?'!':''),r.crit?'crit':(r.hpLost>0?'enemy':'armor'),battle.px,battle.py);
-        battle._hurtUntil=performance.now()+500;c._hurtUntil=battle._hurtUntil;
+        hurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;
         if(tgt.hp<=0)endBattle(false);
       },
       onMiss:function(){if(battle)spawnHitFx('player',0,'MISS','armor',battle.px,battle.py);}
