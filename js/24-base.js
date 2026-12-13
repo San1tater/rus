@@ -200,7 +200,7 @@ function _layoutSkillTree(page){
   const minGap = (size + 8) / width * 100;
   const minCenter = size / (2 * width) * 100, maxCenter = 100 - minCenter;
   const rows = Array.from(track.querySelectorAll('.skill-tier-row'));
-  const bypassEdges = [];
+  const bypassEdges = [], children = {};
   for(const row of rows){
     const childTier = Number(row.dataset.tier);
     for(const holder of row.querySelectorAll('.skill-tier-node')){
@@ -211,30 +211,56 @@ function _layoutSkillTree(page){
         if(!parentRow) continue;
         const parentTier = Number(parentRow.dataset.tier);
         if(childTier > parentTier + 1) bypassEdges.push({ parentId:parentId, parentTier:parentTier, childTier:childTier });
+        if(childTier === parentTier + 1){
+          if(!children[parentId]) children[parentId] = [];
+          children[parentId].push(id);
+        }
       }
     }
+  }
+  const weightMemo = {};
+  function branchWeight(id){
+    if(weightMemo[id] != null) return weightMemo[id];
+    let total = 0;
+    for(const child of children[id] || []) total += branchWeight(child);
+    weightMemo[id] = Math.max(1, total);
+    return weightMemo[id];
   }
   for(const row of rows){
     const nodes = Array.from(row.querySelectorAll('.skill-tier-node'));
     const tier = Number(row.dataset.tier);
     const items = nodes.map(function(el, index){
-      let x;
-      if(tier === 1) x = (index + 0.5) / nodes.length * 100;
-      else {
-        const def = SKILL_DEFS[el.querySelector('[data-skill-node]').getAttribute('data-skill-node')];
-        const parents = (def.requires || []).concat(def.requiresAny || []);
-        const parentInfo = parents.map(function(id){
-          const p = track.querySelector('[data-skill-node="' + id + '"]'), holder = p && p.closest('.skill-tier-node');
+      const id = el.querySelector('[data-skill-node]').getAttribute('data-skill-node');
+      let x, left, right;
+      if(tier === 1){
+        left = index / nodes.length * 100; right = (index + 1) / nodes.length * 100;
+        x = (left + right) / 2;
+      } else {
+        const def = SKILL_DEFS[id], parents = (def.requires || []).concat(def.requiresAny || []);
+        const parentInfo = parents.map(function(parentId){
+          const p = track.querySelector('[data-skill-node="' + parentId + '"]'), holder = p && p.closest('.skill-tier-node');
           const row = p && p.closest('.skill-tier-row');
-          return holder && row && typeof holder._treeX === 'number' ? { x:holder._treeX, tier:Number(row.dataset.tier) } : null;
+          if(!holder || !row || typeof holder._treeX !== 'number') return null;
+          return { x:holder._treeX, left:holder._treeL == null ? holder._treeX : holder._treeL,
+            right:holder._treeR == null ? holder._treeX : holder._treeR, tier:Number(row.dataset.tier) };
         }).filter(function(p){ return p !== null; });
-        const xs = parentInfo.map(function(p){ return p.x; });
         const bypassXs = parentInfo.filter(function(p){ return p.tier < tier - 1; }).map(function(p){ return p.x; });
+        if(parents.length === 1 && parentInfo.length){
+          const siblings = children[parents[0]] || [id], total = siblings.reduce(function(s,child){ return s + branchWeight(child); },0);
+          const index = Math.max(0, siblings.indexOf(id)), before = siblings.slice(0,index).reduce(function(s,child){ return s + branchWeight(child); },0), weight = branchWeight(id);
+          /* 同一父級的兄弟按後置數量分配空間，避免碰撞回推把主鏈推歪。 */
+          left = parentInfo[0].left + (parentInfo[0].right - parentInfo[0].left) * before / total;
+          right = parentInfo[0].left + (parentInfo[0].right - parentInfo[0].left) * (before + weight) / total;
+          x = (left + right) / 2;
+        } else {
+          x = parentInfo.length ? parentInfo.reduce(function(s,p){ return s + p.x; },0) / parentInfo.length : width / 2;
+          left = parentInfo.length ? Math.min.apply(null,parentInfo.map(function(p){ return p.left; })) : x;
+          right = parentInfo.length ? Math.max.apply(null,parentInfo.map(function(p){ return p.right; })) : x;
+        }
         /* 有跨級父級時以它作為直線通道；相鄰的被讓位分支再用一次折線匯入。 */
         if(bypassXs.length) x = bypassXs.reduce(function(a,b){ return a+b; },0) / bypassXs.length;
-        else x = xs.length ? xs.reduce(function(a,b){ return a+b; },0) / xs.length : width / 2;
       }
-      return { el:el, x:x };
+      return { el:el, x:x, left:left, right:right };
     });
     items.sort(function(a,b){ return a.x - b.x; });
     for(const item of items) item.x = Math.max(minCenter, Math.min(maxCenter, item.x));
@@ -263,6 +289,8 @@ function _layoutSkillTree(page){
     }
     for(const item of items){
       item.el._treeX = item.x;
+      item.el._treeL = item.left;
+      item.el._treeR = item.right;
       item.el.style.left = item.x + '%';
     }
   }
