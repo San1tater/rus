@@ -611,13 +611,10 @@ function _tickPassengerWorld(now){
     const down = _passengerDown(it, ps, nowWall);
     if(down){
       const stamp = (ally && ally._deathStart) || it.srv._deathStart || it._deathStart || now;
-      if(typeof it._deathWorldX!=='number')it._deathWorldX=(ally&&typeof ally._deathWorldX==='number')?ally._deathWorldX:((ally&&typeof ally.worldX==='number')?ally.worldX:((typeof it.worldX==='number')?it.worldX:ex.worldX));
-      it.worldX=it._deathWorldX;if(ally)ally.worldX=it._deathWorldX;
       it._deathStart = stamp;
       it.srv._deathStart = stamp;
       if(ally) ally._deathStart = stamp;
     } else {
-      it._deathWorldX=null;
       it._deathStart = null;
       if(it.srv.hp > 0 && !it.srv._injuredDown) it.srv._deathStart = null;
     }
@@ -759,7 +756,6 @@ const _nowRp = Date.now();
     const _isDown = _checkDown(it);
     if(_isDown){
       /* 倒地時間在實際傷亡時記錄；進入鏡頭只讀取，不重新播放。 */
-      if(typeof it._deathWorldX==='number')it.screenX=_passengerProjectX(it._deathWorldX,ex,sm);
       const _allyDeath = (_inCombat && it.srv && _alliesBySrvId[it.srv.id]) ? _alliesBySrvId[it.srv.id]._deathStart : null;
       const _deathAt = it._deathStart || _allyDeath || (it.srv && it.srv._deathStart);
       const _fpD = (typeof _deathAt === 'number') ? Math.min(1, (now - _deathAt) / 350) : 1;
@@ -1344,8 +1340,8 @@ function _tickAlliesPositions(now){
   if(!c || !ex) return;
   const p = c.allies[0];
   if(!p) return;
-  const _followDoctrine = typeof hasSkill === 'function' && hasSkill('passengerFollow');
-  const _autonomousDoctrine = typeof hasSkill === 'function' && hasSkill('passengerAutonomous');
+  const _followDoctrine = typeof hasSkillEffect === 'function' && isEffective('passengerFollow');
+  const _autonomousDoctrine = typeof hasSkillEffect === 'function' && isEffective('passengerAutonomous');
   const dt = Math.min(0.1, Math.max(0, (now - (c._lastAlliesTick || now)) / 1000));
   c._lastAlliesTick = now;
   for(let i = 1; i < c.allies.length; i++){
@@ -1668,7 +1664,7 @@ return;
         const _newRi = Math.floor(Math.random() * ROUTES[_newR].length);
         const _m = _genMap(_newR, _newRi);
         let _mapLeadX = ex.worldX;
-        if(typeof hasSkill === 'function' && hasSkill('passengerAutonomous')){
+        if(typeof hasSkillEffect === 'function' && isEffective('passengerAutonomous')){
           for(const follower of ex.passengersFollowing || []){
             if(follower && !follower._retreating && typeof follower.worldX === 'number') _mapLeadX = Math.max(_mapLeadX, follower.worldX);
           }
@@ -1707,7 +1703,7 @@ return;
     for(let _ai = 1; _ai < window._combat.allies.length; _ai++){
       const _a = window._combat.allies[_ai];
       if(_a.hp <= 0 || _a._retreating) continue;
-      if(typeof hasSkill === 'function' && hasSkill('passengerAutonomous')) continue;
+      if(typeof hasSkillEffect === 'function' && isEffective('passengerAutonomous')) continue;
       if(!_a._mode){
 const _aTgt = ex.worldX + (typeof _a._slotDX === 'number' ? _a._slotDX : 0);
 if(_a.worldX < _aTgt - 0.5){ _a._mode = 'chasing'; _a.worldX = Math.min(_aTgt, _a.worldX + 2.8 * dt); }
@@ -1734,7 +1730,7 @@ else if(_a.worldX < _aTgt){ _a.worldX = Math.min(_aTgt, _a.worldX + Math.max(0, 
           _itNC._forceRunAnim = false;
           continue;
         }
-        if(typeof hasSkill === 'function' && hasSkill('passengerAutonomous') && !(typeof _isAmmoHandler === 'function' && _isAmmoHandler(_itNC))){
+        if(typeof hasSkillEffect === 'function' && isEffective('passengerAutonomous') && !(typeof _isAmmoHandler === 'function' && _isAmmoHandler(_itNC))){
           _itNC.worldX += PASSENGER_RUN_SPEED * _dtNC;
           _itNC._standingWait = false;
           _itNC._forceRunAnim = true;
@@ -2303,7 +2299,6 @@ if(c && c.active && c.allies && c.allies[0] && c.allies[0].isPlayer){
 c.allies[0].hp = state.player.hp;
 }
 if(typeof refreshPlayerStats === 'function') refreshPlayerStats();
-if(typeof window._spawnHealPlus === 'function')window._spawnHealPlus();
 if(typeof pushLog === 'function' && used.length){
 pushLog('<span class="pl">玩家</span> 使用 ' + used.map(function(u){ return fmtItemSpan(u.id, u.rarity, 1); }).join('、') + ' 恢復至 ' + Math.round(state.player.hp) + ' 生命', [], 'explore');
 }

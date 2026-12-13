@@ -68,11 +68,11 @@ function _bindPrefEvents(container){
 
 function skillNodeHTML(id){
   const def = SKILL_DEFS[id];
-  const unlocked = hasSkill(id), available = canUnlockSkill(id);
-  const excluded = !unlocked && (def.excludes || []).some(function(sid){ return isSkillSelected(sid); });
+  const unlocked = isEffective(id), available = canResearch(id);
+  const excluded = !unlocked && (def.excludes || []).some(function(sid){ return isResearched(sid); });
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
-  const covered = isSkillSelected(id) && !unlocked;
-  const actionable = isSkillSelected(id) || available;
+  const covered = isResearched(id) && !unlocked;
+  const actionable = available || canRefund(id);
   const stateText = unlocked ? '生效中' : (covered ? '已被覆蓋' : (excluded ? '路線互斥' : (available ? '可研發' : '不可研發')));
   return '<div class="skill-node ' + stateClass + (skillCost(id) === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
@@ -92,7 +92,7 @@ function _bindSkillNode(node, page){
   const clearTimer = function(){ if(timer){ clearTimeout(timer); timer = null; } };
   const activate = function(){
     if(node._suppressClickUntil && performance.now() < node._suppressClickUntil) return;
-    const changed = isSkillSelected(id) ? refundSkill(id) : unlockSkill(id);
+    const changed = canRefund(id) ? refundSkill(id) : (canResearch(id) ? unlockSkill(id) : false);
     if(changed) _renderControlCenterPage(page);
   };
   node.onclick = activate;
@@ -125,15 +125,13 @@ function _bindSkillNode(node, page){
   };
 }
 
-function _skillTierOf(id){ return skillTier(id); }
-
 let _skillActiveGroup = 'shooting';
 
 function skillGroupTreeHTML(group){
   const tiers = {};
   for(const id in SKILL_DEFS){
     if(SKILL_DEFS[id].group !== group) continue;
-    const tier = _skillTierOf(id);
+    const tier = skillTier(id);
     if(!tiers[tier]) tiers[tier] = [];
     tiers[tier].push(id);
   }
@@ -389,7 +387,6 @@ function _renderControlCenterPage(page){
 }
 
 function openControlCenter(){
-  if(typeof ensureSkillDefaults === 'function' && ensureSkillDefaults()) save();
   if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
   let page = document.getElementById('skill-page');
   if(!page){

@@ -146,32 +146,36 @@ function skillTier(id, seen){
   return 1 + Math.max.apply(null,parents.map(function(parent){ return skillTier(parent,new Set(seen)); }));
 }
 function skillCost(id){ return Math.max(0,2 * (skillTier(id) - 1)); }
-/* 實際選中與生效狀態分開：前置、互斥、退款和點擊操作只讀前者；
-   當一個 choice 沒有實際選項時，免費的基礎行為仍由後者提供。 */
-function isSkillSelected(id){
+/* 研發、生效與作用對象是三個獨立問題；UI 不再反推其中任何一項。 */
+function isResearched(id){
+  if(!SKILL_DEFS[id]) return false;
+  if(skillTier(id) === 1) return true;
   return !!(state.player && Array.isArray(state.player.skills) && state.player.skills.indexOf(id) !== -1);
 }
-function hasSkill(id){
+function isEffective(id){
   const def = SKILL_DEFS[id];
-  if(!def) return false;
-  if(isSkillSelected(id)){
-    for(const sid of state.player.skills){
-      const other = SKILL_DEFS[sid];
-      if(other && (other.overrides || []).indexOf(id) !== -1) return false;
-    }
-    return true;
+  if(!def || !isResearched(id)) return false;
+  if(def.default && def.choice){
+    const replaced = state.player.skills.some(function(sid){
+      return sid !== id && SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === def.choice;
+    });
+    if(replaced) return false;
   }
-  if(!def.default || !def.choice || !state.player || !Array.isArray(state.player.skills)) return false;
-  const selected = state.player.skills.some(function(sid){
-    return SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === def.choice;
-  });
-  return !selected;
+  for(const sid of state.player.skills){
+    const other = SKILL_DEFS[sid];
+    if(other && (other.overrides || []).indexOf(id) !== -1) return false;
+  }
+  return true;
 }
-function ensureSkillDefaults(){
-  if(!state.player) return false;
-  if(!Array.isArray(state.player.skills)){ state.player.skills = []; return true; }
-  /* 取消過的基礎選項只保留生效回退，不再重新寫入選中狀態。 */
-  return false;
+function skillScope(id){
+  const def = SKILL_DEFS[id];
+  return def && def.scope ? def.scope : (def && def.group === 'passenger' ? 'ally' : 'player');
+}
+function hasSkillEffect(id, scope){ return skillScope(id) === scope && isEffective(id); }
+function activePolicy(scope){
+  const active = new Set();
+  for(const id in SKILL_DEFS) if(hasSkillEffect(id, scope)) active.add(id);
+  return active;
 }
 function getSkillPoints(){
   if(!state.player || !Array.isArray(state.player.skills)) return 0;
@@ -179,6 +183,15 @@ function getSkillPoints(){
   for(const id of state.player.skills) spent += skillCost(id);
   return Math.max(0, (state.player.level || 1) - 1 - spent);
 }
+function canResearch(id){
+  const def = SKILL_DEFS[id];
+  if(!def || isResearched(id)) return false;
+  if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isResearched(req); })) return false;
+  for(const req of def.requires || []) if(!isResearched(req)) return false;
+  for(const blocked of def.excludes || []) if(isResearched(blocked)) return false;
+  return getSkillPoints() >= skillCost(id);
+}
+function canRefund(id){ return skillTier(id) > 1 && isResearched(id); }
 function _skillRemovalSet(id){
   const remove = new Set([id]);
   let changed = true;
@@ -189,7 +202,7 @@ function _skillRemovalSet(id){
       if(!def) continue;
       let invalid = (def.requires || []).some(function(req){ return remove.has(req); });
       if(!invalid && def.requiresAny && def.requiresAny.length){
-        const remaining = def.requiresAny.filter(function(req){ return isSkillSelected(req) && !remove.has(req); });
+        const remaining = def.requiresAny.filter(function(req){ return isResearched(req) && !remove.has(req); });
         invalid = remaining.length === 0;
       }
       if(invalid && !remove.has(sid)){ remove.add(sid); changed = true; }
@@ -197,45 +210,16 @@ function _skillRemovalSet(id){
   }
   return remove;
 }
-function canUnlockSkill(id){
-  const def = SKILL_DEFS[id];
-  if(!def || isSkillSelected(id)) return false;
-  if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isSkillSelected(req); })) return false;
-  if(getSkillPoints() < skillCost(id)) return false;
-  for(const req of def.requires || []){
-    /* 基礎訓練類前置可由生效回退滿足；其餘前置仍要求實際研發。 */
-    if(!isSkillSelected(req) && !(SKILL_DEFS[req] && SKILL_DEFS[req].default && hasSkill(req))) return false;
-  }
-  for(const blocked of def.excludes || []) if(isSkillSelected(blocked)) return false;
-  return true;
-}
 function unlockSkill(id){
-  if(!canUnlockSkill(id)) return false;
-  const def = SKILL_DEFS[id];
+  if(!canResearch(id)) return false;
   state.player.skills.push(id);
   save();
   return true;
 }
 function refundSkill(id){
-  if(!isSkillSelected(id)) return false;
+  if(!canRefund(id)) return false;
   const remove = _skillRemovalSet(id);
-  const removedDef = SKILL_DEFS[id];
   state.player.skills = state.player.skills.filter(function(sid){ return !remove.has(sid); });
-  /* 取消互斥分支時，基礎選項恢復為實際選中；直接取消基礎本身則保留回退。 */
-  if(removedDef && removedDef.choice && !removedDef.default){
-    const hasChoice = state.player.skills.some(function(sid){
-      return SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === removedDef.choice;
-    });
-    if(!hasChoice){
-      for(const defaultId in SKILL_DEFS){
-        const def = SKILL_DEFS[defaultId];
-        if(def.default && def.choice === removedDef.choice){
-          state.player.skills.push(defaultId);
-          break;
-        }
-      }
-    }
-  }
   save();
   return true;
 }
@@ -252,7 +236,7 @@ function defaultState(){
       equippedRarity:{backpack:'傳奇'},
       throwableStock:0,
       deadUntil:0,
-      skills:['shootBasicTraining','logisticsFrugal','vehicleShortStopFire','aimBody','passengerFollow','passengerShootBasic','passengerAimBody']
+      skills:[]
     },
     inventory:{},logs:[],pendingSalvageEquipped:{},
     proficiency:{
@@ -385,7 +369,6 @@ function load(){
     state.player.skills = state.player.skills.filter(function(id, index, arr){
       return !!SKILL_DEFS[id] && arr.indexOf(id) === index;
     });
-    ensureSkillDefaults();
     state.player.throwableStock = parseInt(state.player.throwableStock || 0, 10);
     if(typeof state.player.deadUntil !== 'number') state.player.deadUntil = 0;
 
@@ -1575,7 +1558,7 @@ function _skillLogisticsPolicy(context, throwable){
       ? (state.preferences.ammoCombat || {priority:'傳奇',fallback:'desc',exclude:[]})
       : (state.preferences.ammoExplore || {priority:'一般',fallback:'desc',exclude:[]});
   }
-  const mode = hasSkill('logisticsElite') ? 'elite' : (hasSkill('logisticsReady') ? 'ready' : 'frugal');
+  const mode = isEffective('logisticsElite') ? 'elite' : (isEffective('logisticsReady') ? 'ready' : 'frugal');
   if(mode === 'elite') return {priority:'傳奇',fallback:'desc',exclude:[]};
   if(mode === 'ready') return {priority:'精品',fallback:'desc',exclude:['傳奇']};
   return {priority:'破舊',fallback:'asc',exclude:['精品','傳奇']};

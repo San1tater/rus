@@ -158,7 +158,7 @@ var _edR = (typeof ENEMY_DETECTABLE_R !== "undefined" && ENEMY_DETECTABLE_R[toU.
 var _detR = toU.isGuard ? _sdR : _edR;
 var _distR = Math.max(0.5, Math.min(_rngR, _detR));
 var _bfR = (typeof window._getWeaponBurstFactor === "function") ? window._getWeaponBurstFactor(_widR, null) : 0.08;
-if(fromU.isGuard && _cn > 1 && typeof hasSkill === 'function' && hasSkill('passengerShootBurst')) _bfR *= 0.75;
+if(fromU.isGuard && _cn > 1 && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerShootBurst', 'ally')) _bfR *= 0.75;
 var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null) : 0.85;
 if(fromU.isGuard && typeof window._skillAimSolution === 'function'){
   const _aimSkill = window._skillAimSolution(_widR, fromU.ammoId, toU, fromU, _aimR, _hrVal, 'ally');

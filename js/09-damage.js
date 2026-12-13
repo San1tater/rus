@@ -387,7 +387,7 @@ window._getWeaponAimY = function(weaponId, ammoId, vid){
 
 window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim, baseHr, skillOwner){
   if(skillOwner !== 'player' && skillOwner !== 'ally') return { aimY:baseAim, hr:baseHr, mode:null };
-  if(!target || target.isVehicle || target.isBoss || typeof hasSkill !== 'function') return { aimY:baseAim, hr:baseHr, mode:null };
+  if(!target || target.isVehicle || target.isBoss || typeof hasSkillEffect !== 'function') return { aimY:baseAim, hr:baseHr, mode:null };
   let wid = weaponId;
   if(wid && typeof parseNamedId === 'function'){
     const parsed = parseNamedId(wid);
@@ -398,9 +398,9 @@ window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim,
   const allied = skillOwner === 'ally';
   let mode;
   if(allied){
-    mode = hasSkill('passengerAimHead') ? 'head' : (hasSkill('passengerAimLeg') ? 'leg' : (hasSkill('passengerAimBody') ? 'body' : null));
+    mode = hasSkillEffect('passengerAimHead', 'ally') ? 'head' : (hasSkillEffect('passengerAimLeg', 'ally') ? 'leg' : (hasSkillEffect('passengerAimBody', 'ally') ? 'body' : null));
   } else {
-    mode = hasSkill('aimAdaptive') ? 'adaptive' : (hasSkill('aimHead') ? 'head' : (hasSkill('aimLeg') ? 'leg' : (hasSkill('aimBody') ? 'body' : null)));
+    mode = hasSkillEffect('aimAdaptive', 'player') ? 'adaptive' : (hasSkillEffect('aimHead', 'player') ? 'head' : (hasSkillEffect('aimLeg', 'player') ? 'leg' : (hasSkillEffect('aimBody', 'player') ? 'body' : null)));
   }
   if(!mode) return { aimY:baseAim, hr:baseHr, mode:null };
   if(mode === 'adaptive'){
@@ -419,7 +419,7 @@ window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim,
   const segment = HIT_PART_SEGMENTS.find(function(s){ return s.part === part; });
   const ratio = segment ? (segment.lo + segment.hi) / 2 : 0.625;
   let hr = (typeof baseHr === 'number') ? baseHr : 50;
-  if(!allied && ((mode === 'head' && hasSkill('aimHeadFocus')) || (mode === 'leg' && hasSkill('aimLegFocus')))) hr = Math.min(99, hr * 1.15);
+  if(!allied && ((mode === 'head' && hasSkillEffect('aimHeadFocus', 'player')) || (mode === 'leg' && hasSkillEffect('aimLegFocus', 'player')))) hr = Math.min(99, hr * 1.15);
   return { aimY:box.H * ratio, hr:hr, mode:mode };
 };
 
@@ -494,10 +494,10 @@ var _tvx0 = (typeof _tvx==='number'&&isFinite(_tvx)) ? _tvx : 0;
 var _close0 = _spd - _sgn0*_tvx0;
 var _flightSec = (_close0>1) ? Math.max(0.016, Math.abs(_dx0)/_close0) : Math.max(0.016, _dist/_spd);
 var _bf = (typeof cfg.burstFactor==='number') ? cfg.burstFactor : window._getWeaponBurstFactor(cfg.weaponId, cfg.vid);
-if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount || 1) > 1 && typeof hasSkill === 'function'){
+if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount || 1) > 1 && typeof hasSkillEffect === 'function'){
   const allied = cfg.skillOwner === 'ally';
-  const mastered = allied ? hasSkill('passengerShootBurst') : hasSkill('shootBurstMastery');
-  if(mastered) _bf *= (!allied && hasSkill('shootBurstMasteryII')) ? 0.60 : 0.75;
+  const mastered = allied ? hasSkillEffect('passengerShootBurst', 'ally') : hasSkillEffect('shootBurstMastery', 'player');
+  if(mastered) _bf *= (!allied && hasSkillEffect('shootBurstMasteryII', 'player')) ? 0.60 : 0.75;
 }
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,
 mode:cfg.mode, platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist };

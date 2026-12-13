@@ -57,12 +57,12 @@ function _getFireChainMode(unit, nowMs){
 }
 
 function _skillPointCap(def, target, unit){
-  if(typeof hasSkill !== 'function') return 0;
-  const player = !!(unit && unit.isPlayer);
-  const controlled = player ? hasSkill('shootControlledBurst') : hasSkill('passengerShootControlled');
+  if(typeof hasSkillEffect !== 'function') return 0;
+  const player = !!(unit && unit.isPlayer), scope = player ? 'player' : 'ally';
+  const controlled = hasSkillEffect(player ? 'shootControlledBurst' : 'passengerShootControlled', scope);
   if(!controlled) return 0;
-  if(player && hasSkill('shootEmergency') && !hasSkill('shootPrecision') && target && unit && Math.abs(target.worldX - unit.worldX) <= 15) return 0;
-  if(player && hasSkill('shootPrecision')) return 1;
+  if(player && hasSkillEffect('shootEmergency', 'player') && !hasSkillEffect('shootPrecision', 'player') && target && unit && Math.abs(target.worldX - unit.worldX) <= 15) return 0;
+  if(player && hasSkillEffect('shootPrecision', 'player')) return 1;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('短點射') !== -1) return 3;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('長點射') !== -1) return 7;
   return 1;
@@ -1345,7 +1345,7 @@ function _getVehicleHitScreenY(){
 }
 
 function _passengerAutonomousActive(c){
-  if(!c || typeof hasSkill !== 'function' || !hasSkill('passengerAutonomous')) return false;
+  if(!c || typeof hasSkillEffect !== 'function' || !hasSkillEffect('passengerAutonomous', 'ally')) return false;
   const player = c.allies && c.allies[0];
   if(!player || player.hp <= 0) return false;
   for(let i = 1; i < c.allies.length; i++){
@@ -1383,7 +1383,7 @@ function _syncWorldEnemies(now){
         if(!en || en.hp <= 0) continue;
         if(_activeSet.has(en)) continue;
         let discovered = _isDiscovered(en, ev.worldX, isV, _p, ex);
-        if(!discovered && typeof hasSkill === 'function' && hasSkill('passengerAutonomous')){
+        if(!discovered && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerAutonomous', 'ally')){
           for(let ai = 1; ai < c.allies.length; ai++){
             const a = c.allies[ai];
             if(!a || !a.isPassenger || a.hp <= 0 || a._retreating || a._spawnAt) continue;

@@ -188,8 +188,6 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
   for(let i = 0; i < c.enemies.length; i++){
     const en = c.enemies[i];
     if(!en || en.hp <= 0 || en === directTarget) continue;
-    /* 路綫混凝土只能走材料傷害入口；不得套用人形破片／護甲公式。 */
-    if(en.isStructure)continue;
     targets.push({ enemy: en, type: 'current' });
   }
   if(ex && ex.nodes){
@@ -558,7 +556,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
     if(!_btr._cannonFirstShotDone) _btr._cannonFirstShotDone = {};
     if(!_btr._cannonFirstShotDone[wid] && _ammoObj && _ammoObj.breakdown){
       const _glDefPre = (_VEHICLE_MAIN_AMMO[wid] || []).find(function(d){ return d.type === 'gl_atgm'; });
-      if(!target.isStructure&&_glDefPre&&(_ammoObj.breakdown[_glDefPre.id] || 0) > 0){
+      if(_glDefPre && (_ammoObj.breakdown[_glDefPre.id] || 0) > 0){
         _usedAmmoId = _glDefPre.id;
         _btr._cannonFirstShotDone[wid] = true;
       }
@@ -578,10 +576,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
     /* rev-gl-atgm: 选弹顺序 */
     const _hasArmored = alive.some(function(e){ return e.isArmored === true; });
     let _order;
-    if(target.isStructure){
-      /* 鋼筋混凝土以爆破碎壞為主；聚能與動能彈只用於沒有高爆時。 */
-      _order = ['he','heat','gl_atgm','ap'];
-    } else if(_hasArmored){
+    if(_hasArmored){
       _order = ['ap','heat','gl_atgm','he'];
     } else {
       const _isRPGTarget = target && target.hasRPG && target.rpgAmmo > 0;
@@ -726,7 +721,6 @@ const _bulletRef = window._weaponFire({
       weaponId: wid,
       ammoId: _usedAmmoId,
       target: target,
-      targetWorldX: (target.isStructure&&typeof window._bossStructureAimX==='function')?window._bossStructureAimX(target):undefined,
       attacker: p,
       startX: _mzStartX,
       startY: _mzStartY,
@@ -753,11 +747,9 @@ const _bulletRef = window._weaponFire({
           }
           var _shown = 0, _hpLost = 0;
           if(tgt.isStructure){
-            const effect=window._bossConcreteDamage(tgt,{wid:wid,ammoId:_usedAmmoId,blastKey:_spMainW&&_spMainW.fragKey,
-              penMM:penMM,caliberMM:(_usedAmmoId&&VEHICLE_ATGM_AMMO[_usedAmmoId]&&VEHICLE_ATGM_AMMO[_usedAmmoId].caliberMM)||VEHICLE_WEAPON_CALIBER_MM[wid],
-              hitX:(_bulletRef&&typeof _bulletRef.impactX==='number')?_bulletRef.impactX:hitX,mixIsHE:_mixIsHE,preset:_preset30});
-            _hpLost=effect.hpLost;_shown=_hpLost;
-            if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(tgt);
+            const before=tgt.hp;
+            tgt.hp=Math.max(0,tgt.hp-baseDmg);
+            _hpLost=before-tgt.hp;_shown=_hpLost;
             _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
           } else if(tgt.isBoss){
             var _h0 = battle.bossHp, _a0 = battle.bossArmor, _s0 = battle.shieldHp || 0;
@@ -792,17 +784,6 @@ const _bulletRef = window._weaponFire({
         },
         onMiss: function(impactX, impactY){
         const _spMissW = _getVehicleSplashParams(wid, _usedAmmoId, _mixIsHE, _preset30, _isAinet);
-        /* 高爆射偏仍在實際落點產生超壓；只有門洞材料模型接收它，
-           不把建築破壞誤算成人員破片，也不補償機槍穿孔。 */
-        if(target&&target.isStructure){
-          const effect=window._bossConcreteDamage(target,{wid:wid,ammoId:_usedAmmoId,blastKey:_spMissW&&_spMissW.fragKey,
-            hitX:impactX,mixIsHE:_mixIsHE,preset:_preset30,caliberMM:0,penMM:0});
-          if(effect.hpLost>0){
-            if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(target);
-            _vehicleCombatFeedback(target.worldX,'-'+Math.round(effect.hpLost),'armor');
-            if(target.hp<=0)_onBTRKillTarget(target,wid,c,_usedAmmoId);
-          }
-        }
         if(_spMissW && target){
           _applyVehicleSplash(_spMissW, impactX, wid, _usedAmmoId);
         }
@@ -810,9 +791,6 @@ const _bulletRef = window._weaponFire({
     });
     /* 射程閘門或參數錯誤會返回 null：這不是成功開火，不得扣彈或上報 ok。 */
     if(!_bulletRef){ _restoreShotAmmo(); return false; }
-    if(c.sweep){
-      if(typeof window._bossSweepNoteTarget==='function')window._bossSweepNoteTarget(target,wid);
-    }
     /* rev-atgm-flighttime: 供 _fireMuzzle 计算导弹视觉速度 */
     const _flightSec = (_bulletRef && typeof _bulletRef.flightTimeSec === 'number' && _bulletRef.flightTimeSec > 0) ? _bulletRef.flightTimeSec : 1;
     return { ok: true, ammoId: _usedAmmoId, reloadMs: _calcReloadMs(wid), flightTimeSec: _flightSec, realSpeedMps: _spd };
@@ -1117,7 +1095,7 @@ return (typeof MUZZLE_PROFILES !== 'undefined' && MUZZLE_PROFILES[wid] ? MUZZLE_
 }
 
 function _vAmmoRackMax(){
-  return (typeof hasSkill === 'function' && hasSkill('vehicleAmmoRackService')) ? 750 : 600;
+  return (typeof hasSkillEffect === 'function' && isEffective('vehicleAmmoRackService')) ? 750 : 600;
 }
 window._vAmmoRackMax = _vAmmoRackMax;
 
@@ -1321,7 +1299,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   var wx = (veh && typeof veh.worldX === 'number') ? veh.worldX : 0;
   var dmg = Math.max(0, Math.round(hit.dmg || 0));
   /* 防崩落內襯：穿透後的內部後果統一減傷，所有部件一致，不改外層穿透。 */
-  if(typeof hasSkill === 'function' && hasSkill('vehicleSpallLiner')) dmg = Math.max(0, Math.round(dmg * 0.75));
+  if(typeof hasSkillEffect === 'function' && isEffective('vehicleSpallLiner')) dmg = Math.max(0, Math.round(dmg * 0.75));
   var out = { component:hit.comp, internal:hit.internal, seat:hit.seat || null,
     weaponId:hit.weaponId || null, dmg:dmg, destroyed:false, decisive:false, detonated:false };
   if(hit.comp === 'obstacle' || dmg <= 0){ out.dmg = 0; return out; }
