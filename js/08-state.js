@@ -109,7 +109,7 @@ const SKILL_DEFS = {
     detail:'優先瞄準腿部，適合限制行動或避開軀幹防護。'
   },
   aimAdaptive:{
-    name:'適配瞄準', icon:'aim-adaptive.png', tier:3, requires:['aimBody'], requiresEffective:['aimBody'], excludes:[], group:'aiming',
+    name:'適配瞄準', icon:'aim-adaptive.png', tier:3, requires:['aimBody'], requiresEffective:['aimBody'], extends:'aimBody', excludes:[], group:'aiming', choice:'aimPreset',
     detail:'依武器、彈藥穿深與目標防護，自動選擇頭部、身體或腿部。'
   },
   aimHeadFocus:{
@@ -146,6 +146,41 @@ function skillTier(id, seen){
   return 1 + Math.max.apply(null,parents.map(function(parent){ return skillTier(parent,new Set(seen)); }));
 }
 function skillCost(id){ return Math.max(0,2 * (skillTier(id) - 1)); }
+/* extends 只延續所屬路線；研發身份、前置與生效仍由各關係分別判定。 */
+function skillLineage(id){
+  const lineage = new Set();
+  let current = id;
+  while(current && SKILL_DEFS[current] && !lineage.has(current)){
+    lineage.add(current);
+    current = SKILL_DEFS[current].extends;
+  }
+  return lineage;
+}
+function skillDependsOn(id, ancestor){
+  const seen = new Set(), pending = [id];
+  while(pending.length){
+    const current = pending.pop();
+    if(seen.has(current)) continue;
+    seen.add(current);
+    const def = SKILL_DEFS[current];
+    if(!def) continue;
+    const parents = (def.requires || []).concat(def.requiresAny || []);
+    if(def.extends) parents.push(def.extends);
+    for(const parent of parents){
+      if(parent === ancestor) return true;
+      if(!seen.has(parent)) pending.push(parent);
+    }
+  }
+  return false;
+}
+function skillsExclude(a, b){
+  const aLine = skillLineage(a), bLine = skillLineage(b);
+  for(const source of aLine){
+    const excludes = SKILL_DEFS[source].excludes || [];
+    for(const target of bLine) if(excludes.indexOf(target) !== -1) return true;
+  }
+  return false;
+}
 /* 研發、生效與作用對象是三個獨立問題；UI 不再反推其中任何一項。 */
 function isResearched(id){
   if(!SKILL_DEFS[id]) return false;
@@ -160,7 +195,8 @@ function isEffective(id){
   }
   if(def.default && def.choice){
     const replaced = state.player.skills.some(function(sid){
-      return sid !== id && SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === def.choice;
+      const other = SKILL_DEFS[sid];
+      return sid !== id && other && other.choice === def.choice && !skillLineage(sid).has(id);
     });
     if(replaced) return false;
   }
@@ -192,10 +228,11 @@ function canResearch(id){
   for(const req of def.requiresEffective || []) if(!isEffective(req)) return false;
   if(def.requiresAny && def.requiresAny.length && !def.requiresAny.some(function(req){ return isResearched(req); })) return false;
   for(const req of def.requires || []) if(!isResearched(req)) return false;
-  for(const blocked of def.excludes || []){
-    /* 互斥只發生於同層且目前生效的選項；固有父級不阻擋子級研發。 */
-    if(skillTier(blocked) !== skillTier(id)) continue;
-    if(isResearched(blocked) && isEffective(blocked)) return false;
+  /* 前置路線不與自身互斥；進階項沿 extends 承繼所屬路線的互斥關係。 */
+  for(const otherId in SKILL_DEFS){
+    if(otherId === id || !isResearched(otherId) || !isEffective(otherId)) continue;
+    if(skillDependsOn(id, otherId) || skillDependsOn(otherId, id)) continue;
+    if(skillsExclude(id, otherId) || skillsExclude(otherId, id)) return false;
   }
   return getSkillPoints() >= skillCost(id);
 }
