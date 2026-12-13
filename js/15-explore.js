@@ -245,7 +245,7 @@ function _renderBg(){
   if(window.STRATA && window.STRATA.ready()){
     const zone = document.getElementById('zone1');
     if(!window.STRATA.routeReady(_region,_ri)){
-      if(zone)zone.style.visibility='hidden';
+      window.STRATA.preloadRoute(_region,_ri);
       return;
     }
     if(zone)zone.style.visibility='';
@@ -253,9 +253,7 @@ function _renderBg(){
     window.STRATA.setRoute(_region, _ri);
     window.STRATA.frameNode(zone, node, window._exploreViewX(ex), _region, _ri);
   } else {
-    /* 正確場景未就緒時不得以舊圖或其他地區圖冒充背景。 */
-    const zone = document.getElementById('zone1');
-    if(zone)zone.style.visibility='hidden';
+    /* 資料未就緒時不替換現有畫布，也不顯示其他地區的佔位圖。 */
     return;
   }
   const t = document.querySelector('#zone1 .zone-title');
@@ -273,7 +271,7 @@ function _updateBgTransform(){
     const region = (node && node.region) || ex.region;
     const routeIdx = (node && node.routeIdx !== undefined) ? node.routeIdx : (ex.routeIdx || 0);
     if(!window.STRATA.routeReady(region,routeIdx)){
-      z1.style.visibility='hidden';
+      window.STRATA.preloadRoute(region,routeIdx);
       return;
     }
     z1.style.visibility='';
@@ -281,8 +279,7 @@ function _updateBgTransform(){
     if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
     return;
   }
-  /* Strata 未就緒時同樣禁止舊場景或佔位場景出圖。 */
-  z1.style.visibility='hidden';
+  /* Strata 未就緒時不替換現有畫布，不顯示其他地區的佔位圖。 */
 }
 
 const _bgPreloadCache = new Set();

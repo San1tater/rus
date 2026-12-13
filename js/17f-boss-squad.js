@@ -224,12 +224,14 @@
     syncPlayerDepth(b);
   }
   function mountSquadCanvas(b){
-    const fx=document.getElementById('battle-fx'); if(!fx) return null;
+    const fx=document.getElementById('battle-fx');
+    const world=(window.SceneModel&&typeof SceneModel.worldRoot==='function')?SceneModel.worldRoot(document.getElementById('zone1')):null;
+    if(!fx||!world) return null;
     let cv=document.getElementById('boss-squad-canvas');
     if(!cv){
       cv=document.createElement('canvas'); cv.id='boss-squad-canvas';
       cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:auto;touch-action:none;';
-      fx.appendChild(cv);
+      world.appendChild(cv);
       cv.addEventListener('pointerdown',function(e){
         if(e.button!==undefined && e.button!==0) return;
         if(!battle || !squadOf(battle)) return;
@@ -254,7 +256,7 @@
     if(!dead){
       dead=document.createElement('canvas');dead.id='boss-corpse-canvas';
       dead.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;';
-      fx.appendChild(dead);
+      world.appendChild(dead);
     }
     cv._corpseCanvas=dead;
     return cv;
