@@ -303,6 +303,7 @@ function defaultState(){
     pendingHealFull:false,
     regionProgress:{},
     activeRegion:null,
+    activeRouteIdx:null,
     base:{slots:new Array(12).fill(null).map(function(_,i){return i===0?{id:'control',lv:1}:null;})},
     garden:{plots:new Array(20).fill(null),storage:{}},
     servants:[],

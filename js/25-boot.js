@@ -216,7 +216,10 @@ document.addEventListener('visibilitychange', () => {
   if(document.hidden){ save(); }
   else { offlineSettle(); refreshPlayerStats(); save(); renderCurrentTab(); }
 });
-window.addEventListener('beforeunload', save);
+window.addEventListener('beforeunload', function(){
+  if(window._syncExploreWorld)window._syncExploreWorld();
+  save();
+});
 
 /* ===== 初始化 ===== */
 async function init(){

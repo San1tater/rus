@@ -957,7 +957,7 @@ function initStrataRuntime(G) {
   var IMG = {}, MISS = {}, PEND = {}, DATA = null, META = null, MAP = null, ASSETS = {}, MAP_OK = {};
   var CN = { '廢棄工廠': 'factory', '廢棄實驗室': 'lab', '郊區公路': 'road', '輻射沼澤': 'swamp', '廢土核心': 'core' };
   var _back = null, _front = null, _near = null, _bctx = null, _fctx = null, _nctx = null, _z = null;
-  var _route = null, _rk = 'factory', _ri = 0, _W = 0, _H = 0, _dpr = 1, _x = 0, MC = {};
+  var _route = null, _W = 0, _H = 0, _dpr = 1, _x = 0, _tier = 1, MC = {};
   var CACHE = {}, CACHE_BYTES = 0, CLOCK = 0, IN_FRAME = false, IDLE = 0, MISS_KEYS = [], WARM_SIG = '';
   var CFG = { chunkM: 6, budget: 192 * 1024 * 1024, warmAhead: 1 };
   var STATS = { frames: 0, cachedFrames: 0, legacyFrames: 0, cacheHits: 0, cacheMisses: 0,
@@ -1143,7 +1143,7 @@ function initStrataRuntime(G) {
     var speed = (typeof G._currentWorldSpeed === 'function') ? Math.abs(G._currentWorldSpeed()) : 0;
     var ahead = speed > 8 ? 4 : (speed > 2 ? 3 : 1);
     if (CFG.warmAhead !== ahead) { CFG.warmAhead = ahead; WARM_SIG = ''; }
-    var tier = /II$/.test(_rk) ? 2 : 1;
+    var tier = _tier;
     var sig = [routeKey(rt), Math.floor(_x / CFG.chunkM), _W, _H, _dpr, tier, ahead].join('@');
     if (sig === WARM_SIG) return; WARM_SIG = sig;
     IDLE = setTimeout(function () {
@@ -1278,7 +1278,7 @@ function initStrataRuntime(G) {
       return b;
     },
     setRoute: function (region, ri) {
-      var rt = routeOf(region, ri); _rk = keyOf(region); _ri = ri | 0;
+      var rt = routeOf(region, ri);
       if (rt && rt !== _route) { _route = rt; API.preloadRoute(region, ri); }
       return rt;
     },
@@ -1299,7 +1299,9 @@ function initStrataRuntime(G) {
         _front.style.width = W + 'px'; _front.style.height = H + 'px';
         _near.style.width = W + 'px'; _near.style.height = H + 'px'; dropCaches();
       }
-      _x = o.worldX || 0; _bctx.setTransform(dpr, 0, 0, dpr, 0, 0); _fctx.setTransform(dpr, 0, 0, dpr, 0, 0); _nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      _x = o.worldX || 0;
+      _tier = o.tier || (/II$/.test(String(o.region)) ? 2 : 1);
+      _bctx.setTransform(dpr, 0, 0, dpr, 0, 0); _fctx.setTransform(dpr, 0, 0, dpr, 0, 0); _nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       STATS.frames++;
       var out;
       if (manifestOK(rt)) {

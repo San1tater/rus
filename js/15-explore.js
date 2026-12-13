@@ -902,6 +902,13 @@ function _corpseDeathFrame(corpse, now){
   return Math.min(last, Math.floor(Math.max(0, now - at) / (1000 / anim.fps)));
 }
 
+function _corpseLeft(corpse){
+  const fx=document.getElementById('explore-fx'),ex=window._explore;
+  if(!fx||!ex)return 0;
+  const sm=computeScreenMetrics(fx.clientWidth,fx.clientHeight);
+  return fx.clientWidth*EXPLORE_HERO_X_RATIO+(corpse.worldX-_exploreViewX(ex))*sm.bgPixelsPerMeter-corpse.footX;
+}
+
 function _ensureCorpseVisual(corpse){
   if(!corpse || !corpse.enemy) return false;
   if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return false;
@@ -925,6 +932,7 @@ function _ensureCorpseVisual(corpse){
   corpse._lastDeathFrame = frame;
   const w = document.createElement('div');
   w.style.cssText = 'position:absolute;bottom:0;pointer-events:none;will-change:left;width:' + r.drawW + 'px;height:' + r.drawH + 'px;';
+  w.style.left = _corpseLeft(corpse) + 'px';
   r.canvas.style.cssText = 'width:100%;height:100%;display:block;';
   w.appendChild(r.canvas);
   layer.appendChild(w);
@@ -956,9 +964,6 @@ function _updateCorpsesLayout(){
   if(!ex.corpses || !ex.corpses.length) return;
   const z1 = document.getElementById('zone1'), fx = document.getElementById('explore-fx');
   if(!z1 || !fx) return;
-  const sm = computeScreenMetrics(z1.clientWidth, z1.clientHeight);
-  const ppm = sm.bgPixelsPerMeter;
-  const px = fx.clientWidth * EXPLORE_HERO_X_RATIO;
   const now = performance.now();
   for(let i = ex.corpses.length - 1; i >= 0; i--){
     const c = ex.corpses[i];
@@ -968,7 +973,7 @@ function _updateCorpsesLayout(){
       c._drawDeathFrame(frame);
       c._lastDeathFrame = frame;
     }
-    const left = px + (c.worldX - window._exploreViewX(ex)) * ppm - c.footX;
+    const left = _corpseLeft(c);
     c.wrap.style.left = left + 'px';
     if((!c.enemy || c.looted || c.enemy._lootDone) && left + c.drawW < -50){
       try { c.wrap.remove(); } catch(e){}
@@ -1683,6 +1688,7 @@ return;
         }
         ex.nodes = ex.nodes.concat(_m.nodes);
         ex.totalLen = _off + _m.totalLen;
+        _syncExploreWorld();
       }
     }
   }
@@ -1825,10 +1831,29 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
 
   if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){
     ex._lastSaveAt = now;
-    const kk = ex.region + '#' + ex.routeIdx;
-    if(state.explore && state.explore[kk]) state.explore[kk].worldX = ex.worldX;
+    _syncExploreWorld();
   }
 }
+
+/* 探索是連續世界；不能只保存初始地圖與一個世界座標。 */
+function _syncExploreWorld(){
+  const ex=window._explore;
+  if(!ex||!ex.region||!Array.isArray(ex.nodes))return;
+  const key=ex.region+'#'+ex.routeIdx;
+  if(!state.explore)state.explore={};
+  let saved=state.explore[key];
+  if(!saved){
+    saved={worldX:0,routeIdx:ex.routeIdx,mapRevision:ex.mapRevision};
+    state.explore[key]=saved;
+  }
+  saved.worldX=ex.worldX;
+  saved.nodes=ex.nodes;
+  saved.covers=ex.covers||[];
+  saved.totalLen=ex.totalLen;
+  saved.routeIdx=ex.routeIdx;
+  saved.mapRevision=ex.mapRevision;
+}
+window._syncExploreWorld=_syncExploreWorld;
 
 /* ============== 進入地圖 ============== */
 function _startMap(region, ri){
@@ -1837,6 +1862,9 @@ function _startMap(region, ri){
   const rs = ROUTES[region];
   if(!rs) return;
   if(ri === undefined || ri === null) ri = Math.floor(Math.random() * rs.length);
+  if(!rs[ri]) ri = 0;
+  state.activeRegion=region;
+  state.activeRouteIdx=ri;
   const persisted = _ensureES(region, ri);
   /* rev-fix-world-norewind: 同一 region 且已 active 時不倒退 worldX */
   const _sameRegion = (ex.region === region && ex.active === true);
@@ -2134,7 +2162,7 @@ window.renderExplore = function(){
       z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div>';
     }
     if(_needStart){
-      try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
+      try { _startMap(region,typeof state.activeRouteIdx==='number'?state.activeRouteIdx:undefined); } catch(e){ console.warn('[explore startMap]', e); }
     } else {
       ex._bgDirty = true;
       if(!ex.passengersFollowing) ex.passengersFollowing = [];
