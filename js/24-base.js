@@ -71,8 +71,9 @@ function skillNodeHTML(id){
   const unlocked = hasSkill(id), available = canUnlockSkill(id);
   const excluded = !unlocked && (def.excludes || []).some(function(sid){ return isSkillSelected(sid); });
   const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
-  const actionable = unlocked || available;
-  const stateText = unlocked ? '已解鎖' : (excluded ? '路線互斥' : (available ? '可解鎖' : '尚未解鎖'));
+  const covered = isSkillSelected(id) && !unlocked;
+  const actionable = isSkillSelected(id) || available;
+  const stateText = unlocked ? '生效中' : (covered ? '已被覆蓋' : (excluded ? '路線互斥' : (available ? '可研發' : '不可研發')));
   return '<div class="skill-node ' + stateClass + (skillCost(id) === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
@@ -196,7 +197,7 @@ function _layoutSkillTree(page){
     const childTier = Number(row.dataset.tier);
     for(const holder of row.querySelectorAll('.skill-tier-node')){
       const id = holder.querySelector('[data-skill-node]').getAttribute('data-skill-node');
-      const def = SKILL_DEFS[id], parents = (def.requires || []).concat(def.requiresAny || []);
+      const def = SKILL_DEFS[id], parents = def.chain ? [def.chain] : (def.requires || []).concat(def.requiresAny || []);
       for(const parentId of parents){
         const parent = track.querySelector('[data-skill-node="' + parentId + '"]'), parentRow = parent && parent.closest('.skill-tier-row');
         if(!parentRow) continue;
@@ -227,7 +228,7 @@ function _layoutSkillTree(page){
         left = index / nodes.length * 100; right = (index + 1) / nodes.length * 100;
         x = (left + right) / 2;
       } else {
-        const def = SKILL_DEFS[id], parents = (def.requires || []).concat(def.requiresAny || []);
+        const def = SKILL_DEFS[id], parents = def.chain ? [def.chain] : (def.requires || []).concat(def.requiresAny || []);
         const parentInfo = parents.map(function(parentId){
           const p = track.querySelector('[data-skill-node="' + parentId + '"]'), holder = p && p.closest('.skill-tier-node');
           const row = p && p.closest('.skill-tier-row');

@@ -21,7 +21,7 @@ const SAVE_KEY = 'wasteland_save_v17_5';
 const SKILL_GROUPS = { shooting:'射擊', aiming:'瞄準', logistics:'後勤', vehicle:'載具', passenger:'載員' };
 const SKILL_DEFS = {
   vehicleShortStopFire:{
-    name:'短停射擊', icon:'short-stop-fire.png', requires:[], excludes:['vehicleLowSpeedFire'], group:'vehicle', choice:'vehicleFire', default:true,
+    name:'短停射擊', icon:'short-stop-fire.png', requires:[], excludes:[], group:'vehicle', choice:'vehicleFire', default:true,
     detail:'車輛接敵後先停穩，再使用車載武器射擊。'
   },
   vehicleSpallLiner:{
@@ -29,7 +29,7 @@ const SKILL_DEFS = {
     detail:'車輛被擊穿後，乘員與內部部件受到的傷害降低 25%。'
   },
   vehicleLowSpeedFire:{
-    name:'低速移動射擊', icon:'low-speed-fire.png', requires:['vehicleShortStopFire'], excludes:['vehicleShortStopFire'], group:'vehicle', choice:'vehicleFire',
+    name:'低速移動射擊', icon:'low-speed-fire.png', requires:['vehicleShortStopFire'], overrides:['vehicleShortStopFire'], excludes:[], group:'vehicle', choice:'vehicleFire',
     detail:'接敵時以本車道路最高速的四分之一前進並開火；沒有穩定器的車輛更容易受行進影響。'
   },
   vehicleSManeuver:{
@@ -49,27 +49,27 @@ const SKILL_DEFS = {
     detail:'載員下車後主動向前搜索並攻擊敵人。'
   },
   passengerShootBasic:{
-    name:'基礎射擊', icon:'basic-training.png', requires:[], excludes:['passengerShootBurst','passengerShootControlled'], group:'passenger', choice:'passengerShooting', default:true,
-    detail:'載員與守衛沿用基本射擊節奏。'
+    name:'基礎訓練', icon:'basic-training.png', requires:[], excludes:[], group:'passenger', choice:'passengerShooting', default:true,
+    detail:'連續射擊會依次進入點射、短點射、長點射與掃射；停火約 0.6 秒後重新從點射開始。'
   },
   passengerShootBurst:{
-    name:'連發精通', icon:'burst-mastery.png', requires:['passengerShootBasic'], excludes:['passengerShootBasic','passengerShootControlled'], group:'passenger', choice:'passengerShooting',
+    name:'連發精通', icon:'burst-mastery.png', requires:['passengerShootBasic'], overrides:['passengerShootBasic'], excludes:[], group:'passenger', choice:'passengerShooting',
     detail:'載員與守衛連續射擊時，後座影響降低 25%。'
   },
   passengerShootControlled:{
-    name:'點射精通', icon:'controlled-burst.png', tier:3, requires:['passengerShootBasic'], excludes:['passengerShootBasic','passengerShootBurst'], group:'passenger', choice:'passengerShooting', chain:'passengerShootBurst',
+    name:'點射精通', icon:'controlled-burst.png', tier:3, requires:['passengerShootBurst'], overrides:['passengerShootBurst'], excludes:[], group:'passenger', choice:'passengerShooting',
     detail:'載員與守衛依武器能力使用短點射或長點射，每組射擊後等待準星回正。'
   },
   passengerAimBody:{
-    name:'身體中心', icon:'aim-body.png', requires:[], excludes:['passengerAimHead','passengerAimLeg'], group:'passenger', choice:'passengerAiming', default:true,
+    name:'身體中心', icon:'aim-body.png', requires:[], excludes:[], group:'passenger', choice:'passengerAiming', default:true,
     detail:'載員與守衛優先瞄準目標的身體中心。'
   },
   passengerAimHead:{
-    name:'頭部中心', icon:'aim-head.png', requires:['passengerAimBody'], excludes:['passengerAimBody','passengerAimLeg'], group:'passenger', choice:'passengerAiming',
+    name:'頭部中心', icon:'aim-head.png', requires:['passengerAimBody'], overrides:['passengerAimBody'], excludes:[], group:'passenger', choice:'passengerAiming',
     detail:'載員與守衛優先瞄準面部，目標區域更小。'
   },
   passengerAimLeg:{
-    name:'腿部中心', icon:'aim-leg.png', tier:3, requires:['passengerAimBody'], excludes:['passengerAimBody','passengerAimHead'], group:'passenger', choice:'passengerAiming', chain:'passengerAimHead',
+    name:'腿部中心', icon:'aim-leg.png', tier:3, requires:['passengerAimHead'], overrides:['passengerAimHead'], excludes:[], group:'passenger', choice:'passengerAiming',
     detail:'載員與守衛優先瞄準腿部，用於限制行動或避開軀幹防護。'
   },
   shootBasicTraining:{
@@ -152,9 +152,16 @@ function isSkillSelected(id){
   return !!(state.player && Array.isArray(state.player.skills) && state.player.skills.indexOf(id) !== -1);
 }
 function hasSkill(id){
-  if(isSkillSelected(id)) return true;
   const def = SKILL_DEFS[id];
-  if(!def || !def.default || !def.choice || !state.player || !Array.isArray(state.player.skills)) return false;
+  if(!def) return false;
+  if(isSkillSelected(id)){
+    for(const sid of state.player.skills){
+      const other = SKILL_DEFS[sid];
+      if(other && (other.overrides || []).indexOf(id) !== -1) return false;
+    }
+    return true;
+  }
+  if(!def.default || !def.choice || !state.player || !Array.isArray(state.player.skills)) return false;
   const selected = state.player.skills.some(function(sid){
     return SKILL_DEFS[sid] && SKILL_DEFS[sid].choice === def.choice;
   });
