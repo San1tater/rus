@@ -80,6 +80,8 @@ if(BossModule.isActive()){
     if(typeof closeControlCenter === 'function'){ closeControlCenter(); }
     if(typeof closeWorkbenchPage === 'function'){ closeWorkbenchPage(); }
     currentTab = _nextTab;
+    /* 所有主頁簽在路由入口統一切換特效場景；後院不走 renderCurrentTab，不能漏激活。 */
+    if(window.SceneFX) SceneFX.activate(currentTab);
     if(currentTab === 'base') _regionScrollPos = 0;
     $$('.tab').forEach(x => x.classList.toggle('active', x === t));
     if(currentTab === 'garden'){

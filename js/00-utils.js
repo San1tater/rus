@@ -627,7 +627,7 @@ window.GRENADE_ICON_PX = 20;
 /* 場景與短暫視覺效果的唯一生命週期。切頁同時清理快取與舊效果，
    新場景未就緒前不得建立粒子或治療標記。 */
 window.SceneFX = (function(){
-  const OWNERS={explore:'explore',combat:'boss',garden:'garden',base:'base'};
+  const OWNERS={explore:'explore',combat:'boss',garden:'raid',base:'base'};
   let active=null;
   function activate(tab){
     const next=OWNERS[tab]||tab;
