@@ -230,7 +230,7 @@
     let cv=document.getElementById('boss-squad-canvas');
     if(!cv){
       cv=document.createElement('canvas'); cv.id='boss-squad-canvas';
-      cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:auto;touch-action:none;';
+      cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:'+window.SceneModel.bossActorZ.player+';pointer-events:auto;touch-action:none;';
       world.appendChild(cv);
       cv.addEventListener('pointerdown',function(e){
         if(e.button!==undefined && e.button!==0) return;
@@ -255,7 +255,7 @@
     let dead=document.getElementById('boss-corpse-canvas');
     if(!dead){
       dead=document.createElement('canvas');dead.id='boss-corpse-canvas';
-      dead.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;';
+      dead.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:'+window.SceneModel.bossActorZ.corpse+';pointer-events:none;';
       world.appendChild(dead);
     }
     cv._corpseCanvas=dead;
@@ -734,7 +734,12 @@
       a._lootWear[wearSlot]=Math.min(1,(a._lootWear[wearSlot]||0)+wear/total);
     }
     b.damageDealt+=(actualHp0-a.hp)+(actualArmor0-a.armor);
-    if(!skipHitFx){const shown=res.hpLost>0?res.hpLost:res.armorLost,pos=getAimTargetPos();spawnHitFx('boss',0,'-'+Math.round(shown)+(isCrit?'!':''),(res.hpLost>0?(isCrit?'crit':''):'armor'),pos.x,pos.y);}
+    if(!skipHitFx){
+      const shown=res.hpLost>0?res.hpLost:res.armorLost;
+      const hv=(typeof window._getTargetHitVisualWorld==='function')?window._getTargetHitVisualWorld(a):null;
+      const pos=hv?window._bossWorldToScreenN(hv.wx,hv.wy,a.worldZ||0):getAimTargetPos();
+      spawnHitFx('boss',0,'-'+Math.round(shown)+(isCrit?'!':''),(res.hpLost>0?(isCrit?'crit':''):'armor'),pos.x,pos.y);
+    }
     syncSelected(b);if(a.hp<=0)actorDeath(b,a);
     return res;
   };
@@ -820,11 +825,13 @@
         if(!battle||battle.settling||!tgt||tgt.hp<=0)return;
         const r=_resolveSingleAttack({ammoId:ammo.id,ammoRarity:ammo.rarity,weaponRarity:w.rarity,penMM:ammo.def.penMM||0,fallbackDmg:ammo.def.dmg},tgt);
         tgt.hp=Math.max(0,tgt.hp-r.hpLost);tgt.armor=Math.max(0,tgt.armor-r.armorLost);
-        spawnHitFx('player',0,'-'+r.totalShown+(r.crit?'!':''),r.crit?'crit':(r.hpLost>0?'enemy':'armor'),battle.px,battle.py);
+        const hv=(typeof window._getTargetHitVisualWorld==='function')?window._getTargetHitVisualWorld(tgt):null;
+        const sp=hv?window._bossWorldToScreenN(hv.wx,hv.wy,tgt.worldZ||0):{x:battle.px,y:battle.py};
+        spawnHitFx('player',0,'-'+r.totalShown+(r.crit?'!':''),r.crit?'crit':(r.hpLost>0?'enemy':'armor'),sp.x,sp.y);
         window._bossHurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;
         if(tgt.hp<=0)endBattle(false);
       },
-      onMiss:function(){if(battle)spawnHitFx('player',0,'MISS','armor',battle.px,battle.py);}
+      onMiss:function(ix,iy){if(battle){const sp=window._bossWorldToScreenN(ix,Math.max(0,iy));spawnHitFx('player',0,'MISS','armor',sp.x,sp.y);}}
     });
   }
 

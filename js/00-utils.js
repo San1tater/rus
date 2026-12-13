@@ -286,6 +286,8 @@ window._battleCanPlayerMove = function(unit, now){
   if(!unit||unit!==battle||typeof unit.moveDir!=='number'||unit.moveDir===0)return false;
   now=typeof now==='number'?now:performance.now();
   const lock=typeof window._battleMoveLock==='function'?window._battleMoveLock(now):0;
+  /* hitstop 期間雙向都停止實際位移，但保留本次搖桿輸入；時間到自然恢復。 */
+  if(typeof unit._hurtMoveLockUntil==='number'&&now<unit._hurtMoveLockUntil)return false;
   return !unit.consuming&&!unit.reloading&&lock<2&&
     (unit.moveDir<0||(!unit.firing&&now>=(unit.shotLockUntil||0)&&lock===0));
 };

@@ -1370,7 +1370,7 @@ function manualHeal(){
 }
 
 /* rev-move-lock-graded: 移動鎖唯一真相 —— 直接讀 battleHeroAnim（渲染用的同一份狀態）。
-   0 = 自由；1 = committed 動作或短暫 hitstop（僅擋前進，後退保留逃生豁免）；
+   0 = 自由；1 = committed 動作或短暫 hitstop；實際雙向位移由 _battleCanPlayerMove 統一判定。
    受擊以獨立時間戳恢復，不把整段 hurt 動畫或本次搖桿輸入全部鎖死。
    舊版 canMove 逐一列舉 consuming / reloading / firing / shotLockUntil：
    點擊切換武器（switch_* 900ms、投擲欄 idle+900ms）完全沒進閘門；
@@ -1459,7 +1459,7 @@ const hasMoveInput = (battle.moveDir !== 0);
 if(hasMoveInput)battleHeroAnim._moveFlipX=battle.moveDir<0;
 /* rev-detect: 後退輸入立即取消殘餘連射，避免被 burst 卡住無法後退 */
 if(hasMoveInput && battle.moveDir < 0){ battle.burstLeft = 0; battle.fireHeld = false; }
-/* rev-move-lock-graded: 動作與受擊只擋前進，後退保留逃生豁免。
+/* 動作鎖沿用既有分級；hitstop 由共用位移閘門雙向短停，搖桿輸入本身保留。
    治療中斷只有後退觸發，且硬鎖期間不中斷 —— 否則推搖桿前進會瞬間取消治療。 */
 const _moveLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(now) : 0;
 if(battle.moveDir < 0 && battle.consuming && _moveLock < 2) interruptHeal();

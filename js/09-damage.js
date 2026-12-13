@@ -601,7 +601,7 @@ if(_bullet.isEnemyBullet && !_bullet.isRPG){
     var _srcYf = (_bullet.muzzleN && typeof _bullet.muzzleN.y === 'number') ? _bullet.muzzleN.y : 0.95 - (_bullet.startY || 1.3) * (_chff / _phmf);
     var _tipXf = EXPLORE_HERO_X_RATIO + (_bullet.impactX - _pWXf) / _ccF.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
     var _tipYf = 0.95 - _bullet.impactY * (_chff / _phmf);
-    _ccF.tracers.push({ sx:_srcXf, sy:_srcYf, tx:_tipXf, ty:_tipYf, born:performance.now(), dur:Math.max(200, _bullet.flightTimeSec * 1000), color:(_bullet.tracerColor || '#ffb300'), hit:true, _target:cfg.target });
+    _ccF.tracers.push({ sx:_srcXf, sy:_srcYf, tx:_tipXf, ty:_tipYf, born:performance.now(), dur:Math.max(200, _bullet.flightTimeSec * 1000), color:(_bullet.tracerColor || '#ffb300'), hit:true, _target:cfg.target, _bullet:_bullet });
     _bullet._tracerCreated = true;
   }
 }
@@ -767,7 +767,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
     if(typeof b.onTracer === 'function'){
       try { b.onTracer(_tracerX, _tracerY, tgt, _part); } catch(e){ console.warn('[wpTrace]', e); }
     }
-    if(b.isEnemyBullet && !b.isRPG && !b._tracerCreated){
+    if(b.isEnemyBullet && !b.isRPG){
       var _ccE = (owner && owner.tracers) ? owner : window._combat;
       if(_ccE && _ccE.sm && _ccE.tracers){
         var _pWXe = (_ccE.allies && _ccE.allies[0]) ? _ccE.allies[0].worldX : 0;
@@ -787,7 +787,9 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
           _tipXe = EXPLORE_HERO_X_RATIO + (_tracerX - _pWXe) / _ccE.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
         }
         var _tipYe = 0.95 - _tracerY * (_chfe / _phme);
-        _ccE.tracers.push({ sx:_srcXe, sy:_srcYe, tx:_tipXe, ty:_tipYe, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:true, _target:tgt });
+        var _trE = _ccE.tracers.find(function(t){ return t._bullet === b; });
+        if(_trE){ _trE.tx=_tipXe; _trE.ty=_tipYe; _trE.hit=true; _trE._target=tgt; }
+        else _ccE.tracers.push({ sx:_srcXe, sy:_srcYe, tx:_tipXe, ty:_tipYe, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:true, _target:tgt, _bullet:b });
       }
     }
     if(typeof b.onHit === 'function'){
@@ -902,10 +904,6 @@ b._trailT = _tEnd;
       if(window.CoverSystem) window.CoverSystem.applyDeferred(b);
       b._resolved = true;
       window._hitCtx = { target:b.target, part:null, x:b.impactX, y:b.impactY, z:_ez, isDirect:false, bullet:b };
-      if(typeof b.onMiss === 'function'){
-        try { b.onMiss(b.impactX, b.impactY, _ez, b); } catch(e){ console.warn('[wpMiss]', e); }
-      }
-      window._hitCtx = null;
       var _groundX = b.impactX, _groundY = b.impactY;
       var _sxM = (typeof b.startX === 'number') ? b.startX : 0;
       var _syM = (typeof b.startY === 'number') ? b.startY : 1.3;
@@ -928,7 +926,7 @@ b._trailT = _tEnd;
       _groundX = _sxM + _dxM2 * _tAct;
       _groundY = Math.max(0, _syM + _dyM2 * _tAct);
       var _groundZ = _sz + (_ez - _sz) * _tAct;
-      if(b.isEnemyBullet && !b.isRPG && !b._tracerCreated){
+      if(b.isEnemyBullet && !b.isRPG){
         var _ccM = (owner && owner.tracers) ? owner : window._combat;
         if(_ccM && _ccM.sm && _ccM.tracers){
           var _pWXm = (_ccM.allies && _ccM.allies[0]) ? _ccM.allies[0].worldX : 0;
@@ -940,9 +938,16 @@ b._trailT = _tEnd;
           var _groundPpm = (_ccM.sm && _ccM.sm.bgPixelsPerMeter) || 1;
           var _groundH = (typeof window._fxViewH === 'function' ? window._fxViewH(_ccM.playerCanvas) : 500) || 500;
           var _tipYm = window.SceneModel.groundScreenY(_groundZ, .95, _groundPpm / _groundH);
-          _ccM.tracers.push({ sx:_srcXm, sy:_srcYm, tx:_tipXm, ty:_tipYm, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:false, _target:null, depth:_groundZ });
+          var _trM = _ccM.tracers.find(function(t){ return t._bullet === b; });
+        if(_trM){ _trM.tx=_tipXm; _trM.ty=_tipYm; _trM.hit=false; _trM._target=null; _trM.depth=_groundZ; }
+        else _ccM.tracers.push({ sx:_srcXm, sy:_srcYm, tx:_tipXm, ty:_tipYm, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:false, _target:null, depth:_groundZ, _bullet:b });
         }
       }
+      /* 視覺終點與射失回調共用同一個截斷後落點。 */
+      if(typeof b.onMiss === 'function'){
+        try { b.onMiss(_groundX, _groundY, _groundZ, b); } catch(e){ console.warn('[wpMiss]', e); }
+      }
+      window._hitCtx = null;
       _bullets.splice(i, 1);
     }
   }

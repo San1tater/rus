@@ -1498,6 +1498,8 @@ if(window.BossModule && window.BossModule.battle && window.BossModule.battle.swe
   const _fg = (typeof currentTab === 'undefined') || currentTab === 'explore';
   _tickPassengerWorld(now);
   if(typeof _cleanupDeadEvents === 'function') _cleanupDeadEvents();
+  /* 背景 dirty 與人物治療分開處理；治療只鎖移動，不凍結世界渲染。 */
+  if(_fg && ex._bgDirty) _renderBg();
   /* 治療期間完全停止，不執行任何移動/載員邏輯 */
   if(ex.mode === 'healing'){
 /* rev-combatfix: 觸發戰鬥（敵人進入被發現距離）或受擊 -> 打斷，CD 重置，不消耗 */
@@ -1784,10 +1786,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
   const prev = ex._curNodeIdx || 0;
   const curr = _curNodeIdx();
   if(prev !== curr){ ex._curNodeIdx = curr; ex._bgDirty = true; }
-  if(_fg){
-    if(ex._bgDirty) _renderBg();
-    _updateBgTransform();
-  }
+  if(_fg) _updateBgTransform();
 
   const _searching = ex._lootingUntil > 0 && now < ex._lootingUntil;
   const _normalEventScan = !ex.combatEvent && (ex.mode === 'walk' || ex.mode === 'vehicle') && !(window._combat && window._combat.active);

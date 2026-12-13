@@ -474,18 +474,46 @@ function initStrataComposer(G) {
     return x < ns[0].x0 ? ns[0] : ns[ns.length - 1];
   }
   function envAt(route, x) {
-    var n = nodeAt(route, x), a = n.env, b = a, t = 0, BL = 3.5;
-    var i = route.nodes.indexOf(n);
-    if (x - n.x0 < BL && i > 0) { b = route.nodes[i - 1].env; t = 1 - (x - n.x0) / BL; }
-    else if (n.x1 - x < BL && i < route.nodes.length - 1) { b = route.nodes[i + 1].env; t = 1 - (n.x1 - x) / BL; }
-    return { a: a, b: b, t: Math.max(0, Math.min(1, t)) * .999, node: n };
+    /* 相容回報只描述世界節點；不再提供相機驅動的整屏過渡狀態。 */
+    var n = nodeAt(route, x);
+    return { a:n.env, b:n.env, t:0, node:n };
+  }
+
+  /* 環境屬於世界節點，不屬於相機。所有環境材質只在節點覆蓋的世界區間出現。 */
+  function envSegments(route, x0, x1) {
+    var ns = route.nodes, out = [];
+    if (!ns || !ns.length) return out;
+    if (x0 < ns[0].x0) out.push({ node:ns[0], env:ns[0].env, x0:x0, x1:Math.min(x1, ns[0].x0) });
+    for (var i = 0; i < ns.length; i++) {
+      var n = ns[i], lo = Math.max(x0, n.x0), hi = Math.min(x1, n.x1);
+      if (hi > lo) out.push({ node:n, env:n.env, x0:lo, x1:hi });
+    }
+    var last = ns[ns.length - 1];
+    if (x1 > last.x1) out.push({ node:last, env:last.env, x0:Math.max(x0, last.x1), x1:x1 });
+    return out.filter(function(s){ return s.x1 > s.x0; });
+  }
+  function drawSky(back, o) {
+    var W = o.W, H = o.H, x = o.x, route = o.route, A = o.A;
+    var ppm = GEO.ppmOf(H), heroPx = o.heroPx == null ? HERO_X * W : o.heroPx;
+    var k = ppm * SM.worldScrollScale, wl = x - heroPx / k, wr = wl + W / k;
+    function sx(wx) { return heroPx + (wx - x) * k; }
+    var segs = envSegments(route, wl, wr);
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i], x0 = Math.max(0, sx(s.x0)), x1 = Math.min(W, sx(s.x1));
+      if (x1 <= x0) continue;
+      var im = A[s.env.sky];
+      back.save(); back.beginPath(); back.rect(x0, 0, x1 - x0, H); back.clip();
+      if (im) back.drawImage(im, 0, 0, im.width || im._sw, im.height || im._sh, 0, 0, W, H);
+      else { back.fillStyle = '#0d0b0a'; back.fillRect(x0, 0, x1 - x0, H); }
+      back.restore();
+    }
   }
 
   /* 貼地貼花的尺寸深度各自不同，執行期只投影可見命令；水平速度仍與地面統一。 */
   function drawFlats(back, o) {
     var W = o.W, H = o.H, x = o.x, route = o.route, A = o.A, M = o.M;
     if (!route || !A || !M) return;
-    var ppm = GEO.ppmOf(H), ppmS = GEO.ppmSizeOf(H), heroPx = HERO_X * W;
+    var ppm = GEO.ppmOf(H), ppmS = GEO.ppmSizeOf(H), heroPx = o.heroPx == null ? HERO_X * W : o.heroPx;
     var idx = buildIndex(route), wl = x - heroPx / (ppm * SM.worldScrollScale), wr = wl + W / (ppm * SM.worldScrollScale);
     function sx(wx) { return heroPx + (wx - x) * ppm * SM.worldScrollScale; }
     var fLo = lb(idx.flats, wl - 5), fHi = Math.min(idx.flats.length, lb(idx.flats, wr + 5) + 1);
@@ -498,11 +526,14 @@ function initStrataComposer(G) {
     }
   }
 
-  /* 遠景帶只在環境過渡時重畫；其餘時間沿用同一組低成本共享命令。 */
+  /* 遠景帶按世界節點裁切；相機經過邊界只改變可見範圍，不觸發整屏換圖。 */
   function drawBands(back, o, env, kind) {
-    var W = o.W, H = o.H, x = o.x, A = o.A, M = o.M;
-    var ppm = GEO.ppmOf(H), gtY = GT * H, reg = C.REG[o.route.region];
-    function band(list, p, alpha, hazeA) {
+    var W = o.W, H = o.H, x = o.x, A = o.A, M = o.M, route = o.route;
+    var ppm = GEO.ppmOf(H), gtY = GT * H, reg = C.REG[route.region];
+    var heroPx = o.heroPx == null ? HERO_X * W : o.heroPx, kp = ppm * SM.worldScrollScale;
+    var wl = x - heroPx / kp, wr = wl + W / kp;
+    function sx(wx) { return heroPx + (wx - x) * kp; }
+    function band(list, p, hazeA) {
       if (!list) return;
       for (var i = 0; i < list.length; i++) {
         var im = A[list[i]], mm = M[list[i]]; if (!im || !mm) continue;
@@ -510,24 +541,24 @@ function initStrataComposer(G) {
         var hPx = Math.max(8, mm.hf * H), wPx = hPx * (iw / ih);
         var off = -((x * ppm * p) % wPx); if (off > 0) off -= wPx;
         var y = gtY - hPx + 1;
-        back.globalAlpha = alpha;
         /* 目的 x 保留次像素，讓低速滾動連續；固定寬度只負責遮住相鄰貼圖接縫。 */
         for (var dx = off; dx < W; dx += wPx) back.drawImage(im, 0, 0, iw, ih, dx, y, Math.ceil(wPx) + 1, hPx);
         if (hazeA > 0) {
           var hg = back.createLinearGradient(0, y, 0, gtY);
           hg.addColorStop(0, K.al(reg.haze, 0));
-          hg.addColorStop(.55, K.al(reg.haze, hazeA * alpha * .45));
-          hg.addColorStop(1, K.al(reg.haze, hazeA * alpha));
+          hg.addColorStop(.55, K.al(reg.haze, hazeA * .45));
+          hg.addColorStop(1, K.al(reg.haze, hazeA));
           back.fillStyle = hg; back.fillRect(0, y, W, hPx);
         }
-        back.globalAlpha = 1;
       }
     }
-    var p = SM.worldScrollScale, haze = kind === 'vista' ? .30 : .17;
-    var a = env.a[kind], b = env.b[kind];
-    if ((a || []).join(',') === (b || []).join(',')) { band(a, p, 1, haze); return; }
-    band(a, p, 1 - env.t, haze);
-    if (env.t > .01) band(b, p, env.t, haze);
+    var p = SM.worldScrollScale, haze = kind === 'vista' ? .30 : .17, segs = envSegments(route, wl, wr);
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i], x0 = Math.max(0, sx(s.x0)), x1 = Math.min(W, sx(s.x1));
+      if (x1 <= x0) continue;
+      back.save(); back.beginPath(); back.rect(x0, 0, x1 - x0, H); back.clip();
+      band(s.env[kind], p, haze); back.restore();
+    }
   }
 
   function paint(back, front, o) {
@@ -547,18 +578,16 @@ function initStrataComposer(G) {
     var env = o.envOverride || envAt(route, x + (W * .5 - heroPx) / ppm);
     var reg = C.REG[route.region], pal = reg.pal;
 
-    back.clearRect(0, 0, W, H);
-    front.clearRect(0, 0, W, H);
-    nearCtx.clearRect(0, 0, W, H);
+    if (o.clear !== false) {
+      back.clearRect(0, 0, W, H);
+      front.clearRect(0, 0, W, H);
+      nearCtx.clearRect(0, 0, W, H);
+    }
     back.imageSmoothingEnabled = true; front.imageSmoothingEnabled = true;
 
-    /* ── 1. 天穹：全幅拉伸，永遠補滿頂部 ── */
-    if (on('sky')) {
-      var sa = A[env.a.sky], sb = A[env.b.sky], sameSky = env.a.sky === env.b.sky;
-      if (sa) { back.globalAlpha = sameSky ? 1 : 1 - env.t; back.drawImage(sa, 0, 0, sa.width || sa._sw, sa.height || sa._sh, 0, 0, W, H); back.globalAlpha = 1; }
-      else { back.fillStyle = '#0d0b0a'; back.fillRect(0, 0, W, H); }
-      if (!sameSky && env.t > .01 && sb) { back.globalAlpha = env.t; back.drawImage(sb, 0, 0, sb.width || sb._sw, sb.height || sb._sh, 0, 0, W, H); back.globalAlpha = 1; }
-    } else if (!o.transparentBase) { back.fillStyle = '#0b0a09'; back.fillRect(0, 0, W, H); }
+    /* ── 1. 天穹：按世界節點鋪設，相機只裁切可見部分 ── */
+    if (on('sky')) drawSky(back, o);
+    else if (!o.transparentBase) { back.fillStyle = '#0b0a09'; back.fillRect(0, 0, W, H); }
 
     /* ── 2/3. 遠景 + 中遠景：低成本共享命令；交叉溶接不在離屏快取中凍結。 ── */
     if (on('vista')) drawBands(back, o, env, 'vista');
@@ -588,18 +617,18 @@ function initStrataComposer(G) {
           var ramp = Math.abs(w.h1 - w.h) > .02;
           var wh0 = Math.min(w.h, tm.h), wh1 = Math.min(w.h1, tm.h);
           var top0 = gtY - wh0 * kFar, top1 = gtY - wh1 * kFar;
-          /* 室內屋頂：開闊地不補 ceiling；a/b 環境在過渡區依 env.t 交叉溶接。 */
+          /* 屋頂跟隨牆體所在的世界節點；跨節點牆段分段裁切，不讀相機環境。 */
           if (w.cl && on('ceiling')) {
             var topY = gtY - (ramp ? Math.min(wh0, wh1) : Math.max(wh0, wh1)) * kFar;
-            var cx0 = Math.max(-2, d0), cx1 = Math.min(W + 2, d1);
-            function drawCeil(cim, alpha) {
-              if (!cim || alpha <= 0 || topY <= 0 || cx1 <= cx0) return;
-              wc.save(); wc.globalAlpha = alpha;
+            function drawCeil(cim, cx0, cx1) {
+              if (!cim || topY <= 0 || cx1 <= cx0) return;
               wc.drawImage(cim, 0, 0, cim.width || cim._sw, cim.height || cim._sh, cx0, 0, cx1 - cx0, topY + 1);
-              wc.restore();
             }
-            drawCeil(env.a.ceil ? (A[env.a.ceil] || A['sky_hall']) : null, env.b.ceil !== env.a.ceil ? 1 - env.t : 1);
-            if (env.t > .01 && env.b.ceil !== env.a.ceil) drawCeil(env.b.ceil ? (A[env.b.ceil] || A['sky_hall']) : null, env.t);
+            var ceilSegs = envSegments(route, w.x0, w.x1);
+            for (var ci = 0; ci < ceilSegs.length; ci++) {
+              var cs = ceilSegs[ci], cx0 = Math.max(-2, d0, sx(cs.x0)), cx1 = Math.min(W + 2, d1, sx(cs.x1));
+              drawCeil(cs.env.ceil ? (A[cs.env.ceil] || A['sky_hall']) : null, cx0, cx1);
+            }
           }
           if (!on('wallBody')) continue;
           /* 牆身是一個連續多邊形：先填不透明基底，再以同一 pattern 填紋理。
@@ -692,18 +721,21 @@ function initStrataComposer(G) {
         for (i = 0; i < vg.length; i++) {
           var gs = vg[i], gt2 = A[gs.a], gm = M[gs.a]; if (!gt2 || !gm) continue;
           var giw = gt2.width || gt2._sw, gih = gt2.height || gt2._sh;
-          var twPx = gm.w * k, endX = Math.min(W, sx(gs.x1));
-          if (endX <= 0) continue;
+          var twPx = gm.w * k, startX = Math.max(0, sx(gs.x0)), endX = Math.min(W, sx(gs.x1));
+          if (endX <= 0 || startX >= W || endX <= startX) continue;
           var sy3 = (row.v * gih * 1.35) % gih, sh3 = Math.max(1, (row.v2 - row.v) * gih * 1.35);
           if (sy3 + sh3 > gih) sh3 = gih - sy3;
           var wl2 = x + (0 - heroPx) / kp;
-          var n0b = Math.floor((wl2 - gs.x0) / gm.w);
+          var n0b = Math.floor((Math.max(wl2, gs.x0) - gs.x0) / gm.w);
+          /* 材質只存在於自己的世界段；不得從段首向左覆蓋，也不得越過段尾。 */
+          back.save(); back.beginPath(); back.rect(startX, row.y, endX - startX, row.h); back.clip();
           for (var n2 = n0b; ; n2++) {
             var dx2 = sx(gs.x0 + n2 * gm.w);
             if (dx2 >= endX) break;
             if (dx2 + twPx < 0) continue;
             back.drawImage(gt2, 0, sy3, giw, sh3, Math.floor(dx2), row.y, Math.ceil(twPx) + 1, row.h);
           }
+          back.restore();
         }
       }
       /* 遠端接縫陰影 */
@@ -792,10 +824,11 @@ function initStrataComposer(G) {
        實體近景仍在 front；光、暗角與調色統一沉到 back。 ── */
     if (on('atmos')) {
       /* 窗光柱 */
-      if (on('light') && (on('wall') || o.lightOnly) && env.a.sky !== 'sky_under') {
+      if (on('light') && (on('wall') || o.lightOnly)) {
         back.save(); back.globalCompositeOperation = 'lighter';
         for (i = 0; i < visFrames.length; i++) {
           var f3 = visFrames[i], fm4 = M[f3.a]; if (!fm4 || fm4.it || fm4.dk || !fm4.cut) continue;
+          if (nodeAt(route, f3.x).env.sky === 'sky_under') continue;
           var fw5 = fm4.w * kFar, fh5 = fm4.h * kFar;
           var fx5 = sx(f3.x) - fw5 / 2, fy5 = gtY - (fm4.y + fm4.h) * kFar;
           var cx5 = fx5 + fm4.cut.x * fw5, cy5 = fy5 + fm4.cut.y * fh5, cw5 = fm4.cut.w * fw5, ch5 = fm4.cut.h * fh5;
@@ -901,7 +934,7 @@ function initStrataComposer(G) {
   }
 
   G.STRATA_RENDER = {
-    paint: paint, bands: drawBands, flats: drawFlats, rowsFor: rowsFor,
+    paint: paint, sky: drawSky, bands: drawBands, flats: drawFlats, rowsFor: rowsFor,
     guides: guides, puppet: puppet, nodeAt: nodeAt, envAt: envAt, buildIndex: buildIndex, wallH: wallH, foreStep: foreStep,
     invalidate: function () { _idx = null; _idxRoute = null; _wcMap = {}; _wpMap = {}; _rowsMap = {}; }
   };
@@ -998,14 +1031,12 @@ function initStrataRuntime(G) {
     for (var k in on) l[k] = on[k]; return l;
   }
   var GROUPS = {
-    /* 同一世界環境只光柵化一次；近景、前景與固定濾鏡仍分層合成。 */
-    back: { side:'back', scale:SM.worldScrollScale, layers:{ sky:true, vista:true, far:true,
+    /* 世界環境已按節點鋪設，因此整個靜態世界只需光柵化一次，不做整幅環境淡化。 */
+    world: { side:'back', scale:SM.worldScrollScale, layers:{
       wall:true, wallBody:true, ceiling:true, ground:true, flat:true,
-      prop:true, propFar:true, propWalk:true, atmos:true, light:true } },
-    near: { side:'front', scale:SM.worldScrollScale, layers:{ near:true, propNear:true } },
-    fore: { side:'front', scale:SM.worldScrollScale, layers:{ fore:true } },
-    grade:{ side:'back', scale:SM.worldScrollScale, fixed:1,
-      layers:{ atmos:true, vignette:true, grade:true } }
+      prop:true, propFar:true, propWalk:true, lamp:true } },
+    near:  { side:'front', scale:SM.worldScrollScale, layers:{ near:true, propNear:true } },
+    fore:  { side:'front', scale:SM.worldScrollScale, layers:{ fore:true } }
   };
   function mk(w, h, dpr) {
     var cv = document.createElement('canvas');
@@ -1015,12 +1046,6 @@ function initStrataRuntime(G) {
   }
   function envOf(rt, x, W, H) {
     return R.envAt(rt, x + (W * .5 - GEO.HERO_X * W) / GEO.ppmOf(H));
-  }
-  function envKey(e, group) {
-    if (!e) return '-';
-    if (group === 'ceiling') return e.ceil || '';
-    if (group === 'light') return e.sky || '';
-    return '';
   }
   function trimCache() {
     var keys = Object.keys(CACHE);
@@ -1033,62 +1058,32 @@ function initStrataRuntime(G) {
   }
   function dropCaches() { CACHE = {}; CACHE_BYTES = 0; WARM_SIG = ''; R.invalidate(); }
   var EMPTY_GROUP_FLAGS = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
-  function emptyGroup(rt, name, env) {
-    if (name === 'back') return false;
-    if (name === 'light' && env.sky === 'sky_under') return true;
-    if (name === 'ceiling' && !env.ceil) return true;
-    if (name === 'grade' || name === 'ground') return false;
-    if (!EMPTY_GROUP_FLAGS) return false;
+  function emptyGroup(rt, name) {
+    if (name === 'world' || !EMPTY_GROUP_FLAGS) return false;
     var f = EMPTY_GROUP_FLAGS.get(rt);
     if (!f) {
-      f = { wall: true, ceiling: true, propFar: true, propWalk: true, near: true, fore: true };
+      f = { near:true, fore:true };
       for (var i = 0; i < rt.els.length; i++) {
         var e = rt.els[i];
-        if (e.t === 'wall') f.wall = false;
-        if (e.t === 'wall' && e.cl) f.ceiling = false;
-        if (e.t === 'lamp') f.propFar = false;
-        if (e.t === 'prop' && !e.combatCover) {
-          if (e.d === 'far') f.propFar = false;
-          if (e.d === 'walk') f.propWalk = false;
-          if (e.d === 'near') f.near = false;
-        }
+        if (e.t === 'prop' && !e.combatCover && e.d === 'near') f.near = false;
         if (e.t === 'fore') f.fore = false;
       }
       EMPTY_GROUP_FLAGS.set(rt, f);
     }
-    if (name === 'propFarShadow') return f.propFar;
     return !!f[name];
-  }
-
-  /* 節點邊界代表另一段世界環境，單一 envOverride 快取不能覆蓋這段視窗。 */
-  function chunkHasEnvBoundary(rt, chunk) {
-    if (!rt || !rt.nodes) return false;
-    var x0 = chunk * CFG.chunkM, x1 = x0 + CFG.chunkM;
-    for (var i = 1; i < rt.nodes.length; i++) {
-      var x = rt.nodes[i].x0;
-      if (x >= x0 && x <= x1) return true;
-    }
-    return false;
-  }
-  function envSig(env) {
-    if (!env) return '-';
-    return [env.sky || '', env.ceil || '', (env.vista || []).join(','), (env.far || []).join(',')].join('|');
   }
   function getCache(rt, chunk, name, env, W, H, dpr, tier, allowBuild) {
     if (emptyGroup(rt, name, env)) return null;
-    var def = GROUPS[name], origin = def.fixed ? 0 : chunk * CFG.chunkM;
-    var ek = def.env ? envKey(env, name) : '-';
-    if (chunkHasEnvBoundary(rt, chunk)) ek = envSig(env) + '@' + ek;
-    var key = [routeKey(rt), def.fixed ? 'screen' : chunk, name, ek, W, H, dpr, tier].join('@');
+    var def = GROUPS[name], origin = chunk * CFG.chunkM;
+    var key = [routeKey(rt), chunk, name, W, H, dpr, tier].join('@');
     var hit = CACHE[key];
     if (hit) { hit.used = ++CLOCK; STATS.cacheHits++; return hit; }
     /* 正式幀只查快取；缺快取時由原始渲染承接，背景再補建。 */
     if (allowBuild === false) return null;
     STATS.cacheMisses++; STATS.cacheBuilds++; if (IN_FRAME) { STATS.coldFrameBuilds++; if (MISS_KEYS.length < 24) MISS_KEYS.push(key); }
     var ppm = GEO.ppmOf(H), maxScale = def.scale;
-    var W2 = def.fixed ? W : Math.ceil(W + CFG.chunkM * ppm * maxScale + 8);
-    var hero = GEO.HERO_X * W, hero2 = GEO.HERO_X * W2;
-    var cx = def.fixed ? 0 : origin;
+    var W2 = Math.ceil(W + CFG.chunkM * ppm * maxScale + 8);
+    var hero = GEO.HERO_X * W, cx = origin;
     var cacheDpr = Math.min(1, dpr);
     var target = mk(W2, H, cacheDpr), dummy = mk(1 / cacheDpr, 1 / cacheDpr, cacheDpr);
     var back = def.side === 'back' ? target : dummy, front = def.side === 'front' ? target : dummy;
@@ -1096,8 +1091,7 @@ function initStrataRuntime(G) {
     R.paint(back.cx, front.cx, {
       W: W2, H: H, x: cx, route: rt, A: IMG, M: META, t: 0, tier: tier,
       layers: layerSet(def.layers), lightOnly: !!def.lightOnly, transparentBase: true, heroPx: hero,
-      propShadowMode: def.shadowMode,
-      envOverride: { a: env, b: env, t: 0, node: env && env.node }
+      propShadowMode: def.shadowMode
     });
     var dt = now() - t0; STATS.lastBuildMs = dt; STATS.totalBuildMs += dt;
     var cachedImage = target.cv;
@@ -1105,25 +1099,15 @@ function initStrataRuntime(G) {
       try { cachedImage = target.cv.transferToImageBitmap(); } catch (ignored) {}
     }
     hit = { cv: cachedImage, w: W2, h: H, origin: origin, scale: def.scale,
-      ground: !!def.ground, fixed: !!def.fixed, dpr: cacheDpr,
-      bytes: target.cv.width * target.cv.height * 4, used: ++CLOCK };
+      dpr: cacheDpr, bytes: target.cv.width * target.cv.height * 4, used: ++CLOCK };
     CACHE[key] = hit; CACHE_BYTES += hit.bytes; trimCache(); return hit;
   }
   function blit(cx, e, x, W, H, ppm, alpha) {
     if (!e) return;
     var previousAlpha = cx.globalAlpha;
     cx.globalAlpha = alpha == null ? 1 : alpha;
-    if (e.fixed) { cx.drawImage(e.cv, 0, 0, e.cv.width, e.cv.height, 0, 0, W, H); STATS.cacheBlits++; cx.globalAlpha = previousAlpha; return; }
-    var delta = (x - e.origin) * ppm;
-    if (e.ground) {
-      /* 逐行只是相同變換的重複 drawImage；一次完整繪製的像素完全相同。 */
-      var sx = delta * e.scale * e.dpr;
-      cx.drawImage(e.cv, sx, 0, W * e.dpr, H * e.dpr, 0, 0, W, H);
-      STATS.cacheBlits++; STATS.groundRows++;
-    } else {
-      var dx = delta * e.scale * e.dpr;
-      cx.drawImage(e.cv, dx, 0, W * e.dpr, H * e.dpr, 0, 0, W, H); STATS.cacheBlits++;
-    }
+    var dx = (x - e.origin) * ppm * e.scale * e.dpr;
+    cx.drawImage(e.cv, dx, 0, W * e.dpr, H * e.dpr, 0, 0, W, H); STATS.cacheBlits++;
     cx.globalAlpha = previousAlpha;
   }
   function manifestOK(rt) {
@@ -1140,16 +1124,11 @@ function initStrataRuntime(G) {
     }
     return (MAP_OK[rk] = ok);
   }
-  function ensureScene(rt, x, W, H, dpr, tier) {
-    if (!assetsReady(rt)) return false;
-    var env = envOf(rt, x, W, H), chunk = Math.floor(x / CFG.chunkM);
-    for (var k in GROUPS) {
-      getCache(rt, chunk, k, env.a, W, H, dpr, tier);
-      if (chunkHasEnvBoundary(rt, chunk) && envSig(env.a) !== envSig(env.b)) getCache(rt, chunk, k, env.b, W, H, dpr, tier);
-    }
-    return true;
-  }
   var WARM_JOBS = [], WARM_RESOLVE = null;
+  function pumpLater() {
+    /* 每次只建一組，避免同一個計時器工作內連續建立整批分塊。 */
+    return setTimeout(pumpWarm, 0);
+  }
   function pumpWarm() {
     var job = WARM_JOBS.shift();
     if (!job) {
@@ -1157,7 +1136,7 @@ function initStrataRuntime(G) {
       WARM_RESOLVE = null; IDLE = 0; return;
     }
     getCache(job.rt, job.chunk, job.name, job.env, job.W, job.H, job.dpr, job.tier);
-    if (WARM_JOBS.length) setTimeout(pumpWarm, 0);
+    if (WARM_JOBS.length) IDLE = pumpLater();
     else { if (WARM_RESOLVE) WARM_RESOLVE(); WARM_RESOLVE = null; IDLE = 0; }
   }
   function queueWarm(rt, x, W, H, dpr, tier) {
@@ -1169,13 +1148,12 @@ function initStrataRuntime(G) {
       var env = envOf(rt, chunk * CFG.chunkM, W, H);
       for (var name in GROUPS) {
         WARM_JOBS.push({ rt: rt, chunk: chunk, name: name, env: env.a, W: W, H: H, dpr: dpr, tier: tier });
-        if (chunkHasEnvBoundary(rt, chunk) && envSig(env.a) !== envSig(env.b)) WARM_JOBS.push({ rt: rt, chunk: chunk, name: name, env: env.b, W: W, H: H, dpr: dpr, tier: tier });
       }
     }
     if (!WARM_JOBS.length) return Promise.resolve(true);
     return new Promise(function (resolve) {
       WARM_RESOLVE = resolve;
-      if (!IDLE) IDLE = setTimeout(pumpWarm, 0);
+      if (!IDLE) IDLE = pumpLater();
     });
   }
   function scheduleWarm(rt) {
@@ -1208,18 +1186,21 @@ function initStrataRuntime(G) {
       if (!e && !emptyGroup(rt, name, envDef2)) cacheMiss = true;
       blit(cx, e, x, W, H, ppm, alpha);
     }
-    function groupEnv(name, cx) {
-      var changed = chunkHasEnvBoundary(rt, chunk) && env.t > .001 && envSig(env.a) !== envSig(env.b);
-      if (changed) {
-        group(name, cx, env.a, 1 - env.t);
-        group(name, cx, env.b, env.t);
-      } else group(name, cx, env.a, 1);
+    if (on('sky')) R.sky(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META });
+    else { bctx.fillStyle = '#0b0a09'; bctx.fillRect(0, 0, W, H); }
+    if (on('vista')) R.bands(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META }, env, 'vista');
+    if (on('far')) R.bands(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META }, env, 'far');
+    if (on('wall') || on('ceiling') || on('ground') || on('flat') || on('prop')) group('world', bctx);
+    if (on('near') && on('propNear')) group('near', nearCtx);
+    if (on('fore')) group('fore', fctx);
+    /* 光與調色必須直接合成到實際世界畫布；透明快取無法保存 lighter／overlay 的底色關係。 */
+    if (on('atmos') && (on('light') || on('vignette') || on('grade'))) {
+      R.paint(bctx, fctx, Object.assign({}, o, {
+        A:IMG, M:META, clear:false, lightOnly:true, envOverride:env, transparentBase:true,
+        layers:layerSet({ atmos:true, light:on('light'), vignette:on('vignette'), grade:on('grade') })
+      }));
     }
-    groupEnv('back', bctx);
-    if (on('near') && on('propNear')) groupEnv('near', nearCtx);
-    if (on('fore')) groupEnv('fore', fctx);
-    if (on('atmos') && (on('vignette') || on('grade'))) group('grade', bctx);
-    /* 缺快取時不在正式幀同步建立；先以原始渲染呈現完整世界。 */
+    /* 缺快取時不在正式幀同步建立；由同一個原始世界渲染承接。 */
     if (cacheMiss) return R.paint(bctx, fctx, Object.assign({}, o, { A:IMG, M:META }));
     return { env: env, node: env.node, ppm: ppm };
   }
