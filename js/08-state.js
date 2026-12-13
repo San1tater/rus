@@ -303,7 +303,6 @@ function defaultState(){
     pendingHealFull:false,
     regionProgress:{},
     activeRegion:null,
-    activeRouteIdx:null,
     base:{slots:new Array(12).fill(null).map(function(_,i){return i===0?{id:'control',lv:1}:null;})},
     garden:{plots:new Array(20).fill(null),storage:{}},
     servants:[],
@@ -343,12 +342,30 @@ window.getActiveRegions = function(){
   return ['廢棄工廠'];
 };
 
+/* 存檔只保留世界資料；掩體槽位、彈道代理等運行期側表不得進入 JSON 物件圖。 */
+const SAVE_TRANSIENT_KEYS = new Set(['wrap','canvas','sprite','_coverBinding','_coverTrial','_coverApproachTarget','_wpProxy']);
+function _saveCopy(value, path){
+  if(!value || typeof value!=='object') return value;
+  if(path.has(value)) return undefined;
+  const out=Array.isArray(value)?[]:{};
+  path.add(value);
+  for(const key of Object.keys(value)){
+    if(SAVE_TRANSIENT_KEYS.has(key)) continue;
+    const item=value[key];
+    if(typeof item==='function') continue;
+    const copy=_saveCopy(item,path);
+    if(copy!==undefined) out[key]=copy;
+  }
+  path.delete(value);
+  return out;
+}
+
 function save(){
   state.lastSeen = Date.now();
   /* rev-save-quota-heal: 配額滿時逐級自愈，不再靜默失敗。
      舊版 catch(e){} 讓研發／選車／換裝備／彈藥配置全部無聲不保存。
      順序：清自家舊版存檔鍵 → 無損合併批次 → 日誌上限 → 每步重試。 */
-  function _put(){ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+  function _put(){ localStorage.setItem(SAVE_KEY, JSON.stringify(_saveCopy(state,new WeakSet()))); }
   try { _put(); return; } catch(e){}
   try {
     var _pre = String(SAVE_KEY).replace(/v[0-9_]+$/, "");
@@ -408,6 +425,8 @@ function load(){
     const saved = JSON.parse(raw);
     const defaults = defaultState();
     state = Object.assign(defaults, saved);
+    /* 刷新重新選線是既定功能，不保留誤加的路線固定欄位。 */
+    delete state.activeRouteIdx;
 
     state.player = Object.assign(defaults.player, saved.player || {});
     state.player.equipped = Object.assign(defaults.player.equipped, (saved.player && saved.player.equipped) || {});

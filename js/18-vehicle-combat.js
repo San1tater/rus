@@ -754,8 +754,9 @@ const _bulletRef = window._weaponFire({
           }
           var _shown = 0, _hpLost = 0;
           if(tgt.isStructure){
+            const impactX=window._hitCtx&&typeof window._hitCtx.x==='number'?window._hitCtx.x:hitX;
             const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(tgt,{
-              hitX:hitX,penMM:penMM,caliberMM:(typeof VEHICLE_WEAPON_CALIBER_MM!=='undefined'&&VEHICLE_WEAPON_CALIBER_MM[wid])||0,
+              hitX:impactX,penMM:penMM,caliberMM:(typeof VEHICLE_WEAPON_CALIBER_MM!=='undefined'&&VEHICLE_WEAPON_CALIBER_MM[wid])||0,
               wid:wid,ammoId:_usedAmmoId,blastKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30
             }):null;
             _hpLost=effect?Math.max(0,effect.hpLost):0;_shown=_hpLost;
@@ -828,6 +829,23 @@ window._settleVehicleEventIfCleared = function(enemy){
   }
 };
 
+/* 載具支援沿途擊殺即拾取，沿用既有 BTRSupport.loot 報告；掃蕩獎勵不混入。 */
+function _vehicleAutoLoot(target, c){
+  const inSweep=!!(c&&(c.sweep||c._sweep))||!!(typeof battle!=='undefined'&&battle&&battle.sweep);
+  const support=window.BTRSupport;
+  if(inSweep||!support||!support.active||!target||!target.eid||target.isBoss||target.isStructure||target._lootDone)return[];
+  const drops=(typeof rollEnemyLoot==='function')?(rollEnemyLoot(target)||[]):[];
+  target._lootDone=true;
+  if(!Array.isArray(support.loot))support.loot=[];
+  for(const drop of drops){
+    if(!drop||!drop.id)continue;
+    invAdd(drop.id,drop.rarity||'一般',drop.count||1);
+    support.loot.push(Object.assign({},drop));
+  }
+  if(drops.length&&typeof save==='function')save();
+  return drops;
+}
+
 function _onBTRKillTarget(target, wid, c, usedAmmoId){
   if(target&&target.isStructure){
     if(typeof battle!=='undefined'&&battle&&battle.sweep&&typeof window._bossSquadActorDeath==='function')window._bossSquadActorDeath(battle,target);
@@ -873,6 +891,7 @@ function _onBTRKillTarget(target, wid, c, usedAmmoId){
      Boss 掃蕩編組走自己的獎勵結算，不得混入探索拾取列表。 */
   const _inSweepKill = !!(c && (c.sweep || c._sweep)) ||
     !!(typeof battle !== 'undefined' && battle && battle.sweep);
+  _vehicleAutoLoot(target,c);
   if(!_inSweepKill && window._explore && typeof _generateEnemyCorpse === 'function'){
     _generateEnemyCorpse(target, window._getEnemyEvent(target));
   }

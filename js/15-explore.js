@@ -1670,13 +1670,8 @@ return;
       if(_newR && ROUTES[_newR]){
         const _newRi = Math.floor(Math.random() * ROUTES[_newR].length);
         const _m = _genMap(_newR, _newRi);
-        let _mapLeadX = ex.worldX;
-        if(typeof hasSkillEffect === 'function' && isEffective('passengerAutonomous')){
-          for(const follower of ex.passengersFollowing || []){
-            if(follower && !follower._retreating && typeof follower.worldX === 'number') _mapLeadX = Math.max(_mapLeadX, follower.worldX);
-          }
-        }
-        const _off = _mapLeadX + 5;
+        /* 地圖在世界中首尾相接；不能用單位位置加空隙代替地圖邊界。 */
+        const _off = ex.totalLen;
         for(let ni = 0; ni < _m.nodes.length; ni++){
           _m.nodes[ni].startX += _off;
           _m.nodes[ni].endX += _off;
@@ -1864,7 +1859,6 @@ function _startMap(region, ri){
   if(ri === undefined || ri === null) ri = Math.floor(Math.random() * rs.length);
   if(!rs[ri]) ri = 0;
   state.activeRegion=region;
-  state.activeRouteIdx=ri;
   const persisted = _ensureES(region, ri);
   /* rev-fix-world-norewind: 同一 region 且已 active 時不倒退 worldX */
   const _sameRegion = (ex.region === region && ex.active === true);
@@ -2162,7 +2156,7 @@ window.renderExplore = function(){
       z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div>';
     }
     if(_needStart){
-      try { _startMap(region,typeof state.activeRouteIdx==='number'?state.activeRouteIdx:undefined); } catch(e){ console.warn('[explore startMap]', e); }
+      try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
     } else {
       ex._bgDirty = true;
       if(!ex.passengersFollowing) ex.passengersFollowing = [];

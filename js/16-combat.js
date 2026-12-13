@@ -1461,7 +1461,7 @@ function _tickAI(dt, now){
     if(_isVeh && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
       e.hp = 0;
       e.gone = true;
-e._lootDone = true; /* rev-sweep-bossfix2: 撞擊不掉落，避免後續拾取補 roll */
+      if(typeof _vehicleAutoLoot === 'function') _vehicleAutoLoot(e,c);
       c.enemies.splice(i, 1);
       if(typeof addExp === 'function') addExp(3);
       if(typeof window._settleVehicleEventIfCleared === 'function') window._settleVehicleEventIfCleared(e);
