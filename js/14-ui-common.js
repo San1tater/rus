@@ -711,7 +711,7 @@ function _renderEquipZoneImpl(z2){
       html += '<div class="slot ' + (def ? 'filled' : 'empty') + ' ' + (isFixed ? 'fixed' : '') + '" style="' + style + '" data-slot="' + key + '">' + inner + '</div>';
     }
 
-    const _fmt = function(v){ v = Math.round(v); if(v >= 1e7) return Math.round(v/1e6) + 'M'; if(v >= 1e6) return (v/1e6).toFixed(1) + 'M'; if(v >= 1e4) return Math.round(v/1e3) + 'K'; return v.toString(); };
+    const _fmt = fmtNum;
     const statH = cellSize * 2 + gapY;
     const _statFont = Math.max(9, fontSize);
     html += '<div class="player-stat-panel" style="left:' + colX[0] + 'px;top:' + rowY[0] + 'px;width:' + cellSize + 'px;height:' + statH + 'px;font-size:' + _statFont + 'px;text-align:right;display:flex;flex-direction:column;justify-content:space-around;padding:4px 6px">'

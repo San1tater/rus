@@ -67,7 +67,7 @@ function updateFighterPos(){
   if(h)h.style.left=(battle.px*100)+'%';if(b)b.style.left=(battle.bx*100)+'%';
 }
 function _cleanBossFxCanvases(){
-  ['boss-fx-canvas','boss-aimhit-canvas','boss-bullets-canvas','boss-squad-canvas'].forEach(function(id){const el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el);});
+  ['boss-fx-canvas','boss-aimhit-canvas','boss-bullets-canvas','boss-squad-canvas','boss-corpse-canvas'].forEach(function(id){const el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el);});
 }
 window._bossScreenMetrics=function(){
   const b=typeof battle!=='undefined'?battle:null,fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500;

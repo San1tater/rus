@@ -253,14 +253,10 @@ function _renderBg(){
     window.STRATA.setRoute(_region, _ri);
     window.STRATA.frameNode(zone, node, window._exploreViewX(ex), _region, _ri);
   } else {
-    const _pathNodes = (ROUTES[_region] && ROUTES[_region][_ri]) ? ROUTES[_region][_ri].nodes : null;
-    const _maxIdx = _pathNodes ? (_pathNodes.length - 1) : node.idx;
-    const _safeIdx = Math.min(Math.max(0, node.idx), _maxIdx);
-    const key = REGION_KEYS[_region.replace(/II$/,'')] + '_r' + _ri + '_n' + _safeIdx;
-    const _p = "images/bg/explore/" + key + ".png";
-    const url = "url('" + _p + (typeof assetSuffix === 'function' ? assetSuffix(_p) : '') + "')";
-    const ls = document.querySelectorAll('#zone1 .bg-layer');
-    for(let i = 0; i < ls.length; i++) ls[i].style.backgroundImage = url;
+    /* 正確場景未就緒時不得以舊圖或其他地區圖冒充背景。 */
+    const zone = document.getElementById('zone1');
+    if(zone)zone.style.visibility='hidden';
+    return;
   }
   const t = document.querySelector('#zone1 .zone-title');
   if(t) t.textContent = '🧭 ' + _region.replace(/II$/,' II') + ' · ' + node.name;
@@ -285,13 +281,8 @@ function _updateBgTransform(){
     if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
     return;
   }
-  const track = z1.querySelector('.bg-track');
-  if(!track) return;
-  const sm = computeScreenMetrics(z1.clientWidth, z1.clientHeight);
-  const ppm = sm.bgPixelsPerMeter;
-  const cw = z1.clientWidth;
-  if(track.style.animation !== 'none') track.style.animation = 'none';
-  track.style.transform = 'translateX(' + (-((window._exploreViewX(ex) * ppm) % cw)) + 'px)';
+  /* Strata 未就緒時同樣禁止舊場景或佔位場景出圖。 */
+  z1.style.visibility='hidden';
 }
 
 const _bgPreloadCache = new Set();

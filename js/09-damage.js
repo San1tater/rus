@@ -590,6 +590,21 @@ isEnemyBullet: !!cfg.isEnemyBullet,
 _resolved: false,
 _hitDetected: false
 };
+/* 敵人曳光在發射當下建立，使用與實彈相同的槍口與預定撞點。 */
+if(_bullet.isEnemyBullet && !_bullet.isRPG){
+  var _ccF = (cfg.owner && cfg.owner.tracers) ? cfg.owner : window._combat;
+  if(_ccF && _ccF.sm && _ccF.tracers){
+    var _pWXf = (_ccF.allies && _ccF.allies[0]) ? _ccF.allies[0].worldX : 0;
+    var _chff = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
+    var _phmf = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
+    var _srcXf = (_bullet.muzzleN && typeof _bullet.muzzleN.x === 'number') ? _bullet.muzzleN.x : EXPLORE_HERO_X_RATIO + ((_bullet.startX || 0) - _pWXf) / _ccF.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
+    var _srcYf = (_bullet.muzzleN && typeof _bullet.muzzleN.y === 'number') ? _bullet.muzzleN.y : 0.95 - (_bullet.startY || 1.3) * (_chff / _phmf);
+    var _tipXf = EXPLORE_HERO_X_RATIO + (_bullet.impactX - _pWXf) / _ccF.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
+    var _tipYf = 0.95 - _bullet.impactY * (_chff / _phmf);
+    _ccF.tracers.push({ sx:_srcXf, sy:_srcYf, tx:_tipXf, ty:_tipYf, born:performance.now(), dur:Math.max(200, _bullet.flightTimeSec * 1000), color:(_bullet.tracerColor || '#ffb300'), hit:true, _target:cfg.target });
+    _bullet._tracerCreated = true;
+  }
+}
 _wbsGet(cfg.owner).push(_bullet);
 return _bullet;
 };
@@ -752,7 +767,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
     if(typeof b.onTracer === 'function'){
       try { b.onTracer(_tracerX, _tracerY, tgt, _part); } catch(e){ console.warn('[wpTrace]', e); }
     }
-    if(b.isEnemyBullet && !b.isRPG){
+    if(b.isEnemyBullet && !b.isRPG && !b._tracerCreated){
       var _ccE = (owner && owner.tracers) ? owner : window._combat;
       if(_ccE && _ccE.sm && _ccE.tracers){
         var _pWXe = (_ccE.allies && _ccE.allies[0]) ? _ccE.allies[0].worldX : 0;
@@ -913,7 +928,7 @@ b._trailT = _tEnd;
       _groundX = _sxM + _dxM2 * _tAct;
       _groundY = Math.max(0, _syM + _dyM2 * _tAct);
       var _groundZ = _sz + (_ez - _sz) * _tAct;
-      if(b.isEnemyBullet && !b.isRPG){
+      if(b.isEnemyBullet && !b.isRPG && !b._tracerCreated){
         var _ccM = (owner && owner.tracers) ? owner : window._combat;
         if(_ccM && _ccM.sm && _ccM.tracers){
           var _pWXm = (_ccM.allies && _ccM.allies[0]) ? _ccM.allies[0].worldX : 0;

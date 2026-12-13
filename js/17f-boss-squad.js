@@ -228,7 +228,7 @@
     let cv=document.getElementById('boss-squad-canvas');
     if(!cv){
       cv=document.createElement('canvas'); cv.id='boss-squad-canvas';
-      cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:auto;touch-action:none;';
+      cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:auto;touch-action:none;';
       fx.appendChild(cv);
       cv.addEventListener('pointerdown',function(e){
         if(e.button!==undefined && e.button!==0) return;
@@ -249,6 +249,14 @@
         }
       },{passive:false});
     }
+    /* 與探索一致：活體在 player 層，屍體在 corpse 層，近景與前景只按世界深度遮擋。 */
+    let dead=document.getElementById('boss-corpse-canvas');
+    if(!dead){
+      dead=document.createElement('canvas');dead.id='boss-corpse-canvas';
+      dead.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;';
+      fx.appendChild(dead);
+    }
+    cv._corpseCanvas=dead;
     return cv;
   }
   function placeAimMarker(parent,x,y){
@@ -501,6 +509,12 @@
     if(window._explore)window._explore.active=false;
     const result=legacy.start(bid,opts);
     if(!battle) return result;
+    /* 首個 AI 幀之前建立屏幕度量，確保首發實彈也有曳光。 */
+    const _fxStart=document.getElementById('battle-fx');
+    if(_fxStart){
+      battle.sm=computeScreenMetrics(_fxStart.clientWidth,_fxStart.clientHeight);
+      battle.bgPixelsPerMeter=battle.sm.bgPixelsPerMeter;
+    }
     if(battle.sweep)initSweepSquad(battle,bid);else initSquad(battle,bid);
     return result;
   };
@@ -636,12 +650,21 @@
     const cv=mountSquadCanvas(battle);if(!cv)return;
     const W=cv.clientWidth,H=cv.clientHeight,dpr=window.getCanvasDpr(2);
     const bw=Math.max(1,Math.round(W*dpr)),bh=Math.max(1,Math.round(H*dpr));
+    const dead=cv._corpseCanvas||mountSquadCanvas(battle)._corpseCanvas;
     if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}
+    if(dead&&(dead.width!==bw||dead.height!==bh)){dead.width=bw;dead.height=bh;}
     const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+    const deadCtx=dead.getContext('2d');deadCtx.setTransform(dpr,0,0,dpr,0,0);deadCtx.clearRect(0,0,W,H);
+    /* 活體與屍體分層，不互相覆蓋，也不再共用同一個 z-index。 */
     for(const a of actorsOf(battle)){
-      if(!battle.sweep&&a.hp>0&&!Contacts.playerHas(battle,a))continue;
-      if(!battle.sweep&&a.hp<=0&&!a._seenByPlayer)continue;
-      if(a.hp>0){const r=actorRect(battle,a);if(r.x+r.w<-80||r.x>W+80||r.groundY<-80||r.y>H+80)continue;}
+      if(a.hp>0)continue;
+      if(!battle.sweep&&!a._seenByPlayer)continue;
+      drawActor(deadCtx,battle,a,false);
+    }
+    for(const a of actorsOf(battle)){
+      if(a.hp<=0)continue;
+      if(!battle.sweep&&!Contacts.playerHas(battle,a))continue;
+      const r=actorRect(battle,a);if(r.x+r.w<-80||r.x>W+80||r.groundY<-80||r.y>H+80)continue;
       drawActor(ctx,battle,a,false);
     }
     if(window.MuzzleFX)window.MuzzleFX.render(ctx,'boss',function(w){
@@ -680,12 +703,6 @@
     }
     syncSweepStructures(b);b._collapseInProgress=false;
   }
-  function hurtPlayer(b,duration){
-    const now=performance.now(),ms=Math.max(0,duration||500);
-    b._hurtUntil=now+ms;
-    /* 受擊只造成短暫 hitstop，不鎖死整段搖桿輸入。 */
-    b._hurtMoveLockUntil=now+Math.min(120,ms);
-  }
   function actorDeath(b,a){
     if(a&&a.isStructure){collapseDoorway(b,a);return;}
     if(!a || a._deathReported) return;
@@ -704,7 +721,7 @@
     if(!battle||!squadOf(battle))return null;
     const b=battle,ctx=window._hitCtx&&window._hitCtx.target;
     const a=ctx&&ctx.isSquadMember?ctx:selected(b);if(!a||a.hp<=0)return null;
-    a._hurtUntil=performance.now()+250;a._alertUntil=performance.now()+5000;a._alertX=b.playerWorldX;
+    a._hurtUntil=performance.now()+250;a._hurtStart=performance.now();a._alertUntil=performance.now()+5000;a._alertX=b.playerWorldX;
     const proxy={hp:a.hp,armor:a.armor},actualHp0=a.hp,actualArmor0=a.armor;
     const res=applyDamage(proxy,dmg,penMM||0,{armorProvider:window._armorProviderFor(a),part:part||null});
     a.hp=proxy.hp;a.armor=proxy.armor;
@@ -785,7 +802,7 @@
         if(!battle||battle.settling||a.hp<=0||p.hp<=0||Math.abs(a.worldX-p.worldX)>_eRange(a))return;
         const ms=window._meleeStrike(a.worldX,p,{weaponId:w.id,weaponType:'近戰',hr:Math.round(a._behavior.hitBase*100),range:_eRange(a)});if(!ms)return;
         const prev=window._hitCtx;window._hitCtx={target:p,attacker:a,part:ms.part,x:ms.x,y:ms.y,z:ms.z,isDirect:true,melee:true};
-        try{const r=_resolveSingleAttack({ammoId:null,ammoRarity:'一般',weaponRarity:a.rarity,penMM:wd.penMM||3,fallbackDmg:wd.dmg||25},p,{part:ms.part});p.hp=Math.max(0,p.hp-r.hpLost);p.armor=Math.max(0,p.armor-r.armorLost);spawnHitFx('player',0,'-'+r.totalShown,r.crit?'crit':'',battle.px,battle.py);hurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;if(p.hp<=0)endBattle(false);}finally{window._hitCtx=prev;}
+        try{const r=_resolveSingleAttack({ammoId:null,ammoRarity:'一般',weaponRarity:a.rarity,penMM:wd.penMM||3,fallbackDmg:wd.dmg||25},p,{part:ms.part});p.hp=Math.max(0,p.hp-r.hpLost);p.armor=Math.max(0,p.armor-r.armorLost);spawnHitFx('player',0,'-'+r.totalShown,r.crit?'crit':'',battle.px,battle.py);window._bossHurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;if(p.hp<=0)endBattle(false);}finally{window._hitCtx=prev;}
       },357);return;
     }
     _enemyCommitFire(a,w);
@@ -802,7 +819,7 @@
         const r=_resolveSingleAttack({ammoId:ammo.id,ammoRarity:ammo.rarity,weaponRarity:w.rarity,penMM:ammo.def.penMM||0,fallbackDmg:ammo.def.dmg},tgt);
         tgt.hp=Math.max(0,tgt.hp-r.hpLost);tgt.armor=Math.max(0,tgt.armor-r.armorLost);
         spawnHitFx('player',0,'-'+r.totalShown+(r.crit?'!':''),r.crit?'crit':(r.hpLost>0?'enemy':'armor'),battle.px,battle.py);
-        hurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;
+        window._bossHurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;
         if(tgt.hp<=0)endBattle(false);
       },
       onMiss:function(){if(battle)spawnHitFx('player',0,'MISS','armor',battle.px,battle.py);}
@@ -941,8 +958,14 @@
         }
         if(!didReposition&&!binding&&!a._reloadEnd){
           const preferred=behavior.preferred||16;
-          if(dist>preferred+1.5)moveActor(a,contact.x+(a.worldX<contact.x?-preferred:preferred),chaseSpeed(a),dt);
-          else if(dist<preferred*.48)moveActor(a,contact.x+(a.worldX<contact.x?preferred:-preferred),behavior.advance||1.4,dt);
+          if(dist>preferred+1.5){a._retreatTargetX=null;moveActor(a,contact.x+(a.worldX<contact.x?-preferred:preferred),chaseSpeed(a),dt);}
+          else if(dist<preferred*.48){
+            /* 同一次退後保留目標，穿越接觸點時不得重新翻轉目標側。 */
+            const retreat=Math.max(.75,preferred*.65);
+            if(typeof a._retreatTargetX!=='number')a._retreatTargetX=contact.x+(a.worldX<contact.x?retreat:-retreat);
+            moveActor(a,a._retreatTargetX,behavior.advance||1.4,dt);
+            if(Math.abs(a.worldX-a._retreatTargetX)<=.06)a._retreatTargetX=null;
+          }
         }
         const anchor=aliveActors(b).find(function(x){return x.id==='leader';})||aliveActors(b)[0];
         if(anchor&&anchor!==a&&Math.abs(a.worldX-anchor.worldX)>(behavior.support||12)){
@@ -950,6 +973,7 @@
         }
       }
       if(!movingToDoor&&!contact){
+        a._retreatTargetX=null;
         if(last&&Math.abs(a.worldX-last.x)>1.2)moveActor(a,last.x,chaseSpeed(a),dt);
         else patrolActor(b,a,now,dt);
       }
@@ -1158,6 +1182,7 @@
     b._extraction=null;removeExtraction();
     if(window._combatCleanup)window._combatCleanup();
     const cv=document.getElementById('boss-squad-canvas');if(cv)cv.remove();
+    const deadCv=document.getElementById('boss-corpse-canvas');if(deadCv)deadCv.remove();
     const ghost=document.getElementById('boss-ghost');if(ghost)ghost.remove();
     const bub=document.getElementById('boss-offscreen');if(bub)bub.remove();
     if(window.CombatFeedback&&typeof window.CombatFeedback.finish==='function')window.CombatFeedback.finish();

@@ -1495,7 +1495,9 @@ let _wantAnim;
 const _worldDX = battle.playerWorldX - _beforePlayerWorldX;
 const _worldMoved = Math.abs(_worldDX) > 0.000001;
 const _worldSpeedNow = dt > 0 ? Math.abs(_worldDX) / dt : 0;
-if(_worldMoved) _wantAnim = _worldSpeedNow > 3.3 ? 'run' : 'walk';
+const _hurtActive = battle._hurtUntil && now < battle._hurtUntil;
+if(_hurtActive) _wantAnim = 'hurt';
+else if(_worldMoved) _wantAnim = _worldSpeedNow > 3.3 ? 'run' : 'walk';
 else if(battle.reloading) _wantAnim = 'reload';
 else if(battle.firing){
 if(battle.weaponSlot === 'secondary') _wantAnim = 'fire_secondary';

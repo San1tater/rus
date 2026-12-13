@@ -289,6 +289,14 @@ window._battleCanPlayerMove = function(unit, now){
   return !unit.consuming&&!unit.reloading&&lock<2&&
     (unit.moveDir<0||(!unit.firing&&now>=(unit.shotLockUntil||0)&&lock===0));
 };
+window._bossHurtPlayer = function(b,duration){
+  if(!b)return;
+  const now=performance.now(),ms=Math.max(0,duration||500);
+  b._hurtUntil=now+ms;
+  b._hurtStart=now;
+  /* 受擊只造成短暫 hitstop，與受擊動畫及本次搖桿輸入分離。 */
+  b._hurtMoveLockUntil=now+Math.min(120,ms);
+};
 window._unitShotDirection = function(attacker, target, fallback){
   const ax=attacker&&(typeof attacker.worldX==='number'?attacker.worldX:
     (attacker===battle&&typeof attacker.playerWorldX==='number'?attacker.playerWorldX:null));

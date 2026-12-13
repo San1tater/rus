@@ -3237,7 +3237,7 @@ function _enemyThrowGrenade(e, p, now){
         const shown = r.hpLost > 0 ? r.hpLost : r.armorLost;
         if(c.sceneType === 'boss' && r.target.isPlayer){
           if(typeof battle !== 'undefined' && battle){
-            battle._hurtUntil = performance.now() + 500;
+            window._bossHurtPlayer(battle,500);
             c._hurtUntil = battle._hurtUntil;
             spawnHitFx('player', 0, '-' + shown, r.hpLost > 0 ? 'enemy' : 'armor', battle.px, battle.py);
             if(r.target.hp <= 0 && typeof endBattle === 'function') endBattle(false);
