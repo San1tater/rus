@@ -245,6 +245,9 @@ async function init(){
   refreshPlayerStats();
   if(state.player.hp <= 0) state.player.hp = state.player.maxHp;
   state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
+  /* 每次頁面初始化才從已選池抽取；切頁與回到前頁不再重抽。 */
+  const _pool = (typeof getActiveRegions==='function') ? getActiveRegions() : ['廢棄工廠'];
+  if(_pool.length) state.activeRegion = _pool[Math.floor(Math.random()*_pool.length)];
   _effectiveExploreRegion();
   save();
   if(window.AssetStore)await window.AssetStore.ready;

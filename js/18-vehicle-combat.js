@@ -614,6 +614,11 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
     }
   } else if(_ammoObj){
     _ammoObj.current = Math.max(0, (_ammoObj.current || 0) - 1);
+    /* current-only 主炮彈藥也必須使用既有彈種表；否則 stats=null，永遠無法開火。 */
+    if(_isMainCannon && !_usedAmmoId){
+      const _defaultDefs = _VEHICLE_MAIN_AMMO[wid] || [];
+      if(_defaultDefs.length) _usedAmmoId = _defaultDefs[0].id;
+    }
     if(wid === 'atgm'){
       const _ldA = (typeof _getLoadout === 'function') ? _getLoadout(p.vehicleId) : null;
       _usedAmmoId = (_ldA && _ldA.atgm && _ldA.atgm.ammoId) ? _ldA.atgm.ammoId : '9m113';
