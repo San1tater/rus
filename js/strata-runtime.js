@@ -805,7 +805,7 @@ function initStrataComposer(G) {
         var fo = idx.fores[i];
         var fim = A[fo.a], fmm = M[fo.a]; if (!fim || !fmm) continue;
         var fw4 = fmm.w * kF, fh4 = fmm.h * kF;
-        if (fo.x1 < fwl - 3 || fo.x0 > fwr + 3) continue;
+        /* 不以整段起訖充當相機開關；寬素材由下面的逐件邊界自然進出鏡頭。 */
         /* join：接口固定重合；pile：完整堆體可連續重合，也可按 step 離散成堆。
            不再強制把間距壓成條帶，也不以端點 alpha 羽化掩蓋裁切。 */
         var stp = foreStep(fo, fmm);
