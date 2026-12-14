@@ -385,23 +385,31 @@
       return sum+Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
     },0);
   }
-  function structureAimX(a){
-    if(!a||!Array.isArray(a.supports)||!a.supports.length)return a&&a.worldX;
-    const next=a.supports.slice().sort(function(x,y){
+  function nextStructureSupport(a){
+    if(!a||!Array.isArray(a.supports)||!a.supports.length)return null;
+    return a.supports.slice().sort(function(x,y){
       const cx=x.areaM2*(1-x.fracture),cy=y.areaM2*(1-y.fracture);
       return cy-cx||Math.abs(x.localX)-Math.abs(y.localX);
-    })[0],width=a._aabbOverride&&a._aabbOverride.width||1.7;
+    })[0]||null;
+  }
+  window._bossStructureNextSupport=nextStructureSupport;
+  function structureAimX(a){
+    const next=nextStructureSupport(a);if(!next)return a&&a.worldX;
+    const width=a._aabbOverride&&a._aabbOverride.width||1.7;
     /* 只瞄準實際門洞內的位置；支路內部不成為目標。 */
     return a.worldX+next.localX/(CONCRETE.supportSpacingM*3)*width;
   }
   window._bossStructureAimX=structureAimX;
   function concreteDamage(a,shot){
     shot=shot||{};
-    const before=a.hp,capacityBefore=routeCapacity(a),impactX=typeof shot.hitX==='number'?shot.hitX:a.worldX;
+    const before=a.hp,capacityBefore=routeCapacity(a);
+    const bound=shot.supportId?a.supports.find(function(s){return s.id===shot.supportId;}):null;
+    /* 實彈綁定的支座才是結算位置；包圍盒近緣不能取代支座。 */
+    const impactX=bound?a.worldX+bound.localX:(typeof shot.hitX==='number'?shot.hitX:a.worldX);
     let kineticLoss=0,blastLoss=0,maxPressure=0;
     /* 動能命中只影響最近的一個支座；穿孔面積由既有口徑與穿深自然決定。 */
     if(shot.caliberMM>0){
-      const target=a.supports.slice().sort(function(x,y){return Math.abs(a.worldX+x.localX-impactX)-Math.abs(a.worldX+y.localX-impactX);})[0];
+      const target=bound||a.supports.slice().sort(function(x,y){return Math.abs(a.worldX+x.localX-impactX)-Math.abs(a.worldX+y.localX-impactX);})[0];
       const beforeSupport=Math.max(0,target.areaM2)*CONCRETE.compressivePa*Math.max(0,1-target.fracture);
       const holeM2=Math.PI/4*Math.pow(shot.caliberMM/1000,2)*Math.min(1,Math.max(0,shot.penMM||0)/CONCRETE.rhaEquivalentMM);
       target.areaM2=Math.max(0,target.areaM2-holeM2);

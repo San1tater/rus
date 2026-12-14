@@ -365,7 +365,12 @@ function save(){
   /* rev-save-quota-heal: 配額滿時逐級自愈，不再靜默失敗。
      舊版 catch(e){} 讓研發／選車／換裝備／彈藥配置全部無聲不保存。
      順序：清自家舊版存檔鍵 → 無損合併批次 → 日誌上限 → 每步重試。 */
-  function _put(){ localStorage.setItem(SAVE_KEY, JSON.stringify(_saveCopy(state,new WeakSet()))); }
+  function _put(){
+    const persistent=_saveCopy(state,new WeakSet());
+    /* 刷新會重置並重新隨機本局地圖；探索運行資料不進長期存檔，切頁仍保留記憶體狀態。 */
+    if(persistent) delete persistent.explore;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(persistent));
+  }
   try { _put(); return; } catch(e){}
   try {
     var _pre = String(SAVE_KEY).replace(/v[0-9_]+$/, "");
@@ -445,22 +450,8 @@ function load(){
     state.unlockedRegions = state.unlockedRegions.filter(function(r){ return !!REGIONS[r]; });
     if(state.unlockedRegions.indexOf('廢棄工廠') === -1) state.unlockedRegions.push('廢棄工廠');
 
+    /* 解鎖記錄是唯一依據；擊敗歷史不反向刪除已解鎖地區或玩家的地區池。 */
     if(!Array.isArray(state.defeatedBosses)) state.defeatedBosses = [];
-    {
-      var _map = [
-        {region:'廢棄實驗室', boss:'factory_king'},
-        {region:'郊區公路', boss:'lab_queen'},
-        {region:'輻射沼澤', boss:'road_tyrant'},
-        {region:'廢土核心', boss:'swamp_hydra'}
-      ];
-      for(var mi = 0; mi < _map.length; mi++){
-        var m = _map[mi];
-        if(state.defeatedBosses.indexOf(m.boss) === -1){
-          state.unlockedRegions = state.unlockedRegions.filter(function(x){ return x !== m.region && x !== m.region + 'II'; });
-          state.preferences.regions = state.preferences.regions.filter(function(x){ return x !== m.region && x !== m.region + 'II'; });
-        }
-      }
-    }
 
     state.base = Object.assign(defaults.base, saved.base || {});
     if(!Array.isArray(state.base.slots)) state.base.slots = [];

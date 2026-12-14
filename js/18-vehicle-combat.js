@@ -533,6 +533,8 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
     }
     if(syncGroup && window._btrSyncTargets) window._btrSyncTargets[syncGroup] = target;
   }
+  const _supportShot = target&&target.isStructure&&typeof window._bossStructureNextSupport==='function'?window._bossStructureNextSupport(target):null;
+  const _supportShotId = _supportShot ? _supportShot.id : null;
 
   const _liveAmmoObj = (typeof window._getLiveVehicleAmmo === 'function') ? window._getLiveVehicleAmmo(p.vehicleId) : (state.vehicleAmmo && state.vehicleAmmo[p.vehicleId]);
   const _ammoObj = _liveAmmoObj && _liveAmmoObj[wid];
@@ -614,14 +616,18 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
     }
   } else if(_ammoObj){
     _ammoObj.current = Math.max(0, (_ammoObj.current || 0) - 1);
-    /* current-only 主炮彈藥也必須使用既有彈種表；否則 stats=null，永遠無法開火。 */
-    if(_isMainCannon && !_usedAmmoId){
-      const _defaultDefs = _VEHICLE_MAIN_AMMO[wid] || [];
-      if(_defaultDefs.length) _usedAmmoId = _defaultDefs[0].id;
-    }
     if(wid === 'atgm'){
       const _ldA = (typeof _getLoadout === 'function') ? _getLoadout(p.vehicleId) : null;
       _usedAmmoId = (_ldA && _ldA.atgm && _ldA.atgm.ammoId) ? _ldA.atgm.ammoId : '9m113';
+    }
+  }
+  /* 累計存檔可能出現 current>0 但 breakdown 全零；只要實際仍有庫存，
+     就由同一彈種表選出本次彈藥，不得讓主炮退回 stats=null。 */
+  if(_isMainCannon && _ammoObj && !_usedAmmoId && (_ammoObj.current || 0) > 0){
+    const _defaultDefs = _VEHICLE_MAIN_AMMO[wid] || [];
+    if(_defaultDefs.length){
+      _usedAmmoId = _defaultDefs[0].id;
+      _ammoObj.current = Math.max(0, (_ammoObj.current || 0) - 1);
     }
   }
   /* rev-ainet: 查车辆特性 */
@@ -762,6 +768,7 @@ const _bulletRef = window._weaponFire({
             const impactX=window._hitCtx&&typeof window._hitCtx.x==='number'?window._hitCtx.x:hitX;
             const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(tgt,{
               hitX:impactX,penMM:penMM,caliberMM:(typeof VEHICLE_WEAPON_CALIBER_MM!=='undefined'&&VEHICLE_WEAPON_CALIBER_MM[wid])||0,
+              supportId:_supportShotId,
               wid:wid,ammoId:_usedAmmoId,blastKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30
             }):null;
             _hpLost=effect?Math.max(0,effect.hpLost):0;_shown=_hpLost;
