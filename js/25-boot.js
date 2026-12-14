@@ -12,11 +12,10 @@ let currentTab = 'explore';
 let _sceneFadeTimer = null;
 
 function _effectiveExploreRegion(){
-  const current=state.activeRegion;
-  /* 激活清單只用於選下一張圖；刷新必須先恢復存檔中的實際地區。 */
-  const persisted=!!(current&&REGIONS[current]&&state.explore&&Object.keys(state.explore).some(function(k){return k.indexOf(current+'#')===0;}));
+  /* 當前選擇清單優先；舊 activeRegion 不得壓過玩家剛取消的地區。 */
   const rgs=typeof getActiveRegions==='function'?getActiveRegions():['廢棄工廠'];
-  const region=persisted?current:(current&&rgs.indexOf(current)>=0?current:(rgs[0]||'廢棄工廠'));
+  const current=state.activeRegion;
+  const region=current&&rgs.indexOf(current)>=0?current:(rgs[0]||'廢棄工廠');
   state.activeRegion=region;return region;
 }
 

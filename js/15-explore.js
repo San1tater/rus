@@ -1874,7 +1874,9 @@ function _startMap(region, ri){
     _cleanPC();
     return;
   }
-  ex.worldX = persisted.worldX || 0;
+  /* 刷新／切線是新的探索，不把舊世界座標投到另一段地圖；
+     同一運行中的同區域恢復才沿用目前位置。 */
+  ex.worldX = 0;
   /* 切換地圖：舊地圖的交戰單位不屬於新座標系，必須先結束。
    否則殘留敵人會被 _combatPlayerAdvance 拉到玩家前方 0.5m（貼臉）。 */
 if(window._combat){ try { window._combatCleanup(); } catch(e){} }

@@ -643,7 +643,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
   let _mixIsHE = null;
   let _preset30 = null;
   if(wid === '2a72' || wid === '2a42' || wid === 'kpvt' || wid === 'nsvt'){
-    const _mixAmmoObj = state.vehicleAmmo && state.vehicleAmmo[p.vehicleId] && state.vehicleAmmo[p.vehicleId][wid];
+    const _mixAmmoObj = _liveAmmoObj;
     if(_mixAmmoObj){
       _preset30 = _mixAmmoObj.preset || null;
       if(_mixAmmoObj.preset === '混合'){
