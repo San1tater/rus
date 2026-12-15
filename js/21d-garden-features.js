@@ -460,7 +460,7 @@ function openDistilleryDetail(idx, returnFn){
     if(elapsed < DISTILL_PERIOD_MS){
       const remain = Math.ceil((DISTILL_PERIOD_MS - elapsed) / 1000);
       const pct = Math.min(100, Math.max(0, (elapsed / DISTILL_PERIOD_MS) * 100));
-      return { text: remain + 's', color: '#e8a33d', pct: pct };
+      return { text: remain + ' 秒', color: '#e8a33d', pct: pct };
     }
     const farmer = _getFarmer();
     if(!farmer) return { text: '未指派農民', color: '#e05252', pct: 100 };

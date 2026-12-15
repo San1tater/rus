@@ -146,10 +146,10 @@ function _openBattleLogDetail(entry){
   let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?'⚔️ 勝利':'💀 失敗') + '</div>';
   body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
   body += uiStatLine(_s.durationMs ? '時長' : '回合',_s.durationMs ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' 秒' : (_s.rounds || 0));
-  body += uiStatLine('守衛',(_s.guardAlive || 0) + ' / ' + (_s.guardTotal || 0));
-  body += uiStatLine('敵人',_s.enemyCount || 0);
-  body += uiStatLine('彈藥',(_s.ammoUsed || 0) + ' 發');
-  body += uiStatLine('總傷害',_s.totalDmg || 0);
+  body += uiStatLine('存活守衛',(_s.guardAlive || 0) + ' / ' + (_s.guardTotal || 0));
+  body += uiStatLine('來襲敵人',_s.enemyCount || 0);
+  body += uiStatLine('消耗彈藥',(_s.ammoUsed || 0) + ' 發');
+  body += uiStatLine('造成傷害',_s.totalDmg || 0);
   if(_s.guardAmmoList && _s.guardAmmoList.length){
     body += '<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">守衛表現</div>';
     for(const ga of _s.guardAmmoList){

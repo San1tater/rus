@@ -455,8 +455,8 @@ function _vehicleCombatFeedback(absWorldX, text, cls){
   }
   /* 火花像素讀畫布邏輯尺寸 */
   var _cvV = c.playerCanvas || document.getElementById('combat-overlay');
-  var W = (typeof window._fxViewW === 'function') ? window._fxViewW(_cvV) : (_cvV ? _cvV.clientWidth : 400);
-  var H = (typeof window._fxViewH === 'function') ? window._fxViewH(_cvV) : (_cvV ? _cvV.clientHeight : 500);
+  var W = window._viewW(_cvV, 400);
+  var H = window._viewH(_cvV, 500);
   var _px = c.allies[0] ? c.allies[0].worldX : 0;
   var _relWX = (typeof absWorldX === 'number') ? (absWorldX - _px) : 0;
   var _sm = c.sm || {};
@@ -640,7 +640,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
   let _mixIsHE = null;
   let _preset30 = null;
   if(wid === '2a72' || wid === '2a42' || wid === 'kpvt' || wid === 'nsvt'){
-    const _mixAmmoObj = _liveAmmoObj;
+    const _mixAmmoObj = _ammoObj;
     if(_mixAmmoObj){
       _preset30 = _mixAmmoObj.preset || null;
       if(_mixAmmoObj.preset === '混合'){
@@ -665,6 +665,9 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
 
   const baseDmg = Math.round(stats.dmg * _LEG_MULT);
   const penMM = stats.penMM || 0;
+  const _ammoBallistic = _usedAmmoId && typeof VEHICLE_ATGM_AMMO !== 'undefined' ? VEHICLE_ATGM_AMMO[_usedAmmoId] : null;
+  const _caliberMM = (_ammoBallistic && _ammoBallistic.caliberMM) ||
+    (typeof VEHICLE_WEAPON_CALIBER_MM !== 'undefined' && VEHICLE_WEAPON_CALIBER_MM[wid]) || 0;
 
   const crit = Math.random() < _VEHICLE_CRIT_RATE;
   const finalDmg = crit ? Math.round(baseDmg * _VEHICLE_CRIT_MULT) : baseDmg;
@@ -753,9 +756,9 @@ const _bulletRef = window._weaponFire({
           if(tgt.isStructure){
             const impactX=window._hitCtx&&typeof window._hitCtx.x==='number'?window._hitCtx.x:hitX;
             const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(tgt,{
-              hitX:impactX,penMM:penMM,caliberMM:(typeof VEHICLE_WEAPON_CALIBER_MM!=='undefined'&&VEHICLE_WEAPON_CALIBER_MM[wid])||0,
+              hitX:impactX,penMM:penMM,caliberMM:_caliberMM,
               supportId:_supportShotId,
-              wid:wid,ammoId:_usedAmmoId,blastKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30
+              wid:wid,ammoId:_usedAmmoId,blastKey:_spMainW?_spMainW.fragKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30
             }):null;
             _hpLost=effect?Math.max(0,effect.hpLost):0;_shown=_hpLost;
             _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
@@ -858,17 +861,8 @@ function _onBTRKillTarget(target, wid, c, usedAmmoId){
     || (state.garage && state.garage.currentVehicle) || 'btr80';
   var wn = (typeof window._vehicleWeaponDisplayName === 'function')
     ? window._vehicleWeaponDisplayName(wid, _vidForName140)
-    : ({ '2a46':'125mm 2A46','2a46m1':'125mm 2A46M-1','2a70':'100mm 2A70','2a28':'73mm 2A28','2a42':'30mm 2A42','2a72':'30mm 2A72','kpvt':'14.5mm KPVT','nsvt':'12.7mm NSVT','pkt':'7.62mm PKT','atgm':'ATGM' }[wid] || (wid ? wid.toUpperCase() : '未知武器'));
-  var form = '';
-  if(usedAmmoId){
-    var ammoForm = {
-      '3bm42':'3BM42 穿甲', '3of26':'3OF26 高爆', '3bk29':'3BK29 破甲',
-      '3uof17':'3UOF17 高爆', 'pg15v':'PG-15V 破甲', 'og15v':'OG-15V 高爆'
-    }[usedAmmoId];
-    if(ammoForm) form = '（' + ammoForm + '）';
-    else if(usedAmmoId === 'atgm') form = '（反坦克導彈）';
-    else form = '（' + usedAmmoId + '）';
-  }
+    : (wid ? wid.toUpperCase() : '未知武器');
+  var form = usedAmmoId ? '（' + window._vehicleAmmoDisplayName(wid, usedAmmoId) + '）' : '';
   if(typeof pushLog === 'function') pushLog('<span class="run">' + wn + form + '</span> 擊殺 <b class="r-' + target.rarity + '">' + eName + '</b>', [], 'explore');
   if(typeof _grantBTRCrewExp === 'function') _grantBTRCrewExp(3);
   /* [v195c C] 車戰直接命中擊殺：每敵人 3 玩家經驗 + 事件清空時 roll 信物。 */
@@ -923,6 +917,18 @@ window._vehicleWeaponDisplayName = function(wid, vid){
     return 'ATGM';
   }
   return (typeof VEHICLE_WEAPON_NAMES !== 'undefined' && VEHICLE_WEAPON_NAMES[wid]) || wid;
+};
+/* 名稱與傷害都回到實彈使用的同一資料源；報告、日誌和詳情不再另建映射或公式。 */
+window._vehicleAmmoDisplayName = function(wid, ammoId){
+  if(!ammoId) return '';
+  if(typeof VEHICLE_ATGM_AMMO !== 'undefined' && VEHICLE_ATGM_AMMO[ammoId]) return VEHICLE_ATGM_AMMO[ammoId].name;
+  const defs = (typeof VEHICLE_MAIN_AMMO_POOL !== 'undefined' && VEHICLE_MAIN_AMMO_POOL[wid]) || [];
+  const def = defs.find(function(x){ return x.id === ammoId; });
+  return def ? def.name : ammoId;
+};
+window._vehicleAmmoDamageValue = function(wid, ammoId){
+  const stats = _getVehicleAmmoStats(wid, ammoId);
+  return stats ? Math.round(stats.dmg * _LEG_MULT) : 0;
 };
 
 /* rev-gl-atgm: 识别 GL-ATGM ammoId */
@@ -980,7 +986,7 @@ window._spawnAPSInterceptFxWorld = function(owner, interceptWorldX, syPx, radPx)
     window._spawnAPSInterceptFx(owner, 0, syPx, _r);
   }
   var _c = window._combat;
-  var W = window._fxViewW(_c && _c.playerCanvas);
+  var W = window._viewW(_c && _c.playerCanvas, 400);
   var _ppm = (_c && _c.sm && _c.sm.bgPixelsPerMeter) ? _c.sm.bgPixelsPerMeter : 1;
   var _sr = (_c && _c.sm) ? (_c.sm.screenRightWorld || 2) : 2;
   var _hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;

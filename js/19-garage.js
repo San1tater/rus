@@ -192,7 +192,7 @@ function _openGarageInfoModal(idx, opts){
   }
   const ft = el('div', 'modal-ft');
   ft.innerHTML = isMax
-    ? '<button class="btn" disabled>已滿級</button>'
+    ? '<button class="btn" disabled>最高級</button>'
     : '<button class="btn primary" id="m-up" ' + (canUp ? '' : 'disabled') + '>升級</button>';
   const bd = openModal({ title: '車場', body: body, footer: ft });
   const enterBtn = bd.querySelector('#m-enter');
@@ -591,13 +591,13 @@ function _garageDetailHtml(cur, tgt, cu, mu){
   let h = '';
   const cw = _splitVehicleWeaponList(cur);
   const tw = tgt ? _splitVehicleWeaponList(tgt) : null;
-  h += _garageDetailRowMulti('主炮', cw.mainGun, tw ? tw.mainGun : null);
+  h += _garageDetailRowMulti('主武器', cw.mainGun, tw ? tw.mainGun : null);
   h += _garageDetailRowMulti('機槍', cw.machineGun, tw ? tw.machineGun : null);
   h += _garageSpecialRow(cur.id, tgt ? tgt.id : null);
   h += _glAtgmRow(cur.id, tgt ? tgt.id : null);
   h += _armorLayoutRows(cur.id, tgt ? tgt.id : null);
   h += _spdRow(cur, tgt);
-  h += _garageDetailRow('支援', cur.supportDuration + 's', tgt ? tgt.supportDuration + 's' : null);
+  h += _garageDetailRow('支援', cur.supportDuration + ' 秒', tgt ? tgt.supportDuration + ' 秒' : null);
   return h;
 }
 
@@ -1217,9 +1217,9 @@ window._showGLAtgmDetail = function(vid, returnFn){
     if(ammoDef.caliberMM) body += uiStatLine('口徑',ammoDef.caliberMM + ' mm');
     if(ammoDef.speed) body += uiStatLine('飛行速度',ammoDef.speed + ' m/s');
     if(ammoDef.penMM) body += uiStatLine('穿深',ammoDef.penMM + ' mm');
-    if(ammoDef.dmg) body += uiStatLine('傷害',ammoDef.dmg);
+    if(ammoDef.dmg) body += uiStatLine('傷害',window._vehicleAmmoDamageValue(mw, gl.id));
   }
-  if(ammoDef && ammoDef.hrBonus) body += uiStatLine('命中加成','+' + ammoDef.hrBonus);
+  if(ammoDef && ammoDef.hrBonus) body += uiStatLine('命中加成','+' + ammoDef.hrBonus + '%');
   if(reloadMs > 0) body += uiStatLine('裝填',(reloadMs / 1000).toFixed(1) + ' 秒');
   openModal({
     title: '炮射導彈詳情',
@@ -1243,8 +1243,8 @@ window._showAtgmDetail = function(ammoId, count, returnFn){
   if(a.caliberMM) body += uiStatLine('口徑',a.caliberMM + ' mm');
   if(a.speed) body += uiStatLine('飛行速度',a.speed + ' m/s');
   if(a.penMM) body += uiStatLine('穿深',a.penMM + ' mm');
-  if(a.dmg) body += uiStatLine('傷害',a.dmg);
-  if(a.hrBonus) body += uiStatLine('命中加成','+' + a.hrBonus);
+  if(a.dmg) body += uiStatLine('傷害',window._vehicleAmmoDamageValue('atgm', ammoId));
+  if(a.hrBonus) body += uiStatLine('命中加成','+' + a.hrBonus + '%');
   openModal({
     title: '反坦克導彈詳情',
     body: body,

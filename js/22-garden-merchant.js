@@ -365,7 +365,7 @@ function _gardenMerchantRefreshUI(){
     const pct = Math.min(100, Math.max(0, (elapsed / MERCHANT_INTERVAL_MS) * 100));
     const num = card.querySelector('.mrc-cd-num');
     const fill = card.querySelector('.mrc-cd-bar .fill');
-    if(num) num.textContent = ready ? '就緒' : remain + 's';
+    if(num) num.textContent = ready ? '就緒' : remain + ' 秒';
     if(fill) fill.style.width = pct + '%';
   }
 }
@@ -880,7 +880,7 @@ function renderGardenMerchant(box){
     if(lv > 0){
       if(ready && resourceOk) _cdText = '就緒';
       else if(ready && !resourceOk) _cdText = '缺資源';
-      else _cdText = remain + 's';
+      else _cdText = remain + ' 秒';
     }
     let h = '<div class="mrc-card" data-line="' + lineKey + '"><div class="mrc-head"><div class="mrc-title">' + meta.icon + ' ' + meta.title + '</div><div class="mrc-cur-lv mrc-sub-btn" data-line="' + lineKey + '">' + (lv === 0 ? '訂閱' : 'Lv.' + lv) + '</div></div>';
     if(lv > 0){

@@ -180,7 +180,7 @@ function openSlotDetail(slot){
       if(_rangeMS != null) body += uiStatLine('射程',_rangeMS + ' m');
       if(def.modes) body += uiStatLine('射擊模式',_fireModeLabel(def));
     }
-    if(slot === 'melee') body += uiStatLine('每輪攻擊次數',getMeleeHits(def.rpm));
+    if(slot === 'melee') body += uiStatLine('每輪攻擊',getMeleeHits(def.rpm) + ' 次');
     if(def.armor != null) body += uiStatLine('護甲值',armorBreakdownText(id, rar));
     body += uiStatLine('重量',getItemWeight(id, rar).toFixed(2) + ' kg');
     if(def.explosive) body += uiStatLine('特性',slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）',{valueStyle:'color:#e05252'});
@@ -263,7 +263,8 @@ function openSlotPicker(slot, returnFn){
         id:it.id,rarity:it.rarity,
         nameHtml:escapeHtml(it.def.name) + _acHtml,
         sub:(it.def.type || slot) + ' · ' + it.rarity + (_w ? ' · ' + _w : ''),
-        countText:slot === 'throwable' ? String(it.count) : (_now ? '使用中' : '')
+        count:slot === 'throwable' ? it.count : null,
+        countText:slot === 'throwable' ? null : (_now ? '使用中' : '')
       });
     }
   }
@@ -506,7 +507,7 @@ function openItemDetail(id, rarity, returnFn){
     if(d.modes) body += uiStatLine('射擊模式',_fireModeLabel(d));
     if(d.heal) body += uiStatLine('治療',Math.round(d.heal * (RARITY_MULT[rarity] || 1)));
   }
-  if(d.slot === 'melee') body += uiStatLine('每輪攻擊次數',getMeleeHits(d.rpm));
+  if(d.slot === 'melee') body += uiStatLine('每輪攻擊',getMeleeHits(d.rpm) + ' 次');
   if(d.armor != null) body += uiStatLine('護甲值',armorBreakdownText(id,rarity));
   if(d.detectableMult != null) body += uiStatLine('被發現距離',formatDetectableMult(d.detectableMult));
   if(!AMMO[id]) body += uiStatLine('重量',getItemWeight(id,rarity).toFixed(2) + ' kg');
@@ -628,7 +629,7 @@ function renderLogLine(l,opts){
   return line;
 }
 function openLogHistory(scene){
-  const scope = scene || 'explore';
+  const scope = typeof scene === 'string' && scene ? scene : 'explore';
   const logs = state.logs.filter(function(l){ return normalizeLogEntry(l).scene === scope; }).reverse();
   const body = el('div');
   body.style.fontSize = '10px';
@@ -654,7 +655,7 @@ function _renderEquipZoneImpl(z2){
         if(typeof _radioGetStatus !== 'function') return;
         const _st = _radioGetStatus();
         let _txt, _cls;
-        if(_st.state === 'cooldown'){ _txt = '📻 ' + _st.remain + 's'; _cls = 'radio-btn cooldown'; }
+        if(_st.state === 'cooldown'){ _txt = '📻 ' + _st.remain + ' 秒'; _cls = 'radio-btn cooldown'; }
         else if(_st.state === 'empty'){ _txt = '📻 用盡'; _cls = 'radio-btn empty'; }
         else { _txt = '📻 ' + _st.uses; _cls = 'radio-btn ready'; }
         _rb.textContent = _txt;
@@ -766,7 +767,7 @@ function _renderEquipZoneImpl(z2){
         const _st = (typeof _radioGetStatus === 'function') ? _radioGetStatus() : { state: 'empty', uses: 0 };
         let _radioLabel = '';
         let _radioCls = '';
-        if(_st.state === 'cooldown'){ _radioLabel = _st.remain + 's'; _radioCls = 'cooldown'; }
+        if(_st.state === 'cooldown'){ _radioLabel = _st.remain + ' 秒'; _radioCls = 'cooldown'; }
         else if(_st.state === 'empty'){ _radioLabel = '用盡'; _radioCls = 'empty'; }
         else { _radioLabel = String(_st.uses); _radioCls = 'ready'; }
         html += '<div class="radio-btn ' + _radioCls + '" id="radio-btn" data-state="' + _st.state + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">📻 ' + _radioLabel + '</div>';

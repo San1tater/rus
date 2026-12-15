@@ -19,7 +19,7 @@ const CF_CATEGORIES = [
   { id:'hit', label:'命中' },
   { id:'kill', label:'擊殺' },
   { id:'intercept', label:'攔截' },
-  { id:'crit', label:'重創' }
+  { id:'crit', label:'弱點' }
 ];
 const CF_STATE = {
   current: null, nextSession: 1, nextAttack: 1, attackIds: new WeakMap(), nextTarget: 1, targetIds: new WeakMap(),

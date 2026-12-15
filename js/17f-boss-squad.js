@@ -404,7 +404,7 @@
     const before=a.hp,capacityBefore=routeCapacity(a);
     const bound=shot.supportId?a.supports.find(function(s){return s.id===shot.supportId;}):null;
     /* 實彈綁定的支座才是結算位置；包圍盒近緣不能取代支座。 */
-    const impactX=bound?a.worldX+bound.localX:(typeof shot.hitX==='number'?shot.hitX:a.worldX);
+    const impactX=bound?a.worldX+bound.localX:(typeof shot.hitX==='number'&&isFinite(shot.hitX)?shot.hitX:a.worldX);
     let kineticLoss=0,blastLoss=0,maxPressure=0;
     /* 動能命中只影響最近的一個支座；穿孔面積由既有口徑與穿深自然決定。 */
     if(shot.caliberMM>0){
@@ -416,9 +416,7 @@
       kineticLoss=Math.max(0,beforeSupport-afterSupport);
     }
     /* 爆炸影響所有支座，壓力按各自與爆心的實際距離衰減。 */
-    let kg=window._blastChargeKg(shot.blastKey||shot.ammoId),share=1;
-    const shaped=window._shapedBlastCharge&&window._shapedBlastCharge(shot.ammoId);
-    if(!(kg>0)&&shaped){kg=shaped.kg;share=shaped.blastShare;}
+    let kg=window._blastChargeKg(shot.blastKey||shot.ammoId);
     if(!(kg>0)&&shot.mixIsHE===true)kg=shot.wid==='kpvt'?.008:(shot.wid==='nsvt'?.006:0);
     if(!(kg>0)&&shot.preset==='高爆'&&(shot.wid==='kpvt'||shot.wid==='nsvt'))kg=shot.wid==='kpvt'?.008:.006;
     if(kg>0){
@@ -426,7 +424,7 @@
         const dist=Math.max(.5,Math.abs(a.worldX+s.localX-impactX)),kPa=window._blastKPa(kg,dist,true);
         maxPressure=Math.max(maxPressure,kPa);
         if(kPa<=CONCRETE.tensileKPa)continue;
-        const failed=Math.max(0,Math.min(1,(kPa-CONCRETE.tensileKPa)/(CONCRETE.compressivePa/1000-CONCRETE.tensileKPa)))*share;
+        const failed=Math.max(0,Math.min(1,(kPa-CONCRETE.tensileKPa)/(CONCRETE.compressivePa/1000-CONCRETE.tensileKPa)));
         const beforeSupport=Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
         s.fracture=Math.min(1,s.fracture+(1-s.fracture)*failed);
         const afterSupport=Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
@@ -1164,7 +1162,7 @@
           const text=outcome==='ammo'?'彈藥耗盡，按實際擊殺結算':'未全滅，無額外獎勵';
           if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 掃蕩 <b>'+bossDef.name+'</b>：'+text+'（'+dead.length+'/'+total+'）。',loot,'combat');
           if(typeof save==='function')save();
-          showBattleResult(bossDef,b,false,loot);
+          showBattleResult(bossDef,b,loot);
         };
       }
       if(typeof window._finishSweepBattle==='function')window._finishSweepBattle(b);

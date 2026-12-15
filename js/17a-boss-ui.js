@@ -637,8 +637,7 @@ function renderCombat(){
 function renderBattleScene(z1){
   const b = battle;
 
-  /* rev-fix-boss-dmgbar: dmgBar 显示「当前血条已掉比例」，II Boss 回血后进度条回退；
-   * 文字「對 Boss 傷害」仍是累计 damageDealt，互不冲突。 */
+  /* 血條比例只讀當前編組狀態；傷害統計由各成員的實際生命與護甲損失累計。 */
   const totalHp = b.bossMaxHp + b.bossMaxArmor;
   const _curCurHp = b.bossHp + b.bossArmor;
   const dealtPct = Math.max(0, Math.min(100, (1 - _curCurHp / totalHp) * 100));
@@ -769,9 +768,8 @@ function refreshBattleControlsLive(){
   const info = document.getElementById('battle-ammo-info');
   const fb = document.getElementById('fire-btn');
   const hb = document.getElementById('heal-btn');
-  const ds = document.getElementById('battle-dmg-status');
   if(!_bclPrev || _bclPrev.b !== battle || _bclPrev.fb !== fb || _bclPrev.hb !== hb || _bclPrev.info !== info){
-    _bclPrev = { b:battle, fb:fb, hb:hb, info:info, html:null, fire:null, label:null, heal:null, dmg:null };
+    _bclPrev = { b:battle, fb:fb, hb:hb, info:info, html:null, fire:null, label:null, heal:null };
   }
   if(info){
     const _html = buildBattleWeaponInfo();
@@ -787,10 +785,6 @@ function refreshBattleControlsLive(){
     const now = performance.now();
     const canHeal = !battle.consuming && !battle.reloading && now >= (battle.healDisabledUntil || 0) && battle.playerHp < battle.playerMaxHp;
     if(canHeal !== _bclPrev.heal){ hb.classList.toggle('disabled', !canHeal); _bclPrev.heal = canHeal; }
-  }
-  if(ds){
-    const _dmg = '對 Boss 傷害：' + Math.round(battle.damageDealt) + ' ｜ ' + (battle.engaged ? '⚔️ 已交戰' : '⏸️ 準備中');
-    if(_dmg !== _bclPrev.dmg){ ds.textContent = _dmg; _bclPrev.dmg = _dmg; }
   }
 }function renderBattleControls(z3){
   const w = battle.weapon;
@@ -1363,7 +1357,7 @@ if(battle&&battle._corpseAnimUntil){
   battle._corpseAnimUntil=0;
   if(battle._pendingResult){
     const result=battle._pendingResult;battle._pendingResult=null;
-    showBattleResult(result.bossDef,battle,result.victory,result.loot);return;
+    showBattleResult(result.bossDef,battle,result.loot);return;
   }
 }
 if(!battle) return;
@@ -1517,9 +1511,7 @@ function startBossBattle(bid, opts){
     bossId: bid, bossName: b.name,
     bossHp: b.hp, bossMaxHp: b.hp,
     bossArmor: b.armor, bossMaxArmor: b.armor,
-    bossDmg: b.dmg, bossDmgMult: 1,
-    bossPenMM: b.penMM || 0,
-    bossCritRate: b.critRate || 0, bossCritMult: b.critMult || 1,
+
     phaseIdx: 0, healedPhases: [], skillCds: null,
     bossCast: null, bossDash: null, lastMeleeAt: 0,
     shieldMaxHp: _shieldHp, shieldHp: _shieldHp, shieldBroken: false,

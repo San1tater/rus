@@ -943,7 +943,7 @@ b._trailT = _tEnd;
           var _srcYm = (b.muzzleN && typeof b.muzzleN.y === 'number') ? b.muzzleN.y : 0.95 - (b.startY || 1.3) * (_chfm / _phmm);
           var _tipXm = EXPLORE_HERO_X_RATIO + (_groundX - _pWXm) / _ccM.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
           var _groundPpm = (_ccM.sm && _ccM.sm.bgPixelsPerMeter) || 1;
-          var _groundH = (typeof window._fxViewH === 'function' ? window._fxViewH(_ccM.playerCanvas) : 500) || 500;
+          var _groundH = window._viewH(_ccM.playerCanvas, 500) || 500;
           var _tipYm = window.SceneModel.groundScreenY(_groundZ, .95, _groundPpm / _groundH);
           var _trM = _ccM.tracers.find(function(t){ return t._bullet === b; });
         if(_trM){ _trM.tx=_tipXm; _trM.ty=_tipYm; _trM.hit=false; _trM._target=null; _trM.depth=_groundZ; }

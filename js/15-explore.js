@@ -2192,7 +2192,7 @@ window.renderExplore = function(){
     z3.innerHTML = '<div class="z3-head"><div class="z3-title">📜 日誌</div><div class="z3-btn" id="log-history-btn">檢視記錄</div></div><div class="logbox" id="logbox"></div>';
     renderZone3Log();
     const bb = document.getElementById('log-history-btn');
-    if(bb && typeof openLogHistory === 'function') bb.onclick = openLogHistory;
+    if(bb && typeof openLogHistory === 'function') bb.onclick = function(){ openLogHistory(); };
   }
 };
 

@@ -854,7 +854,7 @@ function onBuildCell(i){
     const ft=el('div','modal-ft');
     const isWorkbench=slot.id==='workbench';
     ft.innerHTML = (_isMax
-      ? '<button class="btn" id="m-up" disabled style="white-space:nowrap">已滿級</button>'
+      ? '<button class="btn" id="m-up" disabled style="white-space:nowrap">最高級</button>'
       : '<button class="btn primary" id="m-up">升級</button>')
       + (isWorkbench ? '<button class="btn" id="m-craft" style="background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">改造</button>' : '');
     openModal({title:b.name,body,footer:ft});

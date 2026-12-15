@@ -1442,6 +1442,8 @@ function _tickAI(dt, now){
   for(let i = c.enemies.length - 1; i >= 0; i--){
     const e = c.enemies[i];
     if(e.hp <= 0){ c.enemies.splice(i, 1); continue; }
+    /* Boss 編組的世界位置只由編組狀態機管理；探索載具接觸與步戰移動不得接管。 */
+    const _isSquadMember = !!e.isSquadMember;
       /* rev-veh-sweep: Boss 不跑步兵 AI（它有自己的狀態機），
          且 bossTarget.hp 是唯讀 getter，禁止 e.hp = 0。
          載具接觸即必殺 —— 與探索 roadkill 同一條「車頭越過目標近緣」判定。 */
@@ -1458,7 +1460,7 @@ function _tickAI(dt, now){
         continue;
       }
       
-    if(_isVeh && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
+    if(_isVeh && !_isSquadMember && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
       e.hp = 0;
       e.gone = true;
       if(typeof _vehicleAutoLoot === 'function') _vehicleAutoLoot(e,c);
@@ -1476,7 +1478,9 @@ function _tickAI(dt, now){
       if(window.canEngage(r, _a142, Math.abs(_a142.worldX - e.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, r) || window.CoverSystem.hasExplosiveTarget(e, _a142))){ _anyTarget142 = true; break; }
     }
     const _coverBoundEnemy = !!(window.CoverSystem && window.CoverSystem.isBound(e));
-    if(_coverBoundEnemy){
+    if(_isSquadMember){
+      /* 編組成員不進探索接近／撤退移動；下方實彈判定與開火保持不變。 */
+    } else if(_coverBoundEnemy){
       /* 已到達者可在掩體後還擊；移動由共享槽位狀態機負責。 */
     } else if(window.CoverSystem && window.CoverSystem.shouldAdvance(e) && e.worldX > p.worldX){
       e.worldX = Math.max(p.worldX + 0.5, e.worldX - 1.4 * dt);

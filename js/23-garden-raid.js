@@ -933,7 +933,7 @@ function drawBullet(b){
       const _br = (typeof BULLET_VISUAL_RADIUS !== 'undefined') ? BULLET_VISUAL_RADIUS : { normal: 3, grenade: 5, missile: 6 };
       const _chf = (typeof CHAR_HEIGHT_FACTOR !== 'undefined') ? CHAR_HEIGHT_FACTOR : 0.15;
       const _z1 = document.getElementById('zone1');
-      const _ehExpl = (_z1 ? __viewH(z1) : 500) * _chf;
+      const _ehExpl = window._viewH(_z1, 500) * _chf;
       const _scale = Math.max(0.1, CHAR_PX / _ehExpl);
       let _baseR = _br.normal;
       /* rev-fix-raid-rpg-bullet: RPG 用 rpg 半径（6px），兼容旧 missile 常量 */
