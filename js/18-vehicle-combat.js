@@ -13,16 +13,6 @@ function _currentVehicleGunner(){
     return null;
   }
 
-window._getLiveStation = function(){
-  const b = window.BTRSupport;
-  if(b && b.active && b._snap) return b._snap;
-  return state.station || { crew:{}, passengers:[] };
-};
-window._getLiveVehicleAmmo = function(vid){
-  const b = window.BTRSupport;
-  if(b && b.active && b._ammoSnap && b._ammoSnap[vid]) return b._ammoSnap[vid];
-  return state.vehicleAmmo && state.vehicleAmmo[vid];
-};
 
 /* rev-fix-turret-wids-module: 炮塔武器表 —— 唯一真相源，_isVehicleWeaponUsable 与 _vHitVehicle 共用 */
 const TURRET_WEAPONS_BY_VID = {
@@ -229,10 +219,6 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
         applyBand: function(part, dmg, pen){
           if(typeof applyBossDamage !== 'function') return { hpLost:0, armorLost:0 };
           var r = applyBossDamage(dmg, false, pen, false, true, false, part);
-          if(typeof isBossType === 'function' && typeof battle !== 'undefined' && battle
-             && isBossType(battle.bossId, 'omega') && battle.arms && typeof damageOmegaArm === 'function'){
-            damageOmegaArm(part, dmg);
-          }
           return r || { hpLost:0, armorLost:0 };
         }
       });
@@ -780,9 +766,6 @@ const _bulletRef = window._weaponFire({
               : ((window._hitCtx && typeof window._hitCtx.part === 'string') ? window._hitCtx.part : 'body');
             if(typeof applyBossDamage === 'function'){
               applyBossDamage(finalDmg, crit, penMM, false, true, false, _pB);
-              if(typeof isBossType === 'function' && isBossType(battle.bossId, 'omega') && battle.arms && typeof damageOmegaArm === 'function'){
-                damageOmegaArm(_pB, finalDmg);
-              }
             }
             _hpLost = Math.max(0, _h0 - battle.bossHp);
             _shown = _hpLost > 0 ? _hpLost : Math.max(0, (_a0 - battle.bossArmor) + (_s0 - (battle.shieldHp || 0)));
@@ -1394,9 +1377,8 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
     }
     _vHitFeedback(wx, '乘員 -' + dmg, 'crit');
     if(d.members[seat] <= 0){
-      var ROLE = { driver:'駕駛', gunner:'炮手', commander:'車長' };
       var rCls = (typeof rarityClass === 'function') ? rarityClass((srv && srv.rarity) || '一般') : '';
-      _vComponentLog(d, ROLE[seat] || seat, rCls, '擊倒', '');
+      _vComponentLog(d, CREW_LABELS[seat] || seat, rCls, '擊倒', '');
       if(srv){ srv.hp = 0; srv.injuredUntil = now + REPAIR; srv._injuredDown = true; if(typeof _notePassengerDown === 'function') _notePassengerDown({srv:srv}); }
       out.destroyed = true;
       if(seat === 'driver'){

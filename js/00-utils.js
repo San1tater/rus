@@ -23,10 +23,15 @@ function passengerGrenadeRefs(passenger){
   }
   return out;
 }
-/* rev-fix-slot-label: 全局 slot 名称映射（最早加载，确保所有文件可用） */
+/* 槽位顯示名稱的唯一來源；新增槽位只需在這裡登記。 */
+window.SLOT_LABELS = Object.freeze({
+  primary:'主武器', secondary:'副武器', melee:'近戰武器', throwable:'投擲物', ammo:'彈藥',
+  head:'頭盔', face:'面罩', top:'護甲', backpack:'背包', pants:'褲子', shoes:'鞋子',
+  primaryWeapon:'主武器', helmet:'頭盔', body:'護甲', ammoPouch:'彈掛', ammoBox:'彈藥箱'
+});
 window.slotLabel = function(s){
   if(!s) return '';
-  return { primary:'主武器', secondary:'副武器', melee:'近戰武器', throwable:'投擲物', ammo:'彈藥', head:'頭盔', face:'面罩', top:'護甲', backpack:'背包', pants:'褲子', shoes:'鞋子' }[s] || s;
+  return window.SLOT_LABELS[s] || s;
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -46,16 +51,6 @@ window.escapeHtml = function(s){
 window.sortByRarityDesc = function(a, b){
   if (typeof RARITY_ORDER === 'undefined') return 0;
   return RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity);
-};
-window.isBossType = function(bid, type){
-  var map = {
-    hydra:   ['swamp_hydra','swamp_hydra_ii'],
-    omega:   ['core_omega','core_omega_ii'],
-    tyrant:  ['road_tyrant','road_tyrant_ii'],
-    factory: ['factory_king','factory_king_ii'],
-    lab:     ['lab_queen','lab_queen_ii']
-  };
-  return (map[type] || []).indexOf(bid) !== -1;
 };
 window._collapseStates = window._collapseStates || {};
 window.hasCrewTalent = function(role, talentId){
@@ -108,8 +103,7 @@ window.getEntityDetectableR = function(entity){
 };
 
 /* rev142: 統一交戰判定——目標須在「自身的可被發現距離」內、且在自己的射程內 */
-/* rev-fix-live-fallback: 預設實現，18-vehicle-combat.js 會用快照版覆蓋。
- * 所有調用點直接 window._getLiveStation() / window._getLiveVehicleAmmo(vid)，不需 typeof 守衛。 */
+/* 車站與車載彈藥的讀取入口；支援快照規則在下方唯一實現。 */
 /* rev-fix-charlayer-common: 角色 layer 任意角點 → canvas 歸一化座標
  * 供探索手部、Boss 釋放幀手部、後院長官槍口等共用；
  * 調用方傳入自己的 canvas 尺寸、scale、centerX/groundY 像素，函數內部做「pivot + key 旋轉」再映射。
@@ -157,12 +151,15 @@ window.getCharLayerCornerN = function(layerId, u, v, opts){
   const screenY = (opts.groundY_px || ch * 0.95) + scale * canvasY;
   return { x: screenX / cw, y: screenY / ch };
 };
-window._getLiveStation = window._getLiveStation || function(){
-  if(typeof state === 'undefined') return { crew:{}, passengers:[] };
+/* 支援期間讀出車快照；平時讀車站與彈藥庫。全項目只有這一組定義。 */
+window._getLiveStation = function(){
+  const support = window.BTRSupport;
+  if(support && support.active && support._snap) return support._snap;
   return state.station || { crew:{}, passengers:[] };
 };
-window._getLiveVehicleAmmo = window._getLiveVehicleAmmo || function(vid){
-  if(typeof state === 'undefined') return null;
+window._getLiveVehicleAmmo = function(vid){
+  const support = window.BTRSupport;
+  if(support && support.active && support._ammoSnap && support._ammoSnap[vid]) return support._ammoSnap[vid];
   return state.vehicleAmmo && state.vehicleAmmo[vid];
 };
 

@@ -68,12 +68,12 @@ function _bindPrefEvents(container){
 
 function skillNodeHTML(id){
   const def = SKILL_DEFS[id];
-  const unlocked = isEffective(id), available = canResearch(id);
-  const excluded = !unlocked && (def.excludes || []).some(function(sid){ return isResearched(sid); });
-  const stateClass = unlocked ? 'unlocked' : (available ? 'available' : 'locked');
-  const covered = isResearched(id) && !unlocked;
-  const actionable = available || canRefund(id);
-  const stateText = unlocked ? '生效中' : (covered ? '已被覆蓋' : (excluded ? '路線互斥' : (available ? '可研發' : '不可研發')));
+  const researched = isResearched(id), effective = isEffective(id), available = canResearch(id);
+  const excluded = !effective && (def.excludes || []).some(function(sid){ return isEffective(sid); });
+  const stateClass = effective ? 'unlocked' : (available ? 'available' : 'locked');
+  const covered = researched && !effective;
+  const actionable = effective || available || (researched && canRefund(id));
+  const stateText = effective ? '生效中' : (covered ? '已被覆蓋' : (excluded ? '路線互斥' : (available ? '可研發' : '不可研發')));
   return '<div class="skill-node ' + stateClass + (skillCost(id) === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
@@ -92,7 +92,7 @@ function _bindSkillNode(node, page){
   const clearTimer = function(){ if(timer){ clearTimeout(timer); timer = null; } };
   const activate = function(){
     if(node._suppressClickUntil && performance.now() < node._suppressClickUntil) return;
-    const changed = canRefund(id) ? refundSkill(id) : (canResearch(id) ? unlockSkill(id) : false);
+    const changed = isResearched(id) ? refundSkill(id) : unlockSkill(id);
     if(changed) _renderControlCenterPage(page);
   };
   node.onclick = activate;
@@ -125,13 +125,15 @@ function _bindSkillNode(node, page){
   };
 }
 
+function _skillTierOf(id){ return skillTier(id); }
+
 let _skillActiveGroup = 'shooting';
 
 function skillGroupTreeHTML(group){
   const tiers = {};
   for(const id in SKILL_DEFS){
     if(SKILL_DEFS[id].group !== group) continue;
-    const tier = skillTier(id);
+    const tier = _skillTierOf(id);
     if(!tiers[tier]) tiers[tier] = [];
     tiers[tier].push(id);
   }
@@ -387,6 +389,7 @@ function _renderControlCenterPage(page){
 }
 
 function openControlCenter(){
+  if(typeof ensureSkillDefaults === 'function' && ensureSkillDefaults()) save();
   if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
   let page = document.getElementById('skill-page');
   if(!page){
@@ -932,7 +935,7 @@ function rarityPolicyBlockHTML(prefix, title, ctx, showExclude){
  * ═══════════════════════════════════════════════════════════════ */
 function _wkEnsureStyles(){
   var old = document.getElementById('workbench-styles');
-  if(old) old.remove();
+  if(old) return;
   var st = document.createElement('style');
   st.id = 'workbench-styles';
   st.textContent = [

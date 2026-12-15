@@ -144,6 +144,23 @@ function getHeroImg(src){
   return img;
 }
 
+/* 首屏治療不能依賴治療開始後才發起的按需圖片請求。 */
+function preloadHealingIcons(){
+  const pending=[];
+  if(typeof CONSUMABLES!=='undefined'){
+    for(const id in CONSUMABLES){
+      const def=CONSUMABLES[id];if(!def||!(def.heal||def.healPct))continue;
+      const im=getHeroImg(window.getItemIconPath(id));if(!im||im.complete&&im.naturalWidth)continue;
+      pending.push(new Promise(function(resolve){
+        im.addEventListener('load',resolve,{once:true});
+        im.addEventListener('error',resolve,{once:true});
+      }));
+    }
+  }
+  return Promise.all(pending);
+}
+window.preloadHealingIcons=preloadHealingIcons;
+
 /* 位元組由 AssetStore 全量預存；這裡只按場景群組建立解碼中的 Image。 */
 function preloadStaticAssets(groups, collector){
   var _ok = 0;
@@ -706,7 +723,7 @@ if(!HUMAN_ENEMY_DATA[enemyId]&&HUMAN_ENEMY_DATA['human_'+enemyId])rid='human_'+e
 if(HUMAN_ENEMY_DATA[rid]){
 if(!window._pmEqC)window._pmEqC={};
 if(!window._pmEqC[rid]){var e=null;
-try{if(typeof _rev506_getRandomEquip==='function')e=_rev506_getRandomEquip(rid);}catch(x){}
+try{if(typeof _getRandomEquipForEnemy==='function')e=_getRandomEquipForEnemy(rid);}catch(x){}
 window._pmEqC[rid]=e||{head:'ssh68',top:'6b231',primary:'ak74'};}
 var eq=window._pmEqC[rid]||{};
 _raidDrawHuman(ctx,px,py,scale,eq,{},_pmAnim(animName),frameIdx|0,

@@ -158,7 +158,7 @@ var _edR = (typeof ENEMY_DETECTABLE_R !== "undefined" && ENEMY_DETECTABLE_R[toU.
 var _detR = toU.isGuard ? _sdR : _edR;
 var _distR = Math.max(0.5, Math.min(_rngR, _detR));
 var _bfR = (typeof window._getWeaponBurstFactor === "function") ? window._getWeaponBurstFactor(_widR, null) : 0.08;
-if(fromU.isGuard && _cn > 1 && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerShootBurst', 'ally')) _bfR *= 0.75;
+if(fromU.isGuard && _cn > 1 && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerShootBurst','ally')) _bfR *= 0.75;
 var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null) : 0.85;
 if(fromU.isGuard && typeof window._skillAimSolution === 'function'){
   const _aimSkill = window._skillAimSolution(_widR, fromU.ammoId, toU, fromU, _aimR, _hrVal, 'ally');
@@ -603,7 +603,6 @@ function _gardenRaidLogBattle(sim, region){
 
 /* ===== 戰鬥中狀態（僅標記，不再收集實時日誌） ===== */
 window._raidLiveActive = false;
-function _esc(s){ return String(s).replace(/[&<>]/g, function(c){ return c === '&' ? '&amp;' : (c === '<' ? '&lt;' : '&gt;'); }); }
 const _RARITY_COLOR = { '破舊':'#b87333', '一般':'#e0e0e0', '庫存':'#4caf50', '精品':'#2196f3', '傳奇':'#ffb300', '具名':'#a45ede' };
 
 function _mergeLoot(items){
@@ -628,7 +627,6 @@ function _lootHtml(items, color){
   }).join(' ');
 }
 
-/* rev-fix-raid-log-unify: _gardenUpdateBattleCol 移除 */
 
 /* ===== 防禦戰主演出 ===== */
 function _gardenRaidShowBattle(guards, enemies, region){
@@ -645,23 +643,6 @@ function _gardenRaidShowBattle(guards, enemies, region){
   /* rev-fix-raid-log-unify: 不再初始化 _raidLiveLog */
   window._raidLiveActive = true;
   window._raidSurrenderWorkers = false;
-  if(typeof _gardenUpdateBattleCol === 'function') setTimeout(_gardenUpdateBattleCol, 50);
-  try {
-    const _txtNodes = [];
-    const _walk = function(node){
-      if(node.nodeType === 3){
-        if(node.textContent && /\[object /.test(node.textContent)) _txtNodes.push(node);
-      } else if(node.nodeType === 1){
-        if(node.children.length === 0 && node.textContent && /^\s*\[object /.test(node.textContent)){
-          node.textContent = '';
-        } else {
-          for(let i = 0; i < node.childNodes.length; i++) _walk(node.childNodes[i]);
-        }
-      }
-    };
-    _walk(document.body);
-    for(const n of _txtNodes){ try{ n.textContent = ''; }catch(e){} }
-  } catch(e){}
   _gardenActiveTab = 'log';
   if(typeof renderGardenTabs === 'function') renderGardenTabs();
   if(typeof renderGardenContent === 'function') renderGardenContent();

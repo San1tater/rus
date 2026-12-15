@@ -113,7 +113,6 @@ modalLayer.querySelector('.modal-bd').onclick = function(){
 
 /* ============== 裝備詳情 / 比較 ============== */
 function openSlotDetail(slot){
-  const labels = {head:'頭部',face:'臉部',top:'上衣',pants:'褲子',shoes:'鞋子',backpack:'背包',primary:'主武器',secondary:'副武器',melee:'近戰武器',throwable:'投擲物'};
   const id = state.player.equipped[slot];
   const def = id ? itemDef(id) : null;
   const rar = state.player.equippedRarity[slot] || '一般';
@@ -123,7 +122,7 @@ function openSlotDetail(slot){
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
     const dVal = def.dmg != null ? Math.round(def.dmg * (RARITY_MULT[rar] || 1)) : null;
     body += '<div class="detail-title ' + rarityClass(rar) + '">' + itemIcon(id, 30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
-    body += '<div class="detail-sub">' + labels[slot] + ' · 稀有度：' + rar + '</div>';
+    body += '<div class="detail-sub">' + slotLabel(slot) + ' · 稀有度：' + rar + '</div>';
     /* rev-fix-unify-order-slot: 統一順序（類型→口徑→攻擊屬性→裝甲→重量→特性→瞄具→固定→庫存） */
     body += '<div class="stat-line"><span class="k">類型</span><span class="v">' + (def.type || (def.slot ? '裝備' : '—')) + '</span></div>';
     if(def.cal) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + def.cal + '</span></div>';
@@ -145,7 +144,7 @@ function openSlotDetail(slot){
     if(def.fixed) body += '<div class="stat-line"><span class="k">固定</span><span class="v" style="color:#4a90d9">不可卸下</span></div>';
     if(slot === 'throwable') body += '<div class="stat-line"><span class="k">庫存</span><span class="v">' + ((typeof invCount === 'function') ? invCount(id, rar) : 0) + '</span></div>'; /* rev-grenade-stock-display */
   } else {
-    body = '<div class="detail-title">空槽位</div><div class="detail-sub">' + labels[slot] + ' 尚未裝備任何物品</div>';
+    body = '<div class="detail-title">空槽位</div><div class="detail-sub">' + slotLabel(slot) + ' 尚未裝備任何物品</div>';
   }
   const ft = el('div', 'modal-ft');
   if(slot === 'backpack' || isFixedItem(id)){
@@ -155,7 +154,7 @@ function openSlotDetail(slot){
   } else {
     ft.innerHTML = '<button class="btn primary" id="m-change">裝備</button>';
   }
-  openModal({ title: labels[slot] + ' 詳情', body: body, footer: ft });
+  openModal({ title: slotLabel(slot) + ' 詳情', body: body, footer: ft });
 
   const op = ft.querySelector('#m-open');
   if(op) op.onclick = function(){ closeModal(); openInventory(); };
@@ -284,7 +283,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   const oldRarity = state.player.equippedRarity[slot] || '一般';
   const newDef = itemDef(newId);
   const oldDef = oldId ? itemDef(oldId) : null;
-  const labels = {head:'頭部',face:'臉部',top:'上衣',pants:'褲子',shoes:'鞋子',backpack:'背包',primary:'主武器',secondary:'副武器',melee:'近戰武器',throwable:'投擲物'};
   const isArmorSlot = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
   const iconBox = function(rar, id){
     return '<span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:5px;background:' + rarityBg(rar) + ';flex-shrink:0">' + itemIcon(id, 30) + '</span>';
@@ -360,7 +358,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + iconBox(newRarity, newId) + ' ' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
     body += '<div class="detail-sub">稀有度：' + newRarity + '</div>';
     /* rev-fix-unify-order-equiv: 統一順序 */
-    body += '<div class="stat-line"><span class="k">裝備槽</span><span class="v">' + labels[slot] + '</span></div>';
+    body += '<div class="stat-line"><span class="k">裝備槽</span><span class="v">' + slotLabel(slot) + '</span></div>';
     if(newDef.type) body += '<div class="stat-line"><span class="k">類型</span><span class="v">' + newDef.type + '</span></div>';
     if(newDef.cal) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + newDef.cal + '</span></div>';
     if(newDef.slot === 'throwable'){
@@ -383,7 +381,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
 
   const ft = el('div', 'modal-ft');
   ft.innerHTML = '<button class="btn primary" id="m-confirm">確定</button>';
-  openModal({ title: '更換 ' + labels[slot], body: body, footer: ft, onClose: function(){ closeModal(); if(onCancel) onCancel(); else renderCurrentTab(); } });
+  openModal({ title: '更換 ' + slotLabel(slot), body: body, footer: ft, onClose: function(){ closeModal(); if(onCancel) onCancel(); else renderCurrentTab(); } });
 
   ft.querySelector('#m-confirm').onclick = function(){
   /* rev-eq-coexist: 裝備 = 寫引用。不扣庫存、不回填庫存 ——
@@ -562,50 +560,69 @@ function openOfflineDetail(log){
   });
 }
 
-/* ===== rev-log-unify:start ===== */
-/* 日誌可點性與開啟動作唯一真相源 —— 探索欄（15）與歷史記錄（14）共用。
-   舊版兩處各自判斷：15 認 offline/btr/vehicle_destroyed，14 只認 offline，
-   同一筆記錄兩個入口行為不同（歷史記錄點不開支援報告與擊毀報告）。 */
-function _logActionable(l){
-  if(!l) return false;
-  if(l.type === 'offline') return !!(l.items && l.items.length);
-  if(l.type === 'btr' || l.type === 'ribbons') return true;
-  return false;
+/* 通用日誌的詳情能力按事件類型登記；新增類型不需修改列表與點擊流程。 */
+const LOG_DETAIL_HANDLERS = {
+  offline:{
+    title:'點擊檢視獲得物資',
+    available:function(l){ return !!(l.items && l.items.length) && typeof openOfflineDetail === 'function'; },
+    open:function(l){ openOfflineDetail(l); }
+  },
+  btr:{
+    title:'點擊檢視支援報告',
+    available:function(){ return typeof window._openBTRSupportDetail === 'function'; },
+    open:function(l){ window._openBTRSupportDetail(l); }
+  },
+  ribbons:{
+    title:'點擊檢視戰績',
+    available:function(){ return !!(window.CombatFeedback && typeof window.CombatFeedback.openSession === 'function'); },
+    open:function(l,onReturn){ window.CombatFeedback.openSession(l.ribbon,null,onReturn); }
+  }
+};
+function _logDetailHandler(l){
+  return (l && LOG_DETAIL_HANDLERS[l.type]) || null;
 }
-function _logOpenDetail(l, onReturn){
-  if(!l) return;
-  if(l.type === 'offline'){ if(typeof openOfflineDetail === 'function') openOfflineDetail(l); }
-  else if(l.type === 'btr'){ if(typeof window._openBTRSupportDetail === 'function') window._openBTRSupportDetail(l); }
-  else if(l.type === 'ribbons' && window.CombatFeedback){ window.CombatFeedback.openSession(l.ribbon, null, onReturn); }
+function _logActionable(l){
+  const handler = _logDetailHandler(l);
+  return !!(handler && (!handler.available || handler.available(l)));
+}
+function _logOpenDetail(l,onReturn){
+  const handler = _logDetailHandler(l);
+  if(handler && _logActionable(l)) handler.open(l,onReturn);
 }
 function _logTitle(l){
-  if(!l) return '';
-  if(l.type === 'offline') return '點擊檢視獲得物資';
-  if(l.type === 'btr') return '點擊檢視支援報告';
-  if(l.type === 'ribbons') return '點擊檢視戰績';
-  return '';
+  const handler = _logDetailHandler(l);
+  return handler ? handler.title || '' : '';
 }
-/* ===== rev-log-unify:end ===== */function openLogHistory(){
-  /* rev-log-unify: 與 renderZone3Log 同一套呈現與互動 ——
-     補時間戳、三類可點、cursor 走 .clickable class、開啟動作走共用 helper。 */
-  const logs = state.logs.slice().reverse();
-  let body = '<div style="font-size:10px">';
-  if(!logs.length) body += '<div class="empty-hint">暫無記錄</div>';
-  for(let i = 0; i < logs.length; i++){
-    const l = logs[i];
-    const act = _logActionable(l);
-    const cls = 'logline' + (act ? ' clickable' : '');
-    const attr = act ? ' data-log-idx="' + i + '" title="' + _logTitle(l) + '"' : '';
-    const ts = (typeof fmtTime === 'function') ? fmtTime(l.t) : '';
-    body += '<div class="' + cls + '"' + attr + ' style="padding:5px 0">' + (ts ? '<span class="tm">' + ts + '</span> ' : '') + l.html + '</div>';
+/* 探索即時欄與歷史記錄共用同一列；物品點擊仍由全局物品入口處理。 */
+function renderLogLine(l,opts){
+  opts = opts || {};
+  const actionable = _logActionable(l);
+  const line = document.createElement('div');
+  line.className = 'logline' + (actionable ? ' clickable' : '');
+  const ts = typeof fmtTime === 'function' ? fmtTime(l.t) : '';
+  line.innerHTML = (ts ? '<span class="tm">' + ts + '</span> ' : '') + (l.html == null ? '' : l.html);
+  if(actionable){
+    line.title = _logTitle(l);
+    line.onclick = function(event){
+      if(event.target && event.target.closest && event.target.closest('.itm')) return;
+      _logOpenDetail(l,opts.onReturn);
+    };
   }
-  body += '</div>';
-  const bd = openModal({ title: '歷史記錄', body: body, full: true });
-  bd.querySelectorAll('.itm').forEach(function(e){ e.onclick = function(){ openItemDetail(e.dataset.iid, e.dataset.irar); }; });
-  bd.querySelectorAll('[data-log-idx]').forEach(function(e){
-    e.onclick = function(){ _logOpenDetail(logs[parseInt(e.dataset.logIdx, 10)], openLogHistory); };
-  });
-}/* ============== 控制中心 / 偏好 ============== */
+  return line;
+}
+function openLogHistory(){
+  const logs = state.logs.slice().reverse();
+  const body = el('div');
+  body.style.fontSize = '10px';
+  if(!logs.length) body.innerHTML = '<div class="empty-hint">暫無記錄</div>';
+  for(const l of logs){
+    const line = renderLogLine(l,{onReturn:openLogHistory});
+    line.style.padding = '5px 0';
+    body.appendChild(line);
+  }
+  openModal({title:'歷史記錄',body:body,full:true});
+}
+/* ============== 控制中心 / 偏好 ============== */
 
 /* rev-fix-position: renderEquipZone 是唯一实现，去掉 if(typeof) 包裹 */
 function _renderEquipZoneImpl(z2){
@@ -679,11 +696,6 @@ function _renderEquipZoneImpl(z2){
       throwable: { col: 2, row: 3 }
     };
 
-    const labels = {
-      head: '頭部', face: '臉部', top: '上衣', pants: '褲子', shoes: '鞋子',
-      backpack: '背包', primary: '主武器', secondary: '副武器', melee: '近戰', throwable: '投擲'
-    };
-
     let html = '';
     for(const key in slotLayout){
       const L = slotLayout[key];
@@ -701,9 +713,9 @@ function _renderEquipZoneImpl(z2){
       const isFixed = def && def.fixed;
       let inner = '';
       if(def){
-        inner = '<img class="slot-img" src="' + window.getItemIconPath(id) + assetSuffix(window.getItemIconPath(id)) + '" alt=""><div class="lbl">' + labels[key] + '</div>';
+        inner = '<img class="slot-img" src="' + window.getItemIconPath(id) + assetSuffix(window.getItemIconPath(id)) + '" alt=""><div class="lbl">' + slotLabel(key) + '</div>';
       } else {
-        inner = '<div class="nm">' + labels[key] + '</div>';
+        inner = '<div class="nm">' + slotLabel(key) + '</div>';
       }
       const rar = def ? (state.player.equippedRarity[key] || '一般') : '';
       const bgStyle = def ? 'background:' + rarityBg(rar) + ';' : '';

@@ -93,15 +93,6 @@ window._bossMuzzleWorldFromN=function(unit,mz){
   const ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(wz,.95,m.ppm,m.H):.95;
   return{x:ux+(mz.x-centerN)*m.srw/(1-m.px),y:(ground-mz.y)*m.H/m.ppm,z:wz};
 };
-window._bossAimMeters=function(){
-  const b=typeof battle!=='undefined'?battle:null;if(!b)return{aimY:.85,aimZ:0,aimWX:0};
-  const t=getAimTargetPos(),m=window._bossScreenMetrics();
-  let aimWX=b.playerWorldX+(t.x-m.px)/(1-m.px)*m.srw,aimY=(.95-t.y)*m.H/m.ppm;
-  const box=b.bossTarget&&window._getTargetBox?window._getTargetBox(b.bossTarget):null,Hm=box&&box.H>0?box.H:1.7,Dm=box&&box.D>0?box.D:.5;
-  aimY=Math.max(0,Math.min(Hm,aimY));
-  const aimZ=Math.max(-Dm/2,Math.min(Dm/2,aimWX-b.bossWorldX));
-  return{aimY:aimY,aimZ:aimZ,aimWX:aimWX};
-};
 function spawnHitFx(x,y,txt,cls,sparkX,sparkY){
   const layer=document.getElementById('battle-fx');if(!layer)return;
   const b=typeof battle!=='undefined'?battle:null,isMiss=String(txt).toUpperCase()==='MISS';

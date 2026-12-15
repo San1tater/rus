@@ -355,7 +355,6 @@
     return b._squad;
   }
 
-  window.isBossType=function(){return false;};
   /* 結構 HP = 總承載力超出路綫恆載的安全餘量（N）。彈藥公式不改寫；
      槍彈只移除局部截面，爆炸由現有超壓造成支座破裂，超載才會整段失穩。 */
   const CONCRETE={
@@ -516,6 +515,8 @@
     opts=opts||{};
     if(!groupOf(bid)) return legacy.start(bid,opts);
     if(window.SceneFX)SceneFX.activate('combat');
+    const support=window.BTRSupport;
+    if(support&&support.active&&support.sessionOwner==='explore'&&typeof support._suspend==='function')support._suspend();
     if(battle&&window._bossSquadAbort)window._bossSquadAbort();
     if(window._combatCleanup)window._combatCleanup();
     if(window.MuzzleFX)window.MuzzleFX.clearOwner('boss');
@@ -668,9 +669,11 @@
     if(dead&&(dead.width!==bw||dead.height!==bh)){dead.width=bw;dead.height=bh;}
     const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
     const deadCtx=dead.getContext('2d');deadCtx.setTransform(dpr,0,0,dpr,0,0);deadCtx.clearRect(0,0,W,H);
-    /* 活體與屍體分層，不互相覆蓋，也不再共用同一個 z-index。 */
+    /* 活體與屍體分層，不互相覆蓋；屍體也只屬於自己的世界路線。 */
+    const corpseRoute=battle.playerRouteId||'main';
     for(const a of actorsOf(battle)){
       if(a.hp>0)continue;
+      if((a.routeId||'main')!==corpseRoute)continue;
       if(!battle.sweep&&!a._seenByPlayer)continue;
       drawActor(deadCtx,battle,a,false);
     }
@@ -1201,6 +1204,8 @@
     if(window.BossDoorways)window.BossDoorways.finish(b);
     b._extraction=null;removeExtraction();
     if(window._combatCleanup)window._combatCleanup();
+    const support=window.BTRSupport;
+    if(support&&support.active&&support.sessionOwner==='boss')support.stop();
     const cv=document.getElementById('boss-squad-canvas');if(cv)cv.remove();
     const deadCv=document.getElementById('boss-corpse-canvas');if(deadCv)deadCv.remove();
     const ghost=document.getElementById('boss-ghost');if(ghost)ghost.remove();

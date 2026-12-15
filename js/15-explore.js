@@ -1979,18 +1979,16 @@ function _radioShowConfirm(opts){
 
   const stS = state.station || {};
   const crew = stS.crew || {};
-  const crewLabels = (typeof CREW_LABELS !== 'undefined') ? CREW_LABELS : { commander: '車長', gunner: '炮手', driver: '駕駛' };
-  const crewRoles = (typeof CREW_ROLES !== 'undefined') ? CREW_ROLES : ['commander', 'gunner', 'driver'];
   const crewIssues = [];
   const crewInjuredSrv = [];
-  for(let i = 0; i < crewRoles.length; i++){
-    const role = crewRoles[i];
+  for(let i = 0; i < CREW_ROLES.length; i++){
+    const role = CREW_ROLES[i];
     const sid = crew[role];
-    if(!sid){ crewIssues.push({ role: role, label: crewLabels[role], reason: '空缺' }); continue; }
+    if(!sid){ crewIssues.push({ role: role, label: CREW_LABELS[role], reason: '空缺' }); continue; }
     const srv = (state.servants || []).find(function(s){ return s.id === sid; });
-    if(!srv){ crewIssues.push({ role: role, label: crewLabels[role], reason: '僕人不存在' }); continue; }
+    if(!srv){ crewIssues.push({ role: role, label: CREW_LABELS[role], reason: '僕人不存在' }); continue; }
     if(_isInjuredSrv(srv)){
-      crewIssues.push({ role: role, label: crewLabels[role], reason: '重傷' });
+      crewIssues.push({ role: role, label: CREW_LABELS[role], reason: '重傷' });
       crewInjuredSrv.push(srv);
     }
   }
@@ -2024,15 +2022,15 @@ function _radioShowConfirm(opts){
     body += '<div class="divider"></div>';
   }
   body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:4px">車組</div>';
-  for(let ci = 0; ci < crewRoles.length; ci++){
-    const cr = crewRoles[ci];
+  for(let ci = 0; ci < CREW_ROLES.length; ci++){
+    const cr = CREW_ROLES[ci];
     const sid = crew[cr];
     const srv = sid ? (state.servants || []).find(function(s){ return s.id === sid; }) : null;
     const txt = srv ? ((typeof servantLabel === 'function' ? servantLabel(srv) : srv.id) + ' Lv.' + srv.lv) : '（未指派）';
     let issue = null;
     for(let ii = 0; ii < crewIssues.length; ii++){ if(crewIssues[ii].role === cr){ issue = crewIssues[ii]; break; } }
     const status = issue ? '<span style="color:#e05252">' + issue.reason + '</span>' : '<span style="color:#4caf50">正常</span>';
-    body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>' + crewLabels[cr] + ' ' + txt + '</span>' + status + '</div>';
+    body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>' + CREW_LABELS[cr] + ' ' + txt + '</span>' + status + '</div>';
   }
   if(_stPass.length > 0){
     const _pInfo = _stPass.length + ' 人' + (_injuredPassCount > 0 ? '（重傷 ' + _injuredPassCount + '）' : '');
@@ -2128,18 +2126,7 @@ function renderZone3Log(){
   if(!box) return;
   box.innerHTML = '';
   const logs = state.logs.filter(function(l){ return l.type !== 'combat'; }).slice(-60);
-  for(const l of logs){
-    const line = document.createElement('div');
-    /* rev-log-unify: 可點性／title／開啟動作改走 14 共用 helper，cursor 走 class */
-    const act = (typeof _logActionable === 'function') ? _logActionable(l) : false;
-    line.className = 'logline' + (act ? ' clickable' : '');
-    line.innerHTML = '<span class="tm">' + fmtTime(l.t) + '</span> ' + l.html;
-    if(act){
-      line.title = (typeof _logTitle === 'function') ? _logTitle(l) : '';
-      line.onclick = () => { if(typeof _logOpenDetail === 'function') _logOpenDetail(l); };
-    }
-    box.appendChild(line);
-  }
+  for(const l of logs) box.appendChild(renderLogLine(l));
   box.scrollTop = box.scrollHeight;
 }window.renderZone3Log = renderZone3Log;
 
@@ -2149,6 +2136,7 @@ window.renderExplore = function(){
   if(!z1) return;
   z1.style.setProperty('--scene-ground-line', ((1 - window.SceneModel.groundLine) * 100) + '%');
   const b = window.BTRSupport;
+  if(b && !b.active && b._suspended && typeof b._resume === 'function') b._resume();
   if(!b || !b.active){
     /* 當前地區恢復與下一張圖的激活清單分開，統一由啟動入口判定。 */
     const region = _effectiveExploreRegion();

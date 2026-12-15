@@ -926,7 +926,7 @@ const MUZZLE_PROFILES = {
 };
 
 const BTRSupport = {
-  active: false, vehicleId: 'btr80', startTime: 0,
+  active: false, sessionOwner: 'explore', vehicleId: 'btr80', startTime: 0,
   phase: 'enter', phaseT: 0, x: -1.5, yOffset: 0,
   _vehicleSpeed: 0, _xSpeed: 0, _zSpeed: 0, _driveActualSpeed: 0,
   vehicleWorldZ: null, _vehicleZOrigin: null, _vehicleVz: 0,
@@ -1032,7 +1032,8 @@ const BTRSupport = {
   },
 
   start(vid){
-    if(this.active){ this._suspend(); } /* rev-session2 */
+    /* 已有會話必須由場景轉換入口明確掛起，不能在 start 內暗中覆蓋。 */
+    if(this.active) return;
     this.vehicleId = vid || 'btr80';
     if(!VEHICLE_ANNOTATIONS[this.vehicleId]) this.vehicleId = 'btr80';
     /* 電台與 Boss 都會先建彈藥；直接探索啟動也必須在快照前完成同一步。
@@ -1055,6 +1056,7 @@ const BTRSupport = {
     this.startTime = performance.now();
     this.x = -1.5;
     const bossAtStart = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle : null;
+    this.sessionOwner = (bossAtStart && bossAtStart.sweep) ? 'boss' : 'explore';
     const initialSpeed = (bossAtStart && bossAtStart.sweep) ? bossAtStart._worldSpeed : (window._explore && window._explore._currentSpeed);
     this._vehicleSpeed = Math.max(0, initialSpeed || 0);
     this._xSpeed = 0;
@@ -2301,14 +2303,13 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     if(typeof currentTab !== 'undefined' && currentTab === 'explore' && typeof renderZone3Log === 'function') renderZone3Log();
   },
 
-  /* rev-sweep-session: 掃蕩 = 另一場戰鬥，需要借用同一台 BTRSupport。
-   探索支援期間若發起掃蕩，start() 的 if(this.active) return 會直接空跑，
-   玩家又讀到探索的 playerClipH=0 → 玩家與載具雙雙隱形。
-   這裡把當前 session 完整凍結（含時間軸），掃蕩結束後原樣續行。 */
+  /* 探索與 Boss 共用同一載具物件。場景轉換時保存完整會話與時間軸；
+     返回探索後再恢復，禁止兩個場景同時推進同一支援。 */
 _suspend(){
     if(!this.active) return null;
     const s = {
       at: performance.now(),
+      sessionOwner: this.sessionOwner,
       vehicleId: this.vehicleId, startTime: this.startTime,
       phase: this.phase, phaseT: this.phaseT,
       x: this.x, yOffset: this.yOffset, doorOpen: this.doorOpen,
@@ -2335,7 +2336,8 @@ _suspend(){
       combatActive: !!window._combatActive,
       disembarkPlan: this._disembarkPlan || null,
       exMode: (window._explore ? window._explore.mode : null),
-      exSpeed: (window._explore ? window._explore._currentSpeed : 0)
+      exSpeed: (window._explore ? window._explore._currentSpeed : 0),
+      exActive: (window._explore ? window._explore.active : false)
     };
     if(this.raf){ cancelAnimationFrame(this.raf); this.raf = null; }
     this._resetCameraShake();
@@ -2351,6 +2353,7 @@ _suspend(){
     if(!s) return false;
     this._suspended = null;
     const gap = performance.now() - s.at;
+    this.sessionOwner = s.sessionOwner || 'explore';
     this.vehicleId = s.vehicleId;
     this.startTime = s.startTime + gap;
     this.phase = s.phase; this.phaseT = s.phaseT;
@@ -2402,9 +2405,10 @@ _suspend(){
       window._combatActive = s.combatActive;
       s.combat.lastTick = performance.now();
     }
-    if(window._explore && s.exMode){
-      window._explore.mode = s.exMode;
+    if(window._explore){
+      if(s.exMode) window._explore.mode = s.exMode;
       window._explore._currentSpeed = s.exSpeed;
+      window._explore.active = s.exActive !== false;
     }
     this.active = true;
     this._setupCanvas();

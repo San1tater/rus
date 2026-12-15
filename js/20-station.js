@@ -1,8 +1,6 @@
 'use strict';
 
 const _ST_FIXED_SLOTS = 9;
-const _ST_CREW_ROLES = ['commander', 'gunner', 'driver'];
-const _ST_CREW_LABELS = { commander: '車長', gunner: '炮手', driver: '駕駛' };
 const _ST_BELT_WIDS = { kpvt: 1, pkt: 1, nsvt: 1, '2a42': 1, '2a72': 1 };
 const _ST_CALIBER_MAP = { pkt: 7.62, kpvt: 14.5, nsvt: 12.7, '2a42': 30, '2a72': 30, '2a28': 73, '2a70': 100, '2a46': 125, '2a46m1': 125 };
 const _ST_PRESETS = {
@@ -18,7 +16,6 @@ const _ST_PRESET_DESC_BY_WID = {
   '2a72': { '穿燃': '3UBR6 穿甲曳光彈', '高爆': '3UOF8 高爆燃燒彈', '混合': '3UBR6 / 3UOF8 交替' },
   pkt:   { '穿燃': 'B-32 / BZT 交替' }
 };
-const _ST_SLOT_LABELS = { primaryWeapon: '主武器', helmet: '頭盔', body: '上衣', ammoPouch: '彈掛', ammoBox: '彈藥箱' };
 
 function _stEnsureStyles(){
   if(document.getElementById('station-styles')) return;
@@ -120,8 +117,8 @@ function _stInit(){
   if(!state.station) state.station = { crew: {}, passengers: [] };
   const s = state.station;
   if(!s.crew) s.crew = {};
-  for(let i = 0; i < _ST_CREW_ROLES.length; i++){
-    const r = _ST_CREW_ROLES[i];
+  for(let i = 0; i < CREW_ROLES.length; i++){
+    const r = CREW_ROLES[i];
     if(typeof s.crew[r] === 'undefined') s.crew[r] = null;
   }
   if(!Array.isArray(s.passengers)) s.passengers = [];
@@ -164,7 +161,7 @@ function _stPrune(s){
   
   // 清理車組
   if(s.crew){
-    for(const r of _ST_CREW_ROLES){
+    for(const r of CREW_ROLES){
       const sid = s.crew[r];
       if(sid){
         let found = false;
@@ -218,8 +215,8 @@ function _stPassW(p){
 function _stOcc(){
   const ids = {};
   const s = _stInit();
-  for(let i = 0; i < _ST_CREW_ROLES.length; i++){
-    const r = _ST_CREW_ROLES[i];
+  for(let i = 0; i < CREW_ROLES.length; i++){
+    const r = CREW_ROLES[i];
     if(s.crew[r]) ids[s.crew[r]] = 'crew';
   }
   for(let j = 0; j < s.passengers.length; j++){
@@ -372,13 +369,13 @@ function _stVehicleRepairCost(vid){
 function _stCrewHealStatus(vid){
   const st = _stInit(), now = Date.now(), injured = [], names = [], missingRoles = [];
   let missingHp = 0, maxHpTotal = 0;
-  for(const role of _ST_CREW_ROLES){
+  for(const role of CREW_ROLES){
     const sid = st.crew[role];
-    if(!sid){ missingRoles.push(_ST_CREW_LABELS[role]); continue; }
+    if(!sid){ missingRoles.push(CREW_LABELS[role]); continue; }
     const srv = state.servants.find(function(s){ return s.id === sid; });
-    if(!srv){ missingRoles.push(_ST_CREW_LABELS[role]); continue; }
+    if(!srv){ missingRoles.push(CREW_LABELS[role]); continue; }
     if((srv.injuredUntil && srv.injuredUntil > now) || srv.hp <= 0){
-      injured.push(srv); names.push('車組·' + _ST_CREW_LABELS[role] + ' ' + servantLabel(srv));
+      injured.push(srv); names.push('車組·' + CREW_LABELS[role] + ' ' + servantLabel(srv));
       const maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
       missingHp += Math.max(0, maxHp - (typeof srv.hp === 'number' ? srv.hp : maxHp)); maxHpTotal += maxHp;
     }
@@ -396,7 +393,7 @@ function _stCrewHealStatus(vid){
   return { injured: injured, names: names, missingHp: missingHp, medValue: medValue,
     canHeal: injured.length > 0 && medValue >= missingHp,
     crewReady: missingRoles.length === 0 && injured.filter(function(srv){
-      return _ST_CREW_ROLES.some(function(role){ return st.crew[role] === srv.id; });
+      return CREW_ROLES.some(function(role){ return st.crew[role] === srv.id; });
     }).length === 0,
     missingRoles: missingRoles };
 }
@@ -428,9 +425,9 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   const _crewFilled = [s.crew.commander, s.crew.gunner, s.crew.driver].filter(function(x){ return !!x; }).length;
   html += '<div class="st-section"><div class="st-sec-title">車組（' + _crewFilled + ' / 3）</div>';
   html += '<div class="st-crew-grid">';
-  for(let i = 0; i < _ST_CREW_ROLES.length; i++){ html += '<div class="st-crew-role">' + _ST_CREW_LABELS[_ST_CREW_ROLES[i]] + '</div>'; }
-  for(let i2 = 0; i2 < _ST_CREW_ROLES.length; i2++){
-    const r2 = _ST_CREW_ROLES[i2];
+  for(let i = 0; i < CREW_ROLES.length; i++){ html += '<div class="st-crew-role">' + CREW_LABELS[CREW_ROLES[i]] + '</div>'; }
+  for(let i2 = 0; i2 < CREW_ROLES.length; i2++){
+    const r2 = CREW_ROLES[i2];
     const sid2 = s.crew[r2];
     let srv2 = null;
     if(sid2) srv2 = state.servants.find(function(x){ return x.id === sid2; });
@@ -856,7 +853,7 @@ function _stCrewDetail(role, srvId){
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="st-cd-swap">更換</button><button class="btn danger" id="st-cd-remove">解除</button>';
-  const bd = openModal({ title: '車組詳情 · ' + _ST_CREW_LABELS[role], body: body, footer: ft, onClose: function(){ closeModal(); _stRefresh(); } });
+  const bd = openModal({ title: '車組詳情 · ' + CREW_LABELS[role], body: body, footer: ft, onClose: function(){ closeModal(); _stRefresh(); } });
 
   const ha = bd.querySelector('.st-pd-heal-area');
   if(ha) ha.onclick = function(){
@@ -893,7 +890,7 @@ function _stPickCrew(role){
     if(o === 'crew' && srv.id !== cur) continue;
     avail.push(srv);
   }
-  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇 ' + _ST_CREW_LABELS[role] + '</div>';
+  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇 ' + CREW_LABELS[role] + '</div>';
   if(cur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
   if(!avail.length) body += '<div class="empty-hint">沒有可用僕人</div>';
   for(let j = 0; j < avail.length; j++){
@@ -903,7 +900,7 @@ function _stPickCrew(role){
     body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? ' 🌱工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + '</div></div></div>';
   }
   const bd = openModal({
-    title: _ST_CREW_LABELS[role],
+    title: CREW_LABELS[role],
     body: body,
     onClose: function(){
       closeModal();
@@ -1216,7 +1213,7 @@ function _stPickEquip(idx, slot){
       + '<div class="sub">' + it.rarity + ' · ' + wl + '</div></div>'
       + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
   }
-  const _title = '選擇 ' + (_ST_SLOT_LABELS[slot] || slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
+  const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.item-row:not(.disabled)');
   Array.from(rows).forEach(function(el, ri){

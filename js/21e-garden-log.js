@@ -86,7 +86,7 @@ function _openMerchantBatchDetail(entry){
 
 function _openOfflineGardenDetail(entry){
   const d = entry.detail;
-  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + _esc(entry.text || '') + '</div>';
+  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + escapeHtml(entry.text || '') + '</div>';
   function _catHtml(key, title, items){
     if(!items || !items.length) return '';
     const col = !!window._collapseStates['gl.og_' + key];
@@ -150,7 +150,7 @@ function _openBattleLogDetail(entry){
   const _s = entry.summary || entry;
   const win = entry.win;
   let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?'⚔️ 勝利':'💀 失敗') + '</div>';
-  body += '<div class="detail-sub">' + _esc(entry.region || '') + '</div>';
+  body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
   body += _s.durationMs
     ? '<div class="stat-line"><span class="k">時長</span><span class="v">' + Math.max(1, Math.round(_s.durationMs / 1000)) + ' 秒</span></div>'
     : '<div class="stat-line"><span class="k">回合</span><span class="v">' + (_s.rounds||0) + '</span></div>';
@@ -161,7 +161,7 @@ function _openBattleLogDetail(entry){
   if(_s.guardAmmoList && _s.guardAmmoList.length){
     body += '<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">守衛表現</div>';
     for(const ga of _s.guardAmmoList){
-      body += '<div class="stat-line"><span class="k">' + _esc((ga.coord||'') + ' ' + ga.name) + '</span><span class="v">' + ga.ammoName + '×' + ga.count + ' 傷' + ga.dmg + '</span></div>';
+      body += '<div class="stat-line"><span class="k">' + escapeHtml((ga.coord||'') + ' ' + ga.name) + '</span><span class="v">' + ga.ammoName + '×' + ga.count + ' 傷' + ga.dmg + '</span></div>';
     }
   }
   if(!win && _s.broken && _s.broken.length){

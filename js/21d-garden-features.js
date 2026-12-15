@@ -356,7 +356,7 @@ function _gardenDistilleryTick(t){
       gardenStorageAdd('liquor', crop.rarity, 1);
       farmer.stamina = Math.max(0, farmer.stamina - DISTILL_STAMINA);
       p.lastDistillAt += DISTILL_PERIOD_MS;
-      _gardenLog('<span class="r-' + farmer.rarity + '">' + servantLabel(farmer) + '</span> 蒸餾 ' + fmtItemSpan(crop.cropId, crop.rarity, DISTILL_COST) + ' 獲得 <span class="r-' + crop.rarity + ' itm" data-iid="liquor" data-irar="' + crop.rarity + '">私酒*1</span>', 'distill');
+      _gardenLog('<span class="r-' + farmer.rarity + '">' + servantLabel(farmer) + '</span> 蒸餾 ' + fmtItemSpan(crop.cropId, crop.rarity, DISTILL_COST) + ' 獲得 <span class="r-' + crop.rarity + ' itm" data-iid="liquor" data-irar="' + crop.rarity + '">私酒×1</span>', 'distill');
       p.currentCrop = _findCropForDistill(p);
       did++;
     }
