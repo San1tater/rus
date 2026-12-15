@@ -12,7 +12,7 @@
    ============================================================ */
 function profDisplay(v){
   v = v || 0;
-  if(v >= MAX_PROF_LEVEL) return 'Lv.' + MAX_PROF_LEVEL + ' (MAX)';
+  if(v >= MAX_PROF_LEVEL) return 'Lv.' + MAX_PROF_LEVEL + '（最高級）';
   const capped = Math.min(MAX_PROF_LEVEL, v);
   const lv = Math.floor(capped), pct = Math.round((capped - lv) * 100);
   return 'Lv.' + lv + ' (' + pct + '%)';
@@ -542,7 +542,7 @@ function renderBaseStats(){
   const radioLv = getBuildingLv('radio');
   if(radioLv > 0){
     const mh = Math.round(12 * genMult * 5.5 * radioLv);
-    rows.push({ key: 'radio', label: '無線電', value: '+' + mh + '/h' });
+    rows.push({ key: 'radio', label: '無線電', value: '+' + mh + '／小時' });
   }
   const armoryLv = getBuildingLv('armory');
   if(armoryLv > 0){
@@ -556,31 +556,31 @@ function renderBaseStats(){
   if(_foodProd > 0 || _totalFoodConsume > 0){
     const net = _foodProd - _totalFoodConsume;
     const st = _gardenMerchantLineStatus('food');
-    rows.push({ key: 'food', label: '食物', value: (net >= 0 ? '+' : '') + net + '/h', paused: st && st.paused });
+    rows.push({ key: 'food', label: '食物', value: (net >= 0 ? '+' : '') + net + '／小時', paused: st && st.paused });
   }
   if(m.seedLv > 0){
     const st = _gardenMerchantLineStatus('seed');
-    rows.push({ key: 'seed', label: '種子', value: '+' + (MERCHANT_SEED_TABLE[m.seedLv].count * 12) + '/h', paused: st && st.paused });
+    rows.push({ key: 'seed', label: '種子', value: '+' + (MERCHANT_SEED_TABLE[m.seedLv].count * 12) + '／小時', paused: st && st.paused });
   }
   if(m.throwLv > 0){
     const st = _gardenMerchantLineStatus('throw');
     const _tRow = MERCHANT_THROW_TABLE[m.throwLv];
-    const _tVal = _tRow.legend ? ('+' + (_tRow.count * 12) + ' 傳奇/h') : ('+' + (_tRow.count * 12) + '/h');
+    const _tVal = _tRow.legend ? ('+' + (_tRow.count * 12) + ' 傳奇／小時') : ('+' + (_tRow.count * 12) + '／小時');
     rows.push({ key: 'throw', label: '投擲', value: _tVal, paused: st && st.paused });
   }
   if(m.ammoLv > 0){
     const st = _gardenMerchantLineStatus('ammo');
     const _aRow = MERCHANT_AMMO_TABLE[m.ammoLv];
-    rows.push({ key: 'ammo', label: '傳奇彈藥', value: '+' + (_aRow.count * 12) + '/h', paused: st && st.paused });
+    rows.push({ key: 'ammo', label: '傳奇彈藥', value: '+' + (_aRow.count * 12) + '／小時', paused: st && st.paused });
   }
   const soil = _gardenSoilFoodPerHour();
   if(soil.planted > 0){
-    rows.push({ key: 'soil', label: '田地', value: '+' + Math.round(soil.ratePerHour) + '/h' });
+    rows.push({ key: 'soil', label: '田地', value: '+' + Math.round(soil.ratePerHour) + '／小時' });
   }
   if(typeof _gardenLiquorRatePerHour === 'function'){
     const _liquorRate = Math.round(_gardenLiquorRatePerHour());
     if(_liquorRate > 0){
-      rows.push({ key: 'liquor', label: '\u79C1\u9152', value: '+' + _liquorRate + '/h' });
+      rows.push({ key: 'liquor', label: '\u79C1\u9152', value: '+' + _liquorRate + '／小時' });
     }
   }
   if(!rows.length){

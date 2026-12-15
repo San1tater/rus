@@ -1009,7 +1009,7 @@ const BTRSupport = {
         const _dist = (now - t.born) / 1000 * t.speed;
         const tipX = t.startX + _c * _dist;
         const tipY = t.startY + _s * _dist;
-        if(tipX - t.len > window._fxViewW(ctx.canvas) + 200){ this.tracers.splice(i, 1); continue; }
+        if(tipX - t.len > window._viewW(ctx.canvas) + 200){ this.tracers.splice(i, 1); continue; }
         if(layerOrder && (t._layerOrder || 'above') !== layerOrder) continue;
         ctx.save();
         window._vsClipAtMuzzle(ctx, t.startX, t.startY, t._ang || 0);
@@ -2322,7 +2322,7 @@ _suspend(){
       playerClipH: this.playerClipH, playerXOffset: this.playerXOffset,
       shakeX: this.shakeX, shakeY: this.shakeY,
       muzzles: this.muzzles, fireFx: this.fireFx, dustParticles: this.dustParticles,
-      recoilStates: this.recoilStates, fireShakes: this.fireShakes, cameraShakes: this.cameraShakes, missiles: this.missiles,
+      recoilStates: this.recoilStates, missiles: this.missiles,
       smoke: this.fx.smoke, tracers: this.fx.tracers,
       erasedMissilePolys: this.erasedMissilePolys,
       erasedMissileImgs: this.erasedMissileImgs, erasedBaseImg: this.erasedBaseImg,
@@ -2341,14 +2341,16 @@ _suspend(){
     };
     if(this.raf){ cancelAnimationFrame(this.raf); this.raf = null; }
     this._resetCameraShake();
+    /* 瞬態開火衝擊屬於原場景，不隨會話掛起或恢復重播。 */
+    this.fireShakes = [];
+    this.cameraShakes = [];
     if(this.canvas){ this.canvas.remove(); this.canvas = null; this.ctx = null; }
     this.active = false;
     this._suspended = s;
     return s;
   },
   _resume(){
-    /* rev-session2: 原樣續行被凍結的 session。所有時間節點整體平移 gap，
-       否則恢復瞬間全部槍口 / 後座 / 曳光會同時過期而爆一波。 */
+    /* 實彈與持續動畫按 gap 平移；已屬於舊場景的開火衝擊不保存、不重播。 */
     const s = this._suspended;
     if(!s) return false;
     this._suspended = null;
@@ -2375,7 +2377,10 @@ _suspend(){
     this.shakeX = s.shakeX; this.shakeY = s.shakeY;
     this.muzzles = s.muzzles || []; this.fireFx = s.fireFx || [];
     this.dustParticles = s.dustParticles || [];
-    this.recoilStates = s.recoilStates || {}; this.fireShakes = s.fireShakes || []; this.cameraShakes = s.cameraShakes || []; this.missiles = s.missiles || [];
+    this.recoilStates = s.recoilStates || {};
+    this.fireShakes = [];
+    this.cameraShakes = [];
+    this.missiles = s.missiles || [];
     this.fx.smoke = s.smoke || []; this.fx.tracers = s.tracers || [];
     this.erasedMissilePolys = s.erasedMissilePolys || [];
     this.erasedMissileImgs = s.erasedMissileImgs || [];
@@ -2395,8 +2400,6 @@ _suspend(){
       if(isFinite(m.lastFireAt)) m.lastFireAt += gap;
     }
     for(const k in this.recoilStates){ if(this.recoilStates[k]) this.recoilStates[k].startTime += gap; }
-    for(const s of this.fireShakes){ s.startTime += gap; }
-    for(const s of this.cameraShakes){ s.startTime += gap; }
     for(const f of this.fireFx){ f.startTime += gap; f.endTime += gap; }
     for(const mi of this.missiles){ mi.startTime += gap; }
     for(const tr of this.fx.tracers){ tr.born += gap; }
@@ -2725,7 +2728,7 @@ window._vsDrawSmoke = function(ctx, particles){
         window._vsClipAtMuzzle(ctx, p._muzzleX, p._muzzleY !== undefined ? p._muzzleY : p.y, p._muzzleAngle * Math.PI / 180);
       } else {
         ctx.beginPath();
-        ctx.rect(p._muzzleX, 0, window._fxViewW(ctx.canvas), window._fxViewH(ctx.canvas));
+        ctx.rect(p._muzzleX, 0, window._viewW(ctx.canvas), window._viewH(ctx.canvas));
         ctx.clip();
       }
     }

@@ -265,7 +265,7 @@ function _gardenFindSeedToPlant(setting){
   }
   const plotEl = grid.querySelector('.gp-plot[data-idx="' + _targetIdx + '"]');
   if(!plotEl) return false;
-  const pRect = plotEl.getBoundingClientRect();
+  const pRect = _gardenPlotRectFromElement(plotEl);
   const targetX = pRect.left - wrapRect.left + pRect.width / 2;
   const targetY = pRect.top - wrapRect.top + pRect.height - 2;
   const dist = Math.sqrt(Math.pow(targetX - a.x, 2) + Math.pow(targetY - a.y, 2));
@@ -321,7 +321,7 @@ function _gardenFindSeedToPlant(setting){
     const _g = p.querySelector('#gp-grid');
     const _w = p.querySelector('.gp-grid-wrap');
     if(_g && _w){
-      const _wr = _w.getBoundingClientRect();
+      const _wr = _gardenWrapRect(_w);
       const _gr = _g.getBoundingClientRect();
       const _lx = Math.max(6, _gr.left - _wr.left - 18);
       for(const _a of _gardenActors){
@@ -339,7 +339,8 @@ function _gardenFindSeedToPlant(setting){
   const grid = p.querySelector('#gp-grid');
   const wrap = p.querySelector('.gp-grid-wrap');
   if(!grid || !wrap) return;
-  const wrapRect = wrap.getBoundingClientRect();
+  const wrapRect = _gardenWrapRect(wrap);
+  _gardenTickGeometry = {grid:grid,wrap:wrap,plotRects:Object.create(null),gridRect:null};
   const now = Date.now();
 
   for(const a of _gardenActors){
@@ -392,7 +393,7 @@ function _gardenFindSeedToPlant(setting){
         const idx = a.assignedPlots[0];
         const plotEl = grid.querySelector('.gp-plot[data-idx="' + idx + '"]');
         if(plotEl){
-          const pRect = plotEl.getBoundingClientRect();
+          const pRect = _gardenPlotRectFromElement(plotEl);
           a.x = pRect.left - wrapRect.left + pRect.width / 2;
           a.y = pRect.top - wrapRect.top + pRect.height - 4;
           a.tx = a.x; a.ty = a.y;
@@ -401,7 +402,7 @@ function _gardenFindSeedToPlant(setting){
         const idx = a.assignedPlots[0];
         const plotEl = grid.querySelector('.gp-plot[data-idx="' + idx + '"]');
         if(plotEl){
-          const pRect = plotEl.getBoundingClientRect();
+          const pRect = _gardenPlotRectFromElement(plotEl);
           a.x = pRect.left - wrapRect.left + pRect.width / 2;
           a.y = pRect.top - wrapRect.top + pRect.height - 2;
           a.tx = a.x; a.ty = a.y;
@@ -433,7 +434,7 @@ if(a._srv && a._srv.injuredUntil && a._srv.injuredUntil > Date.now()){
 }
 if(a.stamina <= 0){
         if(!a.restPos){
-          const gridRect = grid.getBoundingClientRect();
+          const gridRect = _gardenGridRect();
           a.restPos = { x: Math.max(6, gridRect.left - wrapRect.left - 18), y: gridRect.top - wrapRect.top + 30 + Math.random() * Math.max(10, gridRect.height - 60) };
         }
         a.tx = a.restPos.x; a.ty = a.restPos.y;
@@ -446,7 +447,7 @@ if(a.stamina <= 0){
         const idx = a.assignedPlots[0];
         const plotEl = grid.querySelector('.gp-plot[data-idx="' + idx + '"]');
         if(plotEl){
-          const pRect = plotEl.getBoundingClientRect();
+          const pRect = _gardenPlotRectFromElement(plotEl);
           if(window.BossModule && BossModule.isActive()){
             if(typeof a.tx !== 'number'){ a.tx = pRect.left - wrapRect.left + pRect.width / 2; a.ty = pRect.top - wrapRect.top + pRect.height - 4; }
           } else {
@@ -510,7 +511,7 @@ if(a.stamina <= 0){
         a.restPos = null;
       } else {
         if(!a.restPos){
-          const gridRect = grid.getBoundingClientRect();
+          const gridRect = _gardenGridRect();
           a.restPos = { x: Math.max(6, gridRect.left - wrapRect.left - 18), y: gridRect.top - wrapRect.top + 30 + Math.random() * Math.max(10, gridRect.height - 60) };
         }
         a.tx = a.restPos.x; a.ty = a.restPos.y;
@@ -525,7 +526,7 @@ if(a.stamina <= 0){
         const _shedIdx = a.assignedPlots[0];
         const _shedEl = grid.querySelector('.gp-plot[data-idx="' + _shedIdx + '"]');
         if(_shedEl){
-          const _sr = _shedEl.getBoundingClientRect();
+          const _sr = _gardenPlotRectFromElement(_shedEl);
           a.tx = _sr.left - wrapRect.left + _sr.width / 2;
           a.ty = _sr.top - wrapRect.top + _sr.height - 4;
           a.state = 'rest';
@@ -534,7 +535,7 @@ if(a.stamina <= 0){
         }
       }
       if(!a.restPos){
-        const gridRect = grid.getBoundingClientRect();
+        const gridRect = _gardenGridRect();
         a.restPos = { x: Math.max(6, gridRect.left - wrapRect.left - 18), y: gridRect.top - wrapRect.top + 30 + Math.random() * Math.max(10, gridRect.height - 60) };
       }
       a.tx = a.restPos.x; a.ty = a.restPos.y;
@@ -631,7 +632,7 @@ if(a.stamina <= 0){
       if(_plot2 && _plot2.type === 'distillery' && now - (_plot2.lastDistillAt || 0) < DISTILL_PERIOD_MS){
         const _pEl = grid.querySelector('.gp-plot[data-idx="' + _idx2 + '"]');
         if(_pEl){
-          const _pr = _pEl.getBoundingClientRect();
+          const _pr = _gardenPlotRectFromElement(_pEl);
           const _baseX = _pr.left - wrapRect.left + _pr.width / 2;
           const _baseY = _pr.top - wrapRect.top + _pr.height - 4;
           if(typeof a._distillState === 'undefined'){
@@ -698,7 +699,7 @@ if(a.stamina <= 0){
         const _pick = _fp[Math.floor(Math.random() * _fp.length)];
         const _pEl = grid.querySelector('.gp-plot[data-idx="' + _pick + '"]');
         if(_pEl){
-          const _pr = _pEl.getBoundingClientRect();
+          const _pr = _gardenPlotRectFromElement(_pEl);
           a.tx = _pr.left - wrapRect.left + _pr.width / 2 + (Math.random() - 0.5) * 12;
           a.ty = _pr.top - wrapRect.top + _pr.height - 2 + (Math.random() - 0.5) * 10;
           const _d = Math.sqrt(Math.pow(a.tx - a.x, 2) + Math.pow(a.ty - a.y, 2));
@@ -717,7 +718,7 @@ if(a.stamina <= 0){
     const idleIdx = _validPlots[Math.floor(Math.random() * _validPlots.length)];
     const plotEl = grid.querySelector('.gp-plot[data-idx="' + idleIdx + '"]');
     if(plotEl){
-      const pRect = plotEl.getBoundingClientRect();
+      const pRect = _gardenPlotRectFromElement(plotEl);
       a.tx = pRect.left - wrapRect.left + pRect.width / 2 + (Math.random() - 0.5) * 16;
       a.ty = pRect.top - wrapRect.top + pRect.height - 2 + (Math.random() - 0.5) * 10;
       if(Math.abs(a.tx - a.x) < 12){
@@ -736,7 +737,42 @@ if(a.stamina <= 0){
 }
 
 
+var _gardenTickGeometry = null;
 var _gardenActorCanvasRAF = window._gardenActorCanvasRAF = null;
+
+/* 容器矩形只在尺寸變更時重讀；同一 AI tick 共用一輪地塊量測。 */
+function _gardenInvalidateActorGeometry(){
+  const p = document.getElementById('garden-page');
+  const wrap = p && p.querySelector('.gp-grid-wrap');
+  if(wrap) wrap.__gardenRect = null;
+}
+function _gardenWrapRect(wrap){
+  if(!wrap) return null;
+  if(!wrap.__gardenRectRead){
+    const read = function(){ wrap.__gardenRect = wrap.getBoundingClientRect(); };
+    wrap.__gardenRectRead = read;
+    if(typeof ResizeObserver !== 'undefined'){
+      wrap.__gardenRectObserver = new ResizeObserver(read);
+      wrap.__gardenRectObserver.observe(wrap);
+    }
+  }
+  if(!wrap.__gardenRect || typeof ResizeObserver === 'undefined') wrap.__gardenRectRead();
+  return wrap.__gardenRect;
+}
+function _gardenPlotRectFromElement(el){
+  if(!el) return null;
+  const g = _gardenTickGeometry;
+  if(!g) return el.getBoundingClientRect();
+  const idx = String(el.getAttribute('data-idx') ?? '');
+  if(!g.plotRects[idx]) g.plotRects[idx] = el.getBoundingClientRect();
+  return g.plotRects[idx];
+}
+function _gardenGridRect(){
+  const g = _gardenTickGeometry;
+  if(!g) return null;
+  if(!g.gridRect) g.gridRect = g._gardenGridRect();
+  return g.gridRect;
+}
 
 /* [v230] 後院工作動畫：attack_melee 的循環版，避免 work 狀態卡在最後一幀 */
 if(typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee && !GAME_ANIMS.garden_work){
@@ -780,7 +816,7 @@ const wrap = p.querySelector('.gp-grid-wrap');
 if(!wrap) return;
 const canvas = _gardenGetActorCanvas();
 if(!canvas) return;
-const wr = wrap.getBoundingClientRect();
+const wr = _gardenWrapRect(wrap);
 const w = wr.width || 320, h = wr.height || 320;
 const dpr = window.getCanvasDpr(2);
 const dw = Math.floor(w * dpr), dh = Math.floor(h * dpr);

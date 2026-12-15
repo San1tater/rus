@@ -70,7 +70,7 @@ function _cleanBossFxCanvases(){
   ['boss-fx-canvas','boss-aimhit-canvas','boss-bullets-canvas','boss-squad-canvas','boss-corpse-canvas'].forEach(function(id){const el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el);});
 }
 window._bossScreenMetrics=function(){
-  const b=typeof battle!=='undefined'?battle:null,fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500;
+  const b=typeof battle!=='undefined'?battle:null,fx=document.getElementById('battle-fx'),W=fx?_viewW(fx):400,H=fx?_viewH(fx):500;
   const ppm=b&&b.bgPixelsPerMeter>0?b.bgPixelsPerMeter:H*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
   const px=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=b&&b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
   return{W:W,H:H,ppm:ppm,px:px,srw:srw};
@@ -99,7 +99,7 @@ function spawnHitFx(x,y,txt,cls,sparkX,sparkY){
   const target=b?(x==='boss'?b.bossTarget:(x==='player'?((b._squad&&b._squad.combat.allies[0])||{isPlayer:true,hp:b.playerHp,armor:b.playerArmor}):null)):null;
   if(!isMiss&&cls!=='miss'&&cls!=='heal'&&typeof window._spawnHitSpark==='function'){
     const sx=typeof sparkX==='number'?sparkX:(typeof x==='number'?x:null),sy=typeof sparkY==='number'?sparkY:(typeof y==='number'?y:null);
-    if(sx!==null&&sy!==null&&b)window._spawnHitSpark(b,sx*(layer.clientWidth||400),sy*(layer.clientHeight||500),cls==='crit',cls,false,target);
+    if(sx!==null&&sy!==null&&b)window._spawnHitSpark(b,sx*(_viewW(layer)||400),sy*(_viewH(layer)||500),cls==='crit',cls,false,target);
   }
   if(!b)return;
   if(window.CombatFeedback&&!isMiss){

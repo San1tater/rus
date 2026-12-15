@@ -434,12 +434,59 @@ window._rpgTrailDeposit = function(owner, b, t0, t1, P, plowTgt){
   }
 };
 
-/* ===== rev-fx-logical-view: 畫布邏輯尺寸唯一出口 =====
-   战斗 FX 畫布背板 = CSS × dpr（與載具畫布一致），ctx 帶 dpr 變換，
-   因此所有繪製 / 裁切 / 投影都必須用 CSS（邏輯）座標，不能用 canvas.width。
-   clientWidth 即佈局寬；未設 CSS 尺寸時它等於 width 屬性，故對舊畫布同樣安全。 */
-window._fxViewW = function(cv){ return (cv && (cv.clientWidth || cv.width)) || 400; };
-window._fxViewH = function(cv){ return (cv && (cv.clientHeight || cv.height)) || 500; };
+/* 所有畫布與場景共用的邏輯尺寸入口。
+   ResizeObserver 負責尺寸變更；背板屬性改變或重新掛接時立即重讀。
+   隐藏元素可由调用端傳入 0 作為回退，不強制變成 400×500。 */
+const _viewSizes = new WeakMap();
+let _viewObserver = null;
+function _viewAttr(el,key){
+  return el && typeof el[key] === 'number' ? el[key] : null;
+}
+function _readView(el,state){
+  state.cssW = el ? el.clientWidth : 0;
+  state.cssH = el ? el.clientHeight : 0;
+  state.attrW = _viewAttr(el,'width');
+  state.attrH = _viewAttr(el,'height');
+}
+function _viewState(el){
+  if(!el) return null;
+  let state = _viewSizes.get(el);
+  if(!state){
+    state = { cssW:0,cssH:0,attrW:-1,attrH:-1,observed:false };
+    _viewSizes.set(el,state);
+  }
+  if(typeof ResizeObserver !== 'undefined'){
+    if(!_viewObserver){
+      _viewObserver = new ResizeObserver(function(entries){
+        for(const entry of entries){
+          const current = _viewSizes.get(entry.target);
+          if(current) _readView(entry.target,current);
+        }
+      });
+    }
+    if(!state.observed && el.isConnected){
+      _viewObserver.observe(el);
+      state.observed = true;
+    } else if(state.observed && !el.isConnected){
+      _viewObserver.unobserve(el);
+      state.observed = false;
+    }
+  }
+  if(state.attrW !== _viewAttr(el,'width') || state.attrH !== _viewAttr(el,'height') || !el.isConnected || !state.observed){
+    _readView(el,state);
+  }
+  return state;
+}
+window._viewW = function(el,fallback){
+  const state = _viewState(el);
+  if(!state) return fallback == null ? 400 : fallback;
+  return state.cssW || state.attrW || (fallback == null ? 400 : fallback);
+};
+window._viewH = function(el,fallback){
+  const state = _viewState(el);
+  if(!state) return fallback == null ? 500 : fallback;
+  return state.cssH || state.attrH || (fallback == null ? 500 : fallback);
+};
 
 /* ===== rev-rpg-loadout-src: 敵人 RPG 型號唯一解析出口 =====
    優先讀敵人身上的 rpgWeaponId / rpgAmmoId（生成端 03 已寫入）。
@@ -458,7 +505,7 @@ window._enemyRpgLoadout = function(e){
    getCanvasDpr(cap)：cap>0 取 min(cap, dpr)，省略則回傳裝置原值。
    dpr<1（瀏覽器縮放）一律歸 1，避免背板小於 CSS 造成模糊。
    呼叫端契約：背板 = CSS × dpr，且必須 ctx.setTransform(dpr,0,0,dpr,0,0)；
-   繪製 / 裁切 / 投影一律用邏輯 CSS 座標，逻辑尺寸走 _fxViewW/_fxViewH。 */
+   繪製 / 裁切 / 投影一律用邏輯 CSS 座標，逻辑尺寸走 _viewW/_viewH。 */
 window.getCanvasDpr = function(cap){
   var d = window.devicePixelRatio || 1;
   if(!isFinite(d) || d < 1) d = 1;

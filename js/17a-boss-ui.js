@@ -27,8 +27,8 @@ function _getBossThrowHandPosAtFrame(frameIdx){
   /* rev-sweepcore: groundY = H×0.95，與探索 _getPlayerHandPos 同基準（腳底在場景 95%） */
   if(!battle) return { x: 0.15, y: 0.5 };
   const fx = document.getElementById('battle-fx');
-  const W = fx ? fx.clientWidth : 400;
-  const H = fx ? fx.clientHeight : 500;
+  const W = fx ? _viewW(fx) : 400;
+  const H = fx ? _viewH(fx) : 500;
   if(!W || !H) return { x: battle.px || 0.15, y: (battle.py || 0.75) - 0.2 };
   const spriteH = (typeof battle.playerCanvasH === 'number' && battle.playerCanvasH > 0) ? battle.playerCanvasH : BATTLE_HERO_SPRITE_H;
   const scale = (spriteH * CHAR_HEIGHT_FACTOR) / 386;
@@ -644,12 +644,12 @@ function renderBattleScene(z1){
   const dealtPct = Math.max(0, Math.min(100, (1 - _curCurHp / totalHp) * 100));
 
   z1.innerHTML = '<div class="battle-scene"><div class="world-camera" id="world-camera"><div class="battle-bg"></div><div class="fighter boss-f" id="fighter-boss" style="left:' + (b.bx * 100) + '%"><div class="hpbar-wrap" id="boss-hpbar-wrap"><div class="nm">' + b.bossName + '</div><div class="bar ap"><div class="fill" id="boss-ap" style="width:' + (b.bossMaxArmor > 0 ? b.bossArmor / b.bossMaxArmor * 100 : 0) + '%"></div></div><div class="bar hp"><div class="fill" id="boss-hp" style="width:' + (b.bossHp / b.bossMaxHp * 100) + '%"></div></div></div><div class="sprite" id="boss-sprite"></div></div><div class="fighter hero-f" id="fighter-hero" style="left:' + (b.px * 100) + '%"><div class="hpbar-wrap"><div class="nm">玩家</div><div class="bar ap"><div class="fill" id="hero-ap" style="width:' + (b.playerArmor / b.playerMaxArmor * 100) + '%"></div></div><div class="bar hp"><div class="fill" id="hero-hp" style="width:' + (b.playerHp / b.playerMaxHp * 100) + '%"></div></div></div><div class="sprite" id="hero-sprite"><canvas id="hero-battle-canvas"></canvas></div></div><div id="battle-fx"></div></div></div>';
-  const _initialHeroSprite=z1.querySelector('.hero-f .sprite'),_initialH=z1.clientHeight||281;
+  const _initialHeroSprite=z1.querySelector('.hero-f .sprite'),_initialH=_viewH(z1)||281;
   if(_initialHeroSprite)_initialHeroSprite.style.cssText='position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:'+Math.round(_initialH*1.2)+'px;height:'+_initialH+'px;';
 
   {
-    const _z1w = z1.clientWidth || 400;
-    const _z1h = z1.clientHeight || 500;
+    const _z1w = _viewW(z1) || 400;
+    const _z1h = _viewH(z1) || 500;
     const _sm0 = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(_z1w, _z1h) : { screenRightWorld: 4.2, bgPixelsPerMeter: 88 };
     battle.sm = _sm0;
     battle.px = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
@@ -1336,7 +1336,7 @@ function _syncBattleActorGeometry(){
   if(!battle)return;
   /* 玩家與 Boss 的所有模式共用同一個全場景畫布；掃蕩不得退回 CSS 的 220×118 初始值。 */
   const fxEl=document.getElementById('battle-fx');if(!fxEl)return;
-  const H=fxEl.clientHeight;if(H<=0||battle.lastH===H)return;
+  const H=_viewH(fxEl);if(H<=0||battle.lastH===H)return;
   battle.lastH=H;
   battle.playerCanvasH=H;
   battle.playerCanvasW=Math.round(H*1.2);
@@ -1419,8 +1419,8 @@ if(!battle) return;
 if(window.BossDoorways) window.BossDoorways.tick(battle, dt, now);
 /* 相機：玩家固定 25%，背景向左滾 */
 {
-const _fxW = fxEl ? fxEl.clientWidth : 400;
-const _fxH = fxEl ? fxEl.clientHeight : 500;
+const _fxW = fxEl ? _viewW(fxEl) : 400;
+const _fxH = fxEl ? _viewH(fxEl) : 500;
 battle.sm = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(_fxW, _fxH) : { screenRightWorld: 4.2, bgPixelsPerMeter: 88 };
 battle.px = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
 const _srw = battle.sm.screenRightWorld || 4.2;
@@ -1668,7 +1668,7 @@ function startBossBattle(bid, opts){
     cvs.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:10;';
     fxEl.appendChild(cvs);
   }
-  var W = fxEl.clientWidth, H = fxEl.clientHeight;
+  var W = _viewW(fxEl), H = _viewH(fxEl);
   if(!W || !H) return;
   if(cvs.width !== W || cvs.height !== H){ cvs.width = W; cvs.height = H; }
   var ctx = cvs.getContext('2d');

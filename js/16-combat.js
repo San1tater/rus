@@ -466,8 +466,8 @@ function _enemyTargetScreenX(c, p, _tgtScreenX){
 function _start(cfg){
   _cleanup();
   const z1 = document.getElementById('zone1');
-  const cw = z1 ? z1.clientWidth : 400;
-  const ch = z1 ? z1.clientHeight : 500;
+  const cw = z1 ? _viewW(z1) : 400;
+  const ch = z1 ? _viewH(z1) : 500;
   const sm = computeScreenMetrics(cw, ch);
   const now = performance.now();
   const pf = (cfg.firstSide === 'player');
@@ -534,7 +534,7 @@ function _setupCanvas(){
      背板 = CSS × dpr + setTransform(dpr)；繪製與判定一律用邏輯（CSS）座標。
      原本背板 = CSS（1×），0.8px 金色火花被瀏覽器放大 dpr 倍 → 糊成一團。 */
   const dpr = window.getCanvasDpr(2);
-  const w = z1.clientWidth, h = z1.clientHeight;
+  const w = _viewW(z1), h = _viewH(z1);
   const bw = Math.max(1, Math.floor(w * dpr)), bh = Math.max(1, Math.floor(h * dpr));
   let c = document.getElementById('combat-overlay');
   if(!c){
@@ -603,7 +603,7 @@ window._spawnHitSpark = function(owner, sx, sy, crit, cls, isTop, followTarget){
      存相對目標的世界偏移（米）+ 世界速度，渲染時經當前相機投影。
      無目標（後院等舊呼叫端）→ 退回螢幕座標，行為不變。 */
   var _cmb = window._combat;
-  var _W = window._fxViewW(_cmb && _cmb.playerCanvas);
+  var _W = window._viewW(_cmb && _cmb.playerCanvas);
   var _sr = (_cmb && _cmb.sm && _cmb.sm.screenRightWorld) || 2;
   var _hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
   var _invD = 1 / Math.max(0.05, 1 - _hr);
@@ -842,7 +842,7 @@ window._applyWorldAnchor = function(owner, startIdx, camWX, sm, followTarget){
   if(!owner || !owner.explosions) return;
   if(startIdx >= owner.explosions.length) return;
   var _cmb = window._combat;
-  var W = window._fxViewW(_cmb && _cmb.playerCanvas);
+  var W = window._viewW(_cmb && _cmb.playerCanvas);
   var _ppm = (sm && sm.bgPixelsPerMeter) ? sm.bgPixelsPerMeter : ((_cmb && _cmb.sm && _cmb.sm.bgPixelsPerMeter) || 1);
   var _sr = (sm && sm.screenRightWorld) || 2;
   var _hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
@@ -967,7 +967,7 @@ window._renderBattleFX = function(ctx, owner, ctxTop){
   if(!owner) return;
   /* rev-fx-logical-view: 投影 / 裁切用邏輯寬（背板可能是 CSS×dpr） */
   var _cmb = window._combat;
-  var _WrR = window._fxViewW(ctx.canvas);
+  var _WrR = window._viewW(ctx.canvas);
   var _ppmX = (_cmb && _cmb.sm && _cmb.sm.bgPixelsPerMeter) ? _cmb.sm.bgPixelsPerMeter : 1;
   if(owner.sparks){
     /* rev-spark-render: 跟目標的火花每幀重新投影；螢幕外不畫。
@@ -1013,7 +1013,7 @@ window._renderBattleFX = function(ctx, owner, ctxTop){
       else if(q.kind === 'ember_hot') _aBase = 0.80;
       var a2 = Math.max(0, Math.min(1, q.life / q.maxLife)) * _aBase;
       var _c2 = (q._top && ctxTop) ? ctxTop : ctx;
-      _c2 = _groundDepthContext(owner, q.depth, _c2, _WrR, window._fxViewH(ctx.canvas));
+      _c2 = _groundDepthContext(owner, q.depth, _c2, _WrR, window._viewH(ctx.canvas));
       /* _wm：尺寸存世界米，經 ppm 換算 → 各裝置物理尺寸一致 */
       var _szPx = q._wm ? (q.size * _ppmX) : q.size;
       if(!isFinite(_szPx) || _szPx <= 0) continue;
@@ -1693,8 +1693,8 @@ function _ensureMag(w){
 
 function _getPlayerMuzzlePosFoot(){
   const fx = document.getElementById('combat-overlay');
-  const W = fx ? fx.clientWidth : 400;
-  const H = fx ? fx.clientHeight : 500;
+  const W = fx ? _viewW(fx) : 400;
+  const H = fx ? _viewH(fx) : 500;
   const mz = (typeof getExploreWeaponRightEdge === 'function') ? getExploreWeaponRightEdge(W, H) : null;
   if(mz) return { x: mz.x / W, y: mz.y / H };
   return { x: EXPLORE_HERO_X_RATIO, y: 0.6 };
@@ -1704,7 +1704,7 @@ function _getPassengerMuzzlePos(a){
 var R=window.PuppetRig,c=window._combat;
 if(!R||!c||!a||!a.weapon||!a.weapon.id)return null;
 var fx=document.getElementById('combat-overlay');if(!fx)return null;
-var W=fx.clientWidth,H=fx.clientHeight;if(!W||!H)return null;
+var W=_viewW(fx),H=_viewH(fx);if(!W||!H)return null;
 var ex=window._explore,ls=(ex&&ex.passengersFollowing)||[],it=null;
 for(var i=0;i<ls.length;i++){if(ls[i].srv&&a.srv&&ls[i].srv.id===a.srv.id){it=ls[i];break;}}
 if(!it)return null;
@@ -1727,7 +1727,7 @@ return{x:(g.ox+g.s*(m.x-200))/W,y:(g.oy+g.s*(m.y-515))/H};}
 function _getEnemyMuzzlePos(e,p,isRPG){
 var R=window.PuppetRig,inBoss=!!(window.BossModule&&window.BossModule.battle);
 var fx=document.getElementById(inBoss?'battle-fx':'combat-overlay');
-var W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500,c=window._combat;
+var W=fx?_viewW(fx):400,H=fx?_viewH(fx):500,c=window._combat;
 if(!R||!c)return{x:1.05,y:0.55};
 var sm=c.sm||{screenRightWorld:2};
 var cameraX=p.worldX;
@@ -2725,8 +2725,8 @@ window._rpgGroundBurst(c, e, rarR2, impactX, impactZ, aRarR2, _aIdR2);
 try {
 /* rev-rpgfx-canvas: 爆炸像素讀畫布邏輯尺寸（battle-fx 是 500 高的錯誤來源） */
 var _fxR = (c && c.playerCanvas) ? c.playerCanvas : document.getElementById("combat-overlay");
-var _WR = (typeof window._fxViewW === 'function') ? window._fxViewW(_fxR) : (_fxR ? _fxR.clientWidth : 400);
-var _HR = (typeof window._fxViewH === 'function') ? window._fxViewH(_fxR) : (_fxR ? _fxR.clientHeight : 500);
+var _WR = (typeof window._viewW === 'function') ? window._viewW(_fxR) : (_fxR ? _fxR.clientWidth : 400);
+var _HR = (typeof window._viewH === 'function') ? window._viewH(_fxR) : (_fxR ? _fxR.clientHeight : 500);
 var _p0R = c.allies[0] ? c.allies[0].worldX : 0;
 var _hrR = (typeof EXPLORE_HERO_X_RATIO === "number") ? EXPLORE_HERO_X_RATIO : 0.25;
 var _sxR = _hrR + (hitX - _p0R) / c.sm.screenRightWorld * (1 - _hrR);
@@ -3032,7 +3032,7 @@ function _calcGrenadeParams(distM, gid, H0){
 /* 手部 = front_arm 右上頂點（u=1,v=0），含 L.rot + key.rot；具體計算委託 window.getCharLayerCornerN */
 function _getPlayerHandPos(animName,frameIdx){
 var R=window.PuppetRig,cv=document.getElementById('hero-canvas');
-var W=(cv&&cv.clientWidth)?cv.clientWidth:400,H=(cv&&cv.clientHeight)?cv.clientHeight:500;
+var W=(cv&&_viewW(cv))?_viewW(cv):400,H=(cv&&_viewH(cv))?_viewH(cv):500;
 if(!R||!W||!H)return{x:EXPLORE_HERO_X_RATIO+0.04,y:0.5};
 var s=(H*CHAR_HEIGHT_FACTOR)/386;
 var an=(animName==='death')?'dead':(animName||((typeof heroAnim!=='undefined')?heroAnim.name:'idle'));
@@ -3308,8 +3308,8 @@ function _tickBullets(dt){
           }
           if(_finalWX !== null){
             var _cvBG = c.playerCanvas || document.getElementById('combat-overlay');
-            var _WG = (typeof window._fxViewW === 'function') ? window._fxViewW(_cvBG) : (_cvBG ? _cvBG.clientWidth : 400);
-            var _HG = (typeof window._fxViewH === 'function') ? window._fxViewH(_cvBG) : (_cvBG ? _cvBG.clientHeight : 500);
+            var _WG = (typeof window._viewW === 'function') ? window._viewW(_cvBG) : (_cvBG ? _cvBG.clientWidth : 400);
+            var _HG = (typeof window._viewH === 'function') ? window._viewH(_cvBG) : (_cvBG ? _cvBG.clientHeight : 500);
             var _px0 = c.allies[0] ? c.allies[0].worldX : 0;
             var _relWX = _finalWX - _px0;
             var _smC = c.sm || { screenRightWorld: 2 };
@@ -3369,8 +3369,8 @@ function _reportCombatOutcome(t, text, cls, opts){
   var sm = c.sm;
   /* 火花像素讀畫布邏輯尺寸；事件回報由 CombatFeedback 統一處理。 */
   var _cvF = c.playerCanvas || document.getElementById('combat-overlay');
-  var W = (typeof window._fxViewW === 'function') ? window._fxViewW(_cvF) : (_cvF ? _cvF.clientWidth : 400);
-  var H = (typeof window._fxViewH === 'function') ? window._fxViewH(_cvF) : (_cvF ? _cvF.clientHeight : 500);
+  var W = (typeof window._viewW === 'function') ? window._viewW(_cvF) : (_cvF ? _cvF.clientWidth : 400);
+  var H = (typeof window._viewH === 'function') ? window._viewH(_cvF) : (_cvF ? _cvF.clientHeight : 500);
   /* rev-spark-bullet-only: 命中火花只屬於子彈命中。
      RPG 直擊 / 破片 / 手雷不畫 —— 它們有自己的爆炸特效。
      近戰無 _hitCtx → 保留火花。判定只用既有資料，不新增欄位。 */
@@ -3519,7 +3519,7 @@ function _render(){
 
   const ctxTop = c.playerCtxTop || null; /* rev-fix-bullet-split */
   const ctx = c.playerCtx;
-  const W = window._fxViewW(c.playerCanvas), H = window._fxViewH(c.playerCanvas);
+  const W = window._viewW(c.playerCanvas), H = window._viewH(c.playerCanvas);
   ctx.clearRect(0, 0, W, H);
   if(ctxTop) ctxTop.clearRect(0, 0, W, H);
   _clearGroundDepthFx(W, H);
@@ -3911,8 +3911,8 @@ if(!spec) return;
 var P = { x: impactX, y: 0, z: (typeof impactZ === 'number') ? impactZ : 0 };
 try {
 var _cvG = c.playerCanvas || document.getElementById('combat-overlay');
-var W = (typeof window._fxViewW === 'function') ? window._fxViewW(_cvG) : (_cvG ? _cvG.clientWidth : 400);
-var H = (typeof window._fxViewH === 'function') ? window._fxViewH(_cvG) : (_cvG ? _cvG.clientHeight : 500);
+var W = (typeof window._viewW === 'function') ? window._viewW(_cvG) : (_cvG ? _cvG.clientWidth : 400);
+var H = (typeof window._viewH === 'function') ? window._viewH(_cvG) : (_cvG ? _cvG.clientHeight : 500);
 var p0 = c.allies[0] ? c.allies[0].worldX : 0;
 var sm = c.sm || { screenRightWorld: 2 };
 var hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;

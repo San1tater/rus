@@ -392,7 +392,7 @@ return m?{x:cx+s*(m.x-200),y:gy+s*(m.y-515)}:{x:cx,y:gy};}
 
 function getPlayerMuzzlePos(){var R=window.PuppetRig;
 var fx=document.getElementById('battle-fx');
-var W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500;
+var W=_viewW(fx),H=_viewH(fx);
 var bt=(typeof battle!=='undefined')?battle:null;
 var sw=(bt&&bt.playerCanvasW)?bt.playerCanvasW:220;
 var sh=(bt&&bt.playerCanvasH)?bt.playerCanvasH:((typeof BATTLE_HERO_SPRITE_H==='number')?BATTLE_HERO_SPRITE_H:118);
@@ -449,7 +449,7 @@ function renderExploreHeroCanvas(){
   if(!canvas) return;
   const zone = document.getElementById('zone1');
   if(!zone) return;
-  const w = zone.clientWidth, h = zone.clientHeight;
+  const w = _viewW(zone), h = _viewH(zone);
   /* 與載員一致使用至少 2× 背板；身體、武器與裝備共用同一繪製座標系。 */
   const _dpr = Math.max(2, window.getCanvasDpr ? window.getCanvasDpr(2) : 2);
   const _bw = Math.round(w * _dpr), _bh = Math.round(h * _dpr);
@@ -509,8 +509,8 @@ function renderBattleHeroCanvas(){
   if(!canvas) return;
   /* rev-hero-canvas-dpr: 背板對齊裝置像素，邏輯座標不變（drawBlockHero 仍收 w/h）。
      clientWidth 取整與 CSS 實寬有亞像素差，1:1 背板會再被縮放一次 → 邊緣糊。 */
-  const w = canvas.clientWidth || 220;
-  const h = canvas.clientHeight || 118;
+  const w = _viewW(canvas,220);
+  const h = _viewH(canvas,118);
   const _dpr = Math.max(2, window.getCanvasDpr ? window.getCanvasDpr(2) : 2);
   const _bw = Math.round(w * _dpr), _bh = Math.round(h * _dpr);
   if(canvas.width !== _bw || canvas.height !== _bh){ canvas.width = _bw; canvas.height = _bh; }

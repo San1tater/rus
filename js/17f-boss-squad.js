@@ -207,8 +207,8 @@
   function syncPlayerDepth(b){
     const sprite=document.querySelector('.hero-f .sprite'),fx=document.getElementById('battle-fx');
     if(!sprite||!fx||!window.SceneModel||!SceneModel.groundYRatio)return;
-    const ppm=b.bgPixelsPerMeter||fx.clientHeight*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
-    const offset=(SceneModel.groundYRatio(b.playerWorldZ||0,.95,ppm,fx.clientHeight)-.95)*fx.clientHeight;
+    const ppm=b.bgPixelsPerMeter||_viewH(fx)*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
+    const offset=(SceneModel.groundYRatio(b.playerWorldZ||0,.95,ppm,_viewH(fx))-.95)*_viewH(fx);
     sprite.style.transform='translateX(-50%) translateY('+offset+'px)';
   }
   function syncSelected(b){
@@ -313,7 +313,7 @@
     if(a.hp<=0&&!ghost){
       const visual=corpseVisual(b,a);if(!visual)return;
       const v=visual.v,r=visual.r,left=r.x+r.w/2-v.footX,top=r.groundY-v.footY;
-      if(left+v.drawW<-80||left>ctx.canvas.clientWidth+80||top+v.drawH<-80||top>ctx.canvas.clientHeight+80)return;
+      if(left+v.drawW<-80||left>_viewW(ctx.canvas)+80||top+v.drawH<-80||top>_viewH(ctx.canvas)+80)return;
       /* 背板為 2×，輸出必須使用邏輯尺寸；不得把屍體放大兩倍。 */
       ctx.drawImage(v.canvas,left,top,v.drawW,v.drawH);return;
     }
@@ -323,7 +323,7 @@
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
     const flip=window._unitFaceTarget(a,a.worldX>=b.playerWorldX);
     if(ghost){
-      const W=ctx.canvas.clientWidth,H=ctx.canvas.clientHeight;
+      const W=_viewW(ctx.canvas),H=_viewH(ctx.canvas);
       _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
     } else {
       _raidDrawHuman(ctx,r.x+r.w/2,r.groundY,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
@@ -632,7 +632,7 @@
     if(!battle)return;
     const gh=document.getElementById('boss-ghost'),cv=document.getElementById('boss-ghost-canvas'),fx=document.getElementById('battle-fx');
     if(!gh||!cv||!fx)return;
-    const H=battle.playerCanvasH||fx.clientHeight||281,W=battle.playerCanvasW||Math.round(H*1.2);
+    const H=battle.playerCanvasH||_viewH(fx)||281,W=battle.playerCanvasW||Math.round(H*1.2);
     gh.style.width=W+'px';gh.style.height=H+'px';
     const dpr=window.getCanvasDpr(2);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
     const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
@@ -662,7 +662,7 @@
   window.renderBossBattleCanvas=function(){
     if(!battle||!squadOf(battle))return;
     const cv=mountSquadCanvas(battle);if(!cv)return;
-    const W=cv.clientWidth,H=cv.clientHeight,dpr=window.getCanvasDpr(2);
+    const W=_viewW(cv),H=_viewH(cv),dpr=window.getCanvasDpr(2);
     const bw=Math.max(1,Math.round(W*dpr)),bh=Math.max(1,Math.round(H*dpr));
     const dead=cv._corpseCanvas||mountSquadCanvas(battle)._corpseCanvas;
     if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}
@@ -710,7 +710,7 @@
     if(typeof window._sweepLog==='function')window._sweepLog(doorDisplayName(a)+'坍塌，支路敵人全滅');
     if(state.source){const el=state.source;el._bossOriginalAsset=el._bossOriginalAsset||el.a;el._bossOriginalType=el._bossOriginalType||el.t;el.a='rubble';el.t='prop';}
     if(typeof window._bossWorldToScreenN==='function'&&typeof _spawnExplosionSmoke==='function'){
-      const fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500,sp=window._bossWorldToScreenN(state.worldX,1);
+      const fx=document.getElementById('battle-fx'),W=fx?_viewW(fx):400,H=fx?_viewH(fx):500,sp=window._bossWorldToScreenN(state.worldX,1);
       const ppm=b.bgPixelsPerMeter||H*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
       _spawnExplosionSmoke(b,sp.x*W,sp.y*H,2.2*ppm);
     }
@@ -772,7 +772,7 @@
     b.ammoInMag--;
     const mz=getPlayerMuzzlePos(),fx=document.getElementById('battle-fx');
     const mw=(typeof window._bossMuzzleWorldFromN==='function')?window._bossMuzzleWorldFromN(b,mz):null;
-    if(window.MuzzleFX)window.MuzzleFX.spawn(mz.x*(fx?fx.clientWidth:400),mz.y*(fx?fx.clientHeight:500),def.type==='機槍'?1.2:1,false,'boss',window._unitShotDirection(b,b.bossTarget),mw);
+    if(window.MuzzleFX)window.MuzzleFX.spawn(mz.x*(fx?_viewW(fx):400),mz.y*(fx?_viewH(fx):500),def.type==='機槍'?1.2:1,false,'boss',window._unitShotDirection(b,b.bossTarget),mw);
     const spd=(window.AMMO_SPEED_MS&&window.AMMO_SPEED_MS[def.cal])||800,hitRate=getHitRate(def.type),ref=b.ammoRef;
     const pen=ref?(AMMO[ref.id].penMM||0):0,pellets=ref?(AMMO[ref.id].pellets||1):1;
     const ammoId=ref?ref.id:null,ammoRarity=ref?ref.rarity:'一般',weaponRarity=w.rarity,weaponId=w.id,fbDmg=def.dmg||20;
@@ -856,7 +856,7 @@
       const bullet=b.bullets[i];if(bullet.startTime&&bullet.duration)bullet.t=(now-bullet.startTime)/bullet.duration;else bullet.t=(bullet.t||0)+dt*3.5;
       if(bullet.t>=1){
         if(bullet.isGrenade&&typeof bullet.worldStartX==='number'){
-          const fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500;
+          const fx=document.getElementById('battle-fx'),W=fx?_viewW(fx):400,H=fx?_viewH(fx):500;
           const landWX=bullet.worldStartX+(bullet.dir===-1?-1:1)*bullet.vx*bullet.T,sp=window._bossWorldToScreenN(landWX,0);
           const ppm=b.bgPixelsPerMeter||H*CHAR_HEIGHT_FACTOR/PLAYER_HEIGHT_M;
           if(typeof _spawnExplosionSmoke==='function')_spawnExplosionSmoke(b,sp.x*W,sp.y*H,4.5*ppm);
@@ -1040,7 +1040,7 @@
     if(b._extraction&&Math.abs(b.playerWorldX-b.extractionX)>1)b._extraction=null;
     const show=Math.abs(b.playerWorldX-b.extractionX)<=1;
     el.classList.toggle('on',show);
-    const fx=document.getElementById('battle-fx'),H=fx?fx.clientHeight:500,px=typeof b.px==='number'?b.px:.25,srw=b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
+    const fx=document.getElementById('battle-fx'),H=fx?_viewH(fx):500,px=typeof b.px==='number'?b.px:.25,srw=b.sm&&b.sm.screenRightWorld>0?b.sm.screenRightWorld:4.2;
     const xN=px+(b.extractionX-b.playerWorldX)/srw*(1-px);let yN=.68;const GEO=window.STRATA_CONST&&window.STRATA_CONST.GEO;
     if(GEO&&H>0)yN=GEO.GT-1.15*GEO.ppmSizeOf(H)*GEO.S_FAR/H;
     const smoke=mountExtractionSmoke(b);
@@ -1074,7 +1074,7 @@
     b.playerWorldX=nextX;
     if(c&&c.allies&&c.allies[0])c.allies[0].worldX=b.playerWorldX;
     if(window.BossDoorways)window.BossDoorways.tick(b);
-    const fx=document.getElementById('battle-fx'),W=fx?fx.clientWidth:400,H=fx?fx.clientHeight:500;
+    const fx=document.getElementById('battle-fx'),W=fx?_viewW(fx):400,H=fx?_viewH(fx):500;
     if(!b.settling){
       const clip=btr&&btr.active?btr.playerClipH:0,dx=b.playerWorldX-(typeof b._sweepPrevPlayerX==='number'?b._sweepPrevPlayerX:b.playerWorldX),speed=dt>0?Math.abs(dx)/dt:0;
       const want=clip>0.01&&Math.abs(dx)>0.000001?(speed>3.3?'run':'walk'):'idle';

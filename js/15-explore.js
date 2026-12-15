@@ -430,7 +430,7 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
    * （避免旧载员 _retreating=true 残留 → _tick 无战斗分支跳过 worldX 更新 → 世界定位冻结） */
   const _livePass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
   const _fxD = document.getElementById('explore-fx');
-  const _smD = window.computeScreenMetrics(_fxD ? _fxD.clientWidth : 400, _fxD ? _fxD.clientHeight : 500);
+  const _smD = window.computeScreenMetrics(_viewW(_fxD), _viewH(_fxD));
   /* 出艙事件先完成本幀車體世界採樣，艙口與後續車體投影共用同一位置。 */
   if(_btrD && _btrD.active && typeof _btrD._updateWorldMotion === 'function') _btrD._updateWorldMotion(performance.now());
   /* 先由車體世界位置與實車艙口比例求世界座標，屏幕只負責投影。 */
@@ -603,7 +603,7 @@ function _tickPassengerWorld(now){
   if(!ex.passengersFollowing.length){ _updatePT(); return; }
   const ps = _passengerState();
   const fx = document.getElementById('explore-fx');
-  const sm = fx ? computeScreenMetrics(fx.clientWidth, fx.clientHeight) :
+  const sm = fx ? computeScreenMetrics(_viewW(fx),_viewH(fx)) :
     (ps.combat && ps.combat.sm ? ps.combat.sm : computeScreenMetrics(400, 500));
   const nowWall = Date.now();
   for(const it of ex.passengersFollowing){
@@ -652,7 +652,7 @@ function _cleanPC(){
 }
 
 function _passengerCanvasSet(fx){
-  const W = fx.clientWidth, H = fx.clientHeight;
+  const W = _viewW(fx),H = _viewH(fx);
   let set = fx._passengerCanvasSet;
   if(!set){
     const alive = document.createElement('canvas'), dead = document.createElement('canvas');
@@ -725,7 +725,7 @@ function _renderPass(now){
   const fx = document.getElementById('explore-fx');
   if(!fx) return;
   if(!list.length){ _cleanPC(); return; }
-  const fxW = fx.clientWidth, fxH = fx.clientHeight;
+  const fxW = _viewW(fx),fxH = _viewH(fx);
   const canvasSet = _passengerCanvasSet(fx);
   const commands = [];
   const sm = computeScreenMetrics(fxW, fxH);
@@ -905,8 +905,8 @@ function _corpseDeathFrame(corpse, now){
 function _corpseLeft(corpse){
   const fx=document.getElementById('explore-fx'),ex=window._explore;
   if(!fx||!ex)return 0;
-  const sm=computeScreenMetrics(fx.clientWidth,fx.clientHeight);
-  return fx.clientWidth*EXPLORE_HERO_X_RATIO+(corpse.worldX-_exploreViewX(ex))*sm.bgPixelsPerMeter-corpse.footX;
+  const sm=computeScreenMetrics(_viewW(fx),_viewH(fx));
+  return _viewW(fx)*EXPLORE_HERO_X_RATIO+(corpse.worldX-_exploreViewX(ex))*sm.bgPixelsPerMeter-corpse.footX;
 }
 
 function _ensureCorpseVisual(corpse){
@@ -922,7 +922,7 @@ function _ensureCorpseVisual(corpse){
   }
   let r = null;
   const frame = _corpseDeathFrame(corpse, performance.now());
-  try { r = (typeof _renderEnemyCorpseCanvas === 'function') ? _renderEnemyCorpseCanvas(corpse.enemy, fx.clientHeight, frame) : null; }
+  try { r = (typeof _renderEnemyCorpseCanvas === 'function') ? _renderEnemyCorpseCanvas(corpse.enemy,_viewH(fx),frame) : null; }
   catch(e){ r = null; }
   if(!r) return false;
   corpse.drawW = r.drawW;

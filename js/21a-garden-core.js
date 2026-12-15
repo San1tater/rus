@@ -893,7 +893,7 @@ function openGardenStorageDetail(id, rarity){
     body += uiStatLine('類型','種子');
     body += uiStatLine('對應作物',cropDef ? cropDef.icon + ' ' + cropDef.name : '—');
     body += uiStatLine('生長時間',Math.round(def.growMs / 1000) + ' 秒');
-    body += uiStatLine('收穫量','約 ' + yieldBase + '（基礎 ' + def.baseYield + ' × 稀有度 ' + (RARITY_MULT[rarity] || 1) + '）');
+    body += uiStatLine('收穫量','約 ' + yieldBase);
     body += uiStatLine('成熟後腐爛',Math.round(def.rotMs / 1000) + ' 秒');
     body += uiStatLine('收穫食物值',_fv + ' / 個',{valueStyle:'color:#4caf50'});
   } else {
@@ -926,6 +926,7 @@ function openGarden(){
   renderGardenTabs();
   renderGardenContent();
   p.classList.add('on');
+  if(typeof _gardenInvalidateActorGeometry === 'function') _gardenInvalidateActorGeometry();
   setTimeout(function(){
     try{
       const _r = (typeof _gardenStorageRotCheck === 'function') ? _gardenStorageRotCheck() : null;

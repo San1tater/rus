@@ -307,7 +307,7 @@ function _coverCanvas(zone){
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;';
     window.SceneModel.worldRoot(zone).appendChild(canvas);
   }
-  const W = zone.clientWidth | 0, H = zone.clientHeight | 0;
+  const W = _viewW(zone,0) | 0, H = _viewH(zone,0) | 0;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if(canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)){
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);

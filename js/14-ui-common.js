@@ -333,7 +333,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   if(oldDef){
     body += '<div class="cmp-header"><div class="cmp-name old">' + oldDef.name + '<br>（' + oldRarity + '）</div><div class="cmp-name new">' + newDef.name + '<br>（' + newRarity + '）</div></div>';
     body += '<div class="cmp-title">← 舊裝備 &nbsp;|&nbsp; 屬性 &nbsp;|&nbsp; 新裝備 →</div>';
-    const stats = [{key:'dmg',label:'基礎傷害'},{key:'armor',label:'護甲值'},{key:'mag',label:'彈匣'},{key:'rpm',label:'射速'},{key:'range',label:'射程'},{key:'heal',label:'治療'},{key:'detectableMult',label:'被發現距離',detect:true}];
+    const stats = [{key:'dmg',label:'傷害'},{key:'armor',label:'護甲值'},{key:'mag',label:'彈匣'},{key:'rpm',label:'射速'},{key:'range',label:'射程'},{key:'heal',label:'治療'},{key:'detectableMult',label:'被發現距離',detect:true}];
     for(const st of stats){
       if(isArmorSlot && (st.key === 'rpm' || st.key === 'mag' || st.key === 'range')) continue;
       const oldVal = oldDef ? getDisplayStat(oldId, oldRarity, st.key) : null;
@@ -348,30 +348,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
       const oldText = oldVal != null ? (st.detect ? formatDetectableMult(oldVal) : oldVal) : '—';
       const newText = newVal != null ? (st.detect ? formatDetectableMult(newVal) : newVal) : '—';
       body += '<div class="cmp-row"><div class="cmp-val old">' + oldText + '</div><div class="cmp-lbl">' + st.label + '</div><div class="cmp-val new ' + deltaClass + '">' + newText + arrow + '</div></div>';
-    }
-    if(!isArmorSlot){
-      const oldMult = RARITY_MULT[oldRarity] || 1;
-      const newMult = RARITY_MULT[newRarity] || 1;
-      let dcls = '';
-      if(newMult > oldMult) dcls = 'up';
-      else if(newMult < oldMult) dcls = 'down';
-      body += '<div class="cmp-row"><div class="cmp-val old">×' + oldMult + '</div><div class="cmp-lbl">稀有度倍率</div><div class="cmp-val new ' + dcls + '">×' + newMult + (dcls === 'up' ? ' ▲' : dcls === 'down' ? ' ▼' : '') + '</div></div>';
-    }
-    const oldCal = oldDef ? oldDef.cal : null;
-    const newCal = newDef ? newDef.cal : null;
-    const oldAmmoId = oldCal ? getDefaultAmmo(oldCal) : null;
-    const newAmmoId = newCal ? getDefaultAmmo(newCal) : null;
-    if(oldAmmoId || newAmmoId){
-      const oldAdmg = oldAmmoId ? AMMO[oldAmmoId].dmg : null;
-      const newAdmg = newAmmoId ? AMMO[newAmmoId].dmg : null;
-      if(oldAdmg != null || newAdmg != null){
-        let dClass = '', arrow2 = '';
-        if(oldAdmg != null && newAdmg != null){
-          if(newAdmg > oldAdmg){ dClass = 'up'; arrow2 = ' ▲'; }
-          else if(newAdmg < oldAdmg){ dClass = 'down'; arrow2 = ' ▼'; }
-        }
-        body += '<div class="cmp-row"><div class="cmp-val old">' + (oldAdmg != null ? oldAdmg : '—') + '</div><div class="cmp-lbl">預設彈藥傷害</div><div class="cmp-val new ' + dClass + '">' + (newAdmg != null ? newAdmg : '—') + arrow2 + '</div></div>';
-      }
     }
     {
       const oldW = oldId ? getItemWeight(oldId, oldRarity) : 0;
