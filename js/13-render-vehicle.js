@@ -2045,6 +2045,9 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       depthDelta: (this.yOffset - previousYOffset) / Math.max(.0001, ppm)
     });
     this.vehicleWorldX += motion.worldDelta;
+    /* 普通行進由 driveStep 的車體位置直接呈現；殘骸停穩後是固定世界物件，
+       必須逐幀依當前相機投影，讓玩家離開時自然向屏幕左側退去。 */
+    if(this.phase === 'wreck') window._syncVehicleCameraProjection(cameraWorldX);
     this._updateSManeuver(now, motion, driveElapsed, ppm);
     if(window._combat && window._combat.sceneType === 'vehicle' && window._combat.allies && window._combat.allies[0]){
       const _targetZ = window._combat.allies[0];
