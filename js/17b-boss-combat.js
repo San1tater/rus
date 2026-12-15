@@ -19,13 +19,13 @@ function showBattleResult(bossDef,b,victory,loot){
   if(loot.length){
     for(const l of loot){
       const dd=itemDef(l.id);if(!dd)continue;
-      body+='<div class="item-row" data-iid="'+l.id+'" data-irar="'+l.rarity+'"><div class="icon" style="background:'+rarityBg(l.rarity)+'">'+itemIcon(l.id,30)+'</div><div class="info"><div class="nm '+rarityClass(l.rarity)+'">'+dd.name+'</div><div class="sub">'+l.rarity+'</div></div><div class="cnt">*'+l.count+'</div></div>';
+      body+='<div class="item-row" data-iid="'+l.id+'" data-irar="'+l.rarity+'"><div class="icon" style="background:'+rarityBg(l.rarity)+'">'+itemIcon(l.id,30)+'</div><div class="info"><div class="nm '+rarityClass(l.rarity)+'">'+dd.name+'</div><div class="sub">'+l.rarity+'</div></div><div class="cnt">×'+l.count+'</div></div>';
     }
   }else body+='<div class="empty-hint">無</div>';
   const ft=document.createElement('div');ft.className='modal-ft';ft.innerHTML='<button class="btn primary" id="m-ok">確認</button>';
   const bd=openModal({title:'戰鬥結算',body:body,footer:ft,onClose:window._sweepReturnToCombat});
   ft.querySelector('#m-ok').onclick=function(){window._sweepReturnToCombat();save();};
-  bd.querySelectorAll('.item-row').forEach(function(r){r.onclick=function(){openItemDetail(r.dataset.iid,r.dataset.irar);};});
+  bd.querySelectorAll('.item-row').forEach(function(r){r.onclick=function(){openItemDetail(r.dataset.iid,r.dataset.irar,function(){showBattleResult(bossDef,b,victory,loot);});};});
 }
 const BossModule={
   get battle(){return battle;},

@@ -2411,7 +2411,8 @@ _suspend(){
       window._explore.active = s.exActive !== false;
     }
     this.active = true;
-    this._setupCanvas();
+    /* 背景恢復只恢復模擬；探索頁實際呈現時才建立畫布。 */
+    if(typeof currentTab === 'undefined' || currentTab === 'explore') this._setupCanvas();
     const self = this;
     this.raf = requestAnimationFrame(function(t){ self._loop(t); });
     return true;

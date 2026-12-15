@@ -56,8 +56,10 @@ function _subCatOrder(it){
 
 const modalLayer = document.getElementById('modal-layer');
 const modalEl = modalLayer.querySelector('.modal');
+let modalSerial = 0;
 
 function openModal(opts){
+  const serial = ++modalSerial;
   opts = opts || {};
   const title = opts.title;
   const body = opts.body;
@@ -77,10 +79,10 @@ function openModal(opts){
     hd.innerHTML = '<div>' + _title + '</div><div class="x">✕</div>';
     hd.querySelector('.x').onclick = function(){
       if(typeof onClose === 'function'){
-        try { onClose(); } catch(e){ console.warn('[onClose]', e); closeModal(); }
-      } else {
-        closeModal();
+        try { onClose(); } catch(e){ console.warn('[onClose]', e); }
       }
+      /* 回調已關閉或另開彈窗時，代次會改變；否則必須關閉目前彈窗。 */
+      if(serial === modalSerial) closeModal();
     };
     modalEl.appendChild(hd);
   }
@@ -102,6 +104,7 @@ function openModal(opts){
 }
 
 function closeModal(){
+  modalSerial++;
   if(window._modQueueTimer){ clearInterval(window._modQueueTimer); window._modQueueTimer = null; }
   modalLayer.classList.remove('on');
   modalEl.innerHTML = '';
@@ -440,7 +443,7 @@ function openInventory(){
             + (it.def.cal ? ' · ' + it.def.cal : '')
             + (!isArmorDef && it.def.penMM ? ' · 穿甲' + it.def.penMM + 'mm' : '')
             + (dVal != null ? ' · 傷' + dVal : '');
-          body += '<div class="item-row" data-iid="' + it.id + '" data-irar="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 30) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div><div class="sub">' + sub + '</div></div><div class="cnt">*' + it.count + '</div></div>';
+          body += '<div class="item-row" data-iid="' + it.id + '" data-irar="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 30) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div><div class="sub">' + sub + '</div></div><div class="cnt">×' + it.count + '</div></div>';
         }
       }
     }

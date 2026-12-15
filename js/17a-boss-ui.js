@@ -320,6 +320,7 @@ window._sweepReturnToCombat = function(){
   battle=null;
   if(typeof _cleanBossFxCanvases==='function')_cleanBossFxCanvases();
   closeModal();
+  if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
   currentTab = 'combat';
   $$('.tab').forEach(function(x){ x.classList.toggle('active', x.dataset.tab === 'combat'); });
   if(typeof renderCurrentTab === 'function') renderCurrentTab();
@@ -335,7 +336,15 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
     (servantGained ? '，獲得僕人' : '') +
     '，載具經驗 +' + totalExp + '（' + expTargetName + '）', [], 'combat');
   if(typeof save === 'function') save();
+  _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, expTarget);
+}
 
+/* 只負責呈現既有結算；從物品詳情返回不得重複寫日誌或保存結算。 */
+function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, expTarget){
+  const b = BOSSES[bid];
+  const vehName = (VEHICLES[vid] && VEHICLES[vid].name) || vid;
+  const expTargetName = (VEHICLES[expTarget] && VEHICLES[expTarget].name) || expTarget;
+  const totalExp = level * 100 * count;
   const merged = {};
   for(let li = 0; li < allLoot.length; li++){
     const it = allLoot[li];
@@ -392,7 +401,7 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
         const iid = r.getAttribute('data-iid');
         const irar = r.getAttribute('data-irar');
         if(typeof openItemDetail === 'function'){
-          openItemDetail(iid, irar, function(){ _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTarget); });
+          openItemDetail(iid, irar, function(){ _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, expTarget); });
         }
       };
     });
@@ -1763,6 +1772,7 @@ window._abandonSweep = function(reason){
   if(current){ current.active = false; current.sweep = null; current.settling = false; }
   if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
   battle = null;
+  if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
   window._sweepLock = false;
   var bossName = (bid && typeof BOSSES !== 'undefined' && BOSSES[bid]) ? BOSSES[bid].name : (bid || '');
@@ -1789,6 +1799,7 @@ window._completeSweepBattle = function(b){
   try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
   if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
   battle = null;
+  if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
   window._sweepLock = false;
   if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b style="color:#4caf50">×' + total + '</b> 份獎勵');

@@ -72,6 +72,7 @@ if(BossModule.isActive()){
       BossModule.battle.settling = false;
       if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
       BossModule.battle = null;
+      if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
     }
     const _prevTab = currentTab;
     const _nextTab = t.dataset.tab;
@@ -251,6 +252,7 @@ async function init(){
   _effectiveExploreRegion();
   save();
   if(window.AssetStore)await window.AssetStore.ready;
+  if(window.preloadHealingIcons)await window.preloadHealingIcons();
   if(typeof state.activeRegion==='string')await _preloadExploreRegionRoutes(state.activeRegion);
   await renderCurrentTab();
   /* 先同步完整 PNG 目錄，再解碼首屏群組；收集過程本身不建立 Image。 */

@@ -409,7 +409,7 @@ function _gardenDistilleryTick(t){
       body += '<div class="item-row" data-crop-id="' + key + '"' + sel + '>';
       body += '<div class="icon" style="background:' + rarityBg(e.rarity) + '">' + itemIcon(e.cropId, 30) + '</div>';
       body += '<div class="info"><div class="nm ' + rarityClass(e.rarity) + '">' + cdef.name + '</div><div class="sub">' + e.rarity + '</div></div>';
-      body += '<div class="cnt">*' + e.count + '</div>';
+      body += '<div class="cnt">×' + e.count + '</div>';
       body += '</div>';
     }
   }
