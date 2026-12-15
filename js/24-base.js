@@ -74,7 +74,7 @@ function skillNodeHTML(id){
   const covered = researched && !effective;
   const actionable = effective || available || (researched && canRefund(id));
   const stateText = effective ? '生效中' : (covered ? '已被覆蓋' : (excluded ? '路線互斥' : (available ? '可研發' : '不可研發')));
-  return '<div class="skill-node ' + stateClass + (skillCost(id) === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按查看詳情">'
+  return '<div class="skill-node ' + stateClass + (skillCost(id) === 0 ? ' default' : '') + '" data-skill-node="' + id + '" role="button" tabindex="' + (actionable ? '0' : '-1') + '" aria-disabled="' + (!actionable) + '" aria-label="' + def.name + '，' + stateText + '，長按檢視詳情">'
     + '<div class="skill-node-main"><img class="skill-node-icon" src="icons/skills/' + def.icon + '" alt="">'
     + '<div class="skill-node-name">' + def.name + '</div>'
     + '</div></div>';
@@ -483,16 +483,14 @@ function openArmoryInfo(){
   body += '<div class="detail-sub">Lv.' + p.armoryLv + ' · 目標稀有度：' + p.targetRarity + '</div>';
   body += '<div class="divider"></div>';
   if(!p.items.length){
-    body += '<div class="empty-hint">無可用彈藥（檢查主副武器口徑）</div>';
+    body += uiEmptyHint('無可用彈藥（檢查主副武器口徑）');
   } else {
     for(const it of p.items){
-      body += '<div class="item-row" style="cursor:default">';
-      body += '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.ammoId, 30) + '</div>';
-      body += '<div class="info">';
-      body += '<div class="nm ' + rarityClass(it.rarity) + '">' + it.name + '</div>';
-      body += '<div class="sub">每 ' + it.intervalSec + 's：' + it.perPeriodMin + '~' + it.perPeriodMax + ' 發</div>';
-      body += '<div class="sub">每小時：' + it.perHourMin + '~' + it.perHourMax + ' 發</div>';
-      body += '</div></div>';
+      body += uiItemRow({
+        id:it.ammoId,rarity:it.rarity,name:it.name,clickable:false,style:'cursor:default',
+        sub:'每 ' + it.intervalSec + ' 秒：' + it.perPeriodMin + '～' + it.perPeriodMax + ' 發',
+        extraHtml:'<div class="sub">每小時：' + it.perHourMin + '～' + it.perHourMax + ' 發</div>'
+      });
     }
   }
   const ft = document.createElement('div');
@@ -513,7 +511,7 @@ function _getArmorySummary(){
     mx += it.perHourMax;
   }
   const avgMid = Math.round((mn + mx) / 2 / Math.max(1, total));
-  return { text: '約' + avgMid + '/h', hasItems: true };
+  return { text:'約 ' + avgMid + '／小時',hasItems:true };
 }
 
 /* ============================================================
@@ -625,8 +623,8 @@ function _openRadioDetail(){
   let body = '';
   body += '<div class="detail-sub">Lv.' + lv + '</div>';
   body += '<div class="divider"></div>';
-  body += '<div class="stat-line"><span class="k">週期</span><span class="v">' + Math.round(intervalMs/1000) + ' 秒</span></div>';
-  body += '<div class="stat-line"><span class="k">產出</span><span class="v">隨機材料 ×' + (3*lv) + '~' + (8*lv) + '（每 ' + perHour + ' 次/h）</span></div>';
+  body += uiStatLine('週期',Math.round(intervalMs / 1000) + ' 秒');
+  body += uiStatLine('產出','隨機材料 ×' + (3 * lv) + '～' + (8 * lv) + '（每小時 ' + perHour + ' 次）');
   body += '<div class="divider"></div>';
   body += '<div style="font-size:11px;color:#7a6f60">可能產出：木材、金屬、螺絲、布料、齒輪、電子零件</div>';
   const ft = document.createElement('div');
@@ -665,7 +663,7 @@ function _openSoilDetail(){
   for(const it of list){
     body += '<div style="padding:6px 0;border-bottom:1px dashed #2a231c">';
     body += '<div class="' + rarityClass(it.rarity) + '" style="font-size:12px;font-weight:bold">' + plotCoordName(it.idx) + ' · ' + it.seedName + '</div>';
-    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">' + it.rarity + ' · 產 ' + it.cropName + ' · 速率 +' + it.ratePerHour + '/h · 剩 ' + it.remainSec + 's</div>';
+    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">' + it.rarity + ' · 產出 ' + it.cropName + ' · 每小時 +' + it.ratePerHour + ' · 剩餘 ' + it.remainSec + ' 秒</div>';
     body += '</div>';
   }
   const ft = document.createElement('div');
@@ -842,14 +840,16 @@ function onBuildCell(i){
     const curBonus=buildingBonusText(slot.id,slot.lv);
     const nextBonus=buildingBonusText(slot.id,slot.lv+1);
     const _isMax = b.maxLv && slot.lv >= b.maxLv;
-    let body='<div class="detail-title">'+buildingIcon(slot.id)+' '+b.name+' Lv.'+slot.lv+(_isMax ? ' (MAX)' : '')+'</div>' +
-      '<div class="detail-sub">'+b.desc+'</div>' +
-      '<div class="stat-line"><span class="k">當前效果</span><span class="v">'+curBonus+'</span></div>';
+    let body='<div class="detail-title">'+buildingIcon(slot.id)+' '+b.name+' Lv.'+slot.lv+(_isMax ? '（最高級）' : '')+'</div>' +
+      '<div class="detail-sub">'+b.desc+'</div>' + uiStatLine('當前效果',curBonus);
     if(!_isMax){
-      body += '<div class="stat-line"><span class="k">升級後</span><span class="v">'+nextBonus+'</span></div>';
+      body += uiStatLine('升級後',nextBonus);
       body += '<div class="divider"></div>';
       body += '<div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
-      for(const [k,v] of Object.entries(upCost)){const have=materialEquivalent(k);const ok=have>=v;body+='<div class="stat-line"><span class="k">'+MATERIALS[k].name+'</span><span class="v" style="color:'+(ok?'#4caf50':'#e05252')+'">'+have+'/'+v+'</span></div>';}
+      for(const [k,v] of Object.entries(upCost)){
+        const have=materialEquivalent(k),ok=have>=v;
+        body+=uiStatLine(MATERIALS[k].name,have+'/'+v,{valueStyle:ok?'color:#4caf50':'color:#e05252'});
+      }
     }
     const ft=el('div','modal-ft');
     const isWorkbench=slot.id==='workbench';
@@ -1402,7 +1402,7 @@ function _wkOpenWeaponPicker(){
     filterHtml += '</div>';
     var listHtml = '';
     if(filtered.length === 0){
-      listHtml = '<div class="empty-hint">沒有符合條件的武器</div>';
+      listHtml = uiEmptyHint('沒有符合條件的武器');
     } else {
       for(var i = 0; i < filtered.length; i++){
         var c = filtered[i];
@@ -1436,7 +1436,6 @@ function _wkOpenWeaponPicker(){
     bd.querySelectorAll('[data-rawid]').forEach(function(el){
       el.onclick = function(){
         if(el.getAttribute('data-busy') === '1'){
-          if(typeof toast === 'function') toast('該型號武器正在改造中，完成後才能再次改造', 'err');
           return;
         }
         var rawId = el.getAttribute('data-rawid');
@@ -1525,28 +1524,27 @@ function _wkConfirmCraft(){
   for(var _ki = 0; _ki < _ck.length; _ki++){
     if(_ck[_ki].rawId === window._wkState.selectedRawId){
       if(_ck[_ki].busy){
-        if(typeof toast === 'function') toast('該型號武器正在改造中，完成後才能再次改造', 'err');
         return;
       }
       _found = true; break;
     }
   }
-  if(!_found){ if(typeof toast === 'function') toast('武器不存在', 'err'); return; }
+  if(!_found) return;
   var s = window._wkState;
   if(!s.selectedRawId) return;
-  if(!s.draftMag && !s.draftScope && !s.draftGrip){ if(typeof toast === 'function') toast('至少選擇一項配件', 'err'); return; }
+  if(!s.draftMag && !s.draftScope && !s.draftGrip) return;
   var cands = _wkGetCandidates();
   var c = null;
   for(var i = 0; i < cands.length; i++){ if(cands[i].rawId === s.selectedRawId){ c = cands[i]; break; } }
-  if(!c){ if(typeof toast === 'function') toast('武器不存在', 'err'); return; }
+  if(!c) return;
   var wbLv = getBuildingLv('workbench');
   if(wbLv <= 0) return;
   var cost = calcModCost(c.baseId, s.draftMag, s.draftScope, s.draftGrip);
   for(var ck in cost){
-    if(materialEquivalent(ck) < cost[ck]){ if(typeof toast === 'function') toast('材料不足', 'err'); return; }
+    if(materialEquivalent(ck) < cost[ck]) return;
   }
   var queue = (state.crafting || []).filter(function(x){ return x.type === 'mod'; });
-  if(queue.length >= wbLv){ if(typeof toast === 'function') toast('改造隊列已滿', 'err'); return; }
+  if(queue.length >= wbLv) return;
   for(var ck2 in cost) consumeMaterial(ck2, cost[ck2]);
   var source;
   if(c.location === 'equipped') source = { type: 'player', slot: c.locData.slot };
@@ -1568,7 +1566,6 @@ function _wkConfirmCraft(){
     startTime: Date.now()
   });
   if(typeof save === 'function') save();
-  if(typeof toast === 'function') toast('改造已加入隊列', 'ok');
   window._wkState.selectedRawId = null;
   window._wkState.selectedBaseId = null;
   window._wkState.selectedRarity = null;

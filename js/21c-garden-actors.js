@@ -1295,7 +1295,7 @@ function _gardenDoOneMeal(g){
   const _liqTotal = Object.keys(liquorOut).reduce(function(s, k){ return s + liquorOut[k]; }, 0);
   if(_liqTotal) parts.push('🍶+' + _liqTotal);
   const summary = parts.length
-    ? ('離線 ' + hours + ' 小時' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊查看 →')
+    ? ('離線 ' + hours + ' 小時' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
     : ('離線 ' + hours + ' 小時' + _overtimeNote + '，後院無活動。');
   if(!state.garden.log) state.garden.log = [];
   state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });

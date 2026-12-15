@@ -76,7 +76,7 @@ function _stEnsureStyles(){
     '.st-pd-heal-fill{height:100%;background:#4caf50}',
     '.st-pd-heal-row{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-family:monospace}',
     '.st-pd-heal-txt{color:#fff}',
-    '.st-pd-heal-btn{color:#e8a33d;font-weight:bold;font-size:10px}',
+    '.st-pd-heal-btn{color:#e8a33d;font-weight:bold;font-size:10px;white-space:nowrap;flex:0 0 auto}',
     '.st-talent-badge{width:56px;height:56px;box-sizing:border-box}',
     '.st-talent-badge.st-talent-empty{font-size:14px}',
     '.st-pd-talents{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}',
@@ -259,7 +259,7 @@ function _stHealAreaHtml(hp, maxHp, hpPct, talentHtml){
   const _txtCol = hp <= 0 ? '#e05252' : '#fff';
   const _inner = '<div class="st-pd-heal-area" data-heal="1" style="flex:1;min-width:0">'
     + '<div class="st-pd-heal-bar"><div class="st-pd-heal-fill" style="width:' + hpPct + '%;background:' + _col + '"></div></div>'
-    + '<div class="st-pd-heal-row"><span class="st-pd-heal-txt" style="color:' + _txtCol + '">HP ' + _stFmtNum(hp) + '/' + _stFmtNum(maxHp) + '</span><span class="st-pd-heal-btn">治療</span></div>'
+    + '<div class="st-pd-heal-row"><span class="st-pd-heal-txt" style="color:' + _txtCol + '">生命 ' + _stFmtNum(hp) + '/' + _stFmtNum(maxHp) + '</span><span class="st-pd-heal-btn">治療</span></div>'
     + '</div>';
   if(talentHtml){
     return '<div style="display:flex;align-items:stretch;gap:4px;flex:1;min-width:0">' + _inner + '<div style="flex:0 0 auto;display:flex;align-items:stretch">' + talentHtml + '</div></div>';
@@ -296,8 +296,8 @@ function _stCard(p, srv, pi, cap, canDeploy){
   h += '<div class="st-pass-ico" style="background:' + bgc + '"><img src="icons/servants/' + srv.type + '.png' + assetSuffix('icons/servants/' + srv.type + '.png') + '"></div>';
   h += '<div class="st-pass-info">';
   h += '<div class="st-pass-name ' + rarityClass(srv.rarity) + '">' + servantLabel(srv) + '</div>';
-  h += '<div class="st-pass-stat" style="color:' + hpCol + '">HP ' + _stFmtNum(hp) + '/' + _stFmtNum(maxHp) + '</div>';
-  h += '<div class="st-pass-stat" style="color:' + wtCol + '">' + w.toFixed(1) + '/' + mw + 'kg</div>';
+  h += '<div class="st-pass-stat" style="color:' + hpCol + '">生命 ' + _stFmtNum(hp) + '/' + _stFmtNum(maxHp) + '</div>';
+  h += '<div class="st-pass-stat" style="color:' + wtCol + '">' + w.toFixed(1) + '/' + mw + ' kg</div>';
   h += '</div></div>';
   return h;
 }
@@ -323,7 +323,7 @@ function _stSlotHtml(slot, label, id, rar, cnt){
   h += '<div class="st-pd-slot-lbl">' + label + '</div>';
   if(id){
     h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
-    h += '<div class="st-pd-slot-wt">' + w.toFixed(1) + 'kg</div>';
+    h += '<div class="st-pd-slot-wt">' + w.toFixed(1) + ' kg</div>';
   } else {
     h += '<div class="st-pd-slot-icon empty">＋</div>';
   }
@@ -442,7 +442,7 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
       html += '<div class="st-crew-ico" style="background:' + cbg + '"><img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '"></div>';
       html += '<div class="st-crew-info">';
       html += '<div class="st-crew-name ' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</div>';
-      html += '<div class="st-crew-stat" style="color:' + hpCol2 + '">HP ' + _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2) + '</div>';
+      html += '<div class="st-crew-stat" style="color:' + hpCol2 + '">生命 ' + _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2) + '</div>';
       html += '</div></div>';
     } else {
       html += '<div class="st-crew-card" data-crew="' + r2 + '"><div class="st-crew-ico" style="color:#3a2f25;font-size:22px">＋</div><div class="st-crew-info"><div style="color:#5a5040;font-size:11px">空缺</div></div></div>';
@@ -616,13 +616,12 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
 function _stHealAllCrew(vid, onComplete, onReturn){
   const status = _stCrewHealStatus(vid), _allInjured = status.injured, _injuredNames = status.names;
   if(!_allInjured.length){
-    if(typeof notify === 'function') notify('沒有需要治療的成員', 'warn');
     return;
   }
   const _totalMissingHp = status.missingHp, _totalMedValue = status.medValue, _canHeal = status.canHeal;
   let body = '<div class="detail-sub">需要治療 ' + _allInjured.length + ' 名成員</div>';
-  body += '<div class="stat-line"><span class="k">總缺失 HP</span><span class="v">' + Math.round(_totalMissingHp) + '</span></div>';
-  body += '<div class="stat-line"><span class="k">庫存醫療值</span><span class="v" style="color:' + (_canHeal ? '#4caf50' : '#e05252') + '">' + Math.round(_totalMedValue) + '</span></div>';
+  body += uiStatLine('總缺失生命',Math.round(_totalMissingHp));
+  body += uiStatLine('庫存醫療值',Math.round(_totalMedValue),{valueStyle:_canHeal ? 'color:#4caf50' : 'color:#e05252'});
   body += '<div class="divider"></div>';
   body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">名單</div>';
   for(const name of _injuredNames){
@@ -641,7 +640,6 @@ function _stHealAllCrew(vid, onComplete, onReturn){
     }
     save();
     closeModal();
-    if(typeof notify === 'function') notify('治療 ' + _healed + ' 名成員');
     if(typeof onComplete === 'function') onComplete(); else _stRefresh();
   };
 }
@@ -814,7 +812,6 @@ function _stCrewDetail(role, srvId){
     if(typeof save === 'function') save();
     if(typeof closeModal === 'function') closeModal();
     if(typeof _stRefresh === 'function') _stRefresh();
-    if(typeof notify === 'function') notify('該僕人已不存在');
     return;
   }
   const td = SERVANT_TYPES[srv.type] || { name: '?' };
@@ -857,9 +854,9 @@ function _stCrewDetail(role, srvId){
 
   const ha = bd.querySelector('.st-pd-heal-area');
   if(ha) ha.onclick = function(){
-    if(hp >= maxHp){ if(typeof notify === 'function') notify('已滿血', 'warn'); return; }
+    if(hp >= maxHp) return;
     const _r = _stHealServantByValue(srv, maxHp);
-    if(_r.used.length === 0){ if(typeof notify === 'function') notify('沒有醫療品', 'warn'); return; }
+    if(_r.used.length === 0) return;
     save();
     closeModal();
     _stRefresh();
@@ -892,7 +889,7 @@ function _stPickCrew(role){
   }
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇 ' + CREW_LABELS[role] + '</div>';
   if(cur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
-  if(!avail.length) body += '<div class="empty-hint">沒有可用僕人</div>';
+  if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
@@ -948,7 +945,7 @@ function _stPickPassenger(){
     if(!occ[state.servants[i].id]) avail.push(state.servants[i]);
   }
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇載員</div>';
-  if(!avail.length) body += '<div class="empty-hint">沒有可用僕人</div>';
+  if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
@@ -1047,7 +1044,7 @@ function _stDetail(idx){
   body += _stSlotHtml('ammoBox', '彈藥箱', p.ammoBox ? p.ammoBox.ammoId : null, p.ammoBox ? p.ammoBox.rarity : '', p.ammoBox ? p.ammoBox.count : 0);
   body += '</div><div class="st-pd-section-title">護甲 + 彈掛</div><div class="st-pd-row">';
   body += _stSlotHtml('helmet', '頭盔', p.helmet, p.helmetRarity, 0);
-  body += _stSlotHtml('body', '上衣', p.body, p.bodyRarity, 0);
+  body += _stSlotHtml('body', '護甲', p.body, p.bodyRarity, 0);
   body += _stSlotHtml('ammoPouch', '彈掛', p.ammoPouch ? p.ammoPouch.ammoId : null, p.ammoPouch ? p.ammoPouch.rarity : '', p.ammoPouch ? p.ammoPouch.count : 0);
   body += '</div><div class="st-pd-section-title">手榴彈</div><div class="st-pd-grenades">';
 
@@ -1063,7 +1060,7 @@ const _rest1 = gid ? ((typeof invCount === 'function') ? invCount(gid, gr) : 0) 
 const _oos141 = !!(gid && !_held1);
 body += '<div class="st-pd-grenade' + (gid ? ' filled' : '') + (_oos141 ? ' oos' : '') + '" data-grenade="' + g + '"' + (gid ? ' style="border-color:' + bg + '"' : '') + '>';
 body += '<div class="st-pd-grenade-lbl">#' + (g + 1) + '</div>';
-if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + 'kg · 庫' + _rest1 + '</div>'; /* rev-grenade-stock-display */
+if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + ' kg · 庫存 ' + _rest1 + '</div>'; /* rev-grenade-stock-display */
 else body += '<div class="st-pd-grenade-icon empty">＋</div>';
 body += '</div>';
 }
@@ -1076,9 +1073,9 @@ body += '</div>';
 
   const ha = bd.querySelector('.st-pd-heal-area');
   if(ha) ha.onclick = function(){
-    if(hp >= maxHp){ if(typeof notify === 'function') notify('已滿血', 'warn'); return; }
+    if(hp >= maxHp) return;
     const _r = _stHealServantByValue(srv, maxHp);
-    if(_r.used.length === 0){ if(typeof notify === 'function') notify('沒有醫療品', 'warn'); return; }
+    if(_r.used.length === 0) return;
     save();
     closeModal();
     _stRefresh();
@@ -1346,7 +1343,6 @@ function _stPickGrenade(idx, gi){
           if(ci && ci.held) invAddRaw(cid, cr || '一般', 1);
           if(!invRemove(gid, grid, 1)){
             if(ci && ci.held) invRemove(cid, cr || '一般', 1);
-            if(typeof notify === 'function') notify('庫存不足，無法取用', 'warn');
             return;
           }
           p.grenades[gi] = { id: gid, rarity: grid, held: true };
@@ -1484,7 +1480,7 @@ function _stSwapPassenger(idx){
     avail.push(srv);
   }
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇替換載員（裝備欄保留）</div>';
-  if(!avail.length) body += '<div class="empty-hint">沒有可用僕人</div>';
+  if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };

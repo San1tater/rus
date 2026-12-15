@@ -2290,7 +2290,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
         if(this.killCount > 0) parts.push('擊殺 ' + this.killCount + ' 名敵人');
         if(loot.length) parts.push('獲得戰利品');
         if(exp > 0) parts.push('經驗 +' + exp);
-        pushLog('<span class="pl">' + vehName + '</span> ' + parts.join(' · ') + '，<span class="log-link">點擊查看詳情</span>', loot.slice(), 'btr');
+        pushLog('<span class="pl">' + vehName + '</span> ' + parts.join(' · ') + '，<span class="log-link">點擊檢視詳情</span>', loot.slice(), 'btr');
         state.logs[state.logs.length - 1].btrKills = Object.assign({}, kills);
         state.logs[state.logs.length - 1].btrWeaponKills = Object.assign({}, this.weaponKills || {});
         state.logs[state.logs.length - 1].btrExp = exp;
@@ -2499,7 +2499,7 @@ window._openBTRSupportDetail = function(log){
     if(!kc){
       for(const eid in kills){
         const eDef = (typeof ENEMIES !== 'undefined' && ENEMIES[eid]) || { name: eid };
-        body += '<div class="stat-line"><span class="k">' + eDef.name + '</span><span class="v">×' + kills[eid] + '</span></div>';
+        body += uiStatLine(eDef.name,'×' + kills[eid]);
       }
     }
   }
@@ -2525,7 +2525,7 @@ window._openBTRSupportDetail = function(log){
           : (_weaponNameMap[parts[0]] || parts[0]);
         const aName = parts[1] ? (_ammoNameMap[parts[1]] || parts[1]) : '';
         const disp = wName + (aName ? ' · ' + aName : '');
-        body += '<div class="stat-line"><span class="k">' + disp + '</span><span class="v">×' + weaponKills[wk] + '</span></div>';
+        body += uiStatLine(disp,'×' + weaponKills[wk]);
       }
     }
   }
@@ -2562,12 +2562,12 @@ window._openBTRSupportDetail = function(log){
         for(const it of groups[g]){
           const d = itemDef(it.id) || { name: it.id };
           const sub = it.rarity + (d.type ? ' · ' + d.type : '');
-          body += '<div class="item-row" data-iid="' + it.id + '" data-irar="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 30) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + d.name + '</div><div class="sub">' + sub + '</div></div><div class="cnt">×' + it.count + '</div></div>';
+          body += uiItemRow({id:it.id,rarity:it.rarity,sub:sub,count:it.count});
         }
       }
     }
   } else {
-    body += '<div class="empty-hint" style="margin:10px 0">無掉落</div>';
+    body += uiEmptyHint('無掉落','margin:10px 0');
   }
 
   const ft = document.createElement('div');

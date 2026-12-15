@@ -416,7 +416,7 @@ function _gardenMerchantTick(){
 
 /* ===== 食物統計 ===== */
 /* rev-fix-food-ui: 实际每小时消耗 = FOOD_COST_BASE × RARITY_FOOD_MULT（与 _gardenDoOneMeal 一致），
- * 不再乘 60。旧版按「每分钟 3」推 180/h，比实际 20/h 大 9 倍。 */
+ * 不再乘 60。旧版按「每分钟 3」推 180／小時，比实际 20／小時 大 9 倍。 */
 function _gardenServantFoodConsumePerHour(){
   let total = 0;
   for(const s of (state.servants || [])){
@@ -467,9 +467,9 @@ function _gardenUpdateFoodInfo(){
   const el = document.getElementById('gp-food-info');
   if(!el) return;
   const s = _gardenFoodStats();
-  const consStr = s.consume > 0 ? '-' + s.consume + '/h' : '0/h';
-  const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '/h</span>' : '';
-  const prodStr = s.produce > 0 ? '+' + s.produce + '/h' : '0/h';
+  const consStr = s.consume > 0 ? '-' + s.consume + '／小時' : '0／小時';
+  const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '／小時</span>' : '';
+  const prodStr = s.produce > 0 ? '+' + s.produce + '／小時' : '0／小時';
   el.innerHTML = '🍲 <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
 }
 
@@ -562,9 +562,9 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
   body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold">' + meta.title + ' · ' + (targetLv === 0 ? '停用' : 'Lv.' + targetLv) + '</div>';
   body += '<div class="detail-sub">當前等級：' + (curLv === 0 ? '未訂閱' : 'Lv.' + curLv) + '</div>';
   if(targetLv > 0){
-    body += '<div class="stat-line"><span class="k">週期</span><span class="v">' + Math.round(MERCHANT_INTERVAL_MS / 1000) + ' 秒</span></div>';
-    body += '<div class="stat-line"><span class="k">消耗</span><span class="v" style="color:#e05252">' + _gardenMerchantCostStr(cfg, lineKey) + '</span></div>';
-    body += '<div class="stat-line"><span class="k">產出</span><span class="v" style="color:#4caf50">' + _gardenMerchantProduceStr(cfg, lineKey) + '</span></div>';
+    body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' 秒');
+    body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
+    body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
   } else {
     body += '<div style="font-size:11px;color:#a89a85;line-height:1.6;padding:8px 0">停止此產線，不再自動扣費。</div>';
   }
@@ -638,7 +638,7 @@ function renderTradeDetail(){
   if(!el) return;
   const item = findTradeItem(window._tradeSelectedId);
   if(!item){
-    el.innerHTML = '<div class="mrc-td-empty">← 點擊左側商品<br>查看詳情</div>';
+    el.innerHTML = '<div class="mrc-td-empty">← 點擊左側商品<br>檢視詳情</div>';
     return;
   }
   const g = _gardenMerchantInit();
@@ -752,7 +752,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
   body += '<div class="detail-title" style="color:#4caf50">✓ 購買成功</div>';
   body += '<div class="detail-sub">' + title + '</div>';
   if(!gotItems || !gotItems.length){
-    body += '<div class="empty-hint">無獲得物品</div>';
+    body += uiEmptyHint('無獲得物品');
   } else {
     for(const it of gotItems){
       let iconHtml, nm, clickable;
@@ -766,9 +766,10 @@ function _openTradeResultDialog(gotItems, title, extraActions){
         nm = def.name;
         clickable = true;
       }
-      const _attr = clickable ? (' data-iid="' + it.id + '" data-irar="' + (it.rarity || '一般') + '"') : '';
-      const _cur = clickable ? '' : ' style="cursor:default"';
-      body += '<div class="item-row"' + _attr + _cur + '><div class="icon" style="background:' + rarityBg(it.rarity || '一般') + '">' + iconHtml + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity || '一般') + '">' + nm + '</div><div class="sub">' + (it.rarity || '') + '</div></div><div class="cnt">×' + it.count + '</div></div>';
+      body += uiItemRow({
+        id:it.id,rarity:it.rarity || '一般',name:nm,sub:it.rarity || '',count:it.count,
+        iconHtml:iconHtml,clickable:clickable,style:clickable ? '' : 'cursor:default'
+      });
     }
   }
   const ft = document.createElement('div');
@@ -1004,12 +1005,12 @@ function _openMerchantLineDetail(lineKey){
   let body = '';
   body += '<div class="detail-sub">' + meta.title + ' · Lv.' + lv + '</div>';
   body += '<div class="divider"></div>';
-  body += '<div class="stat-line"><span class="k">週期</span><span class="v">' + Math.round(MERCHANT_INTERVAL_MS/1000) + ' 秒</span></div>';
-  body += '<div class="stat-line"><span class="k">下次</span><span class="v">' + remain + ' 秒後</span></div>';
-  body += '<div class="stat-line"><span class="k">消耗</span><span class="v" style="color:#e05252">' + _gardenMerchantCostStr(cfg, lineKey) + '</span></div>';
-  body += '<div class="stat-line"><span class="k">產出</span><span class="v" style="color:#4caf50">' + _gardenMerchantProduceStr(cfg, lineKey) + '</span></div>';
+  body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' 秒');
+  body += uiStatLine('下次',remain + ' 秒後');
+  body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
+  body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
   if(lineKey === 'food'){
-    body += '<div class="stat-line"><span class="k">預付</span><span class="v">🌾' + (m.cropValuePool || 0) + '</span></div>';
+    body += uiStatLine('預付','🌾' + (m.cropValuePool || 0));
   }
   body += '<div class="divider"></div>';
   if(st && st.paused){

@@ -405,12 +405,11 @@ function _gardenDistilleryTick(t){
     for(const e of entries){
       const cdef = CROPS[e.cropId] || { name: e.cropId };
       const key = e.cropId + '@' + e.rarity;
-      const sel = (key === curSeed) ? ' style="border-color:#e8a33d;background:#2a1f10;"' : '';
-      body += '<div class="item-row" data-crop-id="' + key + '"' + sel + '>';
-      body += '<div class="icon" style="background:' + rarityBg(e.rarity) + '">' + itemIcon(e.cropId, 30) + '</div>';
-      body += '<div class="info"><div class="nm ' + rarityClass(e.rarity) + '">' + cdef.name + '</div><div class="sub">' + e.rarity + '</div></div>';
-      body += '<div class="cnt">×' + e.count + '</div>';
-      body += '</div>';
+      body += uiItemRow({
+        id:e.cropId,rarity:e.rarity,name:cdef.name,sub:e.rarity,count:e.count,
+        clickable:false,attrs:{'data-crop-id':key},
+        style:key === curSeed ? 'border-color:#e8a33d;background:#2a1f10;' : ''
+      });
     }
   }
 
@@ -663,7 +662,7 @@ function _openLiquorDetail(){
   body += "<div class=\"detail-sub\">\u5171 " + list.length + " \u9593\u84B8\u9945\u5BA4</div>";
   body += "<div class=\"divider\"></div>";
   if(!list.length){
-    body += "<div class=\"empty-hint\">\u5C1A\u672A\u5EFA\u9020\u84B8\u9945\u5BA4</div>";
+    body += uiEmptyHint('尚未建造蒸餾室');
   } else {
     for(var li = 0; li < list.length; li++){
       var it = list[li];
@@ -671,7 +670,7 @@ function _openLiquorDetail(){
       var color = it.active ? "#7ee07e" : "#e05252";
       body += "<div style=\"padding:6px 0;border-bottom:1px dashed #2a231c\">";
       body += "<div style=\"font-size:12px;font-weight:bold;color:#e8a33d\">" + plotCoordName(it.idx) + " \u00B7 <span style=\"color:" + color + "\">" + status + "</span></div>";
-      body += "<div style=\"font-size:10px;color:#a89a85;margin-top:2px\">\u6BCF 5 \u5206\u9418 1 \u74F6\uFF0812/h\uFF09</div>";
+      body += "<div style=\"font-size:10px;color:#a89a85;margin-top:2px\">\u6BCF 5 \u5206\u9418 1 \u74F6\uFF08每小時 12 瓶\uFF09</div>";
       body += "</div>";
     }
   }

@@ -11,15 +11,6 @@ function _logCat(key, title, count, collapsed){
   return '<div class="cat-header" data-gcat="' + key + '" style="cursor:pointer"><span>' + title + ' (' + count + ')</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
 }
 
-function _logItem(id, rarity, count, isFood){
-  const def = isFood ? { name: '食物' } : (itemDef(id) || { name: id });
-  const icon = isFood ? '🍲' : itemIcon(id, 30);
-  const clickable = !isFood;
-  const attrs = clickable ? (' data-iid="' + id + '" data-irar="' + rarity + '"') : '';
-  const cursor = clickable ? '' : ' style="cursor:default"';
-  return '<div class="item-row"' + attrs + cursor + '><div class="icon" style="background:' + rarityBg(rarity) + '">' + icon + '</div><div class="info"><div class="nm ' + rarityClass(rarity) + '">' + def.name + '</div><div class="sub">' + rarity + '</div></div><div class="cnt">×' + count + '</div></div>';
-}
-
 function _bindGardenLogItems(bd, entry){
   const headers = bd.querySelectorAll('.cat-header[data-gcat]');
   for(const header of headers){
@@ -45,8 +36,7 @@ function _openGardenLogDetail(entry){
   const d = entry.detail;
   if(d.type === 'merchant_batch'){ _openMerchantBatchDetail(entry); return; }
   if(d.type === 'offline_garden'){ _openOfflineGardenDetail(entry); return; }
-  let body = '<div class="empty-hint">未知日誌類型：' + String(d.type || '?') + '</div>';
-  body += '<div style="font-size:10px;color:#7a6f60;margin-top:8px;word-break:break-all">keys: ' + Object.keys(d).join(', ') + '</div>';
+  const body = uiEmptyHint('暫無詳情');
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
@@ -66,16 +56,17 @@ function _openMerchantBatchDetail(entry){
     body += '<div class="cat-header" data-gcat="mb_' + _k + '" style="cursor:pointer"><span>' + _meta.icon + ' ' + _meta.title + ' · ' + (_line.batches||0) + ' 批</span><span>' + (_col ? '▶' : '▼') + '</span></div>';
     if(!_col){
       for(const _it of _line.items){
-        if(_it.id === 'food'){
-          body += '<div class="item-row" style="cursor:default"><div class="icon" style="background:' + rarityBg(_it.rarity) + '">🍲</div><div class="info"><div class="nm ' + rarityClass(_it.rarity) + '">食物</div><div class="sub">' + _it.rarity + '</div></div><div class="cnt">×' + _it.count + '</div></div>';
-        } else {
-          const _def = itemDef(_it.id) || { name: _it.id };
-          body += '<div class="item-row" data-iid="' + _it.id + '" data-irar="' + _it.rarity + '"><div class="icon" style="background:' + rarityBg(_it.rarity) + '">' + itemIcon(_it.id, 30) + '</div><div class="info"><div class="nm ' + rarityClass(_it.rarity) + '">' + _def.name + '</div><div class="sub">' + _it.rarity + '</div></div><div class="cnt">×' + _it.count + '</div></div>';
-        }
+        body += uiItemRow({
+          id:_it.id,rarity:_it.rarity,sub:_it.rarity,count:_it.count,
+          name:_it.id === 'food' ? '食物' : undefined,
+          iconHtml:_it.id === 'food' ? '🍲' : undefined,
+          clickable:_it.id !== 'food',
+          style:_it.id === 'food' ? 'cursor:default' : ''
+        });
       }
     }
   }
-  if(!body){ body = '<div class="empty-hint">無產出資料</div>'; }
+  if(!body) body = uiEmptyHint('無產出資料');
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
@@ -109,7 +100,10 @@ function _openOfflineGardenDetail(entry){
           _iconHtml = itemIcon(it.id, 30);
           _clickable = true;
         }
-        h += '<div class="item-row"' + (_clickable ? (' data-iid="' + it.id + '" data-irar="' + it.rarity + '"') : ' style="cursor:default"') + '><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + _iconHtml + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + def.name + '</div><div class="sub">' + it.rarity + '</div></div><div class="cnt">×' + it.count + '</div></div>';
+        h += uiItemRow({
+          id:it.id,rarity:it.rarity,name:def.name,sub:it.rarity,count:it.count,
+          iconHtml:_iconHtml,clickable:_clickable,style:_clickable ? '' : 'cursor:default'
+        });
       }
     }
     return h;
@@ -151,17 +145,15 @@ function _openBattleLogDetail(entry){
   const win = entry.win;
   let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?'⚔️ 勝利':'💀 失敗') + '</div>';
   body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
-  body += _s.durationMs
-    ? '<div class="stat-line"><span class="k">時長</span><span class="v">' + Math.max(1, Math.round(_s.durationMs / 1000)) + ' 秒</span></div>'
-    : '<div class="stat-line"><span class="k">回合</span><span class="v">' + (_s.rounds||0) + '</span></div>';
-  body += '<div class="stat-line"><span class="k">守衛</span><span class="v">' + (_s.guardAlive||0) + ' / ' + (_s.guardTotal||0) + '</span></div>';
-  body += '<div class="stat-line"><span class="k">敵人</span><span class="v">' + (_s.enemyCount||0) + '</span></div>';
-  body += '<div class="stat-line"><span class="k">彈藥</span><span class="v">' + (_s.ammoUsed||0) + ' 發</span></div>';
-  body += '<div class="stat-line"><span class="k">總傷害</span><span class="v">' + (_s.totalDmg||0) + '</span></div>';
+  body += uiStatLine(_s.durationMs ? '時長' : '回合',_s.durationMs ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' 秒' : (_s.rounds || 0));
+  body += uiStatLine('守衛',(_s.guardAlive || 0) + ' / ' + (_s.guardTotal || 0));
+  body += uiStatLine('敵人',_s.enemyCount || 0);
+  body += uiStatLine('彈藥',(_s.ammoUsed || 0) + ' 發');
+  body += uiStatLine('總傷害',_s.totalDmg || 0);
   if(_s.guardAmmoList && _s.guardAmmoList.length){
     body += '<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">守衛表現</div>';
     for(const ga of _s.guardAmmoList){
-      body += '<div class="stat-line"><span class="k">' + escapeHtml((ga.coord||'') + ' ' + ga.name) + '</span><span class="v">' + ga.ammoName + '×' + ga.count + ' 傷' + ga.dmg + '</span></div>';
+      body += uiStatLine((ga.coord || '') + ' ' + ga.name,ga.ammoName + ' ×' + ga.count + ' · 傷害 ' + ga.dmg);
     }
   }
   if(!win && _s.broken && _s.broken.length){

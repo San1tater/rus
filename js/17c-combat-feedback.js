@@ -124,7 +124,7 @@ function cfFinalize(session){
   if(!session || session.finalized) return;
   session.finalized = true; session.endedAt = Date.now();
   if(cfSessionTotal(session) > 0 && typeof pushLog === 'function'){
-    pushLog('戰績 · ' + cfCountText(session.counts), [], 'ribbons', { ribbon: cfPublicSession(session) });
+    pushLog('戰績 · ' + cfCountText(session.counts), [], 'ribbons', { ribbon:cfPublicSession(session),scene:session.scene });
     if(typeof save === 'function') save();
   }
 }

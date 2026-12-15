@@ -175,20 +175,20 @@ function _openGarageInfoModal(idx, opts){
   const ammo = _garageAmmoEquiv();
 
   let body = '<div class="detail-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px">'
-    + '<span style="display:inline-flex;align-items:center;gap:4px">' + buildingIcon('garage') + '<span>' + b.name + ' Lv.' + lv + (isMax ? ' (MAX)' : '') + '</span></span>'
+    + '<span style="display:inline-flex;align-items:center;gap:4px">' + buildingIcon('garage') + '<span>' + b.name + ' Lv.' + lv + (isMax ? '（最高級）' : '') + '</span></span>'
     + (fromGarage ? '' : '<button class="btn primary" id="m-enter" style="flex:0 0 auto;width:auto;background:#2e7d32;padding:10px 24px;min-width:88px">進入</button>')
     + '</div>'
     + '<div class="detail-sub">' + b.desc + '</div>'
-    + '<div class="stat-line"><span class="k">當前效果</span><span class="v">電台次數上限 ' + lv + '</span></div>';
+    + uiStatLine('當前效果','電台次數上限 ' + lv);
   if(!isMax){
-    body += '<div class="stat-line"><span class="k">升級後</span><span class="v">電台次數上限 ' + (lv + 1) + '</span></div>'
+    body += uiStatLine('升級後','電台次數上限 ' + (lv + 1))
       + '<div class="divider"></div>'
       + '<div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>'
-      + '<div class="stat-line"><span class="k">金屬廢料</span><span class="v" style="color:' + (metal >= cost.metal ? '#4caf50' : '#e05252') + '">' + Math.floor(metal) + '/' + cost.metal + '</span></div>'
-      + '<div class="stat-line"><span class="k">齒輪</span><span class="v" style="color:' + (gears >= cost.gears ? '#4caf50' : '#e05252') + '">' + Math.floor(gears) + '/' + cost.gears + '</span></div>'
-      + '<div class="stat-line"><span class="k">螺絲</span><span class="v" style="color:' + (screws >= cost.screws ? '#4caf50' : '#e05252') + '">' + Math.floor(screws) + '/' + cost.screws + '</span></div>'
-      + '<div class="stat-line"><span class="k">私酒</span><span class="v" style="color:' + (liq >= cost.liquorValue ? '#4caf50' : '#e05252') + '">' + Math.round(liq) + '/' + cost.liquorValue + '</span></div>'
-      + '<div class="stat-line"><span class="k">彈藥</span><span class="v" style="color:' + (ammo >= cost.ammoValue ? '#4caf50' : '#e05252') + '">' + Math.floor(ammo) + '/' + cost.ammoValue + '</span></div>';
+      + uiStatLine('金屬廢料',Math.floor(metal) + '/' + cost.metal,{valueStyle:'color:' + (metal >= cost.metal ? '#4caf50' : '#e05252')})
+      + uiStatLine('齒輪',Math.floor(gears) + '/' + cost.gears,{valueStyle:'color:' + (gears >= cost.gears ? '#4caf50' : '#e05252')})
+      + uiStatLine('螺絲',Math.floor(screws) + '/' + cost.screws,{valueStyle:'color:' + (screws >= cost.screws ? '#4caf50' : '#e05252')})
+      + uiStatLine('私酒',Math.round(liq) + '/' + cost.liquorValue,{valueStyle:'color:' + (liq >= cost.liquorValue ? '#4caf50' : '#e05252')})
+      + uiStatLine('彈藥',Math.floor(ammo) + '/' + cost.ammoValue,{valueStyle:'color:' + (ammo >= cost.ammoValue ? '#4caf50' : '#e05252')});
   }
   const ft = el('div', 'modal-ft');
   ft.innerHTML = isMax
@@ -1130,7 +1130,6 @@ function _garageShowTechDetail(vid){
   if(buy && !buy.disabled) buy.onclick = function(){
     const r = _garageResearch(vid);
     if(r && r.ok){ _garageShowTechDetail(vid); _refreshGaragePage(); }
-    else if(typeof notify === 'function') notify(_garageResearchErrMsg(r));
   };
 
   if(_showTransfer){
@@ -1182,8 +1181,8 @@ window._showArmorDetail = function(vid, keys, returnFn){
     const eraHEAT = (p.era && typeof ERA_TYPES !== 'undefined' && ERA_TYPES[p.era]) ? ERA_TYPES[p.era].heat : 0;
     const keTxt = eraKE > 0 ? (p.baseKE + ' + ' + eraKE + ' (' + _eraLabel(p.era) + ') = ' + (p.baseKE + eraKE)) : String(p.baseKE);
     const heatTxt = eraHEAT > 0 ? (p.baseHEAT + ' + ' + eraHEAT + ' (' + _eraLabel(p.era) + ') = ' + (p.baseHEAT + eraHEAT)) : String(p.baseHEAT);
-    body += '<div class="stat-line"><span class="k">動能彈防禦等效</span><span class="v">' + keTxt + ' mm</span></div>';
-    body += '<div class="stat-line"><span class="k">化學能彈防禦等效</span><span class="v">' + heatTxt + ' mm</span></div>';
+    body += uiStatLine('動能彈防禦等效',keTxt + ' mm');
+    body += uiStatLine('化學能彈防禦等效',heatTxt + ' mm');
     body += '</div>';
   });
   openModal({
@@ -1213,15 +1212,15 @@ window._showGLAtgmDetail = function(vid, returnFn){
   let body = '';
   body += '<div class="detail-title">' + gl.name + '</div>';
   body += '<div class="detail-sub">炮射導彈</div>';
-  body += '<div class="stat-line"><span class="k">攜帶</span><span class="v">×' + mx + '</span></div>';
+  body += uiStatLine('攜帶','×' + mx);
   if(ammoDef){
-    if(ammoDef.caliberMM) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + ammoDef.caliberMM + ' mm</span></div>';
-    if(ammoDef.speed) body += '<div class="stat-line"><span class="k">飛行速度</span><span class="v">' + ammoDef.speed + ' m/s</span></div>';
-    if(ammoDef.penMM) body += '<div class="stat-line"><span class="k">穿深</span><span class="v">' + ammoDef.penMM + ' mm</span></div>';
-    if(ammoDef.dmg) body += '<div class="stat-line"><span class="k">傷害</span><span class="v">' + ammoDef.dmg + '</span></div>';
+    if(ammoDef.caliberMM) body += uiStatLine('口徑',ammoDef.caliberMM + ' mm');
+    if(ammoDef.speed) body += uiStatLine('飛行速度',ammoDef.speed + ' m/s');
+    if(ammoDef.penMM) body += uiStatLine('穿深',ammoDef.penMM + ' mm');
+    if(ammoDef.dmg) body += uiStatLine('傷害',ammoDef.dmg);
   }
-  if(ammoDef && ammoDef.hrBonus) body += '<div class="stat-line"><span class="k">命中加成</span><span class="v">+' + ammoDef.hrBonus + '</span></div>';
-  if(reloadMs > 0) body += '<div class="stat-line"><span class="k">裝填</span><span class="v">' + (reloadMs / 1000).toFixed(1) + ' s</span></div>';
+  if(ammoDef && ammoDef.hrBonus) body += uiStatLine('命中加成','+' + ammoDef.hrBonus);
+  if(reloadMs > 0) body += uiStatLine('裝填',(reloadMs / 1000).toFixed(1) + ' 秒');
   openModal({
     title: '炮射導彈詳情',
     body: body,
@@ -1240,12 +1239,12 @@ window._showAtgmDetail = function(ammoId, count, returnFn){
   let body = '';
   body += '<div class="detail-title">' + a.name + '</div>';
   body += '<div class="detail-sub">獨立反坦克導彈</div>';
-  if(typeof count === 'number' && count > 0) body += '<div class="stat-line"><span class="k">攜帶</span><span class="v">×' + count + '</span></div>';
-  if(a.caliberMM) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + a.caliberMM + ' mm</span></div>';
-  if(a.speed) body += '<div class="stat-line"><span class="k">飛行速度</span><span class="v">' + a.speed + ' m/s</span></div>';
-  if(a.penMM) body += '<div class="stat-line"><span class="k">穿深</span><span class="v">' + a.penMM + ' mm</span></div>';
-  if(a.dmg) body += '<div class="stat-line"><span class="k">傷害</span><span class="v">' + a.dmg + '</span></div>';
-  if(a.hrBonus) body += '<div class="stat-line"><span class="k">命中加成</span><span class="v">+' + a.hrBonus + '</span></div>';
+  if(typeof count === 'number' && count > 0) body += uiStatLine('攜帶','×' + count);
+  if(a.caliberMM) body += uiStatLine('口徑',a.caliberMM + ' mm');
+  if(a.speed) body += uiStatLine('飛行速度',a.speed + ' m/s');
+  if(a.penMM) body += uiStatLine('穿深',a.penMM + ' mm');
+  if(a.dmg) body += uiStatLine('傷害',a.dmg);
+  if(a.hrBonus) body += uiStatLine('命中加成','+' + a.hrBonus);
   openModal({
     title: '反坦克導彈詳情',
     body: body,

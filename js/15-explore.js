@@ -1253,7 +1253,7 @@ grenades: passengerGrenadeRefs(p)
 /* rev-combatfix: 勝利後不再瞬間補滿 —— 交由 _tick 治療觸發逐次 2s 治療 */
 var _hcW = (typeof findNextConsumable === 'function') ? findNextConsumable() : null;
 if(!_hcW && typeof pushLog === 'function'){
-pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無醫療包），HP ' + Math.round(state.player.hp) + '/' + state.player.maxHp, [], 'explore');
+pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無醫療包），生命 ' + Math.round(state.player.hp) + '/' + state.player.maxHp, [], 'explore');
 }
 }
       if(typeof save === 'function') save();
@@ -2125,7 +2125,7 @@ function renderZone3Log(){
   const box = document.getElementById('logbox');
   if(!box) return;
   box.innerHTML = '';
-  const logs = state.logs.filter(function(l){ return l.type !== 'combat'; }).slice(-60);
+  const logs = state.logs.filter(function(l){ return l.scene === 'explore'; }).slice(-60);
   for(const l of logs) box.appendChild(renderLogLine(l));
   box.scrollTop = box.scrollHeight;
 }window.renderZone3Log = renderZone3Log;
@@ -2189,7 +2189,7 @@ window.renderExplore = function(){
   if(z2 && typeof renderEquipZone === 'function') renderEquipZone(z2);
   const z3 = document.getElementById('zone3');
   if(z3){
-    z3.innerHTML = '<div class="z3-head"><div class="z3-title">📜 日誌</div><div class="z3-btn" id="log-history-btn">查看記錄</div></div><div class="logbox" id="logbox"></div>';
+    z3.innerHTML = '<div class="z3-head"><div class="z3-title">📜 日誌</div><div class="z3-btn" id="log-history-btn">檢視記錄</div></div><div class="logbox" id="logbox"></div>';
     renderZone3Log();
     const bb = document.getElementById('log-history-btn');
     if(bb && typeof openLogHistory === 'function') bb.onclick = openLogHistory;

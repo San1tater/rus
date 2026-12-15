@@ -51,7 +51,6 @@ function _applySpecialSoil(typeId){
   renderGardenGrid();
   renderGardenContent();
   if(typeof _gardenUpdateFoodInfo === 'function') _gardenUpdateFoodInfo();
-  notify('已套用 ' + cnt + ' 塊土地');
 }
 
 
@@ -72,7 +71,7 @@ function _openApplySpecificSoilDialog(idx){
   if(!plot) return;
   const avail = _getAvailableSoilTypes(plot.type);
   if(!avail.length) return;
-  const names = { soil: '土地（默認）', black_soil: '黑土地', red_soil: '紅土地' };
+  const names = { soil: '土地（預設）', black_soil: '黑土地', red_soil: '紅土地' };
   let body = '<div style="font-size:10px;color:#7a6f60;margin-bottom:8px">選擇要全局套用的土地類型（影響所有已種植的土地）。</div>';
   for(const t of avail){
     body += '<div class="item-row" data-tid="' + t + '"><div class="icon">' + _getPlotTypeIconHtml(t, 30) + '</div><div class="info"><div class="nm">' + (names[t] || t) + '</div><div class="sub">' + (GARDEN_PLOT_TYPES[t] ? GARDEN_PLOT_TYPES[t].desc : '') + '</div></div></div>';
@@ -538,16 +537,18 @@ return (a.def.name || '').localeCompare(b.def.name || '', 'zh-Hant');
 });
 let body = '';
 if(!list.length){
-body += '<div class="empty-hint">儲備中沒有種子</div>';
+body += uiEmptyHint('儲備中沒有種子');
 } else {
 for(const s of list){
 const cropDef = CROPS[s.def.cropId];
 const yieldBase = Math.max(1, Math.round(s.def.baseYield * (RARITY_MULT[s.rarity] || 1)));
-body += '<div class="item-row" data-sid="' + s.id + '" data-srar="' + s.rarity + '">'
-+ '<div class="icon" style="background:' + rarityBg(s.rarity) + '">' + seedImgHtml(s.id, 30) + '</div>'
-+ '<div class="info"><div class="nm ' + rarityClass(s.rarity) + '">' + s.def.name + '</div>'
-+ '<div class="sub">' + s.rarity + ' · 生長 ' + Math.round(s.def.growMs / 1000) + 's · 收穫約 ' + yieldBase + ' ' + (cropDef ? cropDef.name : '') + '</div></div>'
-+ '<div class="cnt">×' + s.count + '</div></div>';
+body += uiItemRow({
+  id:s.id,rarity:s.rarity,name:s.def.name,clickable:false,
+  iconHtml:seedImgHtml(s.id,30),
+  attrs:{'data-sid':s.id,'data-srar':s.rarity},
+  sub:s.rarity + ' · 生長 ' + Math.round(s.def.growMs / 1000) + ' 秒 · 收穫約 ' + yieldBase + ' ' + (cropDef ? cropDef.name : ''),
+  count:s.count
+});
 }
 }
 const bd = openModal({
@@ -889,25 +890,25 @@ function openGardenStorageDetail(id, rarity){
     const cropDef = CROPS[def.cropId];
     const yieldBase = Math.max(1, Math.round(def.baseYield * (RARITY_MULT[rarity] || 1)));
     const _fv = cropFoodValue(def.cropId, rarity);
-    body += '<div class="stat-line"><span class="k">類型</span><span class="v">種子</span></div>';
-    body += '<div class="stat-line"><span class="k">對應作物</span><span class="v">' + (cropDef ? cropDef.icon + ' ' + cropDef.name : '—') + '</span></div>';
-    body += '<div class="stat-line"><span class="k">生長時間</span><span class="v">' + Math.round(def.growMs / 1000) + ' 秒</span></div>';
-    body += '<div class="stat-line"><span class="k">收穫量</span><span class="v">約 ' + yieldBase + '（基礎 ' + def.baseYield + ' × 稀有度 ' + (RARITY_MULT[rarity] || 1) + '）</span></div>';
-    body += '<div class="stat-line"><span class="k">成熟後腐爛</span><span class="v">' + Math.round(def.rotMs / 1000) + ' 秒</span></div>';
-    body += '<div class="stat-line"><span class="k">收穫食物值</span><span class="v" style="color:#4caf50">' + _fv + ' / 個</span></div>';
+    body += uiStatLine('類型','種子');
+    body += uiStatLine('對應作物',cropDef ? cropDef.icon + ' ' + cropDef.name : '—');
+    body += uiStatLine('生長時間',Math.round(def.growMs / 1000) + ' 秒');
+    body += uiStatLine('收穫量','約 ' + yieldBase + '（基礎 ' + def.baseYield + ' × 稀有度 ' + (RARITY_MULT[rarity] || 1) + '）');
+    body += uiStatLine('成熟後腐爛',Math.round(def.rotMs / 1000) + ' 秒');
+    body += uiStatLine('收穫食物值',_fv + ' / 個',{valueStyle:'color:#4caf50'});
   } else {
     const _isExtra = (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id]);
     if(_isExtra){
-      body += '<div class="stat-line"><span class="k">類型</span><span class="v">' + (GARDEN_EXTRAS[id].desc || '花園物品') + '</span></div>';
+      body += uiStatLine('類型',GARDEN_EXTRAS[id].desc || '花園物品');
     } else {
       const _fv = cropFoodValue(id, rarity);
-      body += '<div class="stat-line"><span class="k">類型</span><span class="v">作物</span></div>';
+      body += uiStatLine('類型','作物');
       let _belongSeed = null;
       for(const _sid in SEEDS){ if(SEEDS[_sid].cropId === id){ _belongSeed = SEEDS[_sid]; break; } }
       if(_belongSeed){
-        body += '<div class="stat-line"><span class="k">來源種子</span><span class="v">🌰 ' + _belongSeed.name + '</span></div>';
+        body += uiStatLine('來源種子','🌰 ' + _belongSeed.name);
       }
-      body += '<div class="stat-line"><span class="k">食物值</span><span class="v" style="color:#4caf50">' + _fv + '</span></div>';
+      body += uiStatLine('食物值',_fv,{valueStyle:'color:#4caf50'});
     }
   }
   openModal({ title: '儲備詳情', body: body, footer: ft });
@@ -931,7 +932,7 @@ function openGarden(){
       if(_r && _r.changed && _r.report){
         const rep = _r.report;
         let msg = '作物腐爛：' + rep.rotted + ' 個';
-        if(rep.composted > 0) msg += '（堆肥 +' + rep.accelSec + 's 加速';
+        if(rep.composted > 0) msg += '（堆肥加速 +' + rep.accelSec + ' 秒';
         if(rep.seeds > 0) msg += (rep.composted > 0 ? '，' : '（') + '種子 +' + rep.seeds;
         if(rep.composted > 0 || rep.seeds > 0) msg += '）';
         if(typeof renderGardenContent === 'function') renderGardenContent();

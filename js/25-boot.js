@@ -321,7 +321,6 @@ window.WastelandGame = {
   save,
   renderCurrentTab,
   addProf,
-  notify,
   offlineSettle,
   getMeleeHits,
   getOrCreateNamedItem,
@@ -605,7 +604,7 @@ _ep.push('<b class="win">' + _rNameS + ' 信物 ×' + exploreResult.seals[_skS] 
     if(_ep.length) summary += ' ' + exploreResult.region + '：' + _ep.join(' · ') + '。';
   }
   if(overtime) summary += '（超過 8 小時，已進入休息模式）';
-  state.logs.push({ t: now, html: '<b style="color:#4a90d9">[離線摘要]</b> ' + summary, items: exploreResult ? exploreResult.items : [], type: 'offline' });
+  pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
   state.lastSeen = now;
   save();
   if(exploreResult && exploreResult.extraSealInfo && state.logs.length){

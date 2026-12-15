@@ -614,7 +614,7 @@ if(srv.injuredUntil && srv.injuredUntil > Date.now()){
 h += '<div style="color:#e05252;font-size:11px;font-weight:bold;padding:3px 0">重傷 · 剩 ' + Math.ceil((srv.injuredUntil - Date.now()) / 60000) + ' 分鐘</div>';
 }
 h += _gpKV('已指派', n + '/' + mx, '#e8a33d');
-h += _gpKV('食物消耗', _gpFood(srv) + ' /h', '#7ee07e');
+h += _gpKV('食物消耗', _gpFood(srv) + '／小時', '#7ee07e');
 var eff = (typeof servantLevelEffectText === 'function') ? servantLevelEffectText(srv) : '';
 if(eff && eff !== '—') h += _gpKV('等級效果', _gpEsc(eff), '#e8a33d');
 var sel = 'width:100%;background:#151210;color:#ddd;border:1px solid #3a2f25;border-radius:5px;padding:6px;font-size:11px;font-family:inherit;box-sizing:border-box';
@@ -705,7 +705,6 @@ if(a === 'heal'){
 var did = 0;
 for(k = 0; k < ow.length; k++){ if(_gpHeal(ow[k])) did++; }
 _gpRefresh();
-if(!did && typeof notify === 'function') notify('沒有需要治療或醫療品不足', 'warn');
 closeModal(); _gpReopenPlot(idx); return;
 }
 return;
@@ -822,7 +821,6 @@ function bindBody(){
 var hb = bd.querySelector('[data-gp-heal]');
 if(hb) hb.onclick = function(){
 if(_gpHeal(srv)){ _gpRefresh(); rerender(); }
-else if(typeof notify === 'function') notify('已滿血或沒有醫療品', 'warn');
 };
 var rb = bd.querySelector('[data-gp-ren]');
 if(rb) rb.onclick = function(){ closeModal(); openServantRename(sid, ret); };

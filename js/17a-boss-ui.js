@@ -356,10 +356,10 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   let body = '';
   body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + count + '</div>';
   body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
-  body += '<div class="stat-line"><span class="k">載具經驗</span><span class="v" style="color:#4caf50">+' + totalExp + ' → ' + expTargetName + '</span></div>';
+  body += uiStatLine('載具經驗','+' + totalExp + ' → ' + expTargetName,{valueStyle:'color:#4caf50'});
   if(servantGained){
     const sdef = SERVANT_TYPES[servantGained.type];
-    body += '<div class="stat-line"><span class="k">獲得僕人</span><span class="v">' + (sdef ? sdef.name : '?') + '（' + servantGained.rarity + '）</span></div>';
+    body += uiStatLine('獲得僕人',(sdef ? sdef.name : '?') + '（' + servantGained.rarity + '）');
   }
   if(items.length){
     const groups = { weapon: [], armor: [], ammo: [], consume: [], material: [], misc: [] };
@@ -384,12 +384,11 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
       body += '<div class="cat-header" style="cursor:default;margin:4px 0"><span>' + catNames[g] + ' (' + groups[g].length + ')</span></div>';
       for(let ii = 0; ii < groups[g].length; ii++){
         const it2 = groups[g][ii];
-        const d = itemDef(it2.id) || { name: it2.id };
-        body += '<div class="item-row" data-iid="' + it2.id + '" data-irar="' + it2.rarity + '"><div class="icon" style="background:' + rarityBg(it2.rarity) + '">' + itemIcon(it2.id, 30) + '</div><div class="info"><div class="nm ' + rarityClass(it2.rarity) + '">' + d.name + '</div><div class="sub">' + it2.rarity + '</div></div><div class="cnt">×' + it2.count + '</div></div>';
+        body += uiItemRow({id:it2.id,rarity:it2.rarity,sub:it2.rarity,count:it2.count});
       }
     }
   } else {
-    body += '<div class="empty-hint" style="margin:10px 0">無戰利品</div>';
+    body += uiEmptyHint('無戰利品','margin:10px 0');
   }
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
@@ -504,7 +503,7 @@ function openAmmoPicker(slot, idx){
   if(!equipped) return;
   const available = getAvailableAmmoForSlot(slot);
   if(!available.length){
-    openModal({ title: '選擇彈種（優先級 ' + (idx + 1) + '）', body: '<div class="empty-hint">沒有可用的彈藥</div>' });
+    openModal({ title: '選擇彈種（優先級 ' + (idx + 1) + '）', body:uiEmptyHint('沒有可用的彈藥') });
     return;
   }
   available.sort(function(a, b){
@@ -514,13 +513,11 @@ function openAmmoPicker(slot, idx){
   });
   let body = '';
   for(const it of available){
-    let statLine = '';
-    if(slot === 'throwable'){
-      statLine = it.rarity + ' · 傷害 ' + (it.def.dmg || 0) + ' · 穿甲 ' + (it.def.penMM || 0) + 'mm · 庫存 ' + it.count;
-    } else {
-      statLine = it.rarity + ' · 穿甲 ' + (it.def.penMM || 0) + 'mm · 傷害 ' + (it.def.dmg || 0) + ' · 庫存 ' + it.count;
-    }
-    body += '<div class="item-row" data-amid="' + it.id + '" data-rar="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 30) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + '</div><div class="sub">' + statLine + '</div></div></div>';
+    const statLine = it.rarity + ' · 傷害 ' + (it.def.dmg || 0) + ' · 穿深 ' + (it.def.penMM || 0) + ' mm · 庫存 ' + it.count;
+    body += uiItemRow({
+      id:it.id,rarity:it.rarity,sub:statLine,clickable:false,
+      attrs:{'data-amid':it.id,'data-rar':it.rarity}
+    });
   }
   const bd = openModal({ title: '選擇彈種（優先級 ' + (idx + 1) + '）', body: body });
   bd.querySelectorAll('.item-row').forEach(function(row){

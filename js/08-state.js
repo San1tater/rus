@@ -430,6 +430,7 @@ function load(){
     const saved = JSON.parse(raw);
     const defaults = defaultState();
     state = Object.assign(defaults, saved);
+    state.logs = (Array.isArray(state.logs) ? state.logs : []).map(normalizeLogEntry);
     /* 刷新重新選線是既定功能，不保留誤加的路線固定欄位。 */
     delete state.activeRouteIdx;
 
@@ -1786,7 +1787,6 @@ function equipThrowable(id, rarity){
   if(_oid && _oheld) invAddRaw(_oid, _orar, 1);
   if(!invRemove(id, _r, 1)){
     if(_oid && _oheld) invRemove(_oid, _orar, 1);
-    if(typeof notify === 'function') notify('庫存不足，無法取用', 'warn');
     return false;
   }
   state.player.equipped.throwable = id;
@@ -1910,18 +1910,25 @@ function _safeMsgText(msg){
     return String(msg);
   } catch(e){ return ''; }
 }
+function normalizeLogEntry(entry){
+  const l = Object.assign({},entry || {});
+  let scene = l.scene;
+  if(!scene){
+    if(l.type === 'combat') scene = 'combat';
+    else if(l.type === 'ribbons') scene = (l.ribbon && l.ribbon.scene) || 'explore';
+    else scene = 'explore';
+  }
+  l.scene = scene === 'boss' ? 'combat' : scene;
+  return l;
+}
 function pushLog(html, items, type, data){
   html = _safeMsgText(html);
   const entry = {t: Date.now(), html: html, items: items || [], type: type || 'explore'};
   if(data) Object.assign(entry, data);
-  state.logs.push(entry);
+  state.logs.push(normalizeLogEntry(entry));
   if(state.logs.length > 500) state.logs.splice(0, state.logs.length - 500);
   if(typeof currentTab !== 'undefined' && currentTab === 'explore' && typeof renderZone3Log === 'function') renderZone3Log();
 }
-
-// ===== notify（禁用） =====
-const toastSlotSet = new Set();
-function notify(msg, type){ /* disabled */ }
 
 // ===== 建築 tick / 製造 / 離線建築結算（rev-fix-position: 从 25-boot.js 移入） =====
 window.buildingTick = function(){
