@@ -88,6 +88,9 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .cost-no{color:#e05252;margin-right:6px;display:inline-block}
 .detail-title{font-size:15px;font-weight:bold;margin-bottom:4px;display:flex;align-items:center;gap:6px}
 .detail-title img{width:30px;height:30px;object-fit:contain}
+.report-section-title{font-size:11px;color:var(--c-accent);font-weight:bold;margin:10px 0 4px}
+.report-section-title.gain{color:var(--c-ok)}
+.report-section-title.loss{color:var(--c-warn)}
 .detail-sub{font-size:10px;color:#7a6f60;margin-bottom:10px}
 .stat-line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #2a231c;font-size:11px}
 .stat-line .k{color:#7a6f60}
@@ -169,9 +172,9 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .empty-hint{color:#4a4038;font-size:10px;text-align:center;padding:14px 6px}
 .armor-class{font-size:8px;color:#4a90d9;font-weight:bold;margin-left:2px}
 .boss-f .sprite canvas{width:100%;height:100%;display:block}
-.ammo-order-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}
+.ammo-order-row{display:flex;align-items:flex-start;gap:4px;margin-bottom:6px}
 .ammo-order-row .lbl{flex:0 0 48px;font-size:10px;color:var(--c-accent);font-weight:bold;padding-top:10px;text-align:right;writing-mode:vertical-rl;text-orientation:upright}
-.ammo-slot{box-sizing:border-box;width:46px;height:46px;flex:0 0 auto;background:#1a1510;border:1px solid #3a2f25;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;padding:0}
+.ammo-slot{box-sizing:border-box;width:46px;height:46px;min-width:0;max-width:46px;flex:0 1 46px;background:#1a1510;border:1px solid #3a2f25;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;padding:0}
 .ammo-slot.filled{border-color:#8a5f18}
 .ammo-slot img{width:26px;height:26px;object-fit:contain;display:block;margin-bottom:1px}
 .ammo-slot .nm{font-size:7px;color:var(--c-accent);line-height:1;text-align:center;max-width:38px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:bold}
