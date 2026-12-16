@@ -123,6 +123,13 @@ function uiStatLine(label, value, opts){
 function uiEmptyHint(text, style){
   return '<div class="empty-hint"' + (style ? ' style="' + escapeHtml(style) + '"' : '') + '>' + escapeHtml(String(text)) + '</div>';
 }
+/* 戰報的物品段落只有一種標題、間距與列表結構；語義色只區分獲得與損失。 */
+function uiReportItems(label,items,opts){
+  opts = Object.assign({namespace:'report',empty:'無'},opts || {});
+  const groups = uiItemGroups(items,{namespace:opts.namespace,itemClickable:opts.itemClickable});
+  const tone = opts.tone ? ' ' + opts.tone : '';
+  return '<div class="report-section-title' + tone + '">' + escapeHtml(label) + '</div>' + (groups || uiEmptyHint(opts.empty));
+}
 /* 所有可分類彈窗共用同一狀態、箭頭與點擊行為；內容仍由各頁自己的資料生成。 */
 function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
 function uiCategoryHeader(key, label, count){
@@ -614,13 +621,15 @@ function openItemDetail(id, rarity, returnFn){
   };
 }
 
-function openOfflineDetail(log){
+function openOfflineDetail(log,onReturn){
   const items = (log && log.items) || [];
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + (log.html || '') + '</div>';
   if(!items.length) body += '<div class="empty-hint">無獲得物資</div>';
   else body += uiItemGroups(items,{namespace:'offline'});
-  const bd = openModal({ title: '離線獲得物資', body: body });
-  uiBindItemGroups(bd,{returnFn:function(){ openOfflineDetail(log); }});
+  const bd = openModal({ title: '離線獲得物資', body: body, onClose:function(){
+    if(typeof onReturn === 'function') onReturn(); else closeModal();
+  }});
+  uiBindItemGroups(bd,{returnFn:function(){ openOfflineDetail(log,onReturn); }});
 }
 
 /* 通用日誌的詳情能力按事件類型登記；新增類型不需修改列表與點擊流程。 */
@@ -628,12 +637,12 @@ const LOG_DETAIL_HANDLERS = {
   offline:{
     title:'點擊檢視獲得物資',
     available:function(l){ return !!(l.items && l.items.length) && typeof openOfflineDetail === 'function'; },
-    open:function(l){ openOfflineDetail(l); }
+    open:function(l,onReturn){ openOfflineDetail(l,onReturn); }
   },
   btr:{
     title:'點擊檢視支援報告',
     available:function(){ return typeof window._openBTRSupportDetail === 'function'; },
-    open:function(l){ window._openBTRSupportDetail(l); }
+    open:function(l,onReturn){ window._openBTRSupportDetail(l,onReturn); }
   },
   ribbons:{
     title:'點擊檢視戰績',

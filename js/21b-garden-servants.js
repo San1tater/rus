@@ -44,15 +44,7 @@ function _gardenBindServantToPlot(srv, idx){
 }
 
 function _gardenPickServantForPlot(idx, type){
-  const all = (state.servants || []).filter(function(s){ return s.type === type; }).sort(function(a, b){
-    const aAs = (a.assignedPlots && a.assignedPlots.length > 0) ? 1 : 0;
-    const bAs = (b.assignedPlots && b.assignedPlots.length > 0) ? 1 : 0;
-    if(aAs !== bAs) return bAs - aAs;
-    if((b.lv || 1) !== (a.lv || 1)) return (b.lv || 1) - (a.lv || 1);
-    const ra = sortByRarityDesc(a, b);
-    if(ra !== 0) return ra;
-    return servantLabel(a).localeCompare(servantLabel(b), 'zh-Hant');
-  });
+  const all = (state.servants || []).filter(function(s){ return s.type === type; }).sort(_gpSrvCmp);
   const tDef = SERVANT_TYPES[type] || {name:'僕人'};
   const _targetPlot = _gardenGetPlots()[idx];
   const _isExclusiveList = !!(_targetPlot && (_targetPlot.type === 'compost' || _targetPlot.type === 'distillery'));
@@ -76,7 +68,7 @@ function _gardenPickServantForPlot(idx, type){
       body += '</div>';
     }
   }
-  const bd = openModal({ title: '指派' + tDef.name + '至 ' + plotCoordName(idx), body: body });
+  const bd = openModal({ title: '指派' + tDef.name, body: body });
   const rows = bd.querySelectorAll('.item-row[data-sid]');
   Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
@@ -727,8 +719,7 @@ var need = type || (p.type === 'tower' ? 'guard' : (p.type === 'shed' ? 'foreman
 var all = (typeof state !== 'undefined' && state.servants) ? state.servants : [];
 var curIds = all.filter(function(s){ return (s.assignedPlots || []).indexOf(idx) >= 0; }).map(function(s){ return s.id; });
 var list = all.filter(function(s){ return s.type === need && curIds.indexOf(s.id) < 0; }).slice().sort(_gpSrvCmp);
-var h = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">更換 <b style="color:#e8a33d">'
-+ _gpEsc(plotCoordName(idx)) + '</b> 的僕人 · 右側為已綁定地塊 / 上限；已滿仍可選，選中後確認改綁。</div>';
+var h = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">右側為已綁定數量／上限；已滿仍可選，選中後確認改綁。</div>';
 if(!list.length) h += '<div class="empty-hint">沒有其他可用的僕人</div>';
 for(var i = 0; i < list.length; i++){
 var s = list[i], n = (s.assignedPlots || []).length, mx = _gpSlots(s);
@@ -743,7 +734,7 @@ h += '<div class="item-row" data-gp-pick="' + _gpEsc(s.id) + '">'
 + '<div class="sub">Lv.' + (s.lv || 1) + '</div></div>'
 + '<div class="cnt" style="color:' + (n >= mx ? '#e8a33d' : '#a89a85') + '">' + n + '/' + mx + '</div></div>';
 }
-var bd = openModal({ title:'更換僕人 · ' + plotCoordName(idx), body:h, onClose:function(){ closeModal(); _gpReopenPlot(idx); } });
+var bd = openModal({ title:'更換僕人', body:h, onClose:function(){ closeModal(); _gpReopenPlot(idx); } });
 var rows = bd.querySelectorAll('[data-gp-pick]');
 Array.from(rows).forEach(function(el, k){
 el.onclick = function(){
@@ -757,14 +748,13 @@ _gpRefresh(); closeModal(); _gpReopenPlot(idx);
 }
 function afterStation(){
 if((srv.assignedPlots || []).length >= _gpSlots(srv)){
-var here = (srv.assignedPlots || []).map(function(x){ return plotCoordName(x); }).join('、');
 var ft = document.createElement('div');
 ft.className = 'modal-ft';
 ft.innerHTML = '<button class="btn" id="gp-rb-ok" style="flex:1;' + GP_GOLD + '">更換綁定</button>'
 + '<button class="btn" id="gp-rb-no" style="flex:1;' + GP_GREY + '">取消</button>';
 openModal({ title:'更換綁定',
 body:'<div style="font-size:12px;line-height:1.7;color:#ddd"><b class="' + rarityClass(srv.rarity) + '">' + _gpEsc(servantLabel(srv))
-+ '</b> 已綁定 ' + _gpEsc(here) + '。<br>是否將綁定更換為 <b style="color:#e8a33d">' + _gpEsc(plotCoordName(idx)) + '</b>？原綁定將被解除。</div>',
++ '</b> 已達綁定上限。<br>是否改綁至此地塊？原綁定將被解除。</div>',
 footer:ft, onClose:function(){ closeModal(); _gpPlotPick(idx, type); } });
 ft.querySelector('#gp-rb-ok').onclick = function(){ srv.assignedPlots = [idx]; bindNow(); };
 ft.querySelector('#gp-rb-no').onclick = function(){ closeModal(); _gpPlotPick(idx, type); };

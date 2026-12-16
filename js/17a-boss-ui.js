@@ -345,7 +345,6 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   const vehName = (VEHICLES[vid] && VEHICLES[vid].name) || vid;
   const expTargetName = (VEHICLES[expTarget] && VEHICLES[expTarget].name) || expTarget;
   const totalExp = level * 100 * count;
-  const items = uiMergeItemEntries(allLoot);
   let body = '';
   body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + count + '</div>';
   body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
@@ -354,12 +353,7 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
     const sdef = SERVANT_TYPES[servantGained.type];
     body += uiStatLine('獲得僕人','<span style="display:inline-flex;align-items:center;gap:6px">' + uiServantIconBadge(servantGained,24) + '<span>' + escapeHtml(sdef ? sdef.name : '?') + '</span></span>',{html:true});
   }
-  if(items.length){
-    body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">戰利品</div>';
-    body += uiItemGroups(items,{namespace:'sweep'});
-  } else {
-    body += uiEmptyHint('無戰利品','margin:10px 0');
-  }
+  body += uiReportItems('戰利品',allLoot,{namespace:'sweep',empty:'無戰利品'});
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
@@ -439,7 +433,7 @@ function renderAmmoOrderRow(slot, label){
   const availableSet = {};
   for(const _a of available) availableSet[_a.id] = true;
 
-  let html = '<div class="ammo-order-row" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;padding-right:18px">';
+  let html = '<div class="ammo-order-row" style="display:flex;align-items:flex-start;margin-bottom:6px;padding-right:0">';
   html += '<div class="lbl" style="flex:0 0 18px;font-size:10px;color:#e8a33d;font-weight:bold;padding-top:10px;text-align:center;writing-mode:vertical-rl;text-orientation:upright;line-height:1;letter-spacing:1px">' + label + '</div>';
   for(let i = 0; i < 3; i++){
     let aid = order[i];
@@ -453,7 +447,7 @@ function renderAmmoOrderRow(slot, label){
       inner = itemIcon(aid, 26) + '<div class="nm" style="font-size:7px;color:#e8a33d;line-height:1;text-align:center;max-width:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:bold;margin-top:1px">' + nm + '</div>';
     }
     const dis = !equipped ? 'opacity:.35;pointer-events:none;' : '';
-    html += '<div class="ammo-slot" data-slot="' + slot + '" data-idx="' + i + '" style="box-sizing:border-box;width:46px;height:46px;min-width:46px;max-width:46px;min-height:46px;max-height:46px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #3a2f25;border-radius:4px;overflow:hidden;position:relative;cursor:pointer;padding:0;' + bgStyle + dis + '">' + inner + '</div>';
+    html += '<div class="ammo-slot" data-slot="' + slot + '" data-idx="' + i + '" style="' + bgStyle + dis + '">' + inner + '</div>';
   }
   html += '</div>';
   return html;

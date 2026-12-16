@@ -52,6 +52,28 @@ window.sortByRarityDesc = function(a, b){
   if (typeof RARITY_ORDER === 'undefined') return 0;
   return RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity);
 };
+/* 物品列表共用排序：稀有度降序 → 顯示名稱 → 資料 id。
+   服務狀態、當前配置等其他主鍵由呼叫端先行處理，不在物品規則中混寫。 */
+window.itemEntryName = function(entry){
+  if(!entry) return '';
+  if(entry.def && entry.def.name) return String(entry.def.name);
+  if(entry.name) return String(entry.name);
+  const id = entry.id || entry.cropId || entry.seedId || '';
+  if(id === 'food') return '食物';
+  const def = id && typeof itemDef === 'function' ? itemDef(id) : null;
+  if(def && def.name) return String(def.name);
+  if(typeof CROPS !== 'undefined' && CROPS[id]) return String(CROPS[id].name || id);
+  if(typeof SEEDS !== 'undefined' && SEEDS[id]) return String(SEEDS[id].name || id);
+  if(typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id]) return String(GARDEN_EXTRAS[id].name || id);
+  return String(id);
+};
+window.sortItemEntries = function(a, b){
+  const rarity = window.sortByRarityDesc(a, b);
+  if(rarity !== 0) return rarity;
+  const name = window.itemEntryName(a).localeCompare(window.itemEntryName(b), 'zh-Hant');
+  if(name !== 0) return name;
+  return String((a && (a.id || a.cropId || a.seedId)) || '').localeCompare(String((b && (b.id || b.cropId || b.seedId)) || ''));
+};
 window._collapseStates = window._collapseStates || {};
 window.hasCrewTalent = function(role, talentId){
   if(typeof state === 'undefined' || !state.station || !state.station.crew) return false;

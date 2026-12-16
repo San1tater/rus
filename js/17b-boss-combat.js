@@ -17,17 +17,11 @@ function showBattleResult(bossDef,b,loot){
   body+=uiStatLine('造成傷害',Math.round(b.damageDealt));
   body+=uiStatLine('剩餘生命',Math.max(0,Math.round(b.playerHp)));
   if(b.resultData&&typeof b.resultData.progress==='number'&&!cleared)body+=uiStatLine('清除進度',Math.round(b.resultData.progress*100)+'%');
-  body+='<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:6px">戰利品</div>';
-  if(loot.length){
-    for(const l of loot){
-      if(!itemDef(l.id))continue;
-      body+=uiItemRow({id:l.id,rarity:l.rarity,sub:l.rarity,count:l.count});
-    }
-  }else body+=uiEmptyHint('無');
+  body+=uiReportItems('戰利品',loot,{namespace:'battle.loot'});
   const ft=document.createElement('div');ft.className='modal-ft';ft.innerHTML='<button class="btn primary" id="m-ok">確認</button>';
   const bd=openModal({title:'戰鬥結算',body:body,footer:ft,onClose:window._sweepReturnToCombat});
   ft.querySelector('#m-ok').onclick=function(){window._sweepReturnToCombat();save();};
-  bd.querySelectorAll('.item-row').forEach(function(r){r.onclick=function(){openItemDetail(r.dataset.iid,r.dataset.irar,function(){showBattleResult(bossDef,b,loot);});};});
+  uiBindItemGroups(bd,{returnFn:function(){showBattleResult(bossDef,b,loot);}});
 }
 const BossModule={
   get battle(){return battle;},

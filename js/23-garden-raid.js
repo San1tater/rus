@@ -559,7 +559,6 @@ function _gardenRaidLogBattle(sim, region){
     const used = gd.ammoId ? Math.min(gd.ammoUsed, gd.ammoBudget) : 0;
     guardAmmoList.push({
       name: gd.name,
-      coord: (typeof plotCoordName === 'function' && gd.towerIdx != null) ? plotCoordName(gd.towerIdx) : '',
       alive: !!gd.alive,
       ammoName: gd.ammoId ? (AMMO[gd.ammoId] ? AMMO[gd.ammoId].name : gd.ammoId) : '無彈藥',
       ammoRarity: gd.ammoRarity || '一般',
@@ -584,7 +583,7 @@ function _gardenRaidLogBattle(sim, region){
     ammoDetail: Object.keys(ammoMap).map(function(k){ return ammoMap[k]; }),
     guardAmmoList: guardAmmoList,
     totalDmg: totalDmg,
-    broken: sim.brokenPlots ? sim.brokenPlots.map(function(i){ return plotCoordName(i); }) : [],
+    broken: sim.brokenPlots ? sim.brokenPlots.slice() : [],
     stolen: sim.stolen ? sim.stolen.map(function(x){ return { id: x.id, rarity: x.rarity || '一般', name: (CROPS[x.id] ? CROPS[x.id].name : x.id), count: x.count }; }) : [],
     loot: sim.loot ? sim.loot.map(function(x){ const d = itemDef(x.id); return { id: x.id, rarity: x.rarity || '一般', name: d ? d.name : x.id, count: x.count }; }) : []
   };
@@ -604,28 +603,6 @@ function _gardenRaidLogBattle(sim, region){
 /* ===== 戰鬥中狀態（僅標記，不再收集實時日誌） ===== */
 window._raidLiveActive = false;
 const _RARITY_COLOR = { '破舊':'#b87333', '一般':'#e0e0e0', '庫存':'#4caf50', '精品':'#2196f3', '傳奇':'#ffb300', '具名':'#a45ede' };
-
-function _mergeLoot(items){
-  const map = {};
-  const order = [];
-  for(const it of items){
-    const k = (it.id || it.name) + '@' + (it.rarity || '一般');
-    if(!map[k]){
-      map[k] = { id: it.id, name: it.name, rarity: it.rarity || '一般', count: 0 };
-      order.push(k);
-    }
-    map[k].count += it.count;
-  }
-  return order.map(function(k){ return map[k]; });
-}
-function _lootHtml(items, color){
-  if(!items || !items.length) return '';
-  const merged = _mergeLoot(items);
-  return merged.map(function(it){
-    const _c = _RARITY_COLOR[it.rarity] || color || '#ddd';
-    return '<span style="color:' + _c + '">' + it.name + '×' + it.count + '</span>';
-  }).join(' ');
-}
 
 
 /* ===== 防禦戰主演出 ===== */
@@ -1489,7 +1466,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
                 plot.broken = true;
                 if(plot.crop) plot.crop = null;
                 brokenPlots.push(e.targetFieldIdx);
-                addLog(plotCoordName(e.targetFieldIdx) + ' 被破壞', 'kill');
+                addLog(((GARDEN_PLOT_TYPES[plot.type] || {}).name || '設施') + ' 被破壞', 'kill');
               }
             }
             e.state = 'running_away';

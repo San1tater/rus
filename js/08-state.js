@@ -615,10 +615,11 @@ function _weaponRefs(){
   plots.forEach(function(pl, i){
     var tc = pl && pl.towerConfig;
     if(!tc || !tc.eq) return;
+    const owners = (state.servants || []).filter(function(s){ return s.type === 'guard' && (s.assignedPlots || []).indexOf(i) >= 0; }).map(function(s){ return servantLabel(s); });
+    const ownerText = owners.length ? ' ' + owners.join('、') : '';
     ['primary','secondary','head','top'].forEach(function(s){
       if(!tc.eq[s]) return;
-      var nm = (typeof plotCoordName === 'function') ? plotCoordName(i) : ('#' + (i + 1));
-      out.push({ label:'守衛' + nm + '·' + window.slotLabel(s), id:tc.eq[s], rar:(tc.eqRarity && tc.eqRarity[s]) || '一般',
+      out.push({ label:'守衛' + ownerText + '·' + window.slotLabel(s), id:tc.eq[s], rar:(tc.eqRarity && tc.eqRarity[s]) || '一般',
         set:function(id, r){ tc.eq[s] = id; tc.eqRarity = tc.eqRarity || {}; if(id) tc.eqRarity[s] = r; else delete tc.eqRarity[s]; } });
     });
   });
@@ -995,11 +996,6 @@ window._equipCandidates = function(slot){
      每型號一列，只顯示最高稀有度；來源 = 庫存（擁有權）∪ 所有持有位。
      絕不讀 unlockedEquip（那是全稀有度 log）。投擲物仍按庫存逐稀有度列出。 */
   var out = [];
-  var _sort = function(a, b){
-    var ra = sortByRarityDesc(a, b);
-    if(ra !== 0) return ra;
-    return String((a.def && a.def.name) || '').localeCompare(String((b.def && b.def.name) || ''), 'zh-Hant');
-  };
   if(slot === 'throwable'){
     for(var k in state.inventory){
       var p = k.split('@');
@@ -1009,7 +1005,7 @@ window._equipCandidates = function(slot){
       if(!d || d.slot !== 'throwable') continue;
       out.push({ id:p[0], rarity:p[1], def:d, count:state.inventory[k] });
     }
-    out.sort(_sort);
+    out.sort(sortItemEntries);
     return out;
   }
   var byBase = {};
@@ -1033,7 +1029,7 @@ window._equipCandidates = function(slot){
     var e = byBase[b2];
     out.push({ id:e.id, rarity:e.rarity, def:e.def, count:1 });
   }
-  out.sort(_sort);
+  out.sort(sortItemEntries);
   return out;
 };
 /* 從現行庫存與持有位還原執行期定義，並維持每個型號的唯一 canonical。 */

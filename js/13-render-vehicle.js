@@ -2483,7 +2483,7 @@ _suspend(){
 
 window.BTRSupport = BTRSupport;
 
-window._openBTRSupportDetail = function(log){
+window._openBTRSupportDetail = function(log,onReturn){
   if(!log) return;
   const kills = log.btrKills || {};
   const loot = log.items || [];
@@ -2497,8 +2497,8 @@ window._openBTRSupportDetail = function(log){
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + summary + '</div>';
 
   if(Object.keys(kills).length){
-    const kc = !!window._collapseStates['btr.__enemy_kills__'];
-    body += '<div class="cat-header" data-btr-cat="__enemy_kills__" style="cursor:pointer"><span>💀 敵人擊殺 (' + totalKills + ')</span><span>' + (kc ? '▶' : '▼') + '</span></div>';
+    const kc = uiCategoryCollapsed('btr.__enemy_kills__');
+    body += uiCategoryHeader('btr.__enemy_kills__', '💀 敵人擊殺', totalKills);
     if(!kc){
       for(const eid in kills){
         const eDef = (typeof ENEMIES !== 'undefined' && ENEMIES[eid]) || { name: eid };
@@ -2508,8 +2508,8 @@ window._openBTRSupportDetail = function(log){
   }
   const weaponKills = log.btrWeaponKills || {};
   if(Object.keys(weaponKills).length){
-    const wkc = !!window._collapseStates['btr.__weapon_kills__'];
-    body += '<div class="cat-header" data-btr-cat="__weapon_kills__" style="cursor:pointer"><span>🎯 武器表現 (' + Object.keys(weaponKills).length + ')</span><span>' + (wkc ? '▶' : '▼') + '</span></div>';
+    const wkc = uiCategoryCollapsed('btr.__weapon_kills__');
+    body += uiCategoryHeader('btr.__weapon_kills__', '🎯 武器表現', Object.keys(weaponKills).length);
     if(!wkc){
       /* rev-report-order: 固定按車站配置序，不再用擊殺先後（for...in 插入序） */
       const _wkKeys = Object.keys(weaponKills).sort(function(a, b){
@@ -2530,71 +2530,17 @@ window._openBTRSupportDetail = function(log){
     }
   }
 
-  if(loot.length){
-    const merged = {};
-    for(const it of loot){
-      const k = it.id + '@' + it.rarity;
-      if(!merged[k]) merged[k] = { id: it.id, rarity: it.rarity, count: 0 };
-      merged[k].count += it.count;
-    }
-    const items = Object.values(merged);
-    const groups = { weapon: [], armor: [], ammo: [], consume: [], material: [], misc: [] };
-    for(const it of items){
-      const cat = itemCat(it.id);
-      if(groups[cat]) groups[cat].push(it);
-      else groups.misc.push(it);
-    }
-    for(const g in groups){
-      groups[g].sort(function(a, b){
-        const rd = RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity);
-        if(rd !== 0) return rd;
-        const ad = itemDef(a.id) || { name: a.id };
-        const bd = itemDef(b.id) || { name: b.id };
-        return (ad.name || '').localeCompare(bd.name || '', 'zh-Hant');
-      });
-    }
-    const names = { weapon: '⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:'🔧 材料', misc:'📦 其他' };
-    for(const g in groups){
-      if(!groups[g].length) continue;
-      const col = !!window._collapseStates['btr.' + g];
-      body += '<div class="cat-header" data-btr-cat="' + g + '" style="cursor:pointer"><span>' + names[g] + ' (' + groups[g].length + ')</span><span>' + (col ? '▶' : '▼') + '</span></div>';
-      if(!col){
-        for(const it of groups[g]){
-          const d = itemDef(it.id) || { name: it.id };
-          const sub = it.rarity + (d.type ? ' · ' + d.type : '');
-          body += uiItemRow({id:it.id,rarity:it.rarity,sub:sub,count:it.count});
-        }
-      }
-    }
-  } else {
-    body += uiEmptyHint('無掉落','margin:10px 0');
-  }
+  body += uiReportItems('戰利品',loot,{namespace:'btr.loot',empty:'無掉落'});
 
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
-  const bd = openModal({ title: '支援報告', body: body, footer: ft });
+  const bd = openModal({ title: '支援報告', body: body, footer: ft, onClose:function(){
+    if(typeof onReturn === 'function') onReturn(); else closeModal();
+  }});
 
-  const headers = bd.querySelectorAll('.cat-header[data-btr-cat]');
-  for(const header of headers){
-    header.onclick = function(){
-      const key = header.getAttribute('data-btr-cat');
-      window._collapseStates['btr.' + key] = !window._collapseStates['btr.' + key];
-      closeModal();
-      window._openBTRSupportDetail(log);
-    };
-  }
-
-  const rows = bd.querySelectorAll('.item-row[data-iid]');
-  for(const row of rows){
-    row.onclick = function(){
-      const iid = row.getAttribute('data-iid');
-      const irar = row.getAttribute('data-irar');
-      if(typeof openItemDetail === 'function'){
-        openItemDetail(iid, irar, function(){ window._openBTRSupportDetail(log); });
-      }
-    };
-  }
+  uiBindCategoryHeaders(bd, function(){ window._openBTRSupportDetail(log,onReturn); });
+  uiBindItemGroups(bd,{returnFn:function(){ window._openBTRSupportDetail(log,onReturn); }});
 };
 
 window.MUZZLE_PROFILES = MUZZLE_PROFILES;

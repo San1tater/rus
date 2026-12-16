@@ -56,41 +56,22 @@ function _openMerchantBatchDetail(entry){
 
 
 function _openOfflineGardenDetail(entry){
-  const d = entry.detail;
+  const d = entry.detail, items = [];
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + escapeHtml(entry.text || '') + '</div>';
-  function _catHtml(key, title, items){
-    const ordered = uiMergeItemEntries(items).sort(sortItemEntries);
-    if(!ordered.length) return '';
-    const fullKey = 'gl.og_' + key, col = uiCategoryCollapsed(fullKey);
-    let h = '<section>' + uiCategoryHeader(fullKey,title,ordered.length) + '<div data-ui-cat-body' + (col ? ' hidden' : '') + '>';
-    for(const it of ordered){
-      const _isFood = it.id === 'food', _extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id];
-      const _clickable = !_isFood && !_extra && !!itemDef(it.id);
-      const _iconHtml = _isFood ? '🍲' : (_extra ? _gardenStorageItemIcon(it.id,30) : itemIcon(it.id,30));
-      h += uiItemRow({
-        id:it.id,rarity:it.rarity,name:itemEntryName(it),sub:'',count:it.count,
-        iconHtml:_iconHtml,clickable:_clickable,style:_clickable ? '' : 'cursor:default'
-      });
-    }
-    return h + '</div></section>';
+  function addMap(map){
+    if(!map) return;
+    for(const k in map){ const sp = k.split('@'); items.push({ id:sp[0],rarity:sp[1],count:map[k] }); }
   }
-  const _cArr = [], _sArr = [], _mArr = [], _lqArr = [], _tArr = [], _aArr = [];
-  if(d.crops){ for(const k in d.crops){ const sp = k.split('@'); _cArr.push({ id: sp[0], rarity: sp[1], count: d.crops[k] }); } }
-  if(d.seeds){ for(const k in d.seeds){ const sp = k.split('@'); _sArr.push({ id: sp[0], rarity: sp[1], count: d.seeds[k] }); } }
-  if(d.mats){ for(const k in d.mats){ _mArr.push({ id: k, rarity: '一般', count: d.mats[k] }); } }
-  if(d.liquor){ for(const k in d.liquor){ const sp = k.split('@'); _lqArr.push({ id: sp[0], rarity: sp[1], count: d.liquor[k] }); } }
+  addMap(d.crops);addMap(d.seeds);addMap(d.liquor);
+  if(d.mats){ for(const k in d.mats) items.push({ id:k,rarity:'一般',count:d.mats[k] }); }
   if(d.merchant){
-    if(d.merchant.seed) _sArr.push.apply(_sArr,Object.keys(d.merchant.seed).map(function(k){ return d.merchant.seed[k]; }));
-    if(d.merchant.throw) _tArr.push.apply(_tArr,Object.keys(d.merchant.throw).map(function(k){ return d.merchant.throw[k]; }));
-    if(d.merchant.ammo) _aArr.push.apply(_aArr,Object.keys(d.merchant.ammo).map(function(k){ return d.merchant.ammo[k]; }));
+    for(const key of ['seed','throw','ammo']){
+      const src = d.merchant[key]; if(!src) continue;
+      for(const k in src) items.push(src[k]);
+    }
+    if(d.merchant.foodBatches > 0) items.push({ id:'food',rarity:'一般',count:d.merchant.foodBatches });
   }
-  body += _catHtml('crops', '🌾 作物', _cArr);
-  body += _catHtml('seeds', '🌰 種子', _sArr);
-  body += _catHtml('throw', '💣 投擲物', _tArr);
-  body += _catHtml('ammo', '🎖️ 彈藥', _aArr);
-  body += _catHtml('mats', '🔩 材料', _mArr);
-  body += _catHtml('liquor', '🍶 私酒', _lqArr);
-  if(d.merchant && d.merchant.foodBatches > 0) body += _catHtml('mfood', '🍲 食物', [{ id:'food', rarity:'一般', count: d.merchant.foodBatches }]);
+  body += uiItemGroups(items,{namespace:'offlineGarden'});
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
@@ -121,10 +102,10 @@ function _openBattleLogDetail(entry){
     body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">損壞地塊 ' + _s.broken.length + ' 處</div>';
   }
   if(!win && _s.stolen && _s.stolen.length){
-    body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">掠奪</div>' + uiItemGroups(_s.stolen,{namespace:'raid.stolen'});
+    body += uiReportItems('掠奪',_s.stolen,{namespace:'raid.stolen',tone:'loss'});
   }
   if(win && _s.loot && _s.loot.length){
-    body += '<div class="divider"></div><div style="color:#4caf50;font-size:11px">獲得</div>' + uiItemGroups(_s.loot,{namespace:'raid.loot'});
+    body += uiReportItems('獲得',_s.loot,{namespace:'raid.loot',tone:'gain'});
   }
   const ft = document.createElement('div');
   ft.className = 'modal-ft';

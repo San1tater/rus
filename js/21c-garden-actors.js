@@ -82,7 +82,7 @@ function _gardenFarmExecute(srv, task, t, actor, isOffline){
     _p.fertExpireAt = t + 45 * 60 * 1000;
     state.garden.compostNextIdx = (task.plotIdx + 1) % plots.length;
     if(actor) actor._hasCompost = false;
-    _log(_srvLbl + ' 施肥 ' + plotCoordName(task.plotIdx), 'fertilize');
+    _log(_srvLbl + ' 施肥', 'fertilize');
     return { ok: true, fertilize: true };
   }
   const plot = plots[task.plotIdx];
@@ -96,7 +96,7 @@ function _gardenFarmExecute(srv, task, t, actor, isOffline){
     const _info = _cropDef ? ('<span class="r-' + c.rarity + '">' + _cropDef.name + '（' + c.rarity + '）</span>') : '作物';
     plot.crop = null;
     servantAddExp(srv, 3);
-    _log(_srvLbl + ' 清理腐爛作物（' + plotCoordName(task.plotIdx) + ' · ' + _info + '）', 'clean');
+    _log(_srvLbl + ' 清理腐爛作物（' + _info + '）', 'clean');
     return { ok: true, clean: true };
   }
   if(task.type === 'harvest'){
