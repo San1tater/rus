@@ -650,6 +650,7 @@ function _openSoilDetail(){
     const remainMs = Math.max(0, p.crop.matureAt - now);
     list.push({
       idx: i,
+      seedId: p.crop.seedId,
       seedName: seed.name,
       rarity: p.crop.rarity,
       cropName: (CROPS[seed.cropId] || {}).name || '',
@@ -662,8 +663,8 @@ function _openSoilDetail(){
   body += '<div class="divider"></div>';
   for(const it of list){
     body += '<div style="padding:6px 0;border-bottom:1px dashed #2a231c">';
-    body += '<div class="' + rarityClass(it.rarity) + '" style="font-size:12px;font-weight:bold">' + plotCoordName(it.idx) + ' · ' + it.seedName + '</div>';
-    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">' + it.rarity + ' · 產出 ' + it.cropName + ' · 每小時 +' + it.ratePerHour + ' · 剩餘 ' + it.remainSec + ' 秒</div>';
+    body += '<div class="' + rarityClass(it.rarity) + '" style="font-size:12px;font-weight:bold;display:flex;align-items:center;gap:6px">' + uiItemIconBadge(it.seedId,it.rarity,24) + '<span>' + it.seedName + '</span></div>';
+    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">產出 ' + it.cropName + ' · 每小時 +' + it.ratePerHour + ' · 剩餘 ' + it.remainSec + ' 秒</div>';
     body += '</div>';
   }
   const ft = document.createElement('div');
@@ -1057,7 +1058,7 @@ function _wkGetCandidates(){
     else if(loc === 'passenger') lbl = '載員#' + ((locData && locData.passengerIdx != null) ? (locData.passengerIdx + 1) : '?') + _tag(slot);
     else if(loc === 'guard'){
       var ti = (locData && locData.towerIdx != null) ? locData.towerIdx : -1;
-      lbl = '守衛 ' + ((typeof plotCoordName === 'function' && ti >= 0) ? plotCoordName(ti) : ('#' + (ti + 1))) + _tag(slot);
+      lbl = '守衛' + _tag(slot);
     }
     var prev = byBase[baseId];
     if(prev){

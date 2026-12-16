@@ -447,7 +447,7 @@ function openGardenPlotPicker(idx, returnFn){
     body.appendChild(row);
   }
   const _pickerOnClose = (typeof returnFn === 'function') ? returnFn : closeModal;
-  const bd = openModal({ title: plotCoordName(idx) + ' · 建造', body: body, onClose: _pickerOnClose });
+  const bd = openModal({ title: '建造', body: body, onClose: _pickerOnClose });
   const rows = bd.querySelectorAll('.item-row[data-type]');
   Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
@@ -530,11 +530,7 @@ const id = p[0], rar = p[1];
 if(!SEEDS[id] || storage[k] <= 0) continue;
 list.push({ id:id, rarity:rar, count:storage[k], def:SEEDS[id] });
 }
-list.sort(function(a, b){
-const ra = sortByRarityDesc(a, b);
-if(ra !== 0) return ra;
-return (a.def.name || '').localeCompare(b.def.name || '', 'zh-Hant');
-});
+list.sort(sortItemEntries);
 let body = '';
 if(!list.length){
 body += uiEmptyHint('儲備中沒有種子');
@@ -546,13 +542,13 @@ body += uiItemRow({
   id:s.id,rarity:s.rarity,name:s.def.name,clickable:false,
   iconHtml:seedImgHtml(s.id,30),
   attrs:{'data-sid':s.id,'data-srar':s.rarity},
-  sub:s.rarity + ' · 生長 ' + Math.round(s.def.growMs / 1000) + ' 秒 · 收穫約 ' + yieldBase + ' ' + (cropDef ? cropDef.name : ''),
+  sub:'生長 ' + Math.round(s.def.growMs / 1000) + ' 秒 · 收穫約 ' + yieldBase + ' ' + (cropDef ? cropDef.name : ''),
   count:s.count
 });
 }
 }
 const bd = openModal({
-title:'選擇種子 · ' + plotCoordName(idx),
+title:'選擇種子',
 body:body,
 onClose:function(){ closeModal(); if(typeof returnFn === 'function') returnFn(); }
 });
@@ -627,9 +623,9 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
     body += _gardenPlotOwnersHtml(idx, 'farmer');
   body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">當前作物</div>';
   body += '<div style="display:flex;align-items:center;gap:8px;padding:8px;background:#1a1510;border:1px solid #2a231c;border-radius:5px">';
-  body += '<span style="font-size:24px;line-height:1;flex:0 0 auto">' + cropImgHtml(st.cropId, 24) + '</span>';
+  body += uiItemIconBadge(st.cropId,st.rarity,24,cropImgHtml(st.cropId,24));
   body += '<div style="flex:1;min-width:0">';
-  body += '<div class="' + rarityClass(st.rarity) + '" style="font-size:12px;font-weight:bold">' + st.cropName + '（' + st.rarity + '）</div>';
+  body += '<div class="' + rarityClass(st.rarity) + '" style="font-size:12px;font-weight:bold">' + st.cropName + '</div>';
   body += '<div id="gp-crop-status" style="font-size:10px;color:' + _st0.color + ';margin-top:2px">' + _st0.text + '</div>';
   body += '</div>';
   body += '</div>';
@@ -786,11 +782,7 @@ function renderGardenStorage(box){
       crops.push({id: id, rarity: rar, count: cnt, def: _def});
     }
   }
-  const sortFn = function(a, b){
-    const ra = sortByRarityDesc(a, b);
-    if(ra !== 0) return ra;
-    return (a.def.name || '').localeCompare(b.def.name || '', 'zh-Hant');
-  };
+  const sortFn = sortItemEntries;
   seeds.sort(sortFn); crops.sort(sortFn);
   const MIN_CELLS = 16;
   function _draw(){
@@ -834,11 +826,6 @@ function renderGardenStorage(box){
 /* ===== 僕人 ===== */
 /* ===== 僕人工作狀態判定 ===== */
 
-function plotCoordName(idx){
-  const col = idx % 4;
-  const row = Math.floor(idx / 4);
-  return 'ABCD'[col] + (row + 1);
-}
 /* 僕人卡片左上角徽章：車站編組 = 🚂（20-station.js 標題同源）；後院工作 = 🌱（tabbar 同源）。
    車站優先（已編組即不在後院執勤）。判定重用既有 _isServantInStation。 */
 function _srvBadge(s){
@@ -882,10 +869,10 @@ function openGardenStorageDetail(id, rarity){
   ft.innerHTML = '';
   let body = '';
   body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold;display:flex;align-items:center;gap:8px">';
-  body += '<span style="font-size:28px;line-height:1">' + icon + '</span>';
+  body += uiItemIconBadge(id,rarity,28,icon);
   body += '<span class="' + rarityClass(rarity) + '">' + nm + '</span>';
   body += '</div>';
-  body += '<div class="detail-sub">' + rarity + ' · 儲備 ×' + count + '</div>';
+  body += '<div class="detail-sub">儲備 ×' + count + '</div>';
   if(isSeed){
     const cropDef = CROPS[def.cropId];
     const yieldBase = Math.max(1, Math.round(def.baseYield * (RARITY_MULT[rarity] || 1)));
@@ -1018,7 +1005,7 @@ function gardenCleanup(idx){
   plot.crop = null;
   save();
   try{ closeModal(); }catch(e){}
-  _gardenLog('手動清理腐爛作物（' + plotCoordName(idx) + ' · ' + _info + '）', 'clean');
+  _gardenLog('手動清理腐爛作物（' + _info + '）', 'clean');
   renderGardenGrid();
   renderGardenContent();
 }

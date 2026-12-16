@@ -887,6 +887,7 @@ function _stPickCrew(role){
     if(o === 'crew' && srv.id !== cur) continue;
     avail.push(srv);
   }
+  avail.sort(_gpSrvCmp);
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇 ' + CREW_LABELS[role] + '</div>';
   if(cur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
   if(!avail.length) body += uiEmptyHint('沒有可用僕人');
@@ -944,6 +945,7 @@ function _stPickPassenger(){
   for(let i = 0; i < state.servants.length; i++){
     if(!occ[state.servants[i].id]) avail.push(state.servants[i]);
   }
+  avail.sort(_gpSrvCmp);
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇載員</div>';
   if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){
@@ -1185,10 +1187,7 @@ function _stPickEquip(idx, slot){
       list.push({ id:pp4[0], rarity:pp4[1], def:AMMO[pp4[0]], count:Math.min(AMMOBOX_CAPACITY, state.inventory[k4]) });
     }
   }
-  list.sort(function(a, b){
-    const rd = sortByRarityDesc(a, b);
-    return rd !== 0 ? rd : (a.def.name || '').localeCompare(b.def.name || '', 'zh-Hant');
-  });
+  list.sort(sortItemEntries);
   let body = '';
   const hasCur = (slot === 'primaryWeapon' && p.primaryWeapon) || (slot === 'helmet' && p.helmet) || (slot === 'body' && p.body) || (slot === 'ammoPouch' && p.ammoPouch) || (slot === 'ammoBox' && p.ammoBox);
   if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（不影響其它位置）</div></div></div>';
@@ -1207,7 +1206,7 @@ function _stPickEquip(idx, slot){
     body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-eid="' + it.id + '" data-rid="' + it.rarity + '">'
       + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div>'
       + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _acHtml + '</div>'
-      + '<div class="sub">' + it.rarity + ' · ' + wl + '</div></div>'
+      + '<div class="sub">' + wl + '</div></div>'
       + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
   }
   const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
@@ -1307,8 +1306,7 @@ function _stPickGrenade(idx, gi){
   }
   list.sort(function(a, b){
     if(a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
-    const rd = sortByRarityDesc(a, b);
-    return rd !== 0 ? rd : (a.def.name || '').localeCompare(b.def.name || '', 'zh-Hant');
+    return sortItemEntries(a,b);
   });
 
   let body = '';
@@ -1323,7 +1321,7 @@ function _stPickGrenade(idx, gi){
     const _stockTxt = it.count > 0 ? ('×' + it.count) : '缺貨';
     const _curBadge = it.isCurrent ? ' <span style="color:#e8a33d;font-size:9px">（當前配置）</span>' : '';
     const wl = gw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
-    body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-gid="' + it.id + '" data-grid="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _curBadge + '</div><div class="sub">' + it.rarity + ' · ' + wl + ' · <span style="color:' + _stockCol + '">' + _stockTxt + '</span></div></div>' + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
+    body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-gid="' + it.id + '" data-grid="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _curBadge + '</div><div class="sub">' + wl + ' · <span style="color:' + _stockCol + '">' + _stockTxt + '</span></div></div>' + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
   }
 
   const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
@@ -1479,6 +1477,7 @@ function _stSwapPassenger(idx){
     if(o === 'passenger') continue;
     avail.push(srv);
   }
+  avail.sort(_gpSrvCmp);
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇替換載員（裝備欄保留）</div>';
   if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){

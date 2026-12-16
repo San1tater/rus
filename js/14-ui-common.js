@@ -43,7 +43,6 @@ function _armorClassWithSub(def){
 }
 
 let _inventoryScrollPos = 0;
-const inventoryCollapsed = {};
 const ARMOR_SLOT_ORDER = { head:0, face:1, top:2, pants:3, shoes:4, backpack:5 };
 const WEAPON_TYPE_ORDER = { '突擊步槍':0, '機槍':1, '衝鋒槍':2, '狙擊槍':3, '手槍':4, '霰彈槍':5, '刺刀':6, '刀':7, '手榴彈':8 };
 function _subCatOrder(it){
@@ -124,6 +123,41 @@ function uiStatLine(label, value, opts){
 function uiEmptyHint(text, style){
   return '<div class="empty-hint"' + (style ? ' style="' + escapeHtml(style) + '"' : '') + '>' + escapeHtml(String(text)) + '</div>';
 }
+/* 所有可分類彈窗共用同一狀態、箭頭與點擊行為；內容仍由各頁自己的資料生成。 */
+function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
+function uiCategoryHeader(key, label, count){
+  const collapsed = uiCategoryCollapsed(key);
+  const amount = count === null || count === undefined ? '' : ' (' + count + ')';
+  return '<div class="cat-header" data-ui-cat="' + escapeHtml(key) + '"><span>' + escapeHtml(label) + amount + '</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
+}
+function uiBindCategoryHeaders(bd, onChange){
+  if(!bd) return;
+  bd.querySelectorAll('.cat-header[data-ui-cat]').forEach(function(header){
+    header.onclick = function(){
+      const key = header.getAttribute('data-ui-cat');
+      window._collapseStates[key] = !uiCategoryCollapsed(key);
+      const body = header.parentNode && header.parentNode.querySelector('[data-ui-cat-body]');
+      if(body){
+        body.hidden = uiCategoryCollapsed(key);
+        const arrow = header.querySelector('span:last-child'); if(arrow) arrow.textContent = body.hidden ? '▶' : '▼';
+      } else {
+        closeModal();
+        if(typeof onChange === 'function') onChange();
+      }
+    };
+  });
+}
+/* 圖標與底色始終一起描述同一實體；底色不再另配一段稀有度文字。 */
+function uiItemIconBadge(id,rarity,size,iconHtml){
+  const px = size || 30;
+  const content = iconHtml != null ? iconHtml : (id ? itemIcon(id,px) : '');
+  return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity || '一般')) + ';flex:0 0 auto">' + content + '</span>';
+}
+function uiServantIconBadge(srv,size){
+  const px = size || 30, type = srv && srv.type || 'farmer', rarity = srv && srv.rarity || '一般';
+  const src = 'icons/servants/' + type + '.png';
+  return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity)) + ';flex:0 0 auto"><img src="' + src + assetSuffix(src) + '" style="width:100%;height:100%;object-fit:contain" alt=""></span>';
+}
 function uiItemRow(opts){
   opts = opts || {};
   const id = opts.id || '';
@@ -154,6 +188,74 @@ function uiItemRow(opts){
     + '</div>';
 }
 
+/* 物品報告共用模型：合併、分類、排序、收合與詳情返回只實現一次。
+   類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
+const UI_ITEM_GROUP_DEFS = [
+  {id:'weapon',label:'⚔️ 武器'},{id:'armor',label:'🛡️ 裝備'},{id:'ammo',label:'🔫 彈藥'},
+  {id:'consume',label:'💊 消耗品'},{id:'material',label:'🔧 材料'},{id:'seed',label:'🌰 種子'},
+  {id:'crop',label:'🌾 作物'},{id:'food',label:'🍲 食物'},{id:'liquor',label:'🍶 私酒'},{id:'misc',label:'📦 其他'}
+];
+function uiMergeItemEntries(items){
+  const merged = {};
+  for(const src of items || []){
+    if(!src) continue;
+    const id = src.id || src.cropId || '';
+    if(!id) continue;
+    const rarity = src.rarity || '一般', key = id + '@' + rarity;
+    if(!merged[key]) merged[key] = Object.assign({},src,{id:id,rarity:rarity,count:0});
+    merged[key].count += Math.max(0,Number(src.count) || 0);
+  }
+  return Object.values(merged).filter(function(it){
+    return it.count > 0 && !!(it.name || it.id === 'food' || (it.def && it.def.name) || itemDef(it.id) || SEEDS[it.id] || CROPS[it.id] || (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id]));
+  });
+}
+function uiItemGroups(items,opts){
+  opts = opts || {};
+  const namespace = opts.namespace || 'items', groups = {};
+  for(const it of uiMergeItemEntries(items)){
+    let cat = it.category || (it.id === 'food' ? 'food' : (it.id === 'liquor' ? 'liquor' : itemCat(it.id)));
+    if(!UI_ITEM_GROUP_DEFS.some(function(x){ return x.id === cat; })) cat = 'misc';
+    (groups[cat] || (groups[cat] = [])).push(it);
+  }
+  let html = '';
+  for(const def of UI_ITEM_GROUP_DEFS){
+    const list = groups[def.id];
+    if(!list || !list.length) continue;
+    list.sort(sortItemEntries);
+    const key = namespace + '.' + def.id, collapsed = uiCategoryCollapsed(key);
+    html += '<section data-ui-group="' + key + '">'
+      + uiCategoryHeader(key,def.label,list.length)
+      + '<div data-ui-cat-body' + (collapsed ? ' hidden' : '') + '>';
+    for(const it of list){
+      const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
+      let iconHtml = it.iconHtml;
+      if(iconHtml == null && it.imgSrc) iconHtml = '<img src="' + escapeHtml(it.imgSrc) + '" style="width:30px;height:30px;object-fit:contain" alt="">';
+      if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
+      if(iconHtml == null && id === 'food') iconHtml = '🍲';
+      const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
+      html += uiItemRow({
+        id:id,rarity:it.rarity,name:itemEntryName(it),sub:it.sub != null ? it.sub : (id === 'food' ? '' : (d && d.type ? d.type : '')),
+        count:it.count,iconHtml:iconHtml,clickable:clickable,style:it.style,
+        nameHtml:it.nameHtml,extraHtml:it.extraHtml,attrs:it.attrs
+      });
+    }
+    html += '</div></section>';
+  }
+  return html;
+}
+function uiBindItemGroups(bd,opts){
+  opts = opts || {};
+  if(!bd) return;
+  uiBindCategoryHeaders(bd);
+  bd.querySelectorAll('.item-row[data-iid]').forEach(function(row){
+    row.onclick = function(){
+      const id = row.dataset.iid, rarity = row.dataset.irar || '一般';
+      if(typeof opts.onItem === 'function') opts.onItem(id,rarity,row);
+      else if(typeof openItemDetail === 'function') openItemDetail(id,rarity,opts.returnFn);
+    };
+  });
+}
+
 /* ============== 裝備詳情 / 比較 ============== */
 function openSlotDetail(slot){
   const id = state.player.equipped[slot];
@@ -164,8 +266,8 @@ function openSlotDetail(slot){
     const ac = _armorClassWithSub(def);
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
     const dVal = def.dmg != null ? Math.round(def.dmg * (RARITY_MULT[rar] || 1)) : null;
-    body += '<div class="detail-title ' + rarityClass(rar) + '">' + itemIcon(id, 30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
-    body += '<div class="detail-sub">' + slotLabel(slot) + ' · 稀有度：' + rar + '</div>';
+    body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
+    body += '<div class="detail-sub">' + slotLabel(slot) + '</div>';
     /* 類型→口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     body += uiStatLine('類型',def.type || (def.slot ? '裝備' : '—'));
     if(def.cal) body += uiStatLine('口徑',def.cal);
@@ -213,14 +315,13 @@ function openSlotDetail(slot){
     } else {
       if(invalid.length){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">🗑️ 移除無效物品 ' + invalid.length + ' 項</div>';
-        for(const it of invalid) rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px">· ' + it.id + ' ×' + it.cnt + '</div>';
+        /* 無效物品的內部 ID 不展示；類別與總數已足夠說明整理結果。 */
       }
       if(merged.length){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">🔀 合併重複物品 ' + merged.length + ' 項</div>';
         for(const it of merged){
-          const d = itemDef(it.id);
-          const name = d ? d.name : it.id;
-          rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px">· ' + name + '（' + it.rar + ' ×' + it.cnt + '）已分解為材料</div>';
+          const name = itemEntryName(it);
+          rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px;display:flex;align-items:center;gap:5px">' + uiItemIconBadge(it.id,it.rar,20) + '<span>' + escapeHtml(name) + ' ×' + it.cnt + ' 已分解為材料</span></div>';
         }
       }
     }
@@ -262,7 +363,7 @@ function openSlotPicker(slot, returnFn){
       body += uiItemRow({
         id:it.id,rarity:it.rarity,
         nameHtml:escapeHtml(it.def.name) + _acHtml,
-        sub:(it.def.type || slot) + ' · ' + it.rarity + (_w ? ' · ' + _w : ''),
+        sub:(it.def.type || window.slotLabel(slot)) + (_w ? ' · ' + _w : ''),
         count:slot === 'throwable' ? it.count : null,
         countText:slot === 'throwable' ? null : (_now ? '使用中' : '')
       });
@@ -326,13 +427,11 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   const newDef = itemDef(newId);
   const oldDef = oldId ? itemDef(oldId) : null;
   const isArmorSlot = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
-  const iconBox = function(rar, id){
-    return '<span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:5px;background:' + rarityBg(rar) + ';flex-shrink:0">' + itemIcon(id, 30) + '</span>';
-  };
+  const iconBox = function(rar, id){ return uiItemIconBadge(id,rar,34,itemIcon(id,30)); };
   let body = '';
 
   if(oldDef){
-    body += '<div class="cmp-header"><div class="cmp-name old">' + oldDef.name + '<br>（' + oldRarity + '）</div><div class="cmp-name new">' + newDef.name + '<br>（' + newRarity + '）</div></div>';
+    body += '<div class="cmp-header"><div class="cmp-name old" style="display:flex;align-items:center;gap:6px">' + iconBox(oldRarity,oldId) + '<span>' + oldDef.name + '</span></div><div class="cmp-name new" style="display:flex;align-items:center;gap:6px">' + iconBox(newRarity,newId) + '<span>' + newDef.name + '</span></div></div>';
     body += '<div class="cmp-title">← 舊裝備 &nbsp;|&nbsp; 屬性 &nbsp;|&nbsp; 新裝備 →</div>';
     const stats = [{key:'dmg',label:'傷害'},{key:'armor',label:'護甲值'},{key:'mag',label:'彈匣'},{key:'rpm',label:'射速'},{key:'range',label:'射程'},{key:'heal',label:'治療'},{key:'detectableMult',label:'被發現距離',detect:true}];
     for(const st of stats){
@@ -374,7 +473,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     const ac = _armorClassWithSub(newDef);
     const dVal = (newDef.dmg != null) ? Math.round(newDef.dmg * (RARITY_MULT[newRarity] || 1)) : null;
     body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + iconBox(newRarity, newId) + ' ' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
-    body += '<div class="detail-sub">稀有度：' + newRarity + '</div>';
     /* rev-fix-unify-order-equiv: 統一順序 */
     body += '<div class="stat-line"><span class="k">裝備槽</span><span class="v">' + slotLabel(slot) + '</span></div>';
     if(newDef.type) body += '<div class="stat-line"><span class="k">類型</span><span class="v">' + newDef.type + '</span></div>';
@@ -428,13 +526,8 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
 /* ============== 倉庫 ============== */
 function openInventory(){
   const list = invList().sort(function(a, b){
-    const rd = sortByRarityDesc(a, b);
-    if(rd !== 0) return rd;
     const so = _subCatOrder(a) - _subCatOrder(b);
-    if(so !== 0) return so;
-    const an = (a.def && a.def.name) || '';
-    const bn = (b.def && b.def.name) || '';
-    return an.localeCompare(bn, 'zh-Hant');
+    return so !== 0 ? so : sortItemEntries(a, b);
   });
   let body = '';
   if(!list.length){
@@ -445,19 +538,20 @@ function openInventory(){
     const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:'🔧 材料', misc:'📦 其他' };
     for(const g in groups){
       if(!groups[g].length) continue;
-      const collapsed = inventoryCollapsed[g];
-      body += '<div class="cat-header" data-cat="' + g + '"><span>' + names[g] + ' (' + groups[g].length + ')</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
+      const collapsed = uiCategoryCollapsed('inventory.' + g);
+      body += uiCategoryHeader('inventory.' + g, names[g], groups[g].length);
       if(!collapsed){
         for(const it of groups[g]){
           if(!it.def) continue;
           const ac = _armorClassWithSub(it.def);
           const dVal = (it.def.dmg != null) ? Math.round(it.def.dmg * (RARITY_MULT[it.rarity] || 1)) : null;
           const isArmorDef = it.def.slot === 'head' || it.def.slot === 'face' || it.def.slot === 'top' || it.def.slot === 'pants' || it.def.slot === 'shoes';
-          const sub = it.rarity
-            + (it.def.type ? ' · ' + it.def.type : '')
-            + (it.def.cal ? ' · ' + it.def.cal : '')
-            + (!isArmorDef && it.def.penMM ? ' · 穿深 ' + it.def.penMM + ' mm' : '')
-            + (dVal != null ? ' · 傷害 ' + dVal : '');
+          const subParts = [];
+          if(it.def.type) subParts.push(it.def.type);
+          if(it.def.cal) subParts.push(it.def.cal);
+          if(!isArmorDef && it.def.penMM) subParts.push('穿深 ' + it.def.penMM + ' mm');
+          if(dVal != null) subParts.push('傷害 ' + dVal);
+          const sub = subParts.join(' · ');
           body += uiItemRow({
             id:it.id,rarity:it.rarity,sub:sub,count:it.count,
             nameHtml:escapeHtml(it.def.name) + (ac ? ' <span class="armor-class">' + ac + '</span>' : '')
@@ -469,14 +563,7 @@ function openInventory(){
   const bd = openModal({ title: '物品倉庫', body: body });
   if(_inventoryScrollPos > 0) bd.scrollTop = _inventoryScrollPos;
   bd.onscroll = function(){ _inventoryScrollPos = bd.scrollTop; };
-  bd.querySelectorAll('.cat-header').forEach(function(h){
-    h.onclick = function(){
-      const cat = h.dataset.cat;
-      inventoryCollapsed[cat] = !inventoryCollapsed[cat];
-      closeModal();
-      openInventory();
-    };
-  });
+  uiBindCategoryHeaders(bd, openInventory);
   bd.querySelectorAll('.item-row').forEach(function(row){
     row.onclick = function(){ openItemDetail(row.dataset.iid, row.dataset.irar, openInventory); };
   });
@@ -488,9 +575,9 @@ function openItemDetail(id, rarity, returnFn){
   const ac = _armorClassWithSub(d);
   const dVal = (d.dmg != null) ? Math.round(d.dmg * (RARITY_MULT[rarity] || 1)) : null;
   const isArmorDef = d.slot === 'head' || d.slot === 'face' || d.slot === 'top' || d.slot === 'pants' || d.slot === 'shoes';
-  const iconBox = '<span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:5px;background:' + rarityBg(rarity) + ';flex-shrink:0">' + itemIcon(id, 30) + '</span>';
+  const iconBox = uiItemIconBadge(id,rarity,34,itemIcon(id,30));
   let body = '<div class="detail-title ' + rarityClass(rarity) + '">' + iconBox + ' ' + d.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
-  body += '<div class="detail-sub">稀有度：' + rarity + '</div>';
+
   if(d.type) body += uiStatLine('類型',d.type);
   if(d.cal) body += uiStatLine('口徑',d.cal);
   if(d.slot === 'throwable'){
@@ -530,52 +617,10 @@ function openItemDetail(id, rarity, returnFn){
 function openOfflineDetail(log){
   const items = (log && log.items) || [];
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + (log.html || '') + '</div>';
-  if(!items.length){
-    body += '<div class="empty-hint">無獲得物資</div>';
-  } else {
-    const groups = { weapon:[], armor:[], ammo:[], consume:[], material:[], misc:[] };
-    for(const it of items){
-      const cat = itemCat(it.id);
-      if(groups[cat]) groups[cat].push(it);
-      else groups.misc.push(it);
-    }
-    /* rev-fix-offline-sort: 稀有度 desc → 名稱 */
-    for(const g in groups){
-      groups[g].sort(function(a, b){
-        const rd = sortByRarityDesc(a, b);
-        if(rd !== 0) return rd;
-        const ad = itemDef(a.id) || { name: a.id };
-        const bd = itemDef(b.id) || { name: b.id };
-        return (ad.name || '').localeCompare(bd.name || '', 'zh-Hant');
-      });
-    }
-    const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:'🔧 材料', misc:'📦 其他' };
-    if(!window._offlineCollapsed) window._offlineCollapsed = {};
-    for(const g in groups){
-      if(!groups[g].length) continue;
-      const col = window._offlineCollapsed[g];
-      body += '<div class="cat-header" data-ocat="' + g + '" style="cursor:pointer"><span>' + names[g] + ' (' + groups[g].length + ')</span><span>' + (col ? '▶' : '▼') + '</span></div>';
-      if(!col){
-        for(const it of groups[g]){
-          const def = itemDef(it.id);
-          if(!def) continue;
-          const sub = it.rarity + (def.type ? ' · ' + def.type : '');
-          body += uiItemRow({id:it.id,rarity:it.rarity,sub:sub,count:it.count});
-        }
-      }
-    }
-  }
+  if(!items.length) body += '<div class="empty-hint">無獲得物資</div>';
+  else body += uiItemGroups(items,{namespace:'offline'});
   const bd = openModal({ title: '離線獲得物資', body: body });
-  bd.querySelectorAll('.cat-header[data-ocat]').forEach(function(h){
-    h.onclick = function(){
-      window._offlineCollapsed[h.dataset.ocat] = !window._offlineCollapsed[h.dataset.ocat];
-      closeModal();
-      openOfflineDetail(log);
-    };
-  });
-  bd.querySelectorAll('.item-row').forEach(function(r){
-    r.onclick = function(){ closeModal(); openItemDetail(r.dataset.iid, r.dataset.irar, function(){ openOfflineDetail(log); }); };
-  });
+  uiBindItemGroups(bd,{returnFn:function(){ openOfflineDetail(log); }});
 }
 
 /* 通用日誌的詳情能力按事件類型登記；新增類型不需修改列表與點擊流程。 */

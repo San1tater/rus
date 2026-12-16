@@ -7,28 +7,8 @@
  *   _gardenActors / _gardenActorTimer / _gardenActorCanvasRAF）
  * 以 var = window.xxx = 形式暴露。 */
 
-function _logCat(key, title, count, collapsed){
-  return '<div class="cat-header" data-gcat="' + key + '" style="cursor:pointer"><span>' + title + ' (' + count + ')</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
-}
-
 function _bindGardenLogItems(bd, entry){
-  const headers = bd.querySelectorAll('.cat-header[data-gcat]');
-  for(const header of headers){
-    header.onclick = function(){
-      const key = header.getAttribute('data-gcat');
-      window._collapseStates['gl.'+key] = !window._collapseStates['gl.'+key];
-      closeModal(); _openGardenLogDetail(entry);
-    };
-  }
-  const rows = bd.querySelectorAll('.item-row[data-iid]');
-  for(const row of rows){
-    row.onclick = function(){
-      const iid = row.getAttribute('data-iid');
-      const irar = row.getAttribute('data-irar');
-      closeModal();
-      openItemDetail(iid, irar, function(){ _openGardenLogDetail(entry); });
-    };
-  }
+  uiBindItemGroups(bd,{returnFn:function(){ _openGardenLogDetail(entry); }});
 }
 
 function _openGardenLogDetail(entry){
@@ -51,20 +31,20 @@ function _openMerchantBatchDetail(entry){
   for(const _k of _keys){
     const _line = d.lines && d.lines[_k];
     if(!_line || !_line.items || !_line.items.length) continue;
-    const _meta = _gardenMerchantLineMeta(_k) || { icon: '?', title: _k };
-    const _col = !!window._collapseStates['gl.mb_' + _k];
-    body += '<div class="cat-header" data-gcat="mb_' + _k + '" style="cursor:pointer"><span>' + _meta.icon + ' ' + _meta.title + ' · ' + (_line.batches||0) + ' 批</span><span>' + (_col ? '▶' : '▼') + '</span></div>';
-    if(!_col){
-      for(const _it of _line.items){
-        body += uiItemRow({
-          id:_it.id,rarity:_it.rarity,sub:_it.rarity,count:_it.count,
-          name:_it.id === 'food' ? '食物' : undefined,
-          iconHtml:_it.id === 'food' ? '🍲' : undefined,
-          clickable:_it.id !== 'food',
-          style:_it.id === 'food' ? 'cursor:default' : ''
-        });
-      }
+    const _meta = _gardenMerchantLineMeta(_k) || { title: _k }, key = 'gl.mb_' + _k;
+    body += '<section>' + uiCategoryHeader(key,_meta.icon + ' ' + _meta.title + ' · ' + (_line.batches||0) + ' 批',null)
+      + '<div data-ui-cat-body' + (uiCategoryCollapsed(key) ? ' hidden' : '') + '>';
+    const _items = _line.items.slice().sort(sortItemEntries);
+    for(const _it of _items){
+      body += uiItemRow({
+        id:_it.id,rarity:_it.rarity,sub:'',count:_it.count,
+        name:_it.id === 'food' ? '食物' : undefined,
+        iconHtml:_it.id === 'food' ? '🍲' : undefined,
+        clickable:_it.id !== 'food',
+        style:_it.id === 'food' ? 'cursor:default' : ''
+      });
     }
+    body += '</div></section>';
   }
   if(!body) body = uiEmptyHint('無產出資料');
   const ft = document.createElement('div');
@@ -79,57 +59,38 @@ function _openOfflineGardenDetail(entry){
   const d = entry.detail;
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + escapeHtml(entry.text || '') + '</div>';
   function _catHtml(key, title, items){
-    if(!items || !items.length) return '';
-    const col = !!window._collapseStates['gl.og_' + key];
-    let h = '<div class="cat-header" data-gcat="og_' + key + '" style="cursor:pointer"><span>' + title + ' (' + items.length + ')</span><span>' + (col ? '▶' : '▼') + '</span></div>';
-    if(!col){
-      for(const it of items){
-        const _isFood = (it.id === 'food');
-        const _isGardenExtra = (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id]);
-        let def, _iconHtml, _clickable;
-        if(_isFood){
-          def = { name: '食物' };
-          _iconHtml = '🍲';
-          _clickable = false;
-        } else if(_isGardenExtra){
-          def = GARDEN_EXTRAS[it.id];
-          _iconHtml = '<img src="icons/garden/' + def.img + '.png' + assetSuffix('icons/garden/' + def.img + '.png') + '" style="width:30px;height:30px;object-fit:contain;display:block" alt="">';
-          _clickable = false;
-        } else {
-          def = itemDef(it.id) || { name: it.id };
-          _iconHtml = itemIcon(it.id, 30);
-          _clickable = true;
-        }
-        h += uiItemRow({
-          id:it.id,rarity:it.rarity,name:def.name,sub:it.rarity,count:it.count,
-          iconHtml:_iconHtml,clickable:_clickable,style:_clickable ? '' : 'cursor:default'
-        });
-      }
+    const ordered = uiMergeItemEntries(items).sort(sortItemEntries);
+    if(!ordered.length) return '';
+    const fullKey = 'gl.og_' + key, col = uiCategoryCollapsed(fullKey);
+    let h = '<section>' + uiCategoryHeader(fullKey,title,ordered.length) + '<div data-ui-cat-body' + (col ? ' hidden' : '') + '>';
+    for(const it of ordered){
+      const _isFood = it.id === 'food', _extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id];
+      const _clickable = !_isFood && !_extra && !!itemDef(it.id);
+      const _iconHtml = _isFood ? '🍲' : (_extra ? _gardenStorageItemIcon(it.id,30) : itemIcon(it.id,30));
+      h += uiItemRow({
+        id:it.id,rarity:it.rarity,name:itemEntryName(it),sub:'',count:it.count,
+        iconHtml:_iconHtml,clickable:_clickable,style:_clickable ? '' : 'cursor:default'
+      });
     }
-    return h;
+    return h + '</div></section>';
   }
-  const _cArr = [], _sArr = [], _mArr = [], _lqArr = [];
+  const _cArr = [], _sArr = [], _mArr = [], _lqArr = [], _tArr = [], _aArr = [];
   if(d.crops){ for(const k in d.crops){ const sp = k.split('@'); _cArr.push({ id: sp[0], rarity: sp[1], count: d.crops[k] }); } }
   if(d.seeds){ for(const k in d.seeds){ const sp = k.split('@'); _sArr.push({ id: sp[0], rarity: sp[1], count: d.seeds[k] }); } }
   if(d.mats){ for(const k in d.mats){ _mArr.push({ id: k, rarity: '一般', count: d.mats[k] }); } }
   if(d.liquor){ for(const k in d.liquor){ const sp = k.split('@'); _lqArr.push({ id: sp[0], rarity: sp[1], count: d.liquor[k] }); } }
+  if(d.merchant){
+    if(d.merchant.seed) _sArr.push.apply(_sArr,Object.keys(d.merchant.seed).map(function(k){ return d.merchant.seed[k]; }));
+    if(d.merchant.throw) _tArr.push.apply(_tArr,Object.keys(d.merchant.throw).map(function(k){ return d.merchant.throw[k]; }));
+    if(d.merchant.ammo) _aArr.push.apply(_aArr,Object.keys(d.merchant.ammo).map(function(k){ return d.merchant.ammo[k]; }));
+  }
   body += _catHtml('crops', '🌾 作物', _cArr);
   body += _catHtml('seeds', '🌰 種子', _sArr);
+  body += _catHtml('throw', '💣 投擲物', _tArr);
+  body += _catHtml('ammo', '🎖️ 彈藥', _aArr);
   body += _catHtml('mats', '🔩 材料', _mArr);
   body += _catHtml('liquor', '🍶 私酒', _lqArr);
-  if(d.merchant){
-    if(d.merchant.foodBatches > 0){
-      body += _catHtml('mfood', '🍲 食物生產線', [{ id:'food', rarity:'一般', count: d.merchant.foodBatches }]);
-    }
-    for(const _k of ['seed','throw','ammo']){
-      const _src = d.merchant[_k];
-      if(!_src) continue;
-      const _items = Object.keys(_src).map(function(kk){ return _src[kk]; });
-      if(!_items.length) continue;
-      const _meta = _gardenMerchantLineMeta(_k) || { icon: '?', title: _k };
-      body += _catHtml(_k, _meta.icon + ' ' + _meta.title, _items);
-    }
-  }
+  if(d.merchant && d.merchant.foodBatches > 0) body += _catHtml('mfood', '🍲 食物', [{ id:'food', rarity:'一般', count: d.merchant.foodBatches }]);
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
@@ -153,22 +114,23 @@ function _openBattleLogDetail(entry){
   if(_s.guardAmmoList && _s.guardAmmoList.length){
     body += '<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">守衛表現</div>';
     for(const ga of _s.guardAmmoList){
-      body += uiStatLine((ga.coord || '') + ' ' + ga.name,ga.ammoName + ' ×' + ga.count + ' · 傷害 ' + ga.dmg);
+      body += uiStatLine(ga.name,ga.ammoName + ' ×' + ga.count + ' · 傷害 ' + ga.dmg);
     }
   }
   if(!win && _s.broken && _s.broken.length){
-    body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">損壞：' + _s.broken.join(' ') + '</div>';
+    body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">損壞地塊 ' + _s.broken.length + ' 處</div>';
   }
   if(!win && _s.stolen && _s.stolen.length){
-    body += '<div style="color:#e05252;font-size:11px">掠奪：' + _lootHtml(_s.stolen, '#e05252') + '</div>';
+    body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">掠奪</div>' + uiItemGroups(_s.stolen,{namespace:'raid.stolen'});
   }
   if(win && _s.loot && _s.loot.length){
-    body += '<div class="divider"></div><div style="color:#4caf50;font-size:11px">獲得：' + _lootHtml(_s.loot, '#4caf50') + '</div>';
+    body += '<div class="divider"></div><div style="color:#4caf50;font-size:11px">獲得</div>' + uiItemGroups(_s.loot,{namespace:'raid.loot'});
   }
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
-  openModal({ title: '戰鬥詳情', body: body, footer: ft });
+  const bd = openModal({ title: '戰鬥詳情', body: body, footer: ft });
+  uiBindItemGroups(bd,{returnFn:function(){ _openBattleLogDetail(entry); }});
 }
 
 /* rev-fix-raid-realtime-log: 只更新右欄（戰鬥日誌），不重建左欄（生產日誌） */

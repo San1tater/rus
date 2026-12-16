@@ -24,7 +24,7 @@ function _fmtNextMealCountdown(){
 function openFoodPolicyPanel(){
   const servants = (state.servants || []).filter(function(s){
     return s.assignedPlots && s.assignedPlots.length > 0;
-  });
+  }).sort(_srvSortCmp);
   const POLICY_NAMES = _gpFoodPolicyNames('');
   if(!servants.length){
     openModal({ title: '定時餵食', body: '<div class="empty-hint">沒有正在工作的僕人</div>' });
@@ -35,7 +35,12 @@ function openFoodPolicyPanel(){
   for(const srv of servants){
     const def = SERVANT_TYPES[srv.type] || {name:'?'};
     const _img = 'icons/servants/' + srv.type + '.png' + assetSuffix('icons/servants/' + srv.type + '.png');
-    const plots = (srv.assignedPlots || []).map(function(i){ return plotCoordName(i); }).join('、');
+    const counts = {};
+    for(const i of (srv.assignedPlots || [])){
+      const plot = _gardenGetPlots()[i], name = plot && GARDEN_PLOT_TYPES[plot.type] ? GARDEN_PLOT_TYPES[plot.type].name : '';
+      if(name) counts[name] = (counts[name] || 0) + 1;
+    }
+    const plots = Object.keys(counts).map(function(name){ return name + (counts[name] > 1 ? ' ×' + counts[name] : ''); }).join('、');
     body += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #2a231c">';
     body += '<div style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:5px;background:' + rarityBg(srv.rarity) + ';flex:0 0 auto"><img style="width:26px;height:26px;object-fit:contain" src="' + _img + '" alt=""></div>';
     body += '<div style="flex:1;min-width:0">';
@@ -373,8 +378,6 @@ function _gardenDistilleryTick(t){
   const s = _gardenStorageInit();
   const curSeed = plot.preferredSeed || '';
   const curLegacy = (!curSeed && plot.preferredCrop) ? plot.preferredCrop : '';
-  const rarOrder = ['破舊','一般','庫存','精品','傳奇'];
-
   const entries = [];
   for(const k in s){
     const p = k.split('@');
@@ -383,13 +386,7 @@ function _gardenDistilleryTick(t){
     if(s[k] <= 0) continue;
     entries.push({ cropId: id, rarity: rar, count: s[k] });
   }
-  entries.sort(function(a, b){
-    const an = (CROPS[a.cropId] || {}).name || a.cropId;
-    const bn = (CROPS[b.cropId] || {}).name || b.cropId;
-    const nc = an.localeCompare(bn, 'zh-Hant');
-    if(nc !== 0) return nc;
-    return rarOrder.indexOf(a.rarity) - rarOrder.indexOf(b.rarity);
-  });
+  entries.sort(sortItemEntries);
 
   const isAny = (!curSeed && !curLegacy);
   let body = '';
@@ -406,7 +403,7 @@ function _gardenDistilleryTick(t){
       const cdef = CROPS[e.cropId] || { name: e.cropId };
       const key = e.cropId + '@' + e.rarity;
       body += uiItemRow({
-        id:e.cropId,rarity:e.rarity,name:cdef.name,sub:e.rarity,count:e.count,
+        id:e.cropId,rarity:e.rarity,name:cdef.name,sub:'',count:e.count,
         clickable:false,attrs:{'data-crop-id':key},
         style:key === curSeed ? 'border-color:#e8a33d;background:#2a1f10;' : ''
       });
@@ -669,7 +666,7 @@ function _openLiquorDetail(){
       var status = it.active ? "\u904B\u4F5C\u4E2D" : (it.enabled ? "\u7F3A\u8FB2\u6C11" : "\u5DF2\u505C\u7528");
       var color = it.active ? "#7ee07e" : "#e05252";
       body += "<div style=\"padding:6px 0;border-bottom:1px dashed #2a231c\">";
-      body += "<div style=\"font-size:12px;font-weight:bold;color:#e8a33d\">" + plotCoordName(it.idx) + " \u00B7 <span style=\"color:" + color + "\">" + status + "</span></div>";
+      body += "<div style=\"font-size:12px;font-weight:bold;color:#e8a33d\">蒸餾室 · <span style=\"color:" + color + "\">" + status + "</span></div>";
       body += "<div style=\"font-size:10px;color:#a89a85;margin-top:2px\">\u6BCF 5 \u5206\u9418 1 \u74F6\uFF08每小時 12 瓶\uFF09</div>";
       body += "</div>";
     }
@@ -749,7 +746,8 @@ function _gardenRepairConfirm(idx){
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="gp-rp-ok">修理</button><button class="btn ghost" id="gp-rp-cancel">取消</button>';
-  const body = '<div style="font-size:13px;color:#e8a33d;font-weight:bold">' + plotCoordName(idx) + ' · 損壞</div>' +
+  const plot = _gardenGetPlots()[idx], plotName = plot && GARDEN_PLOT_TYPES[plot.type] ? GARDEN_PLOT_TYPES[plot.type].name : '設施';
+  const body = '<div style="font-size:13px;color:#e8a33d;font-weight:bold">' + plotName + ' · 損壞</div>' +
     '<div class="detail-sub">需要材料：🔩20 🪵10</div>';
   openModal({ title: '修理', body: body, footer: ft });
   ft.querySelector('#gp-rp-cancel').onclick = closeModal;
@@ -856,7 +854,7 @@ function _gardenTowerPickEquip(idx, slot){
     body += '<div class="item-row" data-eid="' + it.id + '" data-erar="' + it.rarity + '">'
       + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 30) + '</div>'
       + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _acHtml + '</div>'
-      + '<div class="sub">' + it.rarity + '</div></div>'
+      + '</div>'
       + (_now ? '<div class="cnt">使用中</div>' : '') + '</div>';
   }
   const bd = openModal({ title: '選擇裝備（' + window.slotLabel(slot) + '）', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
@@ -898,7 +896,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   let body = '<div class="item-row" data-amid=""><div class="icon">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
   for(const a of ammos){
     const d = AMMO[a];
-    body += '<div class="item-row" data-amid="' + a + '"><div class="icon" style="background:' + rarityBg(d.rarity) + '">' + itemIcon(a, 30) + '</div><div class="info"><div class="nm ' + rarityClass(d.rarity) + '">' + d.name + '</div><div class="sub">' + d.rarity + ' · 穿甲 ' + (d.penMM||0) + ' · 傷害 ' + (d.dmg||0) + '</div></div><div class="cnt">×' + invCount(a, d.rarity) + '</div></div>';
+    body += '<div class="item-row" data-amid="' + a + '"><div class="icon" style="background:' + rarityBg(d.rarity) + '">' + itemIcon(a, 30) + '</div><div class="info"><div class="nm ' + rarityClass(d.rarity) + '">' + d.name + '</div><div class="sub">穿甲 ' + (d.penMM||0) + ' · 傷害 ' + (d.dmg||0) + '</div></div><div class="cnt">×' + invCount(a, d.rarity) + '</div></div>';
   }
   const bd = openModal({ title: '選擇彈藥', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
   const rows = bd.querySelectorAll('.item-row[data-amid]');

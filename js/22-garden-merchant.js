@@ -194,13 +194,7 @@ function _gardenLogMapAdd(map, id, rarity, count){
 function _gardenLogMapToArray(map){
   const arr = [];
   for(const k in map) arr.push(map[k]);
-  arr.sort(function(a, b){
-    const rd = sortByRarityDesc(a, b);
-    if(rd !== 0) return rd;
-    const ad = itemDef(a.id) || { name: a.id };
-    const bd = itemDef(b.id) || { name: b.id };
-    return (ad.name || '').localeCompare(bd.name || '', 'zh-Hant');
-  });
+  arr.sort(sortItemEntries);
   return arr;
 }
 
@@ -488,11 +482,9 @@ function _gardenMerchantCostStr(cfg, lineKey){
   if(lineKey === 'food' && cfg.cropValue) parts.push('🌾' + cfg.cropValue);
   else if(lineKey === 'ammo' && cfg.foodCost) parts.push('🍲' + cfg.foodCost);
   else if(lineKey === 'throw' && cfg.legend && cfg.foodCost) parts.push('🍲' + cfg.foodCost);
-  if(cfg.metal) parts.push('🔩' + cfg.metal);
-  if(cfg.gears) parts.push('⚙️' + cfg.gears);
-  if(cfg.electronics) parts.push('💡' + cfg.electronics);
-  if(cfg.cloth) parts.push('🧵' + cfg.cloth);
-  if(cfg.screws) parts.push('🔧' + cfg.screws);
+  for(const k of ['metal','gears','electronics','cloth','screws']){
+    if(cfg[k]) parts.push(MATERIAL_EMOJI[k] + cfg[k]);
+  }
   return parts.length ? parts.join(' ') : '無';
 }
 
@@ -767,7 +759,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
         clickable = true;
       }
       body += uiItemRow({
-        id:it.id,rarity:it.rarity || '一般',name:nm,sub:it.rarity || '',count:it.count,
+        id:it.id,rarity:it.rarity || '一般',name:nm,sub:'',count:it.count,
         iconHtml:iconHtml,clickable:clickable,style:clickable ? '' : 'cursor:default'
       });
     }
@@ -1010,7 +1002,7 @@ function _openMerchantLineDetail(lineKey){
   body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
   body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
   if(lineKey === 'food'){
-    body += uiStatLine('預付','🌾' + (m.cropValuePool || 0));
+    body += uiStatLine('預付','🌾' + (m.foodPool || 0));
   }
   body += '<div class="divider"></div>';
   if(st && st.paused){

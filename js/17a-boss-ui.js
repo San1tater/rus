@@ -345,48 +345,18 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   const vehName = (VEHICLES[vid] && VEHICLES[vid].name) || vid;
   const expTargetName = (VEHICLES[expTarget] && VEHICLES[expTarget].name) || expTarget;
   const totalExp = level * 100 * count;
-  const merged = {};
-  for(let li = 0; li < allLoot.length; li++){
-    const it = allLoot[li];
-    const k = it.id + '@' + it.rarity;
-    if(!merged[k]) merged[k] = { id: it.id, rarity: it.rarity, count: 0 };
-    merged[k].count += it.count;
-  }
-  const items = Object.keys(merged).map(function(k){ return merged[k]; });
+  const items = uiMergeItemEntries(allLoot);
   let body = '';
   body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + count + '</div>';
   body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
   body += uiStatLine('載具經驗','+' + totalExp + ' → ' + expTargetName,{valueStyle:'color:#4caf50'});
   if(servantGained){
     const sdef = SERVANT_TYPES[servantGained.type];
-    body += uiStatLine('獲得僕人',(sdef ? sdef.name : '?') + '（' + servantGained.rarity + '）');
+    body += uiStatLine('獲得僕人','<span style="display:inline-flex;align-items:center;gap:6px">' + uiServantIconBadge(servantGained,24) + '<span>' + escapeHtml(sdef ? sdef.name : '?') + '</span></span>',{html:true});
   }
   if(items.length){
-    const groups = { weapon: [], armor: [], ammo: [], consume: [], material: [], misc: [] };
-    for(let gi = 0; gi < items.length; gi++){
-      const gcat = itemCat(items[gi].id);
-      if(groups[gcat]) groups[gcat].push(items[gi]);
-      else groups.misc.push(items[gi]);
-    }
-    for(const gg in groups){
-      groups[gg].sort(function(a, b){
-        const rd = sortByRarityDesc(a, b);
-        if(rd !== 0) return rd;
-        const ad = itemDef(a.id) || { name: a.id };
-        const bd = itemDef(b.id) || { name: b.id };
-        return (ad.name || '').localeCompare(bd.name || '', 'zh-Hant');
-      });
-    }
-    const catNames = { weapon: '⚔️ 武器', armor: '🛡️ 裝備', ammo: '🔫 彈藥', consume: '💊 消耗品', material: '🔧 材料', misc: '📦 其他' };
     body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">戰利品</div>';
-    for(const g in groups){
-      if(!groups[g].length) continue;
-      body += '<div class="cat-header" style="cursor:default;margin:4px 0"><span>' + catNames[g] + ' (' + groups[g].length + ')</span></div>';
-      for(let ii = 0; ii < groups[g].length; ii++){
-        const it2 = groups[g][ii];
-        body += uiItemRow({id:it2.id,rarity:it2.rarity,sub:it2.rarity,count:it2.count});
-      }
-    }
+    body += uiItemGroups(items,{namespace:'sweep'});
   } else {
     body += uiEmptyHint('無戰利品','margin:10px 0');
   }
@@ -394,16 +364,7 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   ft.className = 'modal-ft';
   ft.innerHTML = '';
   const bd = openModal({ title: '掃蕩結算', body: body, footer: ft, onClose: window._sweepReturnToCombat });
-  const rows = bd.querySelectorAll('.item-row[data-iid]');
-  Array.from(rows).forEach(function(r, ri){
-      r.onclick = function(){
-        const iid = r.getAttribute('data-iid');
-        const irar = r.getAttribute('data-irar');
-        if(typeof openItemDetail === 'function'){
-          openItemDetail(iid, irar, function(){ _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, expTarget); });
-        }
-      };
-    });
+  uiBindItemGroups(bd,{returnFn:function(){ _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, expTarget); }});
   if(typeof renderCombat === 'function') renderCombat();
 }
 
@@ -506,14 +467,10 @@ function openAmmoPicker(slot, idx){
     openModal({ title: '選擇彈種（優先級 ' + (idx + 1) + '）', body:uiEmptyHint('沒有可用的彈藥') });
     return;
   }
-  available.sort(function(a, b){
-    const ra = sortByRarityDesc(a, b);
-    if(ra !== 0) return ra;
-    return (a.def.name || '').localeCompare(b.def.name || '');
-  });
+  available.sort(sortItemEntries);
   let body = '';
   for(const it of available){
-    const statLine = it.rarity + ' · 傷害 ' + (it.def.dmg || 0) + ' · 穿深 ' + (it.def.penMM || 0) + ' mm · 庫存 ' + it.count;
+    const statLine = '傷害 ' + (it.def.dmg || 0) + ' · 穿深 ' + (it.def.penMM || 0) + ' mm · 庫存 ' + it.count;
     body += uiItemRow({
       id:it.id,rarity:it.rarity,sub:statLine,clickable:false,
       attrs:{'data-amid':it.id,'data-rar':it.rarity}
