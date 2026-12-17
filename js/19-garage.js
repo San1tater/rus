@@ -1189,10 +1189,8 @@ window._showArmorDetail = function(vid, keys, returnFn){
     title: '裝甲詳情',
     body: body,
     onClose: function(){
-      closeModal();
-      if(typeof returnFn === 'function'){
-        returnFn();
-      }
+      if(typeof returnFn === 'function') returnFn();
+      else closeModal();
     }
   });
 };
@@ -1225,10 +1223,8 @@ window._showGLAtgmDetail = function(vid, returnFn){
     title: '炮射導彈詳情',
     body: body,
     onClose: function(){
-      closeModal();
-      if(typeof returnFn === 'function'){
-        returnFn();
-      }
+      if(typeof returnFn === 'function') returnFn();
+      else closeModal();
     }
   });
 };
@@ -1249,10 +1245,8 @@ window._showAtgmDetail = function(ammoId, count, returnFn){
     title: '反坦克導彈詳情',
     body: body,
     onClose: function(){
-      closeModal();
-      if(typeof returnFn === 'function'){
-        returnFn();
-      }
+      if(typeof returnFn === 'function') returnFn();
+      else closeModal();
     }
   });
 };
@@ -1263,9 +1257,7 @@ document.addEventListener('click', function(e){
   const _mkReturn = function(){
     const _vid = window._garageCurrentDetailVid;
     return function(){
-      if(_vid && typeof _garageShowTechDetail === 'function'){
-        setTimeout(function(){ _garageShowTechDetail(_vid); }, 20);
-      }
+      if(_vid && typeof _garageShowTechDetail === 'function') _garageShowTechDetail(_vid);
     };
   };
   const armorEl = e.target.closest('[data-armor-keys]');

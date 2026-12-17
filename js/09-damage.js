@@ -532,6 +532,7 @@ if(typeof cfg.aimY !== 'number' && typeof window._skillAimSolution === 'function
 var _tFace = 1;
 if(_box && _dist>0.01) _tFace = Math.max(0.05, (_dist-_box.L/2)/_dist);
 var _scat = window._calcWeaponScatter3D(cfg.weaponRange||15, _hrSkill, cfg.burstCount||1, _bf, _box, _tFace, _o);
+if(cfg.attacker)cfg.attacker._shotRecoil={mrad:_scat.sigmaRecoil,at:performance.now(),resetMs:cfg.attacker._chainResetMs||600,chain:cfg.burstCount||1};
 var _re = (typeof _scat.rangeErr==='number') ? _scat.rangeErr : 0;
 var _dR = (_re>0) ? (_gaussRand()*_re*_dist) : 0;
 var _flightEst = (_close0>1) ? Math.max(0.016, Math.abs(_dx0+_dR)/_close0) : _flightSec;

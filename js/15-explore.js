@@ -274,7 +274,7 @@ function _updateBgTransform(){
       window.STRATA.preloadRoute(region,routeIdx);
       return;
     }
-    z1.style.visibility='';
+    if(z1.style.visibility) z1.style.visibility='';
     window.STRATA.frameNode(z1, node, window._exploreViewX(ex), region, routeIdx);
     if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
     return;
@@ -696,7 +696,8 @@ var _g=window._passengerSpriteGeom(chh,px),sc=_g.s;
 if(item.fadeIn<1)item.fadeIn=Math.min(1,(item.fadeIn||0)+0.03);
 if(item.clipH===undefined)item.clipH=1;
 else if(item.clipH<1&&typeof item._spawnAt==='number'){var el=now-item._spawnAt;item.clipH=(el>=DISEMBARK_CLIP_MS)?1:(el<=0?0:el/DISEMBARK_CLIP_MS);}
-var frameKey=[px.toFixed(2),animN,fi,!!flipX,eq.head,eq.top,eq.primary,eqR.head,eqR.top,eqR.primary,item.fadeIn,item.clipH,JSON.stringify(legOverride||null)].join('|');
+var poseKey='';if(item._combatUnit&&eq.primary&&window._unitWeaponPose)poseKey=window._unitWeaponPose(item._combatUnit,!!flipX,eq.primary,now).worldAngle.toFixed(1);
+var frameKey=[px.toFixed(2),animN,fi,!!flipX,eq.head,eq.top,eq.primary,eqR.head,eqR.top,eqR.primary,item.fadeIn,item.clipH,JSON.stringify(legOverride||null),poseKey].join('|');
 var paint=function(){
 var ctx=isDead?set.deadCtx:set.aliveCtx;
 var targetLayer=isDead?(typeof _getCorpseLayer==='function'?_getCorpseLayer():fx):(typeof _getPassengerLayer==='function'?_getPassengerLayer():fx);
@@ -704,7 +705,7 @@ var cv=isDead?set.dead:set.alive;
 if(targetLayer&&cv.parentNode!==targetLayer)targetLayer.appendChild(cv);
 ctx.save();ctx.globalAlpha=item.fadeIn;
 if(item.clipH<1&&!isDead){ctx.beginPath();ctx.rect(px-cw/2,0,cw,chh*item.clipH);ctx.clip();}
-_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,!!flipX,false,null,true,legOverride||null);
+_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,!!flipX,false,null,true,legOverride||null,item._combatUnit||null);
 ctx.restore();};
 if(record){record.push({dead:isDead,key:frameKey,paint:paint});return;}
 paint();}
@@ -737,6 +738,7 @@ function _renderPass(now){
      * worldX 不再前进，但 _renderPass 仍命中 _forceRunAnim=true → 原地播 run。
      * 交战中按 _mode 校正：chasing→run；waiting/firing→站定；其他→非 run。
      * 无战斗时不校正（由 _tick 无战斗分支维护）。 */
+    s._combatUnit=(_inCombat&&s.srv)?(_alliesBySrvId[s.srv.id]||null):null;
     if(_inCombat && s.srv && _alliesBySrvId[s.srv.id]){
       const _aModeS = _alliesBySrvId[s.srv.id]._mode;
       s._forceRunAnim = (_aModeS === 'chasing');

@@ -241,7 +241,7 @@ function uiItemGroups(items,opts){
       if(iconHtml == null && id === 'food') iconHtml = '🍲';
       const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
       html += uiItemRow({
-        id:id,rarity:it.rarity,name:itemEntryName(it),sub:it.sub != null ? it.sub : (id === 'food' ? '' : (d && d.type ? d.type : '')),
+        id:id,rarity:it.rarity,name:itemEntryName(it),sub:it.sub != null ? it.sub : '',
         count:it.count,iconHtml:iconHtml,clickable:clickable,style:it.style,
         nameHtml:it.nameHtml,extraHtml:it.extraHtml,attrs:it.attrs
       });
@@ -370,7 +370,7 @@ function openSlotPicker(slot, returnFn){
       body += uiItemRow({
         id:it.id,rarity:it.rarity,
         nameHtml:escapeHtml(it.def.name) + _acHtml,
-        sub:(it.def.type || window.slotLabel(slot)) + (_w ? ' · ' + _w : ''),
+        sub:_w,
         count:slot === 'throwable' ? it.count : null,
         countText:slot === 'throwable' ? null : (_now ? '使用中' : '')
       });
@@ -434,11 +434,10 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   const newDef = itemDef(newId);
   const oldDef = oldId ? itemDef(oldId) : null;
   const isArmorSlot = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
-  const iconBox = function(rar, id){ return uiItemIconBadge(id,rar,34,itemIcon(id,30)); };
   let body = '';
 
   if(oldDef){
-    body += '<div class="cmp-header"><div class="cmp-name old" style="display:flex;align-items:center;gap:6px">' + iconBox(oldRarity,oldId) + '<span>' + oldDef.name + '</span></div><div class="cmp-name new" style="display:flex;align-items:center;gap:6px">' + iconBox(newRarity,newId) + '<span>' + newDef.name + '</span></div></div>';
+    body += '<div class="cmp-header"><div class="cmp-name old">' + oldDef.name + '<br>（' + oldRarity + '）</div><div class="cmp-name new">' + newDef.name + '<br>（' + newRarity + '）</div></div>';
     body += '<div class="cmp-title">← 舊裝備 &nbsp;|&nbsp; 屬性 &nbsp;|&nbsp; 新裝備 →</div>';
     const stats = [{key:'dmg',label:'傷害'},{key:'armor',label:'護甲值'},{key:'mag',label:'彈匣'},{key:'rpm',label:'射速'},{key:'range',label:'射程'},{key:'heal',label:'治療'},{key:'detectableMult',label:'被發現距離',detect:true}];
     for(const st of stats){
@@ -479,7 +478,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
   } else {
     const ac = _armorClassWithSub(newDef);
     const dVal = (newDef.dmg != null) ? Math.round(newDef.dmg * (RARITY_MULT[newRarity] || 1)) : null;
-    body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + iconBox(newRarity, newId) + ' ' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
+    body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
     /* rev-fix-unify-order-equiv: 統一順序 */
     body += '<div class="stat-line"><span class="k">裝備槽</span><span class="v">' + slotLabel(slot) + '</span></div>';
     if(newDef.type) body += '<div class="stat-line"><span class="k">類型</span><span class="v">' + newDef.type + '</span></div>';
@@ -554,7 +553,6 @@ function openInventory(){
           const dVal = (it.def.dmg != null) ? Math.round(it.def.dmg * (RARITY_MULT[it.rarity] || 1)) : null;
           const isArmorDef = it.def.slot === 'head' || it.def.slot === 'face' || it.def.slot === 'top' || it.def.slot === 'pants' || it.def.slot === 'shoes';
           const subParts = [];
-          if(it.def.type) subParts.push(it.def.type);
           if(it.def.cal) subParts.push(it.def.cal);
           if(!isArmorDef && it.def.penMM) subParts.push('穿深 ' + it.def.penMM + ' mm');
           if(dVal != null) subParts.push('傷害 ' + dVal);

@@ -1288,7 +1288,9 @@ function initStrataRuntime(G) {
       API.mount(z1);
       var rt = o.route || routeOf(o.region, o.routeIdx) || _route; if (!rt) return;
       if (rt !== _route) { _route = rt; API.preloadRoute(rt.region, rt.route); }
-      var W = z1.clientWidth | 0, H = z1.clientHeight | 0; if (W < 8 || H < 8) return;
+      var W = (typeof G._viewW === 'function' ? G._viewW(z1) : z1.clientWidth) | 0;
+      var H = (typeof G._viewH === 'function' ? G._viewH(z1) : z1.clientHeight) | 0;
+      if (W < 8 || H < 8) return;
       var dpr = Math.min(1, G.devicePixelRatio || 1);
       if (W !== _W || H !== _H || dpr !== _dpr) {
         _W = W; _H = H; _dpr = dpr;

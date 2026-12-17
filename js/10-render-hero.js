@@ -387,7 +387,8 @@ var s=(canvasH*CHAR_HEIGHT_FACTOR)/386,gy=canvasH*0.95,cx=canvasW*EXPLORE_HERO_X
 var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var sl=_pmSlot(eq,heroAnim.eqSlot),id=sl?eq[sl]:null;
 if(!id)return{x:cx,y:gy};
-var m=R.muzzle(sl,id,_pmAnim(heroAnim.name),heroAnim.frame,window._unitFaceTarget(window._combat&&window._combat.allies?window._combat.allies[0]:null,false));
+var unit=window._combat&&window._combat.allies?window._combat.allies[0]:null,flip=window._unitFaceTarget(unit,false);
+var m=window._withUnitWeaponPose(unit,flip,sl,id,function(){return R.muzzle(sl,id,_pmAnim(heroAnim.name),heroAnim.frame,flip);});
 return m?{x:cx+s*(m.x-200),y:gy+s*(m.y-515)}:{x:cx,y:gy};}
 
 function getPlayerMuzzlePos(){var R=window.PuppetRig;
@@ -426,7 +427,7 @@ var px=bt?bt.px:0.15;return{x:(px*W-sw/2+lx)/W,y:ly/H};}
 /* rev-corpse-fit: 倒地包圍盒防裁切 —— 僅在會被畫布邊緣裁切時最小位移（所有渲染器同一規則）。
    +90° 面朝右：頭/盔向右伸 ~500 原圖單位、盔下緣向地面下伸 ~82；flip 鏡像。 */
 window._corpseFit=function(px,py){/*PM-STANCE*/return{x:px,y:py};};
-function drawBlockHero(ctx,canvasW,canvasH,animName,frameIdx,weaponSlotOverride,charHFactor,centerXRatio,legOverride,healItemId,fallProgress,flipXArg,throwItemId){
+function drawBlockHero(ctx,canvasW,canvasH,animName,frameIdx,weaponSlotOverride,charHFactor,centerXRatio,legOverride,healItemId,fallProgress,flipXArg,throwItemId,poseUnit){
 var R=window.PuppetRig;
 var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var s=(canvasH*(charHFactor||CHAR_HEIGHT_FACTOR))/386,gy=canvasH*0.95;
@@ -434,8 +435,8 @@ var cx=canvasW*((centerXRatio!=null)?centerXRatio:0.5);
 var an=_pmAnim(animName),flip=!!flipXArg;
 var sl=_pmSlot(eq,weaponSlotOverride),id=sl?eq[sl]:null;
 
-R.draw(ctx,cx,gy,s,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
-head:eq.head,top:eq.top,healId:healItemId,throwId:throwItemId,ammoBox:_pmAmmo(id)});}
+window._withUnitWeaponPose(poseUnit,flip,sl,id,function(){R.draw(ctx,cx,gy,s,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
+head:eq.head,top:eq.top,healId:healItemId,throwId:throwItemId,ammoBox:_pmAmmo(id)});});}
 
 function renderExploreHeroCanvas(){
   if(typeof currentTab === 'undefined' || currentTab !== 'explore') return;
@@ -487,7 +488,7 @@ function renderExploreHeroCanvas(){
       (btr._disembarkPlan && !btr._disembarkPlan.playerDone && (btr.phase === 'exit' || btr.phase === 'wreckPause'))));
     const _doorRatio = _doorPinned && typeof window._vehicleDoorScreenRatio === 'function' ? window._vehicleDoorScreenRatio() : null;
     const _heroCenterRatio = _doorRatio !== null && typeof _doorRatio === 'number' ? _doorRatio : EXPLORE_HERO_X_RATIO + offsetX;
-    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, null, _healItemH19, _fallProgressH, _playerFlip);
+    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, null, _healItemH19, _fallProgressH, _playerFlip, null, _playerUnit);
     if(clipH < 1.0) ctx.restore();
   }
 }
@@ -702,15 +703,15 @@ function drawHandItemUnit(ctx, u){
 }
 
 
-function _raidDrawHuman(ctx,px,py,scale,equipped,equippedRarity,animName,frameIdx,weaponSlotOverride,servantType,flipX,hasBucket,handItem,noWorkerHelmet,legOverride){
+function _raidDrawHuman(ctx,px,py,scale,equipped,equippedRarity,animName,frameIdx,weaponSlotOverride,servantType,flipX,hasBucket,handItem,noWorkerHelmet,legOverride,poseUnit){
 var R=window.PuppetRig;var eq=equipped||{};
 var an=_pmAnim(animName),flip=!!flipX;
 var sl=_pmSlot(eq,weaponSlotOverride),id=sl?eq[sl]:null;
 var wk=_pmWorker(servantType,noWorkerHelmet);
 
-R.draw(ctx,px,py,scale,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
+window._withUnitWeaponPose(poseUnit,flip,sl,id,function(){R.draw(ctx,px,py,scale,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
 head:eq.head,top:eq.top,colors:_pmColors(servantType),
-bucket:!!hasBucket,handItem:handItem,worker:wk,ammoBox:_pmAmmo(id)});}
+bucket:!!hasBucket,handItem:handItem,worker:wk,ammoBox:_pmAmmo(id)});});}
 
 
 

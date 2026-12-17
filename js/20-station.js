@@ -1058,11 +1058,10 @@ const gr = gi ? (typeof gi === 'string' ? '一般' : (gi.rarity || '一般')) : 
 const gw = gid ? getItemWeight(gid, gr || '一般') : 0; /* rev-weight-per-slot */
 const bg = gid ? rarityBg(gr) : '';
 const _held1 = !!(gi && gi.held); /* rev-grenade-one */
-const _rest1 = gid ? ((typeof invCount === 'function') ? invCount(gid, gr) : 0) : 0;
 const _oos141 = !!(gid && !_held1);
 body += '<div class="st-pd-grenade' + (gid ? ' filled' : '') + (_oos141 ? ' oos' : '') + '" data-grenade="' + g + '"' + (gid ? ' style="border-color:' + bg + '"' : '') + '>';
 body += '<div class="st-pd-grenade-lbl">#' + (g + 1) + '</div>';
-if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + ' kg · 庫存 ' + _rest1 + '</div>'; /* rev-grenade-stock-display */
+if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + ' kg</div>';
 else body += '<div class="st-pd-grenade-icon empty">＋</div>';
 body += '</div>';
 }
@@ -1310,7 +1309,6 @@ function _stPickGrenade(idx, gi){
   });
 
   let body = '';
-  body += '<div style="font-size:10px;color:#7a6f60;margin-bottom:8px;line-height:1.4">選中即從倉庫取 1 顆放入欄位；投擲後自動再補 1。倉庫為 0 則顯示待補。</div>';
   if(cid) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（退回庫存）</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">庫存沒有手榴彈</div>';
   for(let li = 0; li < list.length; li++){

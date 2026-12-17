@@ -24,8 +24,6 @@ function _calToMM(cal){
 }
 window._calToMM = _calToMM;
 
-const REACTION_FIRST_MS = 300;
-const REACTION_SECOND_MS = 600;
 const SECOND_HIT_RATE = 0.8;
 const DEATH_CD_MS = 60000;
 
@@ -304,12 +302,14 @@ function _retreatPassenger(a, c){
 window.MuzzleFX = {
   smokes: [],
   fireFx: [],
-  spawn: function(px, py, scale, isEnemy, owner, dir, world){
-    /* 方向取本次射擊向量；world = {x,y,z} 時保存槍口世界錨點，
+  spawn: function(px, py, scale, isEnemy, owner, dir, world, angle){
+    /* 方向取本次槍口角度；world = {x,y,z} 時保存槍口世界錨點，
        x/y 只作局部粒子位移，渲染時按所屬場景重新投影。 */
     const _owner = owner || 'explore';
     if(window.SceneFX&&!SceneFX.isActive(_owner))return;
     const _dir = dir === -1 ? -1 : (dir === 1 ? 1 : (isEnemy ? -1 : 1));
+    const _angle = typeof angle === 'number' && isFinite(angle) ? angle : null;
+    const _ac = _angle === null ? _dir : Math.cos(_angle * Math.PI / 180), _as = _angle === null ? 0 : Math.sin(_angle * Math.PI / 180);
     const _world = world && typeof world.x === 'number' && typeof world.y === 'number'
       ? { x:world.x, y:world.y, z:(typeof world.z === 'number' ? world.z : 0) } : null;
     const _baseX = _world ? 0 : px, _baseY = _world ? 0 : py;
@@ -317,7 +317,7 @@ window.MuzzleFX = {
     // Jet
     this.smokes.push({
       x: _baseX, y: _baseY + (Math.random() - 0.5) * 8 * scale,
-      vx: 1500 * scale * _dir, vy: (Math.random() - 0.5) * 10 * scale,
+      vx: 1500 * scale * _ac, vy: 1500 * scale * _as + (Math.random() - 0.5) * 10 * scale,
       life: 1, rate: 1 / 0.12,
       sizeX: 10 * scale, sizeY: 3 * scale,
       growX: 200 * scale, growY: 60 * scale,
@@ -327,7 +327,7 @@ window.MuzzleFX = {
     this.smokes.push({
       x: _baseX + (Math.random() - 0.5) * 8,
       y: _baseY + (Math.random() - 0.5) * 8,
-      vx: (250 + Math.random() * 150) * scale * _dir, vy: (Math.random() - 0.5) * 15 * scale,
+      vx: (250 + Math.random() * 150) * scale * _ac, vy: (250 + Math.random() * 150) * scale * _as + (Math.random() - 0.5) * 15 * scale,
       life: 1, rate: 1 / (0.8 + Math.random() * 0.4),
       sizeX: 4 * scale, sizeY: 4 * scale,
       growX: 40 * scale, growY: 40 * scale,
@@ -339,7 +339,7 @@ window.MuzzleFX = {
       for(let j = 0; j < 3; j++){
         blobs.push({ ox: (Math.random() - 0.5) * 8 * scale, oy: (Math.random() - 0.5) * 8 * scale, r: (12 + Math.random() * 4) * scale });
       }
-      this.fireFx.push({ x: _baseX + 12 * scale * _dir, y: _baseY, startTime: performance.now(), blobs: blobs, _owner: _owner, _world: _world, _fallback: _fallback });
+      this.fireFx.push({ x: _baseX + 12 * scale * _ac, y: _baseY + 12 * scale * _as, startTime: performance.now(), blobs: blobs, _owner: _owner, _world: _world, _fallback: _fallback });
     }
   },
   update: function(dt){
@@ -483,8 +483,6 @@ sweep: !!cfg.sweep,
     bullets: [],
     tracers: [],
     lastTick: now,
-    playerFireReadyAt: now + (pf ? REACTION_FIRST_MS : REACTION_SECOND_MS),
-    enemyFireReadyAt: now + (pf ? REACTION_SECOND_MS : REACTION_FIRST_MS),
     resolved: false,
     victory: null,
     lootUntil: 0,
@@ -509,11 +507,11 @@ sweep: !!cfg.sweep,
   _preloadCombatMagazine(cfg);
 
   for(let i = 0; i < window._combat.allies.length; i++){
-    window._combat.allies[i]._nextFireAt = window._combat.playerFireReadyAt;
+    window._combat.allies[i]._nextFireAt = 0;
   }
   for(let j = 0; j < window._combat.enemies.length; j++){
     const e = window._combat.enemies[j];
-    e._nextFireAt = window._combat.enemyFireReadyAt;
+    e._nextFireAt = 0;
     e._initWorldX = e.worldX;
   }
 
@@ -1413,12 +1411,33 @@ function _syncWorldEnemies(now){
         en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
         en._initWorldX = en.worldX;
         window._setEnemyEvent(en, ev);
-        en._nextFireAt = now + REACTION_SECOND_MS;
+        en._nextFireAt = 0;
         c.enemies.push(en);
         _activeSet.add(en);
       }
     }
   }
+}
+
+function _nearestDiscoveredTarget(unit,candidates){
+  if(!unit)return null;var best=null,bestDist=Infinity;
+  for(const target of candidates){
+    if(!target||target.hp<=0||target._retreating||typeof target.worldX!=='number')continue;
+    var dist=Math.abs(target.worldX-unit.worldX),detectR=(typeof window.getEntityDetectableR==='function')?window.getEntityDetectableR(target):80;
+    if(dist<=detectR&&dist<bestDist){best=target;bestDist=dist;}
+  }
+  return best;
+}
+function _aimWeaponId(unit){
+  if(!unit)return null;
+  if(unit.isPlayer){var pw=_getPW();return pw?pw.id:null;}
+  if(unit.weapon&&unit.weapon.id)return unit.weapon.id;
+  var aw=_pmActiveWeapon(unit);return aw?aw.id:null;
+}
+function _updateAimPoints(c,now){
+  if(!c)return;
+  for(const unit of c.allies){var target=_nearestDiscoveredTarget(unit,c.enemies);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
+  for(const unit of c.enemies){var target=_nearestDiscoveredTarget(unit,c.allies);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
 }
 
 function _tickAI(dt, now){
@@ -1435,6 +1454,7 @@ function _tickAI(dt, now){
   }
   const p = c.allies[0];
   if(!p) return;
+  _updateAimPoints(c,now);
   const _isVeh = (c.sceneType === 'vehicle');
 
   /* v176 修復7：倒序遍歷，已死 / 被撞死的條目立即從 c.enemies 移除，
@@ -1591,7 +1611,8 @@ function _autoFireFoot(now){
           if(ok && cap && (c._chainShots || 0) >= cap){
             p._nextFireAt = (c._chainLast || now) + (c._chainResetMs || 600);
           } else {
-            p._nextFireAt = now + (ok ? Math.max(120, 60000 / (w.def.rpm || 600)) : 800);
+            var aimReadyAfter = window._unitAimReady(p,window._unitAutoAimPoint(p,ir[0],w.id),now);
+            p._nextFireAt = now + (ok ? Math.max(120, 60000 / (w.def.rpm || 600)) : (aimReadyAfter ? 800 : 0));
           }
         }
       }
@@ -1627,7 +1648,9 @@ function _autoFireFoot(now){
       continue;
     }
     _firePassenger(a2, target2, now, a2.weapon);
-    if(cap2 && (a2._chainShots || 0) >= cap2) a2._nextFireAt = (a2._chainLast || 0) + (a2._chainResetMs || 600);
+    var aimReadyPassenger = window._unitAimReady(a2,window._unitAutoAimPoint(a2,target2,a2.weapon.id),now);
+    if(!aimReadyPassenger) a2._nextFireAt = now;
+    else if(cap2 && (a2._chainShots || 0) >= cap2) a2._nextFireAt = (a2._chainLast || 0) + (a2._chainResetMs || 600);
     else a2._nextFireAt = now + Math.max(120, 60000 / (a2.weapon.def.rpm || 600));
   }
 }
@@ -1695,6 +1718,22 @@ function _ensureMag(w){
   return true;
 }
 
+function _exploreMuzzleWorldFromN(unit,mz){
+  const c=window._combat;if(!c||!unit||!mz)return null;
+  const fx=document.getElementById('combat-overlay'),W=fx?_viewW(fx):400,H=fx?_viewH(fx):500,sm=c.sm||{screenRightWorld:2,bgPixelsPerMeter:H*.34};
+  const cameraX=(!c.sweep&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')?window._exploreViewX():((c.allies[0]&&c.allies[0].worldX)||0);
+  const hr=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=sm.screenRightWorld||2,centerN=hr+(unit.worldX-cameraX)/srw*(1-hr),z=(typeof unit.worldZ==='number'?unit.worldZ:(unit._ballisticZ||0));
+  const ppm=sm.bgPixelsPerMeter||H*.34,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
+  return{x:unit.worldX+(mz.x-centerN)*srw/(1-hr),y:(ground-mz.y)*H/ppm,z:z};
+}
+function _exploreWorldToScreenPx(w,W,H){
+  const c=window._combat;if(!c)return{x:0,y:0};const sm=c.sm||{screenRightWorld:2,bgPixelsPerMeter:H*.34},cameraX=(!c.sweep&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')?window._exploreViewX():((c.allies[0]&&c.allies[0].worldX)||0),hr=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=sm.screenRightWorld||2,ppm=sm.bgPixelsPerMeter||H*.34,z=w.z||0,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
+  return{x:(hr+(w.x-cameraX)/srw*(1-hr))*W,y:(ground-w.y*ppm/H)*H};
+}
+function _shotMuzzleFx(unit,flip,weaponId,mz){
+  return{world:_exploreMuzzleWorldFromN(unit,mz),angle:window._unitWeaponPose(unit,flip,weaponId).worldAngle};
+}
+
 function _getPlayerMuzzlePosFoot(){
   const fx = document.getElementById('combat-overlay');
   const W = fx ? _viewW(fx) : 400;
@@ -1720,7 +1759,8 @@ if(a._injuredDown||a.hp<=0){an='dead';fi=it.animFrame|0;}
 else if(a._reloadEnd&&now<a._reloadEnd){an='reload';fi=Math.floor(Math.max(0,now-(a._reloadAnimStart||now))/(1000/R.fps('reload')));}
 else if(a._fireAnimUntil&&a._fireAnimUntil>now){an='fire_primary';fi=Math.floor(Math.max(0,now-(a._fireAnimStart||now))/(1000/R.fps('fire_primary')));}
 else{an=(it._lastAnimN==='death')?'dead':(it._lastAnimN||'idle');fi=it.animFrame|0;}
-var m=R.muzzle(a.weapon.slot||'primary',a.weapon.id,an,fi,window._unitFaceTarget(a,it&&it._flipX));
+var flip=window._unitFaceTarget(a,it&&it._flipX);
+var m=window._withUnitWeaponPose(a,flip,a.weapon.slot||'primary',a.weapon.id,function(){return R.muzzle(a.weapon.slot||'primary',a.weapon.id,an,fi,flip);});
 if(!m)return null;
 /* rev-passenger-geom: 與 _drawP 共用 15 的幾何唯一出口（腳底 0.98），不再自抄常數。
    原式的 cw 在 left 與回傳中互相抵消，已移除。 */
@@ -1747,7 +1787,8 @@ var now=performance.now();
 var as=(typeof getUnitAnimState==='function')?getUnitAnimState(e,now):{name:'idle',startTime:now};
 var an=(as.name==='death')?'dead':as.name;
 var fi=Math.floor(Math.max(0,now-as.startTime)/(1000/R.fps(an)));
-var m=R.muzzle(aw.slot,aw.id,an,fi,window._unitFaceTarget(e,true));
+var flip=window._unitFaceTarget(e,true);
+var m=window._withUnitWeaponPose(e,flip,aw.slot,aw.id,function(){return R.muzzle(aw.slot,aw.id,an,fi,flip);});
 if(!m)return{x:sx/W,y:0.55};
 var s=(H*CHAR_HEIGHT_FACTOR)/386;
 return{x:(sx+s*(m.x-200))/W,y:(H*0.95+s*(m.y-515))/H};}
@@ -1816,6 +1857,8 @@ function _firePlayer(p, t, now, w){
   return true;
 }
 
+  if(w.def.cal && c._playerMag && c._playerMag.weaponId === w.id && c._playerMag.inMag > 0
+    && !window._unitAimReady(p,window._unitAutoAimPoint(p,t,w.id),now)) return false;
   if(w.def.cal){
     if(c._playerMag && c._playerMag.weaponId === w.id && c._playerMag.inMag > 0){
       c._playerMag.inMag--;
@@ -1851,7 +1894,8 @@ function _firePlayer(p, t, now, w){
   if(w.def.cal && typeof window._weaponFire === 'function'){
     const _spdF = (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(w.def.cal) : 800;
     const _fxElP = document.getElementById('combat-overlay');
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t));
+    const _shotFxP=_shotMuzzleFx(p,window._unitFaceTarget(p,t),w.id,mz);
+    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t), _shotFxP.world, _shotFxP.angle);
     const _burstCountF = (c._chainShots || 1);
     if(window.CoverSystem) window.CoverSystem.noteShot(p, t, c._playerMag.inMag + 1);
     window._weaponFire({
@@ -1862,7 +1906,8 @@ function _firePlayer(p, t, now, w){
       target: t,
       attacker: p,
       startX: p.worldX,
-      startY: 1.3,
+      startY: _shotFxP.world ? _shotFxP.world.y : 1.3,
+      muzzleN: mz,
       flightSpeed: _spdF,
       hr: hr,
       burstCount: _burstCountF,
@@ -1921,7 +1966,8 @@ function _firePlayer(p, t, now, w){
     isFast = true;
 
     const _fxElP = document.getElementById('combat-overlay');
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t));
+    const _shotFxPOld=_shotMuzzleFx(p,window._unitFaceTarget(p,t),w.id,mz);
+    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t), _shotFxPOld.world, _shotFxPOld.angle);
   } else {
     _tx = hit ? tx : (tx + 0.15);
     duration = Math.max(50, (distPx / (2000 + _approachPx)) * 1000);
@@ -2097,6 +2143,7 @@ taken++;
     a._magInit = true;
   }
 
+  if(!window._unitAimReady(a,window._unitAutoAimPoint(a,t,w.id),now)) return;
   a._magazine.inMag--;
   const am = { id: a._magazine.ammoId, rarity: a._magazine.ammoRarity, def: a._magazine.def };
 
@@ -2123,7 +2170,8 @@ taken++;
   /* rev-weapon-core-firePassenger: 載員枪械走统一武器核心（预判 + AABB 偏移 + 轨迹碰撞） */
   if(def.cal && typeof window._weaponFire === 'function'){
     const _fxElA = document.getElementById('combat-overlay');
-    if(window.MuzzleFX && mz) window.MuzzleFX.spawn(mz.x * (_fxElA? _fxElA.clientWidth : 400), mz.y * (_fxElA? _fxElA.clientHeight : 500), def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(a,t));
+    const _shotFxA=_shotMuzzleFx(a,window._unitFaceTarget(a,t),w.id,mz);
+    if(window.MuzzleFX && mz) window.MuzzleFX.spawn(mz.x * (_fxElA? _fxElA.clientWidth : 400), mz.y * (_fxElA? _fxElA.clientHeight : 500), def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(a,t), _shotFxA.world, _shotFxA.angle);
 
     if(window.CoverSystem) window.CoverSystem.noteShot(a, t, a._magazine.inMag + 1);
     window._weaponFire({
@@ -2134,7 +2182,8 @@ taken++;
       target: t,
       attacker: a,
       startX: a.worldX,
-      startY: 1.3,
+      startY: _shotFxA.world ? _shotFxA.world.y : 1.3,
+      muzzleN: mz,
       flightSpeed: (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(def.cal) : 500,
       hr: hr,
       burstCount: (a._chainShots || 1),
@@ -2335,6 +2384,7 @@ if(w){
   /* 枪械射击 */
   /* rev-weapon-core-enemyFire: 枪械走统一武器核心（预判 + AABB 偏移 + 轨迹碰撞） */
   if(typeof window._weaponFire === 'function' && w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id] && WEAPONS[w.id].cal){
+    if(!window._unitAimReady(e,window._unitAutoAimPoint(e,p,w.id),now)) return;
     _enemyCommitFire(e, w);
     const _fpDefE = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.fire_primary) ? GAME_ANIMS.fire_primary : null;
     const _fpDurE2 = _fpDefE ? Math.round(_fpDefE.frameCount / _fpDefE.fps * 1000) : 250;
@@ -2359,7 +2409,8 @@ if(w){
     const _fxElE2 = document.getElementById('combat-overlay');
     const _mzE2 = _getEnemyMuzzlePos(e, p);
     const _wTypeE2 = WEAPONS[w.id].type;
-    if(window.MuzzleFX) window.MuzzleFX.spawn(_mzE2.x * (_fxElE2? _fxElE2.clientWidth : 400), _mzE2.y * (_fxElE2? _fxElE2.clientHeight : 500), _wTypeE2 === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p));
+    const _shotFxE=_shotMuzzleFx(e,window._unitFaceTarget(e,true),w.id,_mzE2);
+    if(window.MuzzleFX) window.MuzzleFX.spawn(_mzE2.x * (_fxElE2? _fxElE2.clientWidth : 400), _mzE2.y * (_fxElE2? _fxElE2.clientHeight : 500), _wTypeE2 === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p), _shotFxE.world, _shotFxE.angle);
 
     const _wRarE2 = e.rarity || '一般';
     const _aRarE2 = (w.ammoId && typeof AMMO !== 'undefined' && AMMO[w.ammoId]) ? AMMO[w.ammoId].rarity : '一般';
@@ -2373,7 +2424,7 @@ if(w){
       target: p,
       attacker: e,
       startX: e.worldX,
-      startY: 1.3,
+      startY: _shotFxE.world ? _shotFxE.world.y : 1.3,
       flightSpeed: _spdE2,
       hr: _hrE2,
       burstCount: (e._chainShots || 1),
@@ -2524,7 +2575,8 @@ if(w){
     c.tracers.push({ sx: mz.x, sy: mz.y, tx: _tx, ty: _ty, born: performance.now(), dur: 200, color: window._rarityBulletColor(_rar), hit: hit, _target: p });
     const _fxElE = document.getElementById('combat-overlay');
     const _wTypeE = (w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id]) ? WEAPONS[w.id].type : null;
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElE? _fxElE.clientWidth : 400), mz.y * (_fxElE? _fxElE.clientHeight : 500), _wTypeE === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p));
+    const _shotFxEOld=_shotMuzzleFx(e,window._unitFaceTarget(e,true),w.id,mz);
+    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElE? _fxElE.clientWidth : 400), mz.y * (_fxElE? _fxElE.clientHeight : 500), _wTypeE === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p), _shotFxEOld.world, _shotFxEOld.angle);
   } else {
     _tx = tx;
     duration = Math.max(50, (distPx / (1200 + _approachPx)) * 1000);
@@ -3562,12 +3614,12 @@ const _aw=(e.hasRPG&&e.rpgAmmo>0&&_rpgLW&&_rpgLW.w)?{id:_rpgLW.w,slot:'primary'}
       ? window._unitFaceTarget(e, (typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true)
       : ((typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true);
     ctx.save();
-    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null); } catch(err){}
+    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null, null, e); } catch(err){}
     ctx.restore();
   }
 
   if(typeof window._renderTrailSmoke === 'function') window._renderTrailSmoke(ctx, c, W, H);
-if(window.MuzzleFX) window.MuzzleFX.render(ctx, 'explore');
+if(window.MuzzleFX) window.MuzzleFX.render(ctx, 'explore', function(w){ return _exploreWorldToScreenPx(w,W,H); });
   if(typeof _renderTracers === 'function'){
     _renderTracers(c, ctx, W, H, 'bottom');
     if(ctxTop) _renderTracers(c, ctxTop, W, H, 'top');

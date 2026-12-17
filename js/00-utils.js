@@ -294,6 +294,70 @@ window._ptSyncSlots = function(ex){
 /* 上下車只共用淡入淡出完成時間；世界位移由各自的正常移動狀態機負責。 */
 window.DISEMBARK_CLIP_MS = 600;
 
+/* ===== 瞄準點建立／更新 → 完成對準 → 允許射擊 =====
+   只有瞄準點的建立與更新會啟動對準；目標分類、武器分類與動作分類都不重置它。 */
+window.ENGAGE_AIM_DURATION_MS = 800;
+window.READY_WEAPON_ELEVATION = 25;
+window.RECOIL_VISUAL_GAIN = 6;
+window.PUPPET_DEPTH_PX_PER_M = 24;
+function _engageAimDuration(){var v=Number(window.ENGAGE_AIM_DURATION_MS);return isFinite(v)&&v>0?Math.max(50,Math.min(5000,v)):800;}
+function _engageNow(now){return typeof now==='number'?now:performance.now();}
+function _engageEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
+window._unitAutoAimPoint = function(unit,target,weaponId){
+  if(!unit||!target||(typeof target.hp==='number'&&target.hp<=0)||typeof target.worldX!=='number')return null;
+  var aimY=.85;
+  try{if(typeof window._getWeaponAimY==='function')aimY=window._getWeaponAimY(weaponId||null,null,target);}catch(e){}
+  try{if(typeof window._skillAimSolution==='function'){
+    var owner=unit.isPlayer?'player':(unit.isPassenger?'ally':'enemy');
+    var solved=window._skillAimSolution(weaponId||null,null,target,unit,aimY,30,owner);if(solved&&typeof solved.aimY==='number')aimY=solved.aimY;
+  }}catch(e){}
+  return{x:target.worldX,y:aimY,z:(typeof target._ballisticZ==='number'?target._ballisticZ:(typeof target.worldZ==='number'?target.worldZ:(target.z||0)))};
+};
+window._unitAimPointTrack = function(unit,point,now){
+  if(!unit)return false;now=_engageNow(now);
+  if(!point||!isFinite(point.x)||!isFinite(point.y)||(typeof point.z==='number'&&!isFinite(point.z))){
+    if(unit._aimPoint||typeof unit._aimVisualElevation==='number'){
+      unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
+      unit._aimStartAt=now;
+    }
+    unit._aimPoint=null;unit._aimReadyAt=0;return false;
+  }
+  var old=unit._aimPoint;
+  if(!old||old.x!==point.x||old.y!==point.y||(old.z||0)!==(point.z||0)){
+    unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
+    unit._aimStartAt=now;unit._aimPoint={x:point.x,y:point.y,z:point.z||0};
+  }
+  unit._aimReadyAt=unit._aimStartAt+_engageAimDuration();return true;
+};
+window._unitAimReady = function(unit,point,now){
+  now=_engageNow(now);if(!window._unitAimPointTrack(unit,point,now))return false;
+  return now-unit._aimStartAt>=_engageAimDuration();
+};
+window._unitAimPointElevation = function(unit,point){
+  if(!unit||!point)return window.READY_WEAPON_ELEVATION;
+  var dx=Math.abs(point.x-(unit.worldX||0)),uz=(typeof unit._ballisticZ==='number'?unit._ballisticZ:(typeof unit.worldZ==='number'?unit.worldZ:(unit.z||0))),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=Math.atan2(point.y-1.3,distance)/(Math.PI/180);
+  return Math.max(-65,Math.min(65,angle));
+};
+window._unitWeaponPose = function(unit,flip,weaponId,now){
+  now=_engageNow(now);var ready=window.READY_WEAPON_ELEVATION,elevation=ready,progress=1,depth=0,recoilDeg=0;
+  if(unit){
+    var point=unit._aimPoint,from=typeof unit._aimFromElevation==='number'?unit._aimFromElevation:ready;
+    var targetElevation=point?window._unitAimPointElevation(unit,point):ready;
+    progress=Math.max(0,Math.min(1,(now-(unit._aimStartAt||now))/_engageAimDuration()));
+    elevation=from+(targetElevation-from)*_engageEase(progress);
+    if(point){var uz=(typeof unit._ballisticZ==='number'?unit._ballisticZ:(typeof unit.worldZ==='number'?unit.worldZ:(unit.z||0)));depth=((point.z||0)-uz)*window.PUPPET_DEPTH_PX_PER_M;}
+    var rec=unit._shotRecoil;
+    if(rec&&rec.mrad>0){var rt=Math.max(0,Math.min(1,(now-rec.at)/(rec.resetMs||unit._chainResetMs||600)));recoilDeg=Math.min(18,rec.mrad*.0572958*window.RECOIL_VISUAL_GAIN)*(1-_engageEase(rt));elevation-=recoilDeg;}
+    unit._aimVisualElevation=elevation;
+  }
+  return{worldAngle:(flip?180-elevation:elevation),elevation:elevation,depth:depth,recoilDeg:recoilDeg,progress:progress,ready:!!(unit&&unit._aimPoint&&progress>=1)};
+};
+window._withUnitWeaponPose = function(unit,flip,slot,weaponId,fn){
+  var R=window.PuppetRig;if(!R||typeof R.setPose!=='function')return fn();
+  var pose=null;if(unit&&weaponId){var p=window._unitWeaponPose(unit,flip,weaponId);pose={worldAngle:p.worldAngle,depth:p.depth,slot:slot,weaponId:weaponId};}
+  R.setPose(pose);try{return fn();}finally{R.setPose(null);}
+};
+
 /* ===== 所有單位共用的攻擊朝向 =====
    攻擊時只認本次目標的世界座標；位移方向由各自的移動狀態機處理，
    不再按玩家、載員、守衛或敵方分別推導射擊朝向。 */

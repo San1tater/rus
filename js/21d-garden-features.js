@@ -851,10 +851,13 @@ function _gardenTowerPickEquip(idx, slot){
     const _ac = (it.def.armor != null && it.def.level) ? _armorClassWithSub(it.def) : '';
     const _acHtml = _ac ? ' <span class="armor-class">' + _ac + '</span>' : '';
     const _now = (curId === it.id && (cfg.eqRarity[slot] || '一般') === it.rarity);
+    const _weight = getItemWeight(it.id,it.rarity).toFixed(1) + ' kg';
+    const _armorVal = it.def.armor != null ? equipArmorValue(it.id,it.rarity) : 0;
+    const _sub = _weight + (_armorVal > 0 ? ' · 甲' + _armorVal : '');
     body += '<div class="item-row" data-eid="' + it.id + '" data-erar="' + it.rarity + '">'
       + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 30) + '</div>'
       + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _acHtml + '</div>'
-      + '</div>'
+      + '<div class="sub">' + _sub + '</div></div>'
       + (_now ? '<div class="cnt">使用中</div>' : '') + '</div>';
   }
   const bd = openModal({ title: '選擇裝備（' + window.slotLabel(slot) + '）', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
