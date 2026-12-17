@@ -3739,7 +3739,11 @@ function _renderFrames(){
   const layerR = document.getElementById('combat-frames');
   const layerL = document.getElementById('combat-frames-left');
   if(!layerR && !layerL) return;
-if(c.sweep){ if(layerR) layerR.innerHTML = ''; if(layerL) layerL.innerHTML = ''; return; }
+if(c.sweep){
+  if(layerR && layerR.innerHTML) layerR.innerHTML = '';
+  if(layerL && layerL.innerHTML) layerL.innerHTML = '';
+  return;
+}
   const px = c.allies[0] ? c.allies[0].worldX : 0;
 
   if(layerR){
@@ -3769,7 +3773,7 @@ const d = Math.abs(e.worldX - px);
       html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#ffb300">' + dTxt + '</div></div>';
     }
     if(remaining > 0) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
-    layerR.innerHTML = html;
+    if(layerR.innerHTML !== html) layerR.innerHTML = html;
   }
 
   if(layerL){
@@ -3810,7 +3814,7 @@ const d = Math.abs(e.worldX - px);
       html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + _rc + ';background:conic-gradient(#4caf50 0deg ' + _arc + 'deg, rgba(20,18,16,0.95) ' + _arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:' + _rc + '">' + dTxt + '</div></div>';
     }
     if(remaining > 0) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
-    layerL.innerHTML = html;
+    if(layerL.innerHTML !== html) layerL.innerHTML = html;
   }
 }
 

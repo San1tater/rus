@@ -233,8 +233,6 @@ function _nextEvent(){
 }
 
 /* ============== 背景 ============== */
-const BG_FRAME_INTERVAL = 1000 / 60;
-let _bgFrameAt = 0;
 function _renderBg(){
   if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
   const ex = window._explore;
@@ -261,7 +259,6 @@ function _renderBg(){
   const t = document.querySelector('#zone1 .zone-title');
   if(t) t.textContent = '🧭 ' + _region.replace(/II$/,' II') + ' · ' + node.name;
   ex._bgDirty = false;
-  _bgFrameAt = 0;
 }
 
 function _updateBgTransform(){
@@ -277,9 +274,6 @@ function _updateBgTransform(){
       window.STRATA.preloadRoute(region,routeIdx);
       return;
     }
-    const now = performance.now();
-    if(_bgFrameAt && now - _bgFrameAt < BG_FRAME_INTERVAL) return;
-    _bgFrameAt = _bgFrameAt ? now - ((now - _bgFrameAt) % BG_FRAME_INTERVAL) : now;
     if(z1.style.visibility) z1.style.visibility='';
     window.STRATA.frameNode(z1, node, window._exploreViewX(ex), region, routeIdx);
     if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
@@ -711,7 +705,7 @@ var cv=isDead?set.dead:set.alive;
 if(targetLayer&&cv.parentNode!==targetLayer)targetLayer.appendChild(cv);
 ctx.save();ctx.globalAlpha=item.fadeIn;
 if(item.clipH<1&&!isDead){ctx.beginPath();ctx.rect(px-cw/2,0,cw,chh*item.clipH);ctx.clip();}
-_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,!!flipX,false,null,true,legOverride||null,item._combatUnit||null);
+_raidDrawHuman(ctx,_g.ox,_g.oy,sc,eq,eqR,animN,fi,wps,item.srv?item.srv.type:null,!!flipX,false,null,true,legOverride||null,item._combatUnit||item);
 ctx.restore();};
 if(record){record.push({dead:isDead,key:frameKey,paint:paint});return;}
 paint();}
