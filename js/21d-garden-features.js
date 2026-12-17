@@ -15,9 +15,9 @@ function _fmtNextMealCountdown(){
   if(totalMin >= 60){
     const h = Math.floor(totalMin / 60);
     const m = totalMin % 60;
-    return m > 0 ? ("約 " + h + " 小時 " + m + " 分鐘後") : ("約 " + h + " 小時後");
+    return m > 0 ? ("約 " + h + " h " + m + " min 後") : ("約 " + h + " h 後");
   }
-  return "約 " + totalMin + " 分鐘後";
+  return "約 " + totalMin + " min 後";
 }
 
 
@@ -457,7 +457,7 @@ function openDistilleryDetail(idx, returnFn){
     if(elapsed < DISTILL_PERIOD_MS){
       const remain = Math.ceil((DISTILL_PERIOD_MS - elapsed) / 1000);
       const pct = Math.min(100, Math.max(0, (elapsed / DISTILL_PERIOD_MS) * 100));
-      return { text: remain + ' 秒', color: '#e8a33d', pct: pct };
+      return { text: remain + ' s', color: '#e8a33d', pct: pct };
     }
     const farmer = _getFarmer();
     if(!farmer) return { text: '未指派農民', color: '#e05252', pct: 100 };
@@ -667,7 +667,7 @@ function _openLiquorDetail(){
       var color = it.active ? "#7ee07e" : "#e05252";
       body += "<div style=\"padding:6px 0;border-bottom:1px dashed #2a231c\">";
       body += "<div style=\"font-size:12px;font-weight:bold;color:#e8a33d\">蒸餾室 · <span style=\"color:" + color + "\">" + status + "</span></div>";
-      body += "<div style=\"font-size:10px;color:#a89a85;margin-top:2px\">\u6BCF 5 \u5206\u9418 1 \u74F6\uFF08每小時 12 瓶\uFF09</div>";
+      body += "<div style=\"font-size:10px;color:#a89a85;margin-top:2px\">每 5 min 1 瓶（12 瓶/h）</div>";
       body += "</div>";
     }
   }

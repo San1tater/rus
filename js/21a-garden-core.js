@@ -372,10 +372,10 @@ function renderGardenGrid(){
       const st = (isSoil && plot.crop) ? _gardenCropStatus(plot, now) : null;
       if(st){
         let icon = t.icon, lbl = t.name, extraCls = '';
-        if(st.status === 'growing'){ icon = cropStageImgHtml(st.cropId, 'sprout', 52); lbl = st.remaining + ' 秒'; }
+        if(st.status === 'growing'){ icon = cropStageImgHtml(st.cropId, 'sprout', 52); lbl = st.remaining + ' s'; }
         else if(st.status === 'mature'){ icon = cropStageImgHtml(st.cropId, 'mature', 52); lbl = '成熟'; extraCls = ' mature'; }
         else if(st.status === 'rotten'){ icon = cropStageImgHtml(st.cropId, 'rotten', 52); lbl = '腐爛'; extraCls = ' rotten'; }
-        else if(st.status === 'cleaning'){ icon = '🧹'; lbl = st.remaining + ' 秒'; extraCls = ' cleaning'; }
+        else if(st.status === 'cleaning'){ icon = '🧹'; lbl = st.remaining + ' s'; extraCls = ' cleaning'; }
         html += '<div class="gp-plot built' + extraCls + '" data-type="' + plot.type + '" data-idx="' + i + '">' + (plot.fertilized ? '<div class="gp-fert-mark">💩</div>' : '') + '<div class="gp-plot-icon">' + icon + '</div><div class="gp-plot-lbl">' + lbl + '</div></div>';
       } else if(isSoil || t.bg){
         html += '<div class="gp-plot built" data-type="' + plot.type + '" data-idx="' + i + '"><div class="gp-plot-lbl">' + t.name + '</div></div>';
@@ -542,7 +542,7 @@ body += uiItemRow({
   id:s.id,rarity:s.rarity,name:s.def.name,clickable:false,
   iconHtml:seedImgHtml(s.id,30),
   attrs:{'data-sid':s.id,'data-srar':s.rarity},
-  sub:'生長 ' + Math.round(s.def.growMs / 1000) + ' 秒 · 收穫約 ' + yieldBase + ' ' + (cropDef ? cropDef.name : ''),
+  sub:'生長 ' + Math.round(s.def.growMs / 1000) + ' s · 收穫約 ' + yieldBase + ' ' + (cropDef ? cropDef.name : ''),
   count:s.count
 });
 }
@@ -589,7 +589,7 @@ function _gardenFertInfoHtml(plot){
   const now = Date.now();
   if(now >= plot.fertExpireAt) return "";
   const remainMin = Math.max(1, Math.ceil((plot.fertExpireAt - now) / 60000));
-  return '<span id="gp-fert-info" style="font-size:10px;color:#7ee07e;margin-left:8px;font-weight:normal">已施肥 · 約 ' + remainMin + ' 分鐘</span>';
+  return '<span id="gp-fert-info" style="font-size:10px;color:#7ee07e;margin-left:8px;font-weight:normal">已施肥 · 約 ' + remainMin + ' min</span>';
 }
 
 
@@ -608,10 +608,10 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
     const _seed = SEEDS[_c.seedId];
     if(!_seed) return { text: '', color: '#a89a85' };
     if(_c.cleanupUntil && _c.cleanupUntil > 0){
-      return { text: '🧹 清理中 · 剩 ' + Math.max(0, Math.ceil((_c.cleanupUntil - _now) / 1000)) + ' 秒', color: '#a89a85' };
+      return { text: '🧹 清理中 · 剩 ' + Math.max(0, Math.ceil((_c.cleanupUntil - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     if(_now < _c.matureAt){
-      return { text: '🌱 生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' 秒', color: '#a89a85' };
+      return { text: '🌱 生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     const _rottenAt = _c.matureAt + _seed.rotMs;
     if(_now < _rottenAt) return { text: '✅ 已成熟', color: '#4caf50' };
@@ -645,7 +645,7 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
     const _fe = document.getElementById('gp-fert-info');
     if(_fe){
       if(plot.fertilized && plot.fertExpireAt > Date.now()){
-        _fe.textContent = '已施肥 · 約 ' + Math.max(1, Math.ceil((plot.fertExpireAt - Date.now()) / 60000)) + ' 分鐘';
+        _fe.textContent = '已施肥 · 約 ' + Math.max(1, Math.ceil((plot.fertExpireAt - Date.now()) / 60000)) + ' min';
       } else {
         _fe.remove();
       }
@@ -879,9 +879,9 @@ function openGardenStorageDetail(id, rarity){
     const _fv = cropFoodValue(def.cropId, rarity);
     body += uiStatLine('類型','種子');
     body += uiStatLine('對應作物',cropDef ? cropDef.icon + ' ' + cropDef.name : '—');
-    body += uiStatLine('生長時間',Math.round(def.growMs / 1000) + ' 秒');
+    body += uiStatLine('生長時間',Math.round(def.growMs / 1000) + ' s');
     body += uiStatLine('收穫量','約 ' + yieldBase);
-    body += uiStatLine('成熟後腐爛',Math.round(def.rotMs / 1000) + ' 秒');
+    body += uiStatLine('成熟後腐爛',Math.round(def.rotMs / 1000) + ' s');
     body += uiStatLine('收穫食物值',_fv + ' / 個',{valueStyle:'color:#4caf50'});
   } else {
     const _isExtra = (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id]);
@@ -920,7 +920,7 @@ function openGarden(){
       if(_r && _r.changed && _r.report){
         const rep = _r.report;
         let msg = '作物腐爛：' + rep.rotted + ' 個';
-        if(rep.composted > 0) msg += '（堆肥加速 +' + rep.accelSec + ' 秒';
+        if(rep.composted > 0) msg += '（堆肥加速 +' + rep.accelSec + ' s';
         if(rep.seeds > 0) msg += (rep.composted > 0 ? '，' : '（') + '種子 +' + rep.seeds;
         if(rep.composted > 0 || rep.seeds > 0) msg += '）';
         if(typeof renderGardenContent === 'function') renderGardenContent();

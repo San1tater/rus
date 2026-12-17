@@ -488,8 +488,8 @@ function openArmoryInfo(){
     for(const it of p.items){
       body += uiItemRow({
         id:it.ammoId,rarity:it.rarity,name:it.name,clickable:false,style:'cursor:default',
-        sub:'每 ' + it.intervalSec + ' 秒：' + it.perPeriodMin + '～' + it.perPeriodMax + ' 發',
-        extraHtml:'<div class="sub">每小時：' + it.perHourMin + '～' + it.perHourMax + ' 發</div>'
+        sub:'每 ' + it.intervalSec + ' s：' + it.perPeriodMin + '～' + it.perPeriodMax + ' 發',
+        extraHtml:'<div class="sub">' + it.perHourMin + '～' + it.perHourMax + ' 發/h</div>'
       });
     }
   }
@@ -511,7 +511,7 @@ function _getArmorySummary(){
     mx += it.perHourMax;
   }
   const avgMid = Math.round((mn + mx) / 2 / Math.max(1, total));
-  return { text:'約 ' + avgMid + '／小時',hasItems:true };
+  return { text:'約 ' + avgMid + '/h',hasItems:true };
 }
 
 /* ============================================================
@@ -542,7 +542,7 @@ function renderBaseStats(){
   const radioLv = getBuildingLv('radio');
   if(radioLv > 0){
     const mh = Math.round(12 * genMult * 5.5 * radioLv);
-    rows.push({ key: 'radio', label: '無線電', value: '+' + mh + '／小時' });
+    rows.push({ key: 'radio', label: '無線電', value: '+' + mh + '/h' });
   }
   const armoryLv = getBuildingLv('armory');
   if(armoryLv > 0){
@@ -556,31 +556,31 @@ function renderBaseStats(){
   if(_foodProd > 0 || _totalFoodConsume > 0){
     const net = _foodProd - _totalFoodConsume;
     const st = _gardenMerchantLineStatus('food');
-    rows.push({ key: 'food', label: '食物', value: (net >= 0 ? '+' : '') + net + '／小時', paused: st && st.paused });
+    rows.push({ key: 'food', label: '食物', value: (net >= 0 ? '+' : '') + net + '/h', paused: st && st.paused });
   }
   if(m.seedLv > 0){
     const st = _gardenMerchantLineStatus('seed');
-    rows.push({ key: 'seed', label: '種子', value: '+' + (MERCHANT_SEED_TABLE[m.seedLv].count * 12) + '／小時', paused: st && st.paused });
+    rows.push({ key: 'seed', label: '種子', value: '+' + (MERCHANT_SEED_TABLE[m.seedLv].count * 12) + '/h', paused: st && st.paused });
   }
   if(m.throwLv > 0){
     const st = _gardenMerchantLineStatus('throw');
     const _tRow = MERCHANT_THROW_TABLE[m.throwLv];
-    const _tVal = _tRow.legend ? ('+' + (_tRow.count * 12) + ' 傳奇／小時') : ('+' + (_tRow.count * 12) + '／小時');
+    const _tVal = _tRow.legend ? ('+' + (_tRow.count * 12) + ' 傳奇/h') : ('+' + (_tRow.count * 12) + '/h');
     rows.push({ key: 'throw', label: '投擲', value: _tVal, paused: st && st.paused });
   }
   if(m.ammoLv > 0){
     const st = _gardenMerchantLineStatus('ammo');
     const _aRow = MERCHANT_AMMO_TABLE[m.ammoLv];
-    rows.push({ key: 'ammo', label: '傳奇彈藥', value: '+' + (_aRow.count * 12) + '／小時', paused: st && st.paused });
+    rows.push({ key: 'ammo', label: '傳奇彈藥', value: '+' + (_aRow.count * 12) + '/h', paused: st && st.paused });
   }
   const soil = _gardenSoilFoodPerHour();
   if(soil.planted > 0){
-    rows.push({ key: 'soil', label: '田地', value: '+' + Math.round(soil.ratePerHour) + '／小時' });
+    rows.push({ key: 'soil', label: '田地', value: '+' + Math.round(soil.ratePerHour) + '/h' });
   }
   if(typeof _gardenLiquorRatePerHour === 'function'){
     const _liquorRate = Math.round(_gardenLiquorRatePerHour());
     if(_liquorRate > 0){
-      rows.push({ key: 'liquor', label: '\u79C1\u9152', value: '+' + _liquorRate + '／小時' });
+      rows.push({ key: 'liquor', label: '\u79C1\u9152', value: '+' + _liquorRate + '/h' });
     }
   }
   if(!rows.length){
@@ -623,8 +623,8 @@ function _openRadioDetail(){
   let body = '';
   body += '<div class="detail-sub">Lv.' + lv + '</div>';
   body += '<div class="divider"></div>';
-  body += uiStatLine('週期',Math.round(intervalMs / 1000) + ' 秒');
-  body += uiStatLine('產出','隨機材料 ×' + (3 * lv) + '～' + (8 * lv) + '（每小時 ' + perHour + ' 次）');
+  body += uiStatLine('週期',Math.round(intervalMs / 1000) + ' s');
+  body += uiStatLine('產出','隨機材料 ×' + (3 * lv) + '～' + (8 * lv) + '（' + perHour + ' 次/h）');
   body += '<div class="divider"></div>';
   body += '<div style="font-size:11px;color:#7a6f60">可能產出：木材、金屬、螺絲、布料、齒輪、電子零件</div>';
   const ft = document.createElement('div');
@@ -664,7 +664,7 @@ function _openSoilDetail(){
   for(const it of list){
     body += '<div style="padding:6px 0;border-bottom:1px dashed #2a231c">';
     body += '<div class="' + rarityClass(it.rarity) + '" style="font-size:12px;font-weight:bold;display:flex;align-items:center;gap:6px">' + uiItemIconBadge(it.seedId,it.rarity,24) + '<span>' + it.seedName + '</span></div>';
-    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">產出 ' + it.cropName + ' · 每小時 +' + it.ratePerHour + ' · 剩餘 ' + it.remainSec + ' 秒</div>';
+    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">產出 ' + it.cropName + ' · +' + it.ratePerHour + '/h · 剩餘 ' + it.remainSec + ' s</div>';
     body += '</div>';
   }
   const ft = document.createElement('div');
@@ -1266,9 +1266,9 @@ function _wkCalcStats(baseId, draftMag, draftScope, draftGrip){
   else if(!_canCraft) _btnLabel = '材料不足';
   else if(totalTime > 0){
     var _tStr;
-    if(totalTime >= 3600) _tStr = Math.round(totalTime / 3600) + ' 小時';
-    else if(totalTime >= 60) _tStr = Math.round(totalTime / 60) + ' 分鐘';
-    else _tStr = Math.round(totalTime) + ' 秒';
+    if(totalTime >= 3600) _tStr = Math.round(totalTime / 3600) + ' h';
+    else if(totalTime >= 60) _tStr = Math.round(totalTime / 60) + ' min';
+    else _tStr = Math.round(totalTime) + ' s';
     _btnLabel = '改造（' + _tStr + '）';
   }
 
@@ -1317,7 +1317,7 @@ function _wkRenderQueue(){
           + '<div class="nm" style="color:#a45ede">' + name + '</div>'
           + '<div style="flex:1 1 auto;min-height:28px;display:flex;align-items:center;justify-content:center;background:transparent;border-radius:3px;overflow:hidden"><img src="' + _imgPath + assetSuffix(_imgPath) + '" onerror="this.onerror=null;this.src=&quot;' + _fbPath + assetSuffix(_fbPath) + '&quot;" style="max-width:100%;max-height:100%;object-fit:contain" alt=""></div>'
           + '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>'
-          + '<div class="remain">剩 ' + remain + ' 秒</div>'
+          + '<div class="remain">剩 ' + remain + ' s</div>'
           + '</div>';
   }
   body.innerHTML = html;
@@ -1347,7 +1347,7 @@ function _wkUpdateQueueProgress(){
     var fill = el.querySelector('.fill');
     var rem = el.querySelector('.remain');
     if(fill) fill.style.width = pct + '%';
-    if(rem) rem.textContent = '剩 ' + remain + ' 秒';
+    if(rem) rem.textContent = '剩 ' + remain + ' s';
   }
   /* rev-fix-craft-tick-via-ui: UI 看到完成时立即调 processCrafting，不等 buildingTick */
   if(_hasDone && typeof processCrafting === 'function'){

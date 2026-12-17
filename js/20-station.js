@@ -844,7 +844,7 @@ function _stCrewDetail(role, srvId){
   }
   if(inj){
     const injMin = Math.ceil((srv.injuredUntil - Date.now()) / 60000);
-    body += '<div style="color:#e05252;font-size:12px;font-weight:bold;padding:6px 0;text-align:center">重傷 · 剩 ' + injMin + ' 分鐘</div>';
+    body += '<div style="color:#e05252;font-size:12px;font-weight:bold;padding:6px 0;text-align:center">重傷 · 剩 ' + injMin + ' min</div>';
   }
 
   const ft = document.createElement('div');
@@ -1038,7 +1038,7 @@ function _stDetail(idx){
   }
   if(inj){
     const injMin = Math.ceil((srv.injuredUntil - Date.now()) / 60000);
-    body += '<div style="color:#e05252;font-size:12px;font-weight:bold;padding:6px 0;text-align:center">重傷 · 剩 ' + injMin + ' 分鐘</div>';
+    body += '<div style="color:#e05252;font-size:12px;font-weight:bold;padding:6px 0;text-align:center">重傷 · 剩 ' + injMin + ' min</div>';
   }
 
   body += '<div class="st-pd-section-title">主武器 + 彈藥箱</div><div class="st-pd-row">';

@@ -359,7 +359,7 @@ function _gardenMerchantRefreshUI(){
     const pct = Math.min(100, Math.max(0, (elapsed / MERCHANT_INTERVAL_MS) * 100));
     const num = card.querySelector('.mrc-cd-num');
     const fill = card.querySelector('.mrc-cd-bar .fill');
-    if(num) num.textContent = ready ? '就緒' : remain + ' 秒';
+    if(num) num.textContent = ready ? '就緒' : remain + ' s';
     if(fill) fill.style.width = pct + '%';
   }
 }
@@ -410,7 +410,7 @@ function _gardenMerchantTick(){
 
 /* ===== 食物統計 ===== */
 /* rev-fix-food-ui: 实际每小时消耗 = FOOD_COST_BASE × RARITY_FOOD_MULT（与 _gardenDoOneMeal 一致），
- * 不再乘 60。旧版按「每分钟 3」推 180／小時，比实际 20／小時 大 9 倍。 */
+ * 不再乘 60。旧版按「每分钟 3」推 180/h，比实际 20/h 大 9 倍。 */
 function _gardenServantFoodConsumePerHour(){
   let total = 0;
   for(const s of (state.servants || [])){
@@ -461,9 +461,9 @@ function _gardenUpdateFoodInfo(){
   const el = document.getElementById('gp-food-info');
   if(!el) return;
   const s = _gardenFoodStats();
-  const consStr = s.consume > 0 ? '-' + s.consume + '／小時' : '0／小時';
-  const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '／小時</span>' : '';
-  const prodStr = s.produce > 0 ? '+' + s.produce + '／小時' : '0／小時';
+  const consStr = s.consume > 0 ? '-' + s.consume + '/h' : '0/h';
+  const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '/h</span>' : '';
+  const prodStr = s.produce > 0 ? '+' + s.produce + '/h' : '0/h';
   el.innerHTML = '🍲 <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
 }
 
@@ -508,7 +508,7 @@ function _gardenMerchantShowPlans(lineKey){
   const curLv = m[meta.lvKey] || 0;
   let body = '';
   body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold">' + meta.title + '</div>';
-  body += '<div class="detail-sub">當前：' + (curLv === 0 ? '未訂閱' : 'Lv.' + curLv) + ' · 週期 ' + Math.round(MERCHANT_INTERVAL_MS / 1000) + ' 秒</div>';
+  body += '<div class="detail-sub">當前：' + (curLv === 0 ? '未訂閱' : 'Lv.' + curLv) + ' · 週期 ' + Math.round(MERCHANT_INTERVAL_MS / 1000) + ' s</div>';
   for(let lv = 0; lv <= 4; lv++){
     const cfg = meta.table[lv];
     if(lv > 0 && !cfg) continue;
@@ -554,7 +554,7 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
   body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold">' + meta.title + ' · ' + (targetLv === 0 ? '停用' : 'Lv.' + targetLv) + '</div>';
   body += '<div class="detail-sub">當前等級：' + (curLv === 0 ? '未訂閱' : 'Lv.' + curLv) + '</div>';
   if(targetLv > 0){
-    body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' 秒');
+    body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' s');
     body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
     body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
   } else {
@@ -872,7 +872,7 @@ function renderGardenMerchant(box){
     if(lv > 0){
       if(ready && resourceOk) _cdText = '就緒';
       else if(ready && !resourceOk) _cdText = '缺資源';
-      else _cdText = remain + ' 秒';
+      else _cdText = remain + ' s';
     }
     let h = '<div class="mrc-card" data-line="' + lineKey + '"><div class="mrc-head"><div class="mrc-title">' + meta.icon + ' ' + meta.title + '</div><div class="mrc-cur-lv mrc-sub-btn" data-line="' + lineKey + '">' + (lv === 0 ? '訂閱' : 'Lv.' + lv) + '</div></div>';
     if(lv > 0){
@@ -997,8 +997,8 @@ function _openMerchantLineDetail(lineKey){
   let body = '';
   body += '<div class="detail-sub">' + meta.title + ' · Lv.' + lv + '</div>';
   body += '<div class="divider"></div>';
-  body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' 秒');
-  body += uiStatLine('下次',remain + ' 秒後');
+  body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' s');
+  body += uiStatLine('下次',remain + ' s後');
   body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
   body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
   if(lineKey === 'food'){
@@ -1031,7 +1031,7 @@ function _startMerchantLiveTimer(){
 }
 _startMerchantLiveTimer();
 
-/* ===== 商人 5 秒主循環（源自 08-garden-core.js） ===== */
+/* ===== 商人 5 s主循環（源自 08-garden-core.js） ===== */
 if(!window.__merchantTimer){
   window.__merchantTimer = setInterval(function(){
     try{

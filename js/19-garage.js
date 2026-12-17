@@ -597,7 +597,7 @@ function _garageDetailHtml(cur, tgt, cu, mu){
   h += _glAtgmRow(cur.id, tgt ? tgt.id : null);
   h += _armorLayoutRows(cur.id, tgt ? tgt.id : null);
   h += _spdRow(cur, tgt);
-  h += _garageDetailRow('支援', cur.supportDuration + ' 秒', tgt ? tgt.supportDuration + ' 秒' : null);
+  h += _garageDetailRow('支援', cur.supportDuration + ' s', tgt ? tgt.supportDuration + ' s' : null);
   return h;
 }
 
@@ -1220,7 +1220,7 @@ window._showGLAtgmDetail = function(vid, returnFn){
     if(ammoDef.dmg) body += uiStatLine('傷害',window._vehicleAmmoDamageValue(mw, gl.id));
   }
   if(ammoDef && ammoDef.hrBonus) body += uiStatLine('命中加成','+' + ammoDef.hrBonus + '%');
-  if(reloadMs > 0) body += uiStatLine('裝填',(reloadMs / 1000).toFixed(1) + ' 秒');
+  if(reloadMs > 0) body += uiStatLine('裝填',(reloadMs / 1000).toFixed(1) + ' s');
   openModal({
     title: '炮射導彈詳情',
     body: body,

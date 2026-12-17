@@ -50,7 +50,7 @@ const SKILL_DEFS = {
   },
   passengerShootBasic:{
     name:'基礎訓練', icon:'basic-training.png', requires:[], excludes:[], group:'passenger', choice:'passengerShooting', default:true,
-    detail:'連續射擊會依次進入點射、短點射、長點射與掃射；停火約 0.6 秒後重新從點射開始。'
+    detail:'連續射擊會依次進入點射、短點射、長點射與掃射；停火約 0.6 s後重新從點射開始。'
   },
   passengerShootBurst:{
     name:'連發精通', icon:'burst-mastery.png', requires:['passengerShootBasic'], overrides:['passengerShootBasic'], excludes:[], group:'passenger', choice:'passengerShooting',
@@ -74,7 +74,7 @@ const SKILL_DEFS = {
   },
   shootBasicTraining:{
     name:'基礎訓練', icon:'basic-training.png', requires:[], excludes:['shootBurstMastery','shootControlledBurst'], group:'shooting', choice:'shootingDoctrine', default:true,
-    detail:'連續射擊會依次進入點射、短點射、長點射與掃射；停火約 0.6 秒後重新從點射開始。'
+    detail:'連續射擊會依次進入點射、短點射、長點射與掃射；停火約 0.6 s後重新從點射開始。'
   },
   shootBurstMastery:{
     name:'連發精通', icon:'burst-mastery.png', requires:['shootBasicTraining'], excludes:['shootControlledBurst','shootBasicTraining'], group:'shooting', choice:'shootingDoctrine',
@@ -90,7 +90,7 @@ const SKILL_DEFS = {
   },
   shootEmergency:{
     name:'應急射擊', icon:'emergency-fire.png', requires:['shootControlledBurst'], excludes:['shootPrecision'], group:'shooting',
-    detail:'目標在 15 米內時可連續射擊，不受點射節奏限制。'
+    detail:'目標在 15 m內時可連續射擊，不受點射節奏限制。'
   },
   shootPrecision:{
     name:'精確射擊', icon:'precision-fire.png', requires:['shootControlledBurst'], excludes:['shootEmergency'], group:'shooting',
@@ -1521,7 +1521,7 @@ function buildingBonusText(bid, lv){
       var c = Math.min(50, Math.max(1, lv));
       var s = Math.round(86400 * Math.pow(300 / 86400, (c - 1) / 49));
       var m = Math.round(s / 60);
-      var t = m < 60 ? (m + ' 分鐘') : (Math.round(m / 60) + ' 小時');
+      var t = m < 60 ? (m + ' min') : (Math.round(m / 60) + ' h');
       return '改造所需：' + t + '/件';
     }
     case 'storage': return '掉落數量 +' + (lv * 2) + '%';

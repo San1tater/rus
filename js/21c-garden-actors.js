@@ -1120,7 +1120,7 @@ function _gardenDoOneMeal(g){
   if(now <= baseTime) return;
   const _actualHours = (now - baseTime) / 3600000;
   const _overtime = _actualHours > 8;
-  const _overtimeNote = _overtime ? '（超過 8 小時，僅模擬 8 小時）' : '';
+  const _overtimeNote = _overtime ? '（超過 8 h，僅模擬 8 h）' : '';
   baseTime = Math.max(baseTime, now - 8 * 3600 * 1000);
   const WORK_MS = (typeof GARDEN_WORK_MS === 'number') ? GARDEN_WORK_MS : 4000;
   const MAX_ITER = 30000;
@@ -1331,8 +1331,8 @@ function _gardenDoOneMeal(g){
   const _liqTotal = Object.keys(liquorOut).reduce(function(s, k){ return s + liquorOut[k]; }, 0);
   if(_liqTotal) parts.push('🍶+' + _liqTotal);
   const summary = parts.length
-    ? ('離線 ' + hours + ' 小時' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
-    : ('離線 ' + hours + ' 小時' + _overtimeNote + '，後院無活動。');
+    ? ('離線 ' + hours + ' h' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
+    : ('離線 ' + hours + ' h' + _overtimeNote + '，後院無活動。');
   if(!state.garden.log) state.garden.log = [];
   state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });
   if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);

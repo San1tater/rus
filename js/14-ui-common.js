@@ -709,7 +709,7 @@ function _renderEquipZoneImpl(z2){
         if(typeof _radioGetStatus !== 'function') return;
         const _st = _radioGetStatus();
         let _txt, _cls;
-        if(_st.state === 'cooldown'){ _txt = '📻 ' + _st.remain + ' 秒'; _cls = 'radio-btn cooldown'; }
+        if(_st.state === 'cooldown'){ _txt = '📻 ' + _st.remain + ' s'; _cls = 'radio-btn cooldown'; }
         else if(_st.state === 'empty'){ _txt = '📻 用盡'; _cls = 'radio-btn empty'; }
         else { _txt = '📻 ' + _st.uses; _cls = 'radio-btn ready'; }
         _rb.textContent = _txt;
@@ -821,7 +821,7 @@ function _renderEquipZoneImpl(z2){
         const _st = (typeof _radioGetStatus === 'function') ? _radioGetStatus() : { state: 'empty', uses: 0 };
         let _radioLabel = '';
         let _radioCls = '';
-        if(_st.state === 'cooldown'){ _radioLabel = _st.remain + ' 秒'; _radioCls = 'cooldown'; }
+        if(_st.state === 'cooldown'){ _radioLabel = _st.remain + ' s'; _radioCls = 'cooldown'; }
         else if(_st.state === 'empty'){ _radioLabel = '用盡'; _radioCls = 'empty'; }
         else { _radioLabel = String(_st.uses); _radioCls = 'ready'; }
         html += '<div class="radio-btn ' + _radioCls + '" id="radio-btn" data-state="' + _st.state + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">📻 ' + _radioLabel + '</div>';

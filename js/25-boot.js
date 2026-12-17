@@ -147,7 +147,7 @@ const curIdx = TABS.indexOf(currentTab);
 }
 initializeMainTabSwipe();
 
-/* ===== 每 30 秒建築 tick ===== */
+/* ===== 每 30 s建築 tick ===== */
 setInterval(function(){ buildingTick(); }, 30000);
 
 /* ===== 玩家面板實時刷新 ===== */
@@ -574,7 +574,7 @@ function offlineSettle(){
     exploreResult = _offlineExploreSettle(now, baseTime);
   } catch(e){ console.warn('[offline] explore', e); }
   var overtime = elapsed > maxMs;
-  var summary = '離線 ' + (elapsed/3600000).toFixed(1) + ' 小時。';
+  var summary = '離線 ' + (elapsed/3600000).toFixed(1) + ' h。';
   if(buildingResults.radioCount > 0 || buildingResults.armoryCount > 0){
     var parts = [];
     if(buildingResults.radioCount > 0) parts.push('無線電×' + buildingResults.radioCount);
@@ -603,7 +603,7 @@ _ep.push('<b class="win">' + _rNameS + ' 信物 ×' + exploreResult.seals[_skS] 
     }
     if(_ep.length) summary += ' ' + exploreResult.region + '：' + _ep.join(' · ') + '。';
   }
-  if(overtime) summary += '（超過 8 小時，已進入休息模式）';
+  if(overtime) summary += '（超過 8 h，已進入休息模式）';
   pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
   state.lastSeen = now;
   save();

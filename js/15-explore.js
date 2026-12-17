@@ -1281,9 +1281,9 @@ pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無�
       if(_pk && _pk.weapon){
         var _wClsPK = (typeof rarityClass === 'function') ? rarityClass(_pk.wRarity || '一般') : '';
         var _eClsPK = (typeof rarityClass === 'function') ? rarityClass(_pk.aRarity || '一般') : '';
-        pushLog('<span class="pl">玩家</span> 被 <span class="' + _eClsPK + '">' + _pk.name + '</span> 用 <span class="' + _wClsPK + '">' + _pk.weapon + '</span> <span class="lose">擊倒</span>，60 秒後恢復', [], 'explore');
+        pushLog('<span class="pl">玩家</span> 被 <span class="' + _eClsPK + '">' + _pk.name + '</span> 用 <span class="' + _wClsPK + '">' + _pk.weapon + '</span> <span class="lose">擊倒</span>，60 s後恢復', [], 'explore');
       } else {
-        pushLog('<span class="pl">玩家</span> <span class="lose">重傷倒地</span>，60 秒後恢復', [], 'explore');
+        pushLog('<span class="pl">玩家</span> <span class="lose">重傷倒地</span>，60 s後恢復', [], 'explore');
       }
     }
     if(typeof save === 'function') save();
