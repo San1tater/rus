@@ -275,8 +275,7 @@ function openSlotDetail(slot){
     const dVal = def.dmg != null ? Math.round(def.dmg * (RARITY_MULT[rar] || 1)) : null;
     body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
     body += '<div class="detail-sub">' + slotLabel(slot) + '</div>';
-    /* 類型→口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
-    body += uiStatLine('類型',def.type || (def.slot ? '裝備' : '—'));
+    /* 口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     if(def.cal) body += uiStatLine('口徑',def.cal);
     if(def.slot === 'throwable'){
       body += uiStatLine('破片數',def.fragments || 1);
@@ -481,7 +480,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
     /* rev-fix-unify-order-equiv: 統一順序 */
     body += '<div class="stat-line"><span class="k">裝備槽</span><span class="v">' + slotLabel(slot) + '</span></div>';
-    if(newDef.type) body += '<div class="stat-line"><span class="k">類型</span><span class="v">' + newDef.type + '</span></div>';
     if(newDef.cal) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + newDef.cal + '</span></div>';
     if(newDef.slot === 'throwable'){
       body += '<div class="stat-line"><span class="k">破片數</span><span class="v">' + (newDef.fragments || 1) + '</span></div>';
@@ -583,7 +581,6 @@ function openItemDetail(id, rarity, returnFn){
   const iconBox = uiItemIconBadge(id,rarity,34,itemIcon(id,30));
   let body = '<div class="detail-title ' + rarityClass(rarity) + '">' + iconBox + ' ' + d.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
 
-  if(d.type) body += uiStatLine('類型',d.type);
   if(d.cal) body += uiStatLine('口徑',d.cal);
   if(d.slot === 'throwable'){
     body += uiStatLine('破片數',d.fragments || 1);
