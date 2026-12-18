@@ -3087,7 +3087,7 @@ function _calcGrenadeParams(distM, gid, H0){
 }
 /* 手部 = front_arm 右上頂點（u=1,v=0），含 L.rot + key.rot；具體計算委託 window.getCharLayerCornerN */
 function _getPlayerHandPos(animName,frameIdx){
-var R=window.PuppetRig,cv=document.getElementById('hero-canvas');
+var R=window.PuppetRig,c=window._combat,cv=document.getElementById('hero-canvas');
 var W=(cv&&_viewW(cv))?_viewW(cv):400,H=(cv&&_viewH(cv))?_viewH(cv):500;
 if(!R||!W||!H)return{x:EXPLORE_HERO_X_RATIO+0.04,y:0.5};
 var s=(H*CHAR_HEIGHT_FACTOR)/386;
