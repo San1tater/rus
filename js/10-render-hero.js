@@ -537,7 +537,7 @@ function renderBattleHeroCanvas(){
   if(clipH <= 0.001) return;
   const offsetX = (_onBoard && !_isWreck) ? (btr.playerXOffset || 0) : 0;
   const overrideSlot = battle.consuming ? 'hidden'
-    : (battleHeroAnim.eqSlot || ((battle.weaponSlot === 'throwable') ? 'hidden' : battle.weaponSlot));
+    : ((battle.weaponSlot === 'throwable' || battleHeroAnim.eqSlot === 'hidden') ? 'hidden' : (battleHeroAnim.eqSlot || battle.weaponSlot));
   /* rev-grenade-hand-state:start —— 手上內容由狀態推導，消耗品與手雷互斥。
      手雷是武器：走 throwId（尺寸同飛行彈），不走消耗品的 healId。
      投擲欄＋有庫存 → 手上就是那顆；釋放後庫存遞減，自動換下一顆。 */
@@ -555,7 +555,7 @@ function renderBattleHeroCanvas(){
   const _attackAnimB = battleHeroAnim.name === 'fire_primary' || battleHeroAnim.name === 'fire_secondary' || battleHeroAnim.name === 'attack_melee';
   const _bossPlayerFlip = battleHeroAnim.name==='dead' ? window._unitCorpseFlip(battleHeroAnim,false) : window._unitFaceTarget(battle,(typeof battleHeroAnim._moveFlipX==='boolean'?battleHeroAnim._moveFlipX:false));
   drawBlockHero(ctx, w, h, battleHeroAnim.name, battleHeroAnim.frame, overrideSlot,
-    CHAR_HEIGHT_FACTOR, 0.5 + offsetX, battleHeroAnim.legOverride || null, _handHealId, undefined, _bossPlayerFlip, _handThrowId);
+    CHAR_HEIGHT_FACTOR, 0.5 + offsetX, battleHeroAnim.legOverride || null, _handHealId, undefined, _bossPlayerFlip, _handThrowId, battle);
   if(clipH < 1.0) ctx.restore();
 }
 
@@ -724,7 +724,7 @@ bucket:!!hasBucket,handItem:handItem,worker:wk,ammoBox:_pmAmmo(id)});});}
 
 
 
-function _raidDrawEnemy(ctx,px,py,scale,animName,frameIdx,enemyId,flipOverride){
+function _raidDrawEnemy(ctx,px,py,scale,animName,frameIdx,enemyId,flipOverride,poseUnit){
 var rid=enemyId;
 if(typeof HUMAN_ENEMY_DATA!=='undefined'){
 if(!HUMAN_ENEMY_DATA[enemyId]&&HUMAN_ENEMY_DATA['human_'+enemyId])rid='human_'+enemyId;
@@ -735,8 +735,8 @@ try{if(typeof _getRandomEquipForEnemy==='function')e=_getRandomEquipForEnemy(rid
 window._pmEqC[rid]=e||{head:'ssh68',top:'6b231',primary:'ak74'};}
 var eq=window._pmEqC[rid]||{};
 _raidDrawHuman(ctx,px,py,scale,eq,{},_pmAnim(animName),frameIdx|0,
-_pmSlot(eq,null),'enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);
+_pmSlot(eq,null),'enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null,poseUnit);
 return;}}
 _raidDrawHuman(ctx,px,py,scale,{head:'ssh68',top:'6b231',primary:'ak74'},{},
-_pmAnim(animName),frameIdx|0,'primary','enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null);}
+_pmAnim(animName),frameIdx|0,'primary','enemy',(typeof flipOverride==='boolean'?flipOverride:true),false,null,true,null,poseUnit);}
 

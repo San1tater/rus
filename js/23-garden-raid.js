@@ -901,7 +901,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         ctx.translate(-(u.x + ox), 0);
       }
       const _fireFlip = (u._fireAnimUntil && performance.now() < u._fireAnimUntil) ? window._unitFaceTarget(u, true) : true;
-      _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id, _fireFlip);
+      _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id, _fireFlip, u);
       ctx.restore();
     }
 

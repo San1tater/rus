@@ -40,14 +40,16 @@ function _getBossThrowHandPosAtFrame(frameIdx){
      標注工具原文「方向線為此面所有武器共用」。手雷是武器，手持中心與此釋放起點
      必須同一個點；先前誤用消耗品內部點 (.88,.15)，兩者不同故釋放跳變。
      front_arm 不在 registry，find 失敗會回傳固定預設 (0.25,0.5)。 */
-  return window.getCharLayerCornerN('front_forearm', 1, 0, {
+  var flip = window._unitFaceTarget(battle, (typeof battleHeroAnim._moveFlipX === 'boolean' ? battleHeroAnim._moveFlipX : false));
+  return window._withUnitWeaponPose(battle, flip, battle.weaponSlot, battle.weapon && battle.weapon.id, function(){return window.getCharLayerCornerN('front_forearm', 1, 0, {
     animName: 'attack_melee',
     frameIdx: frameIdx,
     canvasW: W, canvasH: H,
     scale: scale,
     centerX_px: pxN * W,
-    groundY_px: H * 0.95
-  });
+    groundY_px: H * 0.95,
+    flip: flip
+  });});
 }
 /* 當前 attack_melee 幀的手部位置（渲染釋放前跟隨用） */
 function _getBossThrowHandPos(){

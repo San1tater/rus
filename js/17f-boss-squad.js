@@ -291,7 +291,7 @@
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
     const flip=window._unitFaceTarget(a,a.worldX>=b.playerWorldX);
     const cfg=slot&&window.PuppetRig?PuppetRig.weaponCfg(slot,eq[slot]):null;
-    const bb=window.PuppetRig?PuppetRig.bbox(an.name,frame,flip,cfg,{head:eq.head,top:eq.top}):null;
+    const bb=window.PuppetRig?window._withUnitWeaponPose(a,flip,slot,eq[slot],function(){return PuppetRig.bbox(an.name,frame,flip,cfg,{head:eq.head,top:eq.top});}):null;
     if(!bb)return{x:r.x,y:r.y,w:r.w,h:r.h,aim:r};
     const s=m.H*CHAR_HEIGHT_FACTOR/386,cx=r.x+r.w/2;
     return{x:cx+s*(bb.x0-200),y:r.groundY+s*(bb.y0-515),w:s*bb.w,h:s*bb.h,aim:r};
@@ -324,9 +324,9 @@
     const flip=window._unitFaceTarget(a,a.worldX>=b.playerWorldX);
     if(ghost){
       const W=_viewW(ctx.canvas),H=_viewH(ctx.canvas);
-      _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
+      _raidDrawHuman(ctx,W/2,H*.95,H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null,null,null,a);
     } else {
-      _raidDrawHuman(ctx,r.x+r.w/2,r.groundY,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null);
+      _raidDrawHuman(ctx,r.x+r.w/2,r.groundY,m.H*CHAR_HEIGHT_FACTOR/386,eq,{},an.name,frame,slot,'enemy',flip,false,a._healUntil?((a.meds[0]||{}).id||null):null,null,null,a);
     }
   }
 

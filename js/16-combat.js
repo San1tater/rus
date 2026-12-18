@@ -3093,8 +3093,8 @@ if(!R||!W||!H)return{x:EXPLORE_HERO_X_RATIO+0.04,y:0.5};
 var s=(H*CHAR_HEIGHT_FACTOR)/386;
 var an=(animName==='death')?'dead':(animName||((typeof heroAnim!=='undefined')?heroAnim.name:'idle'));
 var fi=(typeof frameIdx==='number')?frameIdx:((typeof heroAnim!=='undefined')?heroAnim.frame:0);
-var p=R.hand(an,fi,false);
-return{x:(W*EXPLORE_HERO_X_RATIO+s*(p.x-200))/W,y:(H*0.95+s*(p.y-515))/H};}
+var u=c&&c.allies?c.allies[0]:null,flip=window._unitFaceTarget(u,false),w=_getPW(),sl=w&&w.slot?w.slot:'primary',id=w&&w.id?w.id:null;
+return window._withUnitWeaponPose(u,flip,sl,id,function(){var p=R.hand(an,fi,flip);return{x:(W*EXPLORE_HERO_X_RATIO+s*(p.x-200))/W,y:(H*0.95+s*(p.y-515))/H};});}
 function _handYToH0(handPosY){
   const normAboveGround = Math.max(0.05, 0.95 - handPosY);
   return normAboveGround * (PLAYER_HEIGHT_M / CHAR_HEIGHT_FACTOR);

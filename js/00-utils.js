@@ -142,6 +142,13 @@ window.getCharLayerCornerN = function(layerId, u, v, opts){
   opts = opts || {};
   const cw = opts.canvasW || 400, ch = opts.canvasH || 500;
   if(!cw || !ch) return { x: 0.25, y: 0.5 };
+  if(window.PuppetRig && typeof window.PuppetRig.point === 'function'){
+    const rp = window.PuppetRig.point(layerId, opts.flip ? 1 - u : u, v, opts.animName || 'idle', opts.frameIdx || 0, !!opts.flip);
+    if(rp){
+      const rs = opts.scale || 1, rx = (opts.centerX_px || cw * 0.25) + rs * (rp.x - 200), ry = (opts.groundY_px || ch * 0.95) + rs * (rp.y - 515);
+      return { x: rx / cw, y: ry / ch };
+    }
+  }
   const L = opts.layerOverride || (typeof GAME_LAYERS !== 'undefined'
     ? GAME_LAYERS.find(function(l){ return l.id === layerId; })
     : null);
