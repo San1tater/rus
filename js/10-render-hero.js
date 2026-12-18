@@ -495,7 +495,8 @@ function renderExploreHeroCanvas(){
       (btr._disembarkPlan && !btr._disembarkPlan.playerDone && (btr.phase === 'exit' || btr.phase === 'wreckPause'))));
     const _doorRatio = _doorPinned && typeof window._vehicleDoorScreenRatio === 'function' ? window._vehicleDoorScreenRatio() : null;
     const _heroCenterRatio = _doorRatio !== null && typeof _doorRatio === 'number' ? _doorRatio : EXPLORE_HERO_X_RATIO + offsetX;
-    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, null, _healItemH19, _fallProgressH, _playerFlip, null, _playerUnit);
+    if(heroAnim.name !== 'attack_melee') heroAnim.throwId = null;
+    drawBlockHero(ctx, w, h, heroAnim.name, heroAnim.frame, _eqSlotH19, CHAR_HEIGHT_FACTOR, _heroCenterRatio, null, _healItemH19, _fallProgressH, _playerFlip, heroAnim.throwId || null, _playerUnit);
     if(clipH < 1.0) ctx.restore();
   }
 }
@@ -536,15 +537,16 @@ function renderBattleHeroCanvas(){
   if(_hpw) _hpw.style.display = (clipH <= 0.01) ? 'none' : '';
   if(clipH <= 0.001) return;
   const offsetX = (_onBoard && !_isWreck) ? (btr.playerXOffset || 0) : 0;
-  const overrideSlot = battle.consuming ? 'hidden'
-    : ((battle.weaponSlot === 'throwable' || battleHeroAnim.eqSlot === 'hidden') ? 'hidden' : (battleHeroAnim.eqSlot || battle.weaponSlot));
+  const overrideSlot = (battle.consuming || (battleHeroAnim.name === 'attack_melee' && battleHeroAnim.throwId)
+    || battle.weaponSlot === 'throwable' || battleHeroAnim.eqSlot === 'hidden') ? 'hidden' : (battleHeroAnim.eqSlot || battle.weaponSlot);
   /* rev-grenade-hand-state:start —— 手上內容由狀態推導，消耗品與手雷互斥。
      手雷是武器：走 throwId（尺寸同飛行彈），不走消耗品的 healId。
      投擲欄＋有庫存 → 手上就是那顆；釋放後庫存遞減，自動換下一顆。 */
   var _handHealId = battle.consuming ? (battleHeroAnim.healItem || null) : null;
-  var _handThrowId = (!battle.consuming && battle.weaponSlot === 'throwable'
+  if(battleHeroAnim.name !== 'attack_melee') battleHeroAnim.throwId = null;
+  var _handThrowId = battleHeroAnim.throwId || ((!battle.consuming && battle.weaponSlot === 'throwable'
     && typeof getThrowableCount === 'function' && getThrowableCount() > 0)
-    ? ((state.player.equipped && state.player.equipped.throwable) || null) : null;
+    ? ((state.player.equipped && state.player.equipped.throwable) || null) : null);
   /* rev-grenade-hand-state:end */
   if(clipH < 1.0){
     ctx.save();

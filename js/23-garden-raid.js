@@ -445,16 +445,15 @@ var sc=(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0
 if(!(sc>0))return null;
 /* rev-raid-muzzle-pose: 姿勢由戰鬥權威狀態推導，不讀 21c 的渲染快取。
    u.animName / u.animFrame 只在 actor 繪製時寫入，開火瞬間仍是舊值。 */
-var an,fi=0,_pn=performance.now();
+var an,fi=0,_pn=performance.now(),flip=window._unitFaceTarget(u,!!u._facingLeft);
+_unitAimPointTrack(u,_unitAutoAimPoint(u,u._attackTarget,wpId),_pn);
 if(u.alive===false){an='dead';fi=u.animFrame|0;}
 else if(typeof getUnitAnimState==='function'){
 var _as=getUnitAnimState(u,_pn);
 an=(_as.name==='death')?'dead':_as.name;
 fi=Math.floor(Math.max(0,_pn-_as.startTime)/(1000/R.fps(an)));}
 else{an=(u.animName==='death')?'dead':(u.animName||'idle');fi=u.animFrame|0;}
-var m=R.muzzle(u.weaponSlot,wpId,an,fi,window._unitFaceTarget(u,!!u._facingLeft));
-if(!m)return null;
-return{x:px+sc*(m.x-200),y:py+sc*(m.y-515)};}
+return window._withUnitWeaponPose(u,flip,u.weaponSlot,wpId,function(){var m=R.muzzle(u.weaponSlot,wpId,an,fi,flip);return m?{x:px+sc*(m.x-200),y:py+sc*(m.y-515)}:null;});}
 
 /* ===== 啟動防禦戰 ===== */
 function _gardenRaidStart(guards){
@@ -954,6 +953,8 @@ function drawBullet(b){
 
     function spawnBullet(fromU, toU, hr, isEnemy){
   window._unitSetAttackTarget(fromU, toU);
+  const _pn = performance.now(), _wid = fromU.weaponId || (fromU.weaponDef && fromU.weaponDef.id) || null;
+  if(!_unitAimReady(fromU, _unitAutoAimPoint(fromU, toU, _wid), _pn)) return false;
   /* rev-unify: 走統一武器核心 —— 預判 + 3D 散佈 + 近邊緣 Y-Z 平面判定。
      與探索 / Boss / 載具同一條鏈；部位由引擎幾何判定後傳回 onBulletHit。
      守衛（我方）不推曳光，維持「我方只有槍口焰/煙」的設計。 */
@@ -980,7 +981,6 @@ function drawBullet(b){
   let _spd = 500;
   if(_cal && typeof AMMO_SPEED_MS !== "undefined" && AMMO_SPEED_MS[_cal]) _spd = AMMO_SPEED_MS[_cal];
 
-  const _wid = fromU.weaponId || (fromU.weaponDef && fromU.weaponDef.id) || null;
   const _wDefForRange = fromU.weaponDef || ((_wid && typeof WEAPONS !== "undefined") ? WEAPONS[_wid] : null);
   const _rangeM = (typeof _rangeOfWeaponDef === "function" && _wDefForRange) ? _rangeOfWeaponDef(_wDefForRange) : 15;
 
@@ -1041,7 +1041,7 @@ function drawBullet(b){
     const _wTypeP12 = _wDefP12 ? _wDefP12.type : null;
     if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid");
   }
-
+  return true;
 }
 
     /* rev-fix-raid-rpg-fire: 後院版 RPG，走 applyDamage + 濺射 */
@@ -1512,6 +1512,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             alive.sort(function(a, b){ return Math.abs(a.worldX - _gWX) - Math.abs(b.worldX - _gWX); });
             target = alive[0];
           }
+          if(!_unitAimReady(g,_unitAutoAimPoint(g,target,g.weaponId),now)){g.nextFireAt=now;continue;}
           const _gCap = (typeof _skillPointCap === 'function') ? _skillPointCap(g.weaponDef, target, g) : 0;
           if(typeof _skillFireGate === 'function' && !_skillFireGate(g, _gCap, now)){
             g.nextFireAt = (g._chainLast || 0) + (g._chainResetMs || 600);
@@ -1560,9 +1561,10 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
               return window.canEngage(_RPG_RANGE, g, Math.abs(_gWX - _eWX));
             });
             if(_rpgInRange.length){
+              const target = _rpgInRange[0];
+              if(!_unitAimReady(e,_unitAutoAimPoint(e,target,e.weaponId),now)){e.nextFireAt=now;continue;}
               e.rpgAmmo--;
               _rpgInRange.sort(function(a, b){ return Math.abs(a.worldX - _eWX) - Math.abs(b.worldX - _eWX); });
-              const target = _rpgInRange[0];
               _raidEnemyFireRPG(e, target, now);
               e.nextFireAt = now + 5000;
               continue;
@@ -1630,6 +1632,7 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
           if(!alive.length) continue;
           alive.sort(function(a, b){ return Math.abs(a.worldX - _eWX) - Math.abs(b.worldX - _eWX); });
           const target = alive[0];
+          if(!_unitAimReady(e,_unitAutoAimPoint(e,target,e.weaponId),now)){e.nextFireAt=now;continue;}
           const _effMode = _getFireChainMode(e);
           const _hb = 0.55;
           /* rev-hr-pure-raid: 同上，模式係數不再於此乘。 */
