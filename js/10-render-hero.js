@@ -382,12 +382,19 @@ function updateBattleHeroAnim(now){ _advancePuppetAnim(battleHeroAnim, now); }
 function getWeaponCfg(slot,id){return window.PuppetRig.weaponCfg(slot,id);}
 function getTopCfg(id){return window.PuppetRig.topCfg(id);}
 
+function _explorePlayerUnit(){
+  var c=window._combat;if(c&&c.allies&&c.allies[0])return c.allies[0];
+  var ex=window._explore;if(!ex)return null;
+  if(!ex._playerUnit)ex._playerUnit={isPlayer:true};
+  ex._playerUnit.hp=(typeof state!=='undefined'&&state.player)?state.player.hp:100;
+  ex._playerUnit.worldX=ex.worldX||0;return ex._playerUnit;
+}
 function getExploreWeaponRightEdge(canvasW,canvasH){var R=window.PuppetRig;
 var s=(canvasH*CHAR_HEIGHT_FACTOR)/386,gy=canvasH*0.95,cx=canvasW*EXPLORE_HERO_X_RATIO;
 var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var sl=_pmSlot(eq,heroAnim.eqSlot),id=sl?eq[sl]:null;
 if(!id)return{x:cx,y:gy};
-var unit=window._combat&&window._combat.allies?window._combat.allies[0]:null,flip=window._unitFaceTarget(unit,false);
+var unit=_explorePlayerUnit(),flip=window._unitFaceTarget(unit,false);
 var m=window._withUnitWeaponPose(unit,flip,sl,id,function(){return R.muzzle(sl,id,_pmAnim(heroAnim.name),heroAnim.frame,flip);});
 return m?{x:cx+s*(m.x-200),y:gy+s*(m.y-515)}:{x:cx,y:gy};}
 
@@ -481,7 +488,7 @@ function renderExploreHeroCanvas(){
     if(heroAnim.name === 'dead' && heroAnim._deathStart){
       _fallProgressH = Math.min(1, (performance.now() - heroAnim._deathStart) / 350);
     }
-    const _playerUnit = window._combat && window._combat.allies ? window._combat.allies[0] : null;
+    const _playerUnit = _explorePlayerUnit();
     const _attackAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary' || heroAnim.name === 'attack_melee';
     const _playerFlip = heroAnim.name==='dead' ? window._unitCorpseFlip(heroAnim,false) : window._unitFaceTarget(_playerUnit, (typeof heroAnim._moveFlipX==='boolean'?heroAnim._moveFlipX:false));
     const _doorPinned = !!(btr && btr.active && (btr.phase === 'arrive' ||
