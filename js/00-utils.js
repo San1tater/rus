@@ -362,7 +362,8 @@ window._unitAimReady = function(unit,point,now){
 };
 window._unitAimPointElevation = function(unit,point){
   if(!unit||!point)return window.READY_WEAPON_ELEVATION;
-  var dx=Math.abs(point.x-(unit.worldX||0)),uz=(typeof unit._ballisticZ==='number'?unit._ballisticZ:(typeof unit.worldZ==='number'?unit.worldZ:(unit.z||0))),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=Math.atan2(point.y-1.3,distance)/(Math.PI/180);
+  /* 目標高度以向上為正；畫布旋轉以向下為正，兩者必須反號換算。 */
+  var dx=Math.abs(point.x-(unit.worldX||0)),uz=(typeof unit._ballisticZ==='number'?unit._ballisticZ:(typeof unit.worldZ==='number'?unit.worldZ:(unit.z||0))),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-1.3,distance)/(Math.PI/180);
   return Math.max(-65,Math.min(65,angle));
 };
 window._unitWeaponPose = function(unit,flip,weaponId,now){

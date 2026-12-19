@@ -408,7 +408,7 @@ var s=(sh*CHAR_HEIGHT_FACTOR)/386,gy=sh*0.95,cx=sw/2;
 var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var sl=_pmSlot(eq,bt?bt.weaponSlot:null),id=sl?eq[sl]:null;
 var lx=cx,ly=gy-sh*0.4;
-if(id){var m=R.muzzle(sl,id,_pmAnim(battleHeroAnim.name),battleHeroAnim.frame,window._unitFaceTarget(battle,false));
+if(id){var flip=window._unitFaceTarget(bt,false),m=window._withUnitWeaponPose(bt,flip,sl,id,function(){return R.muzzle(sl,id,_pmAnim(battleHeroAnim.name),battleHeroAnim.frame,flip);});
 if(m){lx=cx+s*(m.x-200);ly=gy+s*(m.y-515);}}
 var px=bt?bt.px:0.15;return{x:(px*W-sw/2+lx)/W,y:ly/H};}
 
