@@ -913,6 +913,37 @@ function _sanitizeState(){
     }
   }
 
+  /* 9. 裝備檢視、稀有度與探索戰術配置殘留 */
+  if(state.unlockedEquip && typeof state.unlockedEquip === 'object'){
+    for(const key in state.unlockedEquip){
+      const id = key.split('@')[0];
+      const invalid = (isNamedWeaponId(id) && !_isNamedWeaponComboValid(id)) || (!isNamedWeaponId(id) && !ALL_ITEMS[id]);
+      if(invalid){ removed.push('unlockedEquip.' + key); delete state.unlockedEquip[key]; }
+    }
+  }
+  if(state.player && state.player.equippedRarity && state.player.equipped){
+    for(const slot in state.player.equippedRarity){
+      if(!state.player.equipped[slot]){ removed.push('equippedRarity.' + slot); delete state.player.equippedRarity[slot]; }
+    }
+  }
+  if(state.preferences && state.preferences.tacticalAmmoOrder){
+    for(const key in state.preferences.tacticalAmmoOrder){
+      const order = state.preferences.tacticalAmmoOrder[key];
+      if(!Array.isArray(order)){ removed.push('tacticalAmmoOrder.' + key); delete state.preferences.tacticalAmmoOrder[key]; continue; }
+      const filtered = order.filter(function(aid){
+        if(!aid) return false;
+        if(typeof AMMO !== 'undefined' && AMMO[aid]) return true;
+        if(typeof WEAPONS !== 'undefined' && WEAPONS[aid] && WEAPONS[aid].slot === 'throwable') return true;
+        return false;
+      });
+      if(!filtered.length){ removed.push('tacticalAmmoOrder.' + key); delete state.preferences.tacticalAmmoOrder[key]; continue; }
+      if(filtered.length !== order.length){
+        removed.push('tacticalAmmoOrder.' + key + ':' + (order.length - filtered.length));
+        state.preferences.tacticalAmmoOrder[key] = filtered;
+      }
+    }
+  }
+
   /* rev-fix-sanitize-garage: 清理 garage 中無效 vid */
   if(state.garage && typeof state.garage === 'object'){
     if(Array.isArray(state.garage.ownedVehicles)){

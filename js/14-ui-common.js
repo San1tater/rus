@@ -405,14 +405,21 @@ function openSlotDetail(slot){
   if(tidy) tidy.onclick = function(){
     const invalid = removeInvalidInventoryItems();
     const merged = consolidateInventoryDuplicates();
+    const sync = _sanitizeState();
     save();
     let rpt = '';
-    if(!invalid.length && !merged.length){
+    if(!invalid.length && !merged.length && !sync.removed.length && !sync.fixed.length){
       rpt = '<div class="empty-hint">背包乾淨，無需整理</div>';
     } else {
       if(invalid.length){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">🗑️ 移除無效物品 ' + invalid.length + ' 項</div>';
         /* 無效物品的內部 ID 不展示；類別與總數已足夠說明整理結果。 */
+      }
+      if(sync.removed.length){
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">同步移除舊資料 ' + sync.removed.length + ' 項</div>';
+      }
+      if(sync.fixed.length){
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">同步修正資料 ' + sync.fixed.length + ' 項</div>';
       }
       if(merged.length){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">🔀 合併重複物品 ' + merged.length + ' 項</div>';
