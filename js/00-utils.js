@@ -88,6 +88,13 @@ window.hasCrewTalent = function(role, talentId){
   return false;
 };
 
+/* 隱蔽加成與稀有度共用同一條換算：傳奇面罩 80m × (1 − 0.1 × 5) = 40m。 */
+window.getItemDetectableMult = function(def,rarity){
+  if(!def || typeof def.detectableMult !== 'number' || def.detectableMult <= 0) return 1;
+  var mult = (typeof RARITY_MULT !== 'undefined' && RARITY_MULT[rarity || '一般']) || 1;
+  return Math.max(.05,1 - (1 - def.detectableMult) * mult);
+};
+
 /* rev142: 統一的「可被發現半徑 R」查詢入口 */
 window.getEntityDetectableR = function(entity){
   if(!entity) return 80;
@@ -110,7 +117,10 @@ window.getEntityDetectableR = function(entity){
     var slots = ['head','face','top','pants','shoes','backpack'];
     for(var i = 0; i < slots.length; i++){
       var def = eq[slots[i]] && typeof itemDef === 'function' ? itemDef(eq[slots[i]]) : null;
-      if(def && typeof def.detectableMult === 'number' && def.detectableMult > 0) r *= def.detectableMult;
+      if(def && typeof def.detectableMult === 'number' && def.detectableMult > 0){
+        var rarity = state.player.equippedRarity[slots[i]] || '一般';
+        r *= window.getItemDetectableMult(def,rarity);
+      }
     }
     return r;
   }
@@ -341,7 +351,8 @@ window._unitAimPointTrack = function(unit,point,now,forceReacquire){
   }
   unit._aimDeathHandled=false;
   if(!point||!isFinite(point.x)||!isFinite(point.y)||(typeof point.z==='number'&&!isFinite(point.z))){
-    if(unit._aimPoint||typeof unit._aimVisualElevation==='number'){
+    /* 只有「原有瞄準點被清除」的那一幀啟動退戒備；後續空點更新不得重設時間。 */
+    if(unit._aimPoint){
       unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
       unit._aimStartAt=now;
     }

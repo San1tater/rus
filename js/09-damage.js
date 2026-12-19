@@ -21,7 +21,13 @@ return 'head';
 window._partFromYRatio = _partFromYRatio;
 
 function getPlayerArmorMMForPart(part){
-  if(part === 'head' || part === 'face'){
+  if(part === 'face'){
+    var mm = 0, headId = state.player.equipped.head, faceId = state.player.equipped.face;
+    if(headId) mm += armorMMForSlot(headId, 'face');
+    if(faceId) mm += armorMMForSlot(faceId, 'face');
+    return mm;
+  }
+  if(part === 'head'){
     var id = state.player.equipped.head;
     if(!id) return 0;
     return armorMMForSlot(id, part);
@@ -50,7 +56,13 @@ function getEnemyArmorMMForPart(enemy, part){
 function getPassengerArmorMMForPart(passenger, part){
   var eq = passenger && passenger.equipData;
   if(!eq) return 0;
-  if(part === 'head' || part === 'face'){
+  if(part === 'face'){
+    var mm = 0;
+    if(eq.head){ var hid = typeof eq.head === 'object' ? eq.head.id : eq.head; mm += armorMMForSlot(hid, 'face'); }
+    if(eq.face){ var fid = typeof eq.face === 'object' ? eq.face.id : eq.face; mm += armorMMForSlot(fid, 'face'); }
+    return mm;
+  }
+  if(part === 'head'){
     if(!eq.head) return 0;
     var hid = typeof eq.head === 'object' ? eq.head.id : eq.head;
     return armorMMForSlot(hid, part);
@@ -168,7 +180,13 @@ window._armorProviderFor = function(tgt){
   if(!tgt) return function(){ return 0; };
   if(tgt.isGuard){
     return function(part){
-      if(part === 'head' || part === 'face'){ const h = tgt.equipped && tgt.equipped.head; return h ? armorMMForSlot(h, part) : 0; }
+      if(part === 'face'){
+        var mm = 0, h = tgt.equipped && tgt.equipped.head, f = tgt.equipped && tgt.equipped.face;
+        if(h) mm += armorMMForSlot(h, 'face');
+        if(f) mm += armorMMForSlot(f, 'face');
+        return mm;
+      }
+      if(part === 'head'){ const h = tgt.equipped && tgt.equipped.head; return h ? armorMMForSlot(h, part) : 0; }
       if(part === 'top'){ const t = tgt.equipped && tgt.equipped.top; return t ? armorMMForSlot(t, 'top') : 0; }
       return 0;
     };

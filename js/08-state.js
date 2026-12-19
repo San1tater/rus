@@ -131,6 +131,10 @@ const SKILL_DEFS = {
   logisticsReady:{
     name:'戰備後勤', icon:'logistics-ready.png', requires:['logisticsFrugal'], excludes:['logisticsElite','logisticsFrugal'], group:'logistics', choice:'logistics',
     detail:'保留傳奇，其餘按精品、庫存、一般、破舊順序使用；Boss 手動指定順序優先，留空才自動分配。'
+  },
+  logisticsTactical:{
+    name:'戰術配置', icon:'tactical-config.png', tier:3, requiresAny:['logisticsFrugal','logisticsReady','logisticsElite'], excludes:[], group:'logistics', choice:'logisticsTactical',
+    detail:'按主武器、副武器與投擲物配置探索用彈藥；未設定或用罄時沿用上級後勤策略。'
   }
 };
 /* 層級與成本唯一來源：第一層 0，第二層 2，第三層 4，即 2×(層級−1)。 */
@@ -297,7 +301,8 @@ function defaultState(){
       throwableExplore:{priority:'破舊',fallback:'asc',exclude:['精品','傳奇']},
       throwableCombat:{priority:'傳奇',fallback:'desc',exclude:[]},
       regions:['廢棄工廠'],
-      ammoOrder:{primary:[],secondary:[],throwable:[]}
+      ammoOrder:{primary:[],secondary:[],throwable:[]},
+      tacticalAmmoOrder:{}
     },
     exploreDelayUntil:0,
     pendingHealFull:false,
@@ -1618,35 +1623,40 @@ function _skillLogisticsPolicy(context, throwable){
 }
 
 function pickAmmoByPreferenceOrOrder(cal, context){
-  var allOrders = state.preferences.ammoOrder || {};
-  var _ctx = _skillLogisticsPolicy(context, false);
-  var _ex = _bossAmmoManualContext()
-    ? ((state.preferences.ammoCombat && state.preferences.ammoCombat.exclude) || [])
-    : (_ctx.exclude || []);
-  var slots = ['primary','secondary'];
+  const bossManual = _bossAmmoManualContext();
+  const tactical = !bossManual && isEffective('logisticsTactical');
+  const allOrders = bossManual
+    ? (state.preferences.ammoOrder || {})
+    : (tactical ? (state.preferences.tacticalAmmoOrder || {}) : {});
+  const combatExclude = (state.preferences.ammoCombat && state.preferences.ammoCombat.exclude) || [];
+  const slots = ['primary','secondary'];
   for(var i = 0; i < slots.length; i++){
     var s = slots[i];
     var wid = state.player.equipped[s];
     if(!wid) continue;
     var key = s + ':' + wid;
-    var order = Array.isArray(allOrders[key]) ? allOrders[key] : (Array.isArray(allOrders[s]) ? allOrders[s] : []);
+    var order = Array.isArray(allOrders[key]) ? allOrders[key] : (bossManual && Array.isArray(allOrders[s]) ? allOrders[s] : []);
     for(var j = 0; j < order.length; j++){
       var aid = order[j];
       var d = AMMO[aid];
       if(!d || d.cal !== cal) continue;
-      if(_ex.indexOf(d.rarity) !== -1) continue;
+      if(bossManual && combatExclude.indexOf(d.rarity) !== -1) continue;
       var cnt = invCount(aid, d.rarity);
       if(cnt > 0) return {id:aid, rarity:d.rarity, count:cnt, def:d};
     }
   }
+  /* 未配置、配置不適用或指定彈藥用罄，都回到原本的後勤策略。 */
   return pickAmmoByPreference(cal, context);
 }
 function pickThrowableByPreferenceOrOrder(context){
-  var order = getThrowableOrder();
-  var _ctx = _skillLogisticsPolicy(context, true);
-  var _ex = _bossAmmoManualContext()
-    ? ((state.preferences.throwableCombat && state.preferences.throwableCombat.exclude) || [])
-    : (_ctx.exclude || []);
+  const bossManual = _bossAmmoManualContext();
+  const tactical = !bossManual && isEffective('logisticsTactical');
+  const tacticalOrders = state.preferences.tacticalAmmoOrder || {};
+  const throwableId = state.player.equipped.throwable;
+  const tacticalOrder = throwableId && Array.isArray(tacticalOrders['throwable:' + throwableId])
+    ? tacticalOrders['throwable:' + throwableId] : [];
+  const order = bossManual ? getThrowableOrder() : (tactical ? tacticalOrder : []);
+  const combatExclude = (state.preferences.throwableCombat && state.preferences.throwableCombat.exclude) || [];
   if(order.length){
     for(var i = 0; i < order.length; i++){
       var tid = order[i];
@@ -1654,7 +1664,7 @@ function pickThrowableByPreferenceOrOrder(context){
       if(!d || d.slot !== 'throwable') continue;
       for(var j = 0; j < RARITY_ORDER.length; j++){
         var rar = RARITY_ORDER[j];
-        if(_ex.indexOf(rar) !== -1) continue;
+        if(bossManual && combatExclude.indexOf(rar) !== -1) continue;
         var cnt = invCount(tid, rar);
         if(cnt > 0) return {id:tid, rarity:rar, count:cnt, def:d};
       }

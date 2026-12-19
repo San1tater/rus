@@ -9,6 +9,10 @@ function armorBreakdownText(id, rarity){
   /* rev-fix-armor-class-whitelist: 只有 head/top 顯示護甲等級；面罩/褲子/鞋子只顯示護甲值 */
   if(def.slot !== 'head' && def.slot !== 'top'){
     const total = equipArmorValue(id, rarity);
+    if(def.slot === 'face' && def.subArmor && def.subArmor.length){
+      const lv = Math.min.apply(null, def.subArmor.map(function(s){ return s.level || 0; }));
+      return total + (lv ? '（' + (ROMAN_NUM[lv] || '') + '級）' : '');
+    }
     return total > 0 ? String(total) : '';
   }
   const mult = RARITY_MULT[rarity] || 1;
@@ -264,6 +268,28 @@ function uiBindItemGroups(bd,opts){
 }
 
 /* ============== 裝備詳情 / 比較 ============== */
+function _ammoConfigHtml(slot){
+  if(!isEffective('logisticsTactical') || ['primary','secondary','throwable'].indexOf(slot) < 0) return '';
+  const wid = state.player.equipped[slot], def = wid && itemDef(wid);
+  if(!def) return '';
+  const orders = state.preferences.tacticalAmmoOrder || {};
+  const current = (orders[slot + ':' + wid] || [])[0] || '';
+  let options = '<option value="">沿用上級後勤配置</option>';
+  if(slot === 'throwable'){
+    for(const id in WEAPONS){
+      const d = WEAPONS[id];
+      if(!d || d.slot !== 'throwable') continue;
+      options += '<option value="' + escapeHtml(id) + '"' + (current === id ? ' selected' : '') + '>' + escapeHtml(d.name) + '</option>';
+    }
+  } else {
+    for(const id in AMMO){
+      const d = AMMO[id];
+      if(!d || d.enemyOnly || d.cal !== def.cal) continue;
+      options += '<option value="' + escapeHtml(id) + '"' + (current === id ? ' selected' : '') + '>' + escapeHtml(d.name) + '（' + escapeHtml(d.rarity) + '）</option>';
+    }
+  }
+  return '<select id="m-ammo" class="ammo-select" style="margin-left:auto;max-width:56%;min-width:0" aria-label="探索彈藥配置">' + options + '</select>';
+}
 function openSlotDetail(slot){
   const id = state.player.equipped[slot];
   const def = id ? itemDef(id) : null;
@@ -273,8 +299,7 @@ function openSlotDetail(slot){
     const ac = _armorClassWithSub(def);
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
     const dVal = def.dmg != null ? Math.round(def.dmg * (RARITY_MULT[rar] || 1)) : null;
-    body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
-    body += '<div class="detail-sub">' + slotLabel(slot) + '</div>';
+    body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + _ammoConfigHtml(slot) + '</div>';
     /* 口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     if(def.cal) body += uiStatLine('口徑',def.cal);
     if(def.slot === 'throwable'){
@@ -290,6 +315,7 @@ function openSlotDetail(slot){
     }
     if(slot === 'melee') body += uiStatLine('每輪攻擊',getMeleeHits(def.rpm) + ' 次');
     if(def.armor != null) body += uiStatLine('護甲值',armorBreakdownText(id, rar));
+    if(def.detectableMult != null) body += uiStatLine('被發現距離',formatDetectableMult(getDisplayStat(id,rar,'detectableMult')));
     body += uiStatLine('重量',getItemWeight(id, rar).toFixed(2) + ' kg');
     if(def.explosive) body += uiStatLine('特性',slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）',{valueStyle:'color:#e05252'});
     if(def.fixed) body += uiStatLine('固定','不可卸下',{valueStyle:'color:#4a90d9'});
@@ -306,6 +332,13 @@ function openSlotDetail(slot){
     ft.innerHTML = '<button class="btn primary" id="m-change">裝備</button>';
   }
   openModal({ title: slotLabel(slot) + ' 詳情', body: body, footer: ft });
+  const ammoSelect = document.getElementById('m-ammo');
+  if(ammoSelect) ammoSelect.onchange = function(){
+    const wid = state.player.equipped[slot], orders = state.preferences.tacticalAmmoOrder = state.preferences.tacticalAmmoOrder || {};
+    const key = slot + ':' + wid;
+    if(this.value) orders[key] = [this.value]; else delete orders[key];
+    save();
+  };
 
   const op = ft.querySelector('#m-open');
   if(op) op.onclick = function(){ closeModal(); openInventory(); };
@@ -413,6 +446,7 @@ function getDisplayStat(id, rarity, key){
   if(key === 'dmg' && d.dmg != null) return Math.round(d.dmg * mult);
   if(key === 'armor' && d.armor != null && d.armor > 0) return equipArmorValue(id, rarity);
   if(key === 'heal' && d.heal != null) return Math.round(d.heal * mult);
+  if(key === 'detectableMult' && d.detectableMult != null) return window.getItemDetectableMult(d,rarity);
   if(key === 'range'){
     if(d.slot === 'melee') return 2;
     if(typeof d.combatRange === 'number' && d.combatRange > 0) return d.combatRange;
@@ -423,8 +457,8 @@ function getDisplayStat(id, rarity, key){
 }
 
 function formatDetectableMult(value){
-  const pct = Math.round((1 - value) * 100);
-  return (pct > 0 ? '−' : '+') + Math.abs(pct) + '%';
+  const pct = Math.round((1 - value) * 100), meters = Math.round((typeof PLAYER_DETECTABLE_R === 'number' ? PLAYER_DETECTABLE_R : 80) * value);
+  return meters + ' m（' + (pct > 0 ? '−' : '+') + Math.abs(pct) + '%）';
 }
 
 function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
@@ -479,7 +513,6 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     const dVal = (newDef.dmg != null) ? Math.round(newDef.dmg * (RARITY_MULT[newRarity] || 1)) : null;
     body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
     /* rev-fix-unify-order-equiv: 統一順序 */
-    body += '<div class="stat-line"><span class="k">裝備槽</span><span class="v">' + slotLabel(slot) + '</span></div>';
     if(newDef.cal) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + newDef.cal + '</span></div>';
     if(newDef.slot === 'throwable'){
       body += '<div class="stat-line"><span class="k">破片數</span><span class="v">' + (newDef.fragments || 1) + '</span></div>';
@@ -494,7 +527,7 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     }
     if(newDef.slot === 'melee') body += '<div class="stat-line"><span class="k">每輪攻擊</span><span class="v">' + getMeleeHits(newDef.rpm) + ' 次</span></div>';
     if(newDef.armor != null) body += '<div class="stat-line"><span class="k">護甲值</span><span class="v">' + armorBreakdownText(newId, newRarity) + '</span></div>';
-    if(newDef.detectableMult != null) body += '<div class="stat-line"><span class="k">被發現距離</span><span class="v">' + formatDetectableMult(newDef.detectableMult) + '</span></div>';
+    if(newDef.detectableMult != null) body += '<div class="stat-line"><span class="k">被發現距離</span><span class="v">' + formatDetectableMult(getDisplayStat(newId,newRarity,'detectableMult')) + '</span></div>';
     body += '<div class="stat-line"><span class="k">重量</span><span class="v">' + getItemWeight(newId, newRarity).toFixed(2) + ' kg</span></div>';
     if(newDef.explosive) body += '<div class="stat-line"><span class="k">特性</span><span class="v" style="color:#e05252">' + (newDef.slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）') + '</span></div>';
   }
@@ -598,7 +631,7 @@ function openItemDetail(id, rarity, returnFn){
   }
   if(d.slot === 'melee') body += uiStatLine('每輪攻擊',getMeleeHits(d.rpm) + ' 次');
   if(d.armor != null) body += uiStatLine('護甲值',armorBreakdownText(id,rarity));
-  if(d.detectableMult != null) body += uiStatLine('被發現距離',formatDetectableMult(d.detectableMult));
+  if(d.detectableMult != null) body += uiStatLine('被發現距離',formatDetectableMult(getDisplayStat(id,rarity,'detectableMult')));
   if(!AMMO[id]) body += uiStatLine('重量',getItemWeight(id,rarity).toFixed(2) + ' kg');
   if(d.explosive) body += uiStatLine('特性','爆炸群傷',{valueStyle:'color:#e05252'});
   if(d.fixed) body += uiStatLine('固定','不可卸下',{valueStyle:'color:#4a90d9'});

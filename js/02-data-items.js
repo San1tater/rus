@@ -14,9 +14,8 @@ const ARMOR={
   maska:{name:'Maska-1SCh',slot:'head',armor:100,level:4,subArmor:[{level:4},{level:6}]},
   zsh12m:{name:'ZSh-1-2M',slot:'head',armor:70,level:4,subArmor:[{level:4},{level:3}]},
   balaclava:{name:'巴拉克拉法面罩',slot:'face',armor:5,level:1,detectableMult:.90},
-  shemagh:{name:'阿拉伯方巾',slot:'face',armor:5,level:1,detectableMult:.88},
-  gp7:{name:'GP-7 防毒面具',slot:'face',armor:5,level:1},
-  ballglasses:{name:'彈道眼鏡',slot:'face',armor:10,level:1},
+  gp7:{name:'GP-7 防毒面具',slot:'face',armor:5,level:1,detectableMult:.90},
+  ballglasses:{name:'彈道眼鏡',slot:'face',armor:10,level:1,subArmor:[{level:1}]},
   paca:{name:'PACA 軟甲',slot:'top',armor:30,level:3},
   '6b13':{name:'6B13',slot:'top',armor:60,level:4},
   '6b13m':{name:'6B13-M',slot:'top',armor:54,level:4},
@@ -207,7 +206,7 @@ const ITEM_WEIGHT = {
   '6kh2':0.4,'6kh5':0.4,kukri:0.5,
   f1:0.6,rgd5:0.5,rgo:0.53,rgn:0.53,vog17:0.35,vog25:0.28,
   ssh68:1.5,sssh94:3.5,kolpak:1.9,'6b47':1.3,'6b47m':1.3,altyn:2.5,kiver:1.2,maska:2.6,zsh12m:3.7,
-  balaclava:0.1,shemagh:0.15,gp7:0.5,ballglasses:0.1,
+  balaclava:0.1,gp7:0.5,ballglasses:0.1,
   paca:3.5,'6b13':10.6,'6b13m':9.15,'6b23':7.9,'6b231':7.9,'6b232':10.5,zhuk6a:11.5,zhuk3:5.2,defender2:11.5,'6b45':13.5,redutm:9.5,
   cargopants:0.4,workboots:0.6,tactboots:0.7,lowaz:0.8,haix:0.75,belleville:0.8,
   bplarge:1.6,
@@ -644,7 +643,7 @@ function armorMMForSlot(id, slot){
     return ARMOR_LEVEL_TO_MM[lv] || 0;
   }
   if(slot === 'face'){
-    if(def.slot !== 'head' || !def.subArmor || !def.subArmor.length) return 0;
+    if((def.slot !== 'head' && def.slot !== 'face') || !def.subArmor || !def.subArmor.length) return 0;
     let sum = 0;
     for(const el of def.subArmor) sum += (el.level || 0);
     const lv = Math.min(7, Math.max(0, Math.floor(sum)));

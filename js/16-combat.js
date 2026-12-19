@@ -582,6 +582,13 @@ function _setupCanvas(){
 }
 
 /* [v272] 全局战斗粒子 FX */
+function _fxCanvasForOwner(owner){
+  if(owner && owner.playerCanvas) return owner.playerCanvas;
+  if(typeof battle !== 'undefined' && owner === battle) return document.getElementById('battle-fx');
+  const c = window._combat;
+  if(c && c.playerCanvas) return c.playerCanvas;
+  return document.getElementById('combat-overlay') || document.getElementById('battle-fx');
+}
 window._spawnHitSpark = function(owner, sx, sy, crit, cls, isTop, followTarget){
   if(!owner) return;
   if(!owner.sparks) owner.sparks = [];
@@ -601,7 +608,7 @@ window._spawnHitSpark = function(owner, sx, sy, crit, cls, isTop, followTarget){
      存相對目標的世界偏移（米）+ 世界速度，渲染時經當前相機投影。
      無目標（後院等舊呼叫端）→ 退回螢幕座標，行為不變。 */
   var _cmb = window._combat;
-  var _W = window._viewW(_cmb && _cmb.playerCanvas);
+  var _W = window._viewW(_fxCanvasForOwner(owner));
   var _sr = (_cmb && _cmb.sm && _cmb.sm.screenRightWorld) || 2;
   var _hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
   var _invD = 1 / Math.max(0.05, 1 - _hr);
@@ -840,7 +847,7 @@ window._applyWorldAnchor = function(owner, startIdx, camWX, sm, followTarget){
   if(!owner || !owner.explosions) return;
   if(startIdx >= owner.explosions.length) return;
   var _cmb = window._combat;
-  var W = window._viewW(_cmb && _cmb.playerCanvas);
+  var W = window._viewW(_fxCanvasForOwner(owner));
   var _ppm = (sm && sm.bgPixelsPerMeter) ? sm.bgPixelsPerMeter : ((_cmb && _cmb.sm && _cmb.sm.bgPixelsPerMeter) || 1);
   var _sr = (sm && sm.screenRightWorld) || 2;
   var _hr = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 0.25;
