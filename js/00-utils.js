@@ -304,37 +304,57 @@ window.DISEMBARK_CLIP_MS = 600;
 /* ===== 瞄準點建立／更新 → 完成對準 → 允許射擊 =====
    只有瞄準點的建立與更新會啟動對準；目標分類、武器分類與動作分類都不重置它。 */
 window.ENGAGE_AIM_DURATION_MS = 800;
+window.ENGAGE_AIM_REACQUIRE_DEG = 6;
+window.ENGAGE_AIM_REACQUIRE_DEPTH_M = 1;
 window.READY_WEAPON_ELEVATION = 25;
 window.RECOIL_VISUAL_GAIN = 6;
 window.PUPPET_DEPTH_PX_PER_M = 24;
 function _engageAimDuration(){var v=Number(window.ENGAGE_AIM_DURATION_MS);return isFinite(v)&&v>0?Math.max(50,Math.min(5000,v)):800;}
 function _engageNow(now){return typeof now==='number'?now:performance.now();}
 function _engageEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
+function _engageAngleDelta(a,b){var d=a-b;while(d>180)d-=360;while(d<=-180)d+=360;return d;}
 window._unitAutoAimPoint = function(unit,target,weaponId){
-  if(!unit||!target||(typeof target.hp==='number'&&target.hp<=0)||typeof target.worldX!=='number')return null;
+  if(_unitPoseDead(unit)||_unitPoseDead(target)||!target||typeof target.worldX!=='number')return null;
   var aimY=.85;
   try{if(typeof window._getWeaponAimY==='function')aimY=window._getWeaponAimY(weaponId||null,null,target);}catch(e){}
   try{if(typeof window._skillAimSolution==='function'){
     var owner=unit.isPlayer?'player':(unit.isPassenger?'ally':'enemy');
     var solved=window._skillAimSolution(weaponId||null,null,target,unit,aimY,30,owner);if(solved&&typeof solved.aimY==='number')aimY=solved.aimY;
   }}catch(e){}
-  return{x:target.worldX,y:aimY,z:(typeof target._ballisticZ==='number'?target._ballisticZ:(typeof target.worldZ==='number'?target.worldZ:(target.z||0)))};
+  return{x:target.worldX,y:aimY,z:(typeof target._ballisticZ==='number'?target._ballisticZ:(typeof target.worldZ==='number'?target.worldZ:(target.z||0))),target:target};
 };
+function _unitPoseDead(unit){return !!(unit&&(unit.hp<=0||unit.playerHp<=0||unit.alive===false||unit._injuredDown||unit._deathStart||unit.animName==='dead'||unit.animName==='death'));}
 window._unitAimPointTrack = function(unit,point,now){
   if(!unit)return false;now=_engageNow(now);
+  if(_unitPoseDead(unit)){
+    if(!unit._aimDeathHandled){
+      if(unit._aimPoint||typeof unit._aimVisualElevation==='number'){
+        unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
+        unit._aimStartAt=now;
+      }
+      unit._aimDeathHandled=true;
+    }
+    unit._aimPoint=null;unit._aimTarget=null;unit._aimReadyAt=0;return false;
+  }
+  unit._aimDeathHandled=false;
   if(!point||!isFinite(point.x)||!isFinite(point.y)||(typeof point.z==='number'&&!isFinite(point.z))){
     if(unit._aimPoint||typeof unit._aimVisualElevation==='number'){
       unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
       unit._aimStartAt=now;
     }
-    unit._aimPoint=null;unit._aimReadyAt=0;return false;
+    unit._aimPoint=null;unit._aimTarget=null;unit._aimReadyAt=0;return false;
   }
-  var old=unit._aimPoint;
-  if(!old||old.x!==point.x||old.y!==point.y||(old.z||0)!==(point.z||0)){
+  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0},reacquire=!old||oldTarget!==newTarget;
+  if(!reacquire){
+    var before=window._unitAimPointElevation(unit,old),after=window._unitAimPointElevation(unit,next),angleLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEG),depthLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEPTH_M);
+    if(!isFinite(angleLimit)||angleLimit<=0)angleLimit=6;if(!isFinite(depthLimit)||depthLimit<=0)depthLimit=1;
+    var ux=unit.worldX||0;reacquire=Math.abs(_engageAngleDelta(after,before))>=angleLimit||Math.abs((next.z||0)-(old.z||0))>=depthLimit||((old.x<ux)!==(next.x<ux));
+  }
+  if(reacquire){
     unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
-    unit._aimStartAt=now;unit._aimPoint={x:point.x,y:point.y,z:point.z||0};
+    unit._aimStartAt=now;
   }
-  unit._aimReadyAt=unit._aimStartAt+_engageAimDuration();return true;
+  unit._aimPoint=next;unit._aimTarget=newTarget;unit._aimReadyAt=unit._aimStartAt+_engageAimDuration();return true;
 };
 window._unitAimReady = function(unit,point,now){
   now=_engageNow(now);if(!window._unitAimPointTrack(unit,point,now))return false;
@@ -348,6 +368,7 @@ window._unitAimPointElevation = function(unit,point){
 window._unitWeaponPose = function(unit,flip,weaponId,now){
   now=_engageNow(now);var ready=window.READY_WEAPON_ELEVATION,elevation=ready,progress=1,depth=0,recoilDeg=0;
   if(unit){
+    if(_unitPoseDead(unit))window._unitAimPointTrack(unit,null,now);
     var point=unit._aimPoint,from=typeof unit._aimFromElevation==='number'?unit._aimFromElevation:ready;
     var targetElevation=point?window._unitAimPointElevation(unit,point):ready;
     progress=Math.max(0,Math.min(1,(now-(unit._aimStartAt||now))/_engageAimDuration()));

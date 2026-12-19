@@ -440,9 +440,9 @@ var eq=(typeof state!=='undefined'&&state.player&&state.player.equipped)||{};
 var s=(canvasH*(charHFactor||CHAR_HEIGHT_FACTOR))/386,gy=canvasH*0.95;
 var cx=canvasW*((centerXRatio!=null)?centerXRatio:0.5);
 var an=_pmAnim(animName),flip=!!flipXArg;
-var sl=_pmSlot(eq,weaponSlotOverride),id=sl?eq[sl]:null;
+var sl=_pmSlot(eq,weaponSlotOverride),id=sl?eq[sl]:null,poseThrow=an==='attack_melee'&&throwItemId,poseSlot=poseThrow?'throwable':sl,poseId=poseThrow?throwItemId:id;
 
-window._withUnitWeaponPose(poseUnit,flip,sl,id,function(){R.draw(ctx,cx,gy,s,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
+window._withUnitWeaponPose(poseUnit,flip,poseSlot,poseId,function(){R.draw(ctx,cx,gy,s,{anim:an,frame:frameIdx|0,flip:flip,slot:sl,weaponId:id,
 head:eq.head,top:eq.top,healId:healItemId,throwId:throwItemId,ammoBox:_pmAmmo(id)});});}
 
 function renderExploreHeroCanvas(){

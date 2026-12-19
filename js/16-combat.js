@@ -1245,7 +1245,7 @@ function _updatePAnim(now){
   const healing = ex.mode === 'healing';
 
   if(!healing && heroAnim.name !== 'heal_melee'){
-    if(heroAnim.eqSlot === 'hidden' || heroAnim.eqSlot === '__hidden__') heroAnim.eqSlot = null;
+    if(heroAnim.eqSlot === '__hidden__' || (heroAnim.eqSlot === 'hidden' && heroAnim.name !== 'attack_melee')) heroAnim.eqSlot = null;
     if(heroAnim.healItem) heroAnim.healItem = null;
   }
 
@@ -3093,7 +3093,7 @@ if(!R||!W||!H)return{x:EXPLORE_HERO_X_RATIO+0.04,y:0.5};
 var s=(H*CHAR_HEIGHT_FACTOR)/386;
 var an=(animName==='death')?'dead':(animName||((typeof heroAnim!=='undefined')?heroAnim.name:'idle'));
 var fi=(typeof frameIdx==='number')?frameIdx:((typeof heroAnim!=='undefined')?heroAnim.frame:0);
-var u=c&&c.allies?c.allies[0]:null,flip=window._unitFaceTarget(u,false),w=_getPW(),sl=w&&w.slot?w.slot:'primary',id=w&&w.id?w.id:null;
+var u=c&&c.allies?c.allies[0]:null,flip=window._unitFaceTarget(u,false),w=_getPW(),throwId=an==='attack_melee'&&typeof heroAnim!=='undefined'?heroAnim.throwId:null,sl=throwId?'throwable':(w&&w.slot?w.slot:'primary'),id=throwId||(w&&w.id?w.id:null);
 return window._withUnitWeaponPose(u,flip,sl,id,function(){var p=R.hand(an,fi,flip);return{x:(W*EXPLORE_HERO_X_RATIO+s*(p.x-200))/W,y:(H*0.95+s*(p.y-515))/H};});}
 function _handYToH0(handPosY){
   const normAboveGround = Math.max(0.05, 0.95 - handPosY);
@@ -3141,7 +3141,7 @@ function _playerThrowGrenade(p, t, now, w){
 
   if(typeof _playMeleeFire === 'function') _playMeleeFire(now);
 /* rev-eqslot: 投擲時手上是手雷（由彈體繪製），不畫槍 */
-if(typeof heroAnim !== 'undefined'){ heroAnim.eqSlot = 'hidden'; heroAnim.healItem = null; }
+if(typeof heroAnim !== 'undefined'){ heroAnim.eqSlot = 'hidden'; heroAnim.healItem = null; heroAnim.throwId = w.id; }
 
   /* rev-fix-throw-delay-release: attack_melee frame 5 是手臂甩到最前的釋放幀，
    * 手雷在釋放前跟隨手部，到釋放幀才離手——視覺上能觀察到完整投擲過程 */
