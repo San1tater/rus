@@ -382,7 +382,10 @@ window._unitWeaponPose = function(unit,flip,weaponId,now){
 };
 window._withUnitWeaponPose = function(unit,flip,slot,weaponId,fn){
   var R=window.PuppetRig;if(!R||typeof R.setPose!=='function')return fn();
-  var pose=null;if(unit&&weaponId){var p=window._unitWeaponPose(unit,flip,weaponId);pose={worldAngle:p.worldAngle,depth:p.depth,slot:slot,weaponId:weaponId};}
+  var pose=null;if(unit){
+    if(!weaponId||!R.weaponCfg(slot,weaponId)){slot='melee';weaponId='6kh2';}
+    var p=window._unitWeaponPose(unit,flip,weaponId);pose={worldAngle:p.worldAngle,depth:p.depth,slot:slot,weaponId:weaponId};
+  }
   R.setPose(pose);try{return fn();}finally{R.setPose(null);}
 };
 
