@@ -323,6 +323,18 @@ function _engageAimDuration(){var v=Number(window.ENGAGE_AIM_DURATION_MS);return
 function _engageNow(now){return typeof now==='number'?now:performance.now();}
 function _engageEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
 function _engageAngleDelta(a,b){var d=a-b;while(d>180)d-=360;while(d<=-180)d+=360;return d;}
+function _unitWorldX(unit){
+  if(!unit)return 0;
+  if(typeof unit.worldX==='number')return unit.worldX;
+  return typeof unit.playerWorldX==='number'?unit.playerWorldX:0;
+}
+function _unitWorldZ(unit){
+  if(!unit)return 0;
+  if(typeof unit._ballisticZ==='number')return unit._ballisticZ;
+  if(typeof unit.worldZ==='number')return unit.worldZ;
+  if(typeof unit.playerWorldZ==='number')return unit.playerWorldZ;
+  return unit.z||0;
+}
 window._unitAutoAimPoint = function(unit,target,weaponId){
   if(_unitPoseDead(unit)||_unitPoseDead(target)||!target||typeof target.worldX!=='number')return null;
   if(typeof battle!=='undefined'&&unit===battle&&typeof window._bossAimMeters==='function'){
@@ -362,7 +374,7 @@ window._unitAimPointTrack = function(unit,point,now,forceReacquire){
   if(!reacquire){
     var before=window._unitAimPointElevation(unit,old),after=window._unitAimPointElevation(unit,next),angleLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEG),depthLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEPTH_M);
     if(!isFinite(angleLimit)||angleLimit<=0)angleLimit=6;if(!isFinite(depthLimit)||depthLimit<=0)depthLimit=1;
-    var ux=unit.worldX||0;reacquire=Math.abs(_engageAngleDelta(after,before))>=angleLimit||Math.abs((next.z||0)-(old.z||0))>=depthLimit||((old.x<ux)!==(next.x<ux));
+    var ux=_unitWorldX(unit);reacquire=Math.abs(_engageAngleDelta(after,before))>=angleLimit||Math.abs((next.z||0)-(old.z||0))>=depthLimit||((old.x<ux)!==(next.x<ux));
   }
   if(reacquire){
     unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
@@ -377,7 +389,7 @@ window._unitAimReady = function(unit,point,now){
 window._unitAimPointElevation = function(unit,point){
   if(!unit||!point)return window.READY_WEAPON_ELEVATION;
   /* 目標高度以向上為正；畫布旋轉以向下為正，兩者必須反號換算。 */
-  var dx=Math.abs(point.x-(unit.worldX||0)),uz=(typeof unit._ballisticZ==='number'?unit._ballisticZ:(typeof unit.worldZ==='number'?unit.worldZ:(unit.z||0))),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-1.3,distance)/(Math.PI/180);
+  var ux=_unitWorldX(unit),uz=_unitWorldZ(unit),dx=Math.abs(point.x-ux),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-1.3,distance)/(Math.PI/180);
   return Math.max(-65,Math.min(65,angle));
 };
 window._unitWeaponPose = function(unit,flip,weaponId,now){
@@ -388,7 +400,7 @@ window._unitWeaponPose = function(unit,flip,weaponId,now){
     var targetElevation=point?window._unitAimPointElevation(unit,point):ready;
     progress=Math.max(0,Math.min(1,(now-(unit._aimStartAt||now))/_engageAimDuration()));
     elevation=from+(targetElevation-from)*_engageEase(progress);
-    if(point){var uz=(typeof unit._ballisticZ==='number'?unit._ballisticZ:(typeof unit.worldZ==='number'?unit.worldZ:(unit.z||0)));depth=((point.z||0)-uz)*window.PUPPET_DEPTH_PX_PER_M;}
+    if(point){depth=((point.z||0)-_unitWorldZ(unit))*window.PUPPET_DEPTH_PX_PER_M;}
     var rec=unit._shotRecoil;
     if(rec&&rec.mrad>0){var rt=Math.max(0,Math.min(1,(now-rec.at)/(rec.resetMs||unit._chainResetMs||600)));recoilDeg=Math.min(18,rec.mrad*.0572958*window.RECOIL_VISUAL_GAIN)*(1-_engageEase(rt));elevation-=recoilDeg;}
     unit._aimVisualElevation=elevation;

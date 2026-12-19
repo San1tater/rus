@@ -268,27 +268,83 @@ function uiBindItemGroups(bd,opts){
 }
 
 /* ============== 裝備詳情 / 比較 ============== */
+function _tacticalSelection(slot){
+  const wid = state.player.equipped[slot], orders = state.preferences.tacticalAmmoOrder || {};
+  return { weaponId:wid, id:((wid && orders[slot + ':' + wid]) || [])[0] || '' };
+}
+function _tacticalStock(slot,id){
+  if(!id) return 0;
+  if(slot !== 'throwable') return invCount(id,AMMO[id].rarity);
+  let count = 0;
+  for(const rarity of RARITY_ORDER) count += invCount(id,rarity);
+  return count;
+}
+function _tacticalRarity(slot,id){
+  if(!id) return '一般';
+  if(slot !== 'throwable') return AMMO[id].rarity;
+  for(const rarity of RARITY_ORDER) if(invCount(id,rarity) > 0) return rarity;
+  return state.player.equippedRarity.throwable || '一般';
+}
 function _ammoConfigHtml(slot){
   if(!isEffective('logisticsTactical') || ['primary','secondary','throwable'].indexOf(slot) < 0) return '';
-  const wid = state.player.equipped[slot], def = wid && itemDef(wid);
+  const selection = _tacticalSelection(slot), def = selection.weaponId && itemDef(selection.weaponId);
   if(!def) return '';
-  const orders = state.preferences.tacticalAmmoOrder || {};
-  const current = (orders[slot + ':' + wid] || [])[0] || '';
-  let options = '<option value="">沿用上級後勤配置</option>';
-  if(slot === 'throwable'){
-    for(const id in WEAPONS){
-      const d = WEAPONS[id];
-      if(!d || d.slot !== 'throwable') continue;
-      options += '<option value="' + escapeHtml(id) + '"' + (current === id ? ' selected' : '') + '>' + escapeHtml(d.name) + '</option>';
-    }
+  if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
+  const id = selection.id, rarity = _tacticalRarity(slot,id), count = _tacticalStock(slot,id);
+  const label = id ? (slot === 'throwable' ? '投擲' : '彈藥') : '後勤';
+  let html = '<div id="m-ammo-config" class="st-pd-slot' + (id ? ' filled' : '') + '" role="button" tabindex="0" aria-label="探索彈藥配置" style="margin-left:auto;flex:0 0 auto' + (id ? ';border-color:' + rarityBg(rarity) : '') + '">';
+  html += '<div class="st-pd-slot-lbl">' + label + '</div>';
+  if(id){
+    html += '<div class="st-pd-slot-icon" style="background:' + rarityBg(rarity) + '">' + itemIcon(id,60) + '</div>';
+    html += '<div class="st-pd-slot-wt">' + (count > 0 ? '×' + count : '缺貨') + '</div>';
   } else {
-    for(const id in AMMO){
-      const d = AMMO[id];
-      if(!d || d.enemyOnly || d.cal !== def.cal) continue;
-      options += '<option value="' + escapeHtml(id) + '"' + (current === id ? ' selected' : '') + '>' + escapeHtml(d.name) + '（' + escapeHtml(d.rarity) + '）</option>';
-    }
+    html += '<div class="st-pd-slot-icon empty">＋</div>';
   }
-  return '<select id="m-ammo" class="ammo-select" style="margin-left:auto;max-width:56%;min-width:0" aria-label="探索彈藥配置">' + options + '</select>';
+  return html + '</div>';
+}
+function openTacticalAmmoPicker(slot){
+  const selection = _tacticalSelection(slot), weapon = selection.weaponId && itemDef(selection.weaponId);
+  if(!weapon) return;
+  const current = selection.id, list = [], seen = {};
+  function add(id,rarity,count,isCurrent){
+    const key = id + '@' + rarity;
+    if(seen[key]) return;
+    seen[key] = true;
+    list.push({id:id,rarity:rarity,count:count,isCurrent:!!isCurrent,def:itemDef(id)});
+  }
+  if(current) add(current,_tacticalRarity(slot,current),_tacticalStock(slot,current),true);
+  for(const key in state.inventory){
+    const parts = key.split('@'), id = parts[0], rarity = parts[1], def = itemDef(id), count = state.inventory[key];
+    if(!def || count <= 0) continue;
+    if(slot === 'throwable'){
+      if(def.slot !== 'throwable') continue;
+    } else if(!AMMO[id] || def.cal !== weapon.cal) continue;
+    add(id,rarity,count,id === current && rarity === _tacticalRarity(slot,current));
+  }
+  list.sort(function(a,b){
+    if(a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    return sortItemEntries(a,b);
+  });
+  let body = '<div class="item-row" data-tactical-default="1"><div class="icon">↩</div><div class="info"><div class="nm">沿用上級後勤配置</div></div></div>';
+  if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
+  for(const it of list){
+    const stock = it.count > 0 ? '×' + it.count : '缺貨';
+    body += '<div class="item-row" data-tactical-id="' + escapeHtml(it.id) + '">'
+      + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id,40) + '</div>'
+      + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + escapeHtml(it.def.name) + (it.isCurrent ? '（當前配置）' : '') + '</div>'
+      + '<div class="sub">' + stock + '</div></div></div>';
+  }
+  const bd = openModal({title:'探索彈藥配置',body:body,onClose:function(){closeModal();openSlotDetail(slot);}});
+  bd.querySelectorAll('.item-row').forEach(function(row){
+    row.onclick = function(){
+      const orders = state.preferences.tacticalAmmoOrder = state.preferences.tacticalAmmoOrder || {};
+      const key = slot + ':' + selection.weaponId, id = row.getAttribute('data-tactical-id');
+      if(id) orders[key] = [id]; else delete orders[key];
+      save();
+      closeModal();
+      openSlotDetail(slot);
+    };
+  });
 }
 function openSlotDetail(slot){
   const id = state.player.equipped[slot];
@@ -332,13 +388,15 @@ function openSlotDetail(slot){
     ft.innerHTML = '<button class="btn primary" id="m-change">裝備</button>';
   }
   openModal({ title: slotLabel(slot) + ' 詳情', body: body, footer: ft });
-  const ammoSelect = document.getElementById('m-ammo');
-  if(ammoSelect) ammoSelect.onchange = function(){
-    const wid = state.player.equipped[slot], orders = state.preferences.tacticalAmmoOrder = state.preferences.tacticalAmmoOrder || {};
-    const key = slot + ':' + wid;
-    if(this.value) orders[key] = [this.value]; else delete orders[key];
-    save();
-  };
+  const ammoConfig = document.getElementById('m-ammo-config');
+  if(ammoConfig){
+    ammoConfig.onclick = function(){ openTacticalAmmoPicker(slot); };
+    ammoConfig.onkeydown = function(event){
+      if(event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      openTacticalAmmoPicker(slot);
+    };
+  }
 
   const op = ft.querySelector('#m-open');
   if(op) op.onclick = function(){ closeModal(); openInventory(); };
