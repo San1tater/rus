@@ -335,6 +335,17 @@ function _unitWorldZ(unit){
   if(typeof unit.playerWorldZ==='number')return unit.playerWorldZ;
   return unit.z||0;
 }
+function _unitShoulderReference(flip){
+  var fallback={x:0,y:1.3},R=window.PuppetRig,B=R&&R.B;
+  if(!B)return fallback;
+  var face=flip?'L':'R',anim=B.anim[face]&&B.anim[face].idle,frame=anim&&anim.f&&anim.f[0];
+  if(!frame)return fallback;
+  var arm=R.armInfo(frame.L[B.ix.front_upper_arm],frame.L[B.ix.front_forearm],B.uv[face]);
+  if(!arm||!arm.S)return fallback;
+  var scale=(typeof PLAYER_HEIGHT_M==='number'?PLAYER_HEIGHT_M:1.7)/386;
+  /* 只讀現版骨架的肩部旋轉樞紐，不以動作、技能或場景推導角度。 */
+  return{x:(arm.S.x-B.foot[0])*scale,y:(B.foot[1]-arm.S.y)*scale};
+}
 window._unitAutoAimPoint = function(unit,target,weaponId){
   if(_unitPoseDead(unit)||_unitPoseDead(target)||!target||typeof target.worldX!=='number')return null;
   if(typeof battle!=='undefined'&&unit===battle&&typeof window._bossAimMeters==='function'){
@@ -386,10 +397,10 @@ window._unitAimReady = function(unit,point,now){
   now=_engageNow(now);if(!window._unitAimPointTrack(unit,point,now))return false;
   return now-unit._aimStartAt>=_engageAimDuration();
 };
-window._unitAimPointElevation = function(unit,point){
+window._unitAimPointElevation = function(unit,point,flip){
   if(!unit||!point)return window.READY_WEAPON_ELEVATION;
   /* 目標高度以向上為正；畫布旋轉以向下為正，兩者必須反號換算。 */
-  var ux=_unitWorldX(unit),uz=_unitWorldZ(unit),dx=Math.abs(point.x-ux),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-1.3,distance)/(Math.PI/180);
+  var shoulder=_unitShoulderReference(flip),ux=_unitWorldX(unit)+shoulder.x,uz=_unitWorldZ(unit),dx=Math.abs(point.x-ux),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-shoulder.y,distance)/(Math.PI/180);
   return Math.max(-65,Math.min(65,angle));
 };
 window._unitWeaponPose = function(unit,flip,weaponId,now){
@@ -397,7 +408,7 @@ window._unitWeaponPose = function(unit,flip,weaponId,now){
   if(unit){
     if(_unitPoseDead(unit))window._unitAimPointTrack(unit,null,now);
     var point=unit._aimPoint,from=typeof unit._aimFromElevation==='number'?unit._aimFromElevation:ready;
-    var targetElevation=point?window._unitAimPointElevation(unit,point):ready;
+    var targetElevation=point?window._unitAimPointElevation(unit,point,flip):ready;
     progress=Math.max(0,Math.min(1,(now-(unit._aimStartAt||now))/_engageAimDuration()));
     elevation=from+(targetElevation-from)*_engageEase(progress);
     if(point){depth=((point.z||0)-_unitWorldZ(unit))*window.PUPPET_DEPTH_PX_PER_M;}
