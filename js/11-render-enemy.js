@@ -102,7 +102,7 @@
     function draw(frameIdx){
       context.setTransform(2,0,0,2,0,0);
       context.clearRect(0,0,drawW,drawH);
-      rig.draw(context,anchorX,anchorY,(fxH * CHAR_HEIGHT_FACTOR) / 386,{
+      window._withUnitWeaponPose(enemy,flip,slot,weaponId,function(){rig.draw(context,anchorX,anchorY,(fxH * CHAR_HEIGHT_FACTOR) / 386,{
         anim:'dead',
         frame:frameIdx == null ? 9999 : frameIdx,
         flip:flip,
@@ -112,7 +112,7 @@
         top:equipment.top,
         colors:_pmColors('enemy'),
         ammoBox:_pmAmmo(weaponId)
-      });
+      });});
     }
 
     draw(frame);
@@ -147,17 +147,17 @@
       weaponId = slot ? equipment[slot] : null;
     }
 
-    rig.draw(context,x,y,scale,{
+    var flip=window._unitCorpseFlip(unit,true);window._withUnitWeaponPose(unit,flip,slot,weaponId,function(){rig.draw(context,x,y,scale,{
       anim:'dead',
       frame:frame == null ? 9999 : frame,
-      flip:window._unitCorpseFlip(unit,true),
+      flip:flip,
       slot:slot,
       weaponId:weaponId,
       head:equipment.head,
       top:equipment.top,
       colors:_pmColors('enemy'),
       ammoBox:_pmAmmo(weaponId)
-    });
+    });});
   }
 
   function preloadEnemyEquipmentIcons(){

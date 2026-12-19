@@ -3614,7 +3614,7 @@ const _aw=(e.hasRPG&&e.rpgAmmo>0&&_rpgLW&&_rpgLW.w)?{id:_rpgLW.w,slot:'primary'}
       ? window._unitFaceTarget(e, (typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true)
       : ((typeof e._moveFlipX === 'boolean') ? e._moveFlipX : true);
     ctx.save();
-    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null, null, e); } catch(err){}
+    try { (window.drawHumanSprite || _raidDrawHuman)(ctx, sx, fy, eh / 386, eq, eqR, animName, frame, pwSlot, 'enemy', _flipEnemy, false, null, null, null, e); } catch(err){}
     ctx.restore();
   }
 

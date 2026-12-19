@@ -1033,8 +1033,7 @@ function initStrataRuntime(G) {
   var GROUPS = {
     /* 世界環境已按節點鋪設，因此整個靜態世界只需光柵化一次，不做整幅環境淡化。 */
     world: { side:'back', scale:SM.worldScrollScale, layers:{
-      wall:true, wallBody:true, ceiling:true, ground:true, flat:true,
-      prop:true, propFar:true, propWalk:true, lamp:true } }
+      wall:true, wallBody:true, ceiling:true } }
   };
   function mk(w, h, dpr) {
     var cv = document.createElement('canvas');
@@ -1172,7 +1171,14 @@ function initStrataRuntime(G) {
     else { bctx.fillStyle = '#0b0a09'; bctx.fillRect(0, 0, W, H); }
     if (on('vista')) R.bands(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META }, env, 'vista');
     if (on('far')) R.bands(bctx, { W:W, H:H, x:x, route:rt, A:IMG, M:META }, env, 'far');
-    if (on('wall') || on('ceiling') || on('ground') || on('flat') || on('prop')) group('world', bctx);
+    if (on('wall') || on('wallBody') || on('ceiling')) group('world', bctx);
+    /* 地面與高對比物件直接按世界座標投影，避免分塊重取樣在亞像素移動時閃爍。 */
+    if (on('ground') || on('flat') || on('prop')) {
+      R.paint(bctx, fctx, Object.assign({}, o, {
+        A:IMG, M:META, clear:false, transparentBase:true, nearCtx:nearCtx,
+        layers:layerSet({ ground:on('ground'), flat:on('flat'), prop:on('prop'), propFar:on('propFar'), propWalk:on('propWalk'), lamp:on('lamp') })
+      }));
+    }
     /* 高對比近景與前景直接按世界座標投影，避免整張快取重取樣造成跳變。 */
     if ((on('near') && on('propNear')) || on('fore')) {
       R.paint(bctx, fctx, Object.assign({}, o, {
