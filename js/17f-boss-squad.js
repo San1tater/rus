@@ -761,6 +761,7 @@
     const def=w.def;if(!def.cal)return legacy.playerShoot();
     window._unitSetAttackTarget(b,b.bossTarget);
     if(!isAimPartInRange())return false;
+    const _aimNow=performance.now();if(!window._unitAimReady(b,window._unitAutoAimPoint(b,b.bossTarget,w.id),_aimNow))return null;
     if(b.ammoInMag<=0){
       if(!(b.ammoRef&&b.ammoRef.count>0)){const switched=autoSwitchOnNoAmmo();if(!switched){b.firing=false;b.burstLeft=0;}return false;}
       triggerReload();return false;
@@ -824,12 +825,13 @@
         try{const r=_resolveSingleAttack({ammoId:null,ammoRarity:'一般',weaponRarity:a.rarity,penMM:wd.penMM||3,fallbackDmg:wd.dmg||25},p,{part:ms.part});p.hp=Math.max(0,p.hp-r.hpLost);p.armor=Math.max(0,p.armor-r.armorLost);spawnHitFx('player',0,'-'+r.totalShown,r.crit?'crit':'',battle.px,battle.py);window._bossHurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;if(p.hp<=0)endBattle(false);}finally{window._hitCtx=prev;}
       },357);return;
     }
+    if(!window._unitAimReady(a,window._unitAutoAimPoint(a,p,w.id),now))return;
     _enemyCommitFire(a,w);
     a._fireAnimName=a.primaryWeapon===w?'fire_primary':(a.secondaryWeapon===w?'fire_secondary':'attack_melee');a._fireAnimStart=now;a._fireAnimUntil=now+250;
     a._nextFireAt=now+Math.max(200,60000/(wd.rpm||600));
-    const ammo=ammoFor(w.ammoId,w.rarity),hr=Math.round(a._behavior.hitBase*100*.8),muzzle=_getEnemyMuzzlePos(a,p);
+    const ammo=ammoFor(w.ammoId,w.rarity),hr=Math.round(a._behavior.hitBase*100*.8),muzzle=_getEnemyMuzzlePos(a,p),fx=document.getElementById('battle-fx');
     const muzzleWorld=(typeof window._bossMuzzleWorldFromN==='function')?window._bossMuzzleWorldFromN(a,muzzle):null;
-    if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(document.getElementById('battle-fx').clientWidth||400),muzzle.y*(document.getElementById('battle-fx').clientHeight||500),wd.type==='機槍'?1.2:1,true,'boss',window._unitShotDirection(a,p),muzzleWorld);
+    if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(fx?_viewW(fx):400),muzzle.y*(fx?_viewH(fx):500),wd.type==='機槍'?1.2:1,true,'boss',window._unitShotDirection(a,p),muzzleWorld);
     if(window.CoverSystem)window.CoverSystem.noteShot(a,p,(w.ammoInMag||0)+1);
     window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,target:p,attacker:a,startX:a.worldX,startY:1.3,startZ:a.worldZ||0,
       flightSpeed:_ammoSpeedForCal(wd.cal),hr:hr,burstCount:(a._chainShots||1),weaponRange:_rangeOfWeaponDef(wd),guidanceMode:'none',isEnemyBullet:true,muzzleN:muzzle,

@@ -994,6 +994,7 @@ battle.shotLockUntil = performance.now() + 350;
 {
 const _isThrow = (battle.weaponSlot === 'throwable');
 const _isMelee = (battle.weaponSlot === 'melee');
+if(_isThrow) battleHeroAnim.throwId = battle.weapon.id;
 const _amAnim = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee) ? GAME_ANIMS.attack_melee : null;
 const _amDur = _amAnim ? Math.round(_amAnim.frameCount / _amAnim.fps * 1000) : 600;
 if(battle.weaponSlot === 'secondary'){
@@ -1405,7 +1406,8 @@ if(battle.firing){
 const interval = fireInterval(battle.fireMode, battle.weapon);
 if(now - battle.lastShot > interval){
 battle.lastShot = now;
-if(playerShoot()){ if(battle.burstLeft > 0) battle.burstLeft--; }
+var _playerShotResult=playerShoot();if(_playerShotResult===null){/* 對準中：保留本次射擊請求，不清空連射狀態。 */}
+else if(_playerShotResult){ if(battle.burstLeft > 0) battle.burstLeft--; }
 else battle.burstLeft = 0;
 }
 }
