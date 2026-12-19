@@ -315,6 +315,9 @@ function _engageEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
 function _engageAngleDelta(a,b){var d=a-b;while(d>180)d-=360;while(d<=-180)d+=360;return d;}
 window._unitAutoAimPoint = function(unit,target,weaponId){
   if(_unitPoseDead(unit)||_unitPoseDead(target)||!target||typeof target.worldX!=='number')return null;
+  if(typeof battle!=='undefined'&&unit===battle&&typeof window._bossAimMeters==='function'){
+    var bossAim=window._bossAimMeters();if(bossAim&&typeof bossAim.aimWX==='number'&&typeof bossAim.aimY==='number')return{x:bossAim.aimWX,y:bossAim.aimY,z:bossAim.aimZ||0,target:target};
+  }
   var aimY=.85;
   try{if(typeof window._getWeaponAimY==='function')aimY=window._getWeaponAimY(weaponId||null,null,target);}catch(e){}
   try{if(typeof window._skillAimSolution==='function'){
@@ -324,7 +327,7 @@ window._unitAutoAimPoint = function(unit,target,weaponId){
   return{x:target.worldX,y:aimY,z:(typeof target._ballisticZ==='number'?target._ballisticZ:(typeof target.worldZ==='number'?target.worldZ:(target.z||0))),target:target};
 };
 function _unitPoseDead(unit){return !!(unit&&(unit.hp<=0||unit.playerHp<=0||unit.alive===false||unit._injuredDown||unit._deathStart||unit.animName==='dead'||unit.animName==='death'));}
-window._unitAimPointTrack = function(unit,point,now){
+window._unitAimPointTrack = function(unit,point,now,forceReacquire){
   if(!unit)return false;now=_engageNow(now);
   if(_unitPoseDead(unit)){
     if(!unit._aimDeathHandled){
@@ -344,7 +347,7 @@ window._unitAimPointTrack = function(unit,point,now){
     }
     unit._aimPoint=null;unit._aimTarget=null;unit._aimReadyAt=0;return false;
   }
-  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0},reacquire=!old||oldTarget!==newTarget;
+  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0},reacquire=!!forceReacquire||!old||oldTarget!==newTarget;
   if(!reacquire){
     var before=window._unitAimPointElevation(unit,old),after=window._unitAimPointElevation(unit,next),angleLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEG),depthLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEPTH_M);
     if(!isFinite(angleLimit)||angleLimit<=0)angleLimit=6;if(!isFinite(depthLimit)||depthLimit<=0)depthLimit=1;

@@ -396,7 +396,7 @@ function initStrataComposer(G) {
   var S_FAR = GEO.S_FAR, S_NEAR = GEO.S_NEAR, S_FORE = GEO.S_FORE;
   var PERSP_K = GEO.PERSP_K, FLAT = GEO.FLAT_SQUASH;
 
-  var _wcMap = {}, _wpMap = {}, _rowsMap = {}, _idx = null, _idxRoute = null;
+  var _wcMap = {}, _wpMap = {}, _rowsMap = {}, _patternMap = {}, _idx = null, _idxRoute = null;
 
   function mkCanvas(w, h) {
     if (G.__strataMakeCanvas) return G.__strataMakeCanvas(w, h);
@@ -638,7 +638,7 @@ function initStrataComposer(G) {
           if (!tm.al) { wc.fillStyle = tm.base || '#5a5248'; wc.fill(); }
           var wtc = wallTile(w.a, tile, tm, kFar);
           if (wtc) {
-            var pat = wc.createPattern(wtc, 'repeat');
+            var patternKey = w.a + '@' + wtc.width + 'x' + wtc.height, pat = _patternMap[patternKey] || (_patternMap[patternKey] = wc.createPattern(wtc, 'repeat'));
             if (pat) {
               wc.save(); wc.clip(); wc.translate(d0, gtY - wtc.height);
               wc.fillStyle = pat;
@@ -936,7 +936,7 @@ function initStrataComposer(G) {
   G.STRATA_RENDER = {
     paint: paint, sky: drawSky, bands: drawBands, flats: drawFlats, rowsFor: rowsFor,
     guides: guides, puppet: puppet, nodeAt: nodeAt, envAt: envAt, buildIndex: buildIndex, wallH: wallH, foreStep: foreStep,
-    invalidate: function () { _idx = null; _idxRoute = null; _wcMap = {}; _wpMap = {}; _rowsMap = {}; }
+    invalidate: function () { _idx = null; _idxRoute = null; _wcMap = {}; _wpMap = {}; _rowsMap = {}; _patternMap = {}; }
   };
 }
 initStrataComposer(typeof globalThis !== 'undefined' ? globalThis : window);

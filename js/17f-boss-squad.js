@@ -221,6 +221,9 @@
     b.bossWorldX=a.worldX;
     b.shieldMaxHp=0; b.shieldHp=0;
     if(s.combat) s.combat.sm=b.sm;
+    const aimKey=a.id+'|'+(b.aimSource||'auto')+'|'+(b.aimLocal?(b.aimLocal.part+','+b.aimLocal.u+','+b.aimLocal.v):'');
+    const forceReacquire=b.aimSource==='manual'&&b._aimManualKey!==aimKey;b._aimManualKey=aimKey;
+    window._unitAimPointTrack(b,window._unitAutoAimPoint(b,a,b.weapon&&b.weapon.id),performance.now(),forceReacquire);
     syncPlayerDepth(b);
   }
   function mountSquadCanvas(b){
@@ -247,6 +250,7 @@
           battle.aimLocal={part:window._partFromYRatio(v),u:u,v:v};
           battle.aimPart=battle.aimLocal.part;
           placeAimMarker(cv,x,y);
+          syncSelected(battle);
           break;
         }
       },{passive:false});
@@ -576,6 +580,7 @@
     const r=actorRect(battle,a);
     battle.aimPart=part;battle.aimSource='manual';
     battle.aimLocal={part:part,u:Math.max(0,Math.min(1,(canvasX-r.x)/r.w)),v:Math.max(0,Math.min(1,1-(canvasY-r.y)/r.h))};
+    syncSelected(battle);
     return true;
   };
   window.getAimTargetPos=function(){
@@ -621,7 +626,7 @@
         if(x<rect.x||x>rect.x+rect.w||y<rect.y||y>rect.y+rect.h)return;
         const u=(x-rect.x)/rect.w,v=1-(y-rect.y)/rect.h;
         battle.aimLocal={part:window._partFromYRatio(v),u:u,v:v};battle.aimPart=battle.aimLocal.part;battle.aimSource='manual';
-        placeAimMarker(gh,x,y);window._bossGhostRender();
+        placeAimMarker(gh,x,y);syncSelected(b);window._bossGhostRender();
       },{passive:false});
     }
     return{bub:bub,gh:gh};

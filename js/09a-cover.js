@@ -789,7 +789,6 @@ const CoverSystem = {
     const images = window.STRATA.assets();
     const ppm = view.H * 0.58 / 1.7;
     const ppmSize = ppm * (455.74 / 386);
-    const left = cameraX - 2, right = cameraX + view.W / ppm + 2;
     const definitions = ((window._explore && window._explore.covers) || []).slice();
     for(const node of nodes || []){
       for(const event of node.events || []) if(event.cover) definitions.push(event.cover);
@@ -799,12 +798,12 @@ const CoverSystem = {
       if(drawn.has(def.id)) continue;
       drawn.add(def.id);
       const cover = _coverState(def);
-      if(cover.worldX < left || cover.worldX > right) continue;
       let image = images[cover.def.asset];
       if(!image && typeof getHeroImg === 'function') image = getHeroImg('images/strata/' + cover.def.asset + '.png');
       if(!image || !(image.naturalWidth || image.width)) continue;
       const W = cover.width * ppmSize, H = cover.height * ppmSize;
       const x = view.W * 0.25 + (cover.worldX - cameraX) * ppm;
+      if(x + W / 2 < 0 || x - W / 2 > view.W) continue;
       const sprite = _coverSprite(cover, image, W, H);
       view.ctx.drawImage(sprite, x - W / 2, view.H * window.SceneModel.plane(STRATA_CONST.GEO, 'walk').contactY - H, W, H);
     }
