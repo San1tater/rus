@@ -1242,7 +1242,7 @@ function manualHeal(){
   }
   if(battle.healTimer) clearTimeout(battle.healTimer);
   battle.healTimer = setTimeout(function(){
-    if(!battle || !battle.active){ battle.consuming = false; battle.healTimer = null; return; }
+    if(!battle || !battle.active){ if(battle){ battle.consuming = false; battle.healTimer = null; } return; }
     if(battle._healToken !== _myHealToken) return;
     const medbayLv = getBuildingLv('medbay');
     const actualHeal = calcConsumableHeal(item, medbayLv);

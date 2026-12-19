@@ -214,7 +214,7 @@
   function syncSelected(b){
     const s=squadOf(b); if(!s) return;
     const a=selected(b);
-    if(!a){b.bossTarget=null;const fighter=document.getElementById('fighter-boss');if(fighter)fighter.style.display='none';syncPlayerDepth(b);return;}
+    if(!a){b.bossTarget=null;window._unitAimPointTrack(b,null,performance.now());const fighter=document.getElementById('fighter-boss');if(fighter)fighter.style.display='none';syncPlayerDepth(b);return;}
     b.bossTarget=a; b.bossName=a.name;
     b.bossHp=Math.max(0,a.hp); b.bossMaxHp=a.maxHp;
     b.bossArmor=Math.max(0,a.armor); b.bossMaxArmor=a.maxArmor;
@@ -626,7 +626,7 @@
         if(x<rect.x||x>rect.x+rect.w||y<rect.y||y>rect.y+rect.h)return;
         const u=(x-rect.x)/rect.w,v=1-(y-rect.y)/rect.h;
         battle.aimLocal={part:window._partFromYRatio(v),u:u,v:v};battle.aimPart=battle.aimLocal.part;battle.aimSource='manual';
-        placeAimMarker(gh,x,y);syncSelected(b);window._bossGhostRender();
+        placeAimMarker(gh,x,y);syncSelected(battle);window._bossGhostRender();
       },{passive:false});
     }
     return{bub:bub,gh:gh};
