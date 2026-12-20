@@ -408,7 +408,8 @@ window._unitWeaponPose = function(unit,flip,weaponId,now){
   if(unit){
     if(_unitPoseDead(unit))window._unitAimPointTrack(unit,null,now);
     var point=unit._aimPoint,from=typeof unit._aimFromElevation==='number'?unit._aimFromElevation:ready;
-    var targetElevation=point?window._unitAimPointElevation(unit,point,flip):ready;
+    var projected=unit._aimWorldAngleOverride;
+    var targetElevation=(typeof projected==='number'&&isFinite(projected))?(flip?_engageAngleDelta(180,projected):projected):(point?window._unitAimPointElevation(unit,point,flip):ready);
     progress=Math.max(0,Math.min(1,(now-(unit._aimStartAt||now))/_engageAimDuration()));
     elevation=from+(targetElevation-from)*_engageEase(progress);
     if(point){depth=((point.z||0)-_unitWorldZ(unit))*window.PUPPET_DEPTH_PX_PER_M;}

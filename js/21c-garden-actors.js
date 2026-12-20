@@ -958,6 +958,7 @@ if(window._raidLiveActive && a.type === 'guard' && !_isDown && _cu && _cu._fireA
 }
 if(_cu) _cu._facingLeft = _facingLeft;
 /* 腳底固定 a.y，零上移；姿態 / 層序由 pose45 rig 裁決 */
+if(window._raidLiveActive&&a.type==='guard'&&_cu&&window._raidGuardAimProjection)window._raidGuardAimProjection(_cu,SCALE);
 (window.drawHumanSprite || _raidDrawHuman)(ctx, a.x, a.y, SCALE, equipped, equippedRarity, animName, a._animFrame, wpSlot, a.type, _facingLeft, _hasBucket, _handItem, null, null, a._combatUnit || a);
 if(_cu && _cu.alive && window._raidLiveActive){
 const _bw = 34, _bh = 4;

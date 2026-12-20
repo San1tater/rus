@@ -44,7 +44,8 @@ function _gardenMerchantInit(){
 }
 
 /* ===== 材料池 ===== */
-function _gardenMaterialFloat(id){
+function _gardenMaterialFloat(id, snapshot){
+  if(snapshot) return snapshot.values[id] || 0;
   let eq = 0;
   for(const k in state.inventory){
     const parts = k.split('@');
@@ -55,26 +56,49 @@ function _gardenMaterialFloat(id){
   return eq;
 }
 
+function _gardenMaterialSnapshot(){
+  const snapshot = { values:Object.create(null), keys:Object.create(null) };
+  for(const k in state.inventory){
+    const parts = k.split('@');
+    if(parts.length !== 2) continue;
+    const id = parts[0];
+    if(!snapshot.keys[id]) snapshot.keys[id] = [];
+    snapshot.keys[id].push(k);
+    snapshot.values[id] = (snapshot.values[id] || 0) + state.inventory[k] * (RARITY_MULT[parts[1]] || 1);
+  }
+  return snapshot;
+}
+
+function _gardenMaterialFloatAfter(id, snapshot){
+  const keys = snapshot.keys[id] || [];
+  let eq = 0;
+  for(const k of keys){
+    if(!state.inventory[k]) continue;
+    eq += state.inventory[k] * (RARITY_MULT[k.split('@')[1]] || 1);
+  }
+  return eq;
+}
+
 function _gardenMaterialCount(id){
   const m = _gardenMerchantInit().merchant;
   if(!m.matPools) m.matPools = {};
   return _gardenMaterialFloat(id) + (m.matPools[id] || 0);
 }
 
-function _gardenMerchantCanPay(costs){
+function _gardenMerchantCanPay(costs, snapshot){
   const m = _gardenMerchantInit().merchant;
   if(!m.matPools) m.matPools = {};
   for(const id in costs){
-    const have = _gardenMaterialFloat(id) + (m.matPools[id] || 0);
+    const have = _gardenMaterialFloat(id, snapshot) + (m.matPools[id] || 0);
     if(have + 0.001 < costs[id]) return false;
   }
   return true;
 }
 
-function _gardenMerchantTryPay(costs){
+function _gardenMerchantTryPay(costs, snapshot){
   const m = _gardenMerchantInit().merchant;
   if(!m.matPools) m.matPools = {};
-  if(!_gardenMerchantCanPay(costs)) return false;
+  if(!_gardenMerchantCanPay(costs, snapshot)) return false;
   for(const id in costs){
     let remain = costs[id];
     const pool = m.matPools[id] || 0;
@@ -82,9 +106,10 @@ function _gardenMerchantTryPay(costs){
     m.matPools[id] = pool - fromPool;
     remain -= fromPool;
     if(remain <= 0.001) continue;
-    const before = _gardenMaterialFloat(id);
+    const before = _gardenMaterialFloat(id, snapshot);
     consumeMaterial(id, remain);
-    const after = _gardenMaterialFloat(id);
+    const after = _gardenMaterialFloatAfter(id, snapshot);
+    if(snapshot) snapshot.values[id] = after;
     const actualSpent = before - after;
     const overpay = actualSpent - remain;
     if(overpay > 0.001) m.matPools[id] = (m.matPools[id] || 0) + overpay;
@@ -155,12 +180,13 @@ function _gardenMerchantPoolFill(poolKey, target){
   const toConsume = {};
   let gained = 0;
   for(const b of allBatches){
-    if(m[poolKey] + gained >= target) break;
-    for(let i = 0; i < b.count; i++){
-      if(m[poolKey] + gained >= target) break;
-      gained += b.val;
-      toConsume[b.k] = (toConsume[b.k] || 0) + 1;
-    }
+    const remaining = target - (m[poolKey] + gained);
+    if(remaining <= 0) break;
+    /* 同一批次的單位價值相同，直接取所需件數；不隨庫存件數逐項迴圈。 */
+    const take = Math.min(b.count, b.val > 0 ? Math.ceil(remaining / b.val) : b.count);
+    if(take <= 0) continue;
+    gained += take * b.val;
+    toConsume[b.k] = (toConsume[b.k] || 0) + take;
   }
   if(m[poolKey] + gained < target) return false;
   for(const k in toConsume){
@@ -245,6 +271,8 @@ function _gardenMerchantLineProcess(lineKey, atTime){
   const times = Math.min(Math.floor((now - nextTick) / INTERVAL) + 1, 500);
   if(times <= 0) return false;
   let did = 0;
+  /* 同一輪補算共享一次庫存快照；扣料後就地更新，不跨結算輪次保留。 */
+  const materialSnapshot = _gardenMaterialSnapshot();
   const _itemsMap = {};
   for(let _i = 0; _i < times; _i++){
     let ok = false;
@@ -257,8 +285,8 @@ function _gardenMerchantLineProcess(lineKey, atTime){
         const poolBefore = m.foodPool || 0;
         const cropVal = _gardenTotalCropValue();
         if(poolBefore + cropVal + 0.001 < cfg.cropValue) break;
-        if(!_gardenMerchantCanPay(matCosts)) break;
-        _gardenMerchantTryPay(matCosts);
+        if(!_gardenMerchantCanPay(matCosts, materialSnapshot)) break;
+        _gardenMerchantTryPay(matCosts, materialSnapshot);
         _gardenMerchantFoodPoolFill(cfg.cropValue);
         m.foodPool -= cfg.cropValue;
         g.food += cfg.cropValue;
@@ -269,7 +297,7 @@ function _gardenMerchantLineProcess(lineKey, atTime){
         if(cfg.gears) matCosts.gears = cfg.gears;
         if(cfg.electronics) matCosts.electronics = cfg.electronics;
         if(cfg.screws) matCosts.screws = cfg.screws;
-        if(!_gardenMerchantTryPay(matCosts)) break;
+        if(!_gardenMerchantTryPay(matCosts, materialSnapshot)) break;
         const seedIds = Object.keys(SEEDS);
         for(let _k = 0; _k < cfg.count; _k++){
           const sid = seedIds[Math.floor(Math.random() * seedIds.length)];
@@ -295,7 +323,7 @@ function _gardenMerchantLineProcess(lineKey, atTime){
           if(cfg.cloth) matCosts.cloth = cfg.cloth;
           if(cfg.electronics) matCosts.electronics = cfg.electronics;
           if(cfg.screws) matCosts.screws = cfg.screws;
-          if(!_gardenMerchantTryPay(matCosts)) break;
+          if(!_gardenMerchantTryPay(matCosts, materialSnapshot)) break;
           const tIds = ['f1','rgd5','rgo','rgn','vog17','vog25'];
           for(let _k = 0; _k < cfg.count; _k++){
             const tid = tIds[Math.floor(Math.random() * tIds.length)];

@@ -432,28 +432,49 @@ function _gardenTowerResolveAmmo(cfg, wDef){
 
 /* ===== 守衛槍口世界座標 ===== */
 /*PM23*/
-function _getRaidMuzzleWorld(u,scale){
+window._raidGuardAimProjection = function(u,scale){
 var R=window.PuppetRig;
 if(!R||!u||!u.equipped||!u.weaponSlot)return null;
 var wpId=u.equipped[u.weaponSlot];if(!wpId)return null;
-var act=u._actor||null;
-var px=(act&&typeof act.x==='number')?act.x:u.x;
-var py=(act&&typeof act.y==='number')?act.y:u.y;
+var act=u._actor||null,px=(act&&typeof act.x==='number')?act.x:u.x,py=(act&&typeof act.y==='number')?act.y:u.y;
 if(typeof px!=='number'||typeof py!=='number')return null;
-var sc=(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0)
-?(window._gardenActorCharPx/386):scale;
+var sc=(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0)?(window._gardenActorCharPx/386):scale;
 if(!(sc>0))return null;
-/* rev-raid-muzzle-pose: 姿勢由戰鬥權威狀態推導，不讀 21c 的渲染快取。
-   u.animName / u.animFrame 只在 actor 繪製時寫入，開火瞬間仍是舊值。 */
-var an,fi=0,_pn=performance.now(),flip=window._unitFaceTarget(u,!!u._facingLeft);
-_unitAimPointTrack(u,_unitAutoAimPoint(u,u._attackTarget,wpId),_pn);
+var an,fi=0,now=performance.now(),flip=window._unitFaceTarget(u,!!u._facingLeft),target=u._attackTarget||null;
+var point=_unitAutoAimPoint(u,target,wpId);
+_unitAimPointTrack(u,point,now);
 if(u.alive===false){an='dead';fi=u.animFrame|0;}
 else if(typeof getUnitAnimState==='function'){
-var _as=getUnitAnimState(u,_pn);
-an=(_as.name==='death')?'dead':_as.name;
-fi=Math.floor(Math.max(0,_pn-_as.startTime)/(1000/R.fps(an)));}
-else{an=(u.animName==='death')?'dead':(u.animName||'idle');fi=u.animFrame|0;}
-return window._withUnitWeaponPose(u,flip,u.weaponSlot,wpId,function(){var m=R.muzzle(u.weaponSlot,wpId,an,fi,flip);return m?{x:px+sc*(m.x-200),y:py+sc*(m.y-515)}:null;});}
+  var stateNow=getUnitAnimState(u,now);an=(stateNow.name==='death')?'dead':stateNow.name;
+  fi=Math.floor(Math.max(0,now-stateNow.startTime)/(1000/R.fps(an)));
+}else{an=(u.animName==='death')?'dead':(u.animName||'idle');fi=u.animFrame|0;}
+function sample(angle){
+  u._aimWorldAngleOverride=(typeof angle==='number'&&isFinite(angle))?angle:null;
+  return window._withUnitWeaponPose(u,flip,u.weaponSlot,wpId,function(){var m=R.muzzle(u.weaponSlot,wpId,an,fi,flip);return m?{x:px+sc*(m.x-200),y:py+sc*(m.y-515)}:null;});
+}
+if(!point||!target||typeof target.x!=='number'||typeof target.y!=='number'){
+  u._raidAimCache=null;return sample(null);
+}
+var ppm=sc*386/((typeof PLAYER_HEIGHT_M==='number')?PLAYER_HEIGHT_M:1.7),shoulder=_unitShoulderReference(flip);
+var tx=target.x,ty=target.y-point.y*ppm,sx=px+ppm*shoulder.x,sy=py-ppm*shoulder.y;
+var rec=u._shotRecoil,key=[wpId,an,fi,flip,px,py,tx,ty,point.x,point.y,point.z||0,rec?rec.at:0].join('|'),cached=u._raidAimCache;
+if(cached&&cached.key===key){u._aimWorldAngleOverride=cached.angle;return cached.muzzle;}
+var angle=Math.atan2(ty-sy,tx-sx)/(Math.PI/180),m=null;
+for(var i=0;i<32;i++){
+  m=sample(angle);if(!m)break;
+  var next=Math.atan2(ty-m.y,tx-m.x)/(Math.PI/180);
+  if(Math.abs(_engageAngleDelta(next,angle))<0.005){angle=next;break;}
+  angle=next;
+}
+m=sample(angle);
+var settled=(now-(u._aimStartAt||now))>=_engageAimDuration()&&!(rec&&rec.mrad>0&&(now-rec.at)<(rec.resetMs||u._chainResetMs||600));
+u._raidAimCache=(settled&&m)?{key:key,angle:angle,muzzle:m}:null;
+return m;
+};
+
+function _getRaidMuzzleWorld(u,scale){
+  return window._raidGuardAimProjection(u,scale);
+}
 
 /* ===== 啟動防禦戰 ===== */
 function _gardenRaidStart(guards){
