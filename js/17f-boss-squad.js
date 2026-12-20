@@ -790,7 +790,7 @@
   };
   window.playerShoot=function(){
     if(!battle||battle.settling)return false;
-    const b=battle,w=b.weapon;if(!w||b.reloading||b.consuming)return false;
+    const b=battle,w=window._bossPlayerWeaponForTarget();if(!w||b.reloading||b.consuming)return false;
     const def=w.def;if(!def.cal)return legacy.playerShoot();
     window._unitSetAttackTarget(b,b.bossTarget);
     if(!isAimPartInRange())return false;
@@ -804,7 +804,7 @@
     b.ammoInMag--;
     const mz=getPlayerMuzzlePos(),fx=document.getElementById('battle-fx');
     const mw=(typeof window._bossMuzzleWorldFromN==='function')?window._bossMuzzleWorldFromN(b,mz):null;
-    if(window.MuzzleFX)window.MuzzleFX.spawn(mz.x*(fx?_viewW(fx):400),mz.y*(fx?_viewH(fx):500),def.type==='機槍'?1.2:1,false,'boss',window._unitShotDirection(b,b.bossTarget),mw);
+    if(window.MuzzleFX)window.MuzzleFX.spawn(mz.x*(fx?_viewW(fx):400),mz.y*(fx?_viewH(fx):500),def.type==='機槍'?1.2:1,false,'boss',window._unitShotDirection(b,b.bossTarget),mw,window._unitWeaponPose(b,window._unitFaceTarget(b,false),w.id).worldAngle);
     const spd=(window.AMMO_SPEED_MS&&window.AMMO_SPEED_MS[def.cal])||800,hitRate=getHitRate(def.type),ref=b.ammoRef;
     const pen=ref?(AMMO[ref.id].penMM||0):0,pellets=ref?(AMMO[ref.id].pellets||1):1;
     const ammoId=ref?ref.id:null,ammoRarity=ref?ref.rarity:'一般',weaponRarity=w.rarity,weaponId=w.id,fbDmg=def.dmg||20;
@@ -826,17 +826,9 @@
   };
 
   /* ===== 敵方實彈 → 玩家 ===== */
-  function selectWeaponForRange(a,dist){
-    const primary=a.primaryWeapon,secondary=a.secondaryWeapon;
-    if(!primary||!secondary||!WEAPONS[secondary.id]||WEAPONS[secondary.id].type!=='霰彈槍')return;
-    const usable=function(w){return w&&((w.ammoInMag||0)>0||(w.magsLeft||0)>0)&&!(a._exhaustedWeapons&&a._exhaustedWeapons[w.id]);};
-    if(!usable(primary)||!usable(secondary))return;
-    a._activeWeapon=dist<=12?secondary:primary;
-  }
   function squadEnemyFire(a,now){
     const b=battle;if(!b||!squadOf(b))return;
     const c=b._squad.combat,p=c.allies[0],dist=Math.abs(a.worldX-p.worldX);
-    selectWeaponForRange(a,dist);
     const range=_eRange(a);
     const contact=Contacts.squadContact(b,a);
     if(contact)window._unitSetAttackTarget(a,p);
@@ -848,7 +840,9 @@
       if(dist<=grenadeRange){a.grenade.count--;_enemyThrowGrenade(a,p,now);a._nextFireAt=now+1500;return;}
     }
     const fire=_enemyTryFire(a,now);if(!fire.ok)return;
-    const w=fire.weapon,wd=WEAPONS[w.id];if(!wd)return;
+    const w=_enemyWeaponForTarget(a,p);if(!w)return;
+    fire.melee=_enemyWeaponIsMelee(w);
+    const wd=WEAPONS[w.id];if(!wd)return;
     if(fire.melee){
       a._fireAnimName='attack_melee';a._fireAnimStart=now;a._fireAnimUntil=now+571;a._nextFireAt=now+Math.max(500,60000/(wd.rpm||120));
       setTimeout(function(){
@@ -864,7 +858,7 @@
     a._nextFireAt=now+Math.max(200,60000/(wd.rpm||600));
     const ammo=ammoFor(w.ammoId,w.rarity),hr=Math.round(a._behavior.hitBase*100*.8),muzzle=_getEnemyMuzzlePos(a,p),fx=document.getElementById('battle-fx');
     const muzzleWorld=(typeof window._bossMuzzleWorldFromN==='function')?window._bossMuzzleWorldFromN(a,muzzle):null;
-    if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(fx?_viewW(fx):400),muzzle.y*(fx?_viewH(fx):500),wd.type==='機槍'?1.2:1,true,'boss',window._unitShotDirection(a,p),muzzleWorld);
+    if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(fx?_viewW(fx):400),muzzle.y*(fx?_viewH(fx):500),wd.type==='機槍'?1.2:1,true,'boss',window._unitShotDirection(a,p),muzzleWorld,window._unitWeaponPose(a,window._unitFaceTarget(a,true),w.id).worldAngle);
     if(window.CoverSystem)window.CoverSystem.noteShot(a,p,(w.ammoInMag||0)+1);
     window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,target:p,attacker:a,startX:a.worldX,startY:1.3,startZ:a.worldZ||0,
       flightSpeed:_ammoSpeedForCal(wd.cal),hr:hr,burstCount:(a._chainShots||1),weaponRange:_rangeOfWeaponDef(wd),guidanceMode:'none',isEnemyBullet:true,muzzleN:muzzle,

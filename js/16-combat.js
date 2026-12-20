@@ -1796,14 +1796,16 @@ function _muzzleClearOfTarget(unit,target,w,useCompression){
   const previous = unit._weaponCompression || 0;
   if(!useCompression) unit._weaponCompression = 0;
   let mz = null;
-  if(unit.isPlayer) mz = _getPlayerMuzzlePosFoot();
+  if(typeof battle !== 'undefined' && unit === battle) mz = getPlayerMuzzlePos();
+  else if(unit.isPlayer) mz = _getPlayerMuzzlePosFoot();
   else if(unit.isPassenger) mz = _getPassengerMuzzlePos(unit);
   else mz = _getEnemyMuzzlePos(unit,target);
-  const world = mz ? _exploreMuzzleWorldFromN(unit,mz) : null;
-  const result = world ? window._muzzleTargetClearance(unit.worldX,world.x,target) : null;
+  const bossScene = window.BossModule && window.BossModule.battle && (unit === battle || unit.isSquadMember || (typeof currentTab !== 'undefined' && currentTab === 'combat'));
+  const world = mz ? (bossScene && window._bossMuzzleWorldFromN ? window._bossMuzzleWorldFromN(unit,mz) : _exploreMuzzleWorldFromN(unit,mz)) : null;
+  const result = world ? window._muzzleTargetClearance(_unitWorldX(unit),world.x,target) : null;
   unit._weaponCompression = result && !useCompression ? result.compression : previous;
   if(result) result.world = world;
-  return result || {clear:true,compression:0};
+  return result || {clear:false,compression:0};
 }
 function _muzzleShotOption(unit,target,w){
   if(!w||!w.def||w.def.slot==='melee') return true;
@@ -1814,7 +1816,7 @@ function _muzzleShotOption(unit,target,w){
 }
 function _updateWeaponCompression(unit,target){
   if(!unit) return;
-  if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-unit.worldX) > 2){ unit._weaponCompression = 0; return; }
+  if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-_unitWorldX(unit)) > 2){ unit._weaponCompression = 0; return; }
   let w = null;
   if(unit.isPlayer) w = _getPW();
   else if(unit.isPassenger) w = unit.weapon;
@@ -1865,7 +1867,7 @@ if(!g)return null;
 return{x:(g.ox+g.s*(m.x-200))/W,y:(g.oy+g.s*(m.y-515))/H};}
 
 function _getEnemyMuzzlePos(e,p,isRPG){
-var R=window.PuppetRig,inBoss=!!(window.BossModule&&window.BossModule.battle);
+var R=window.PuppetRig,inBoss=!!(window.BossModule&&window.BossModule.battle&&typeof currentTab!=='undefined'&&currentTab==='combat');
 var fx=document.getElementById(inBoss?'battle-fx':'combat-overlay');
 var W=fx?_viewW(fx):400,H=fx?_viewH(fx):500,c=window._combat;
 if(!R||!c)return{x:1.05,y:0.55};

@@ -115,6 +115,15 @@ function _openBattleLogDetail(entry){
 }
 
 /* rev-fix-raid-realtime-log: 只更新右欄（戰鬥日誌），不重建左欄（生產日誌） */
+window.GARDEN_BATTLE_ENTRY_LOG_LIMIT = 100;
+window._gardenTrimBattleEntryLog = function(entry){
+  if(!entry) return;
+  const limit = window.GARDEN_BATTLE_ENTRY_LOG_LIMIT;
+  for(const key of ['kills','status']){
+    const list = entry[key];
+    if(Array.isArray(list) && list.length > limit) list.splice(0,list.length-limit);
+  }
+};
 
 function _gardenLogTime(t){
   if(!t) return '';

@@ -35,7 +35,10 @@ function _gardenMerchantInit(){
   }
   if(typeof state.garden.compostAccelSec !== 'undefined') delete state.garden.compostAccelSec;
   if(typeof state.garden.compostNextIdx !== 'number' || !Number.isFinite(state.garden.compostNextIdx)) state.garden.compostNextIdx = 0;
-  if(!Array.isArray(m.battleLog)) m.battleLog = [];
+  if(!Array.isArray(state.garden.battleLog)) state.garden.battleLog = [];
+  if(typeof window._gardenTrimBattleEntryLog === 'function'){
+    for(const entry of state.garden.battleLog) window._gardenTrimBattleEntryLog(entry);
+  }
   if(!m.matPools || typeof m.matPools !== 'object') m.matPools = {};
   ['metal','gears','electronics','cloth','screws','wood'].forEach(function(k){
     if(typeof m.matPools[k] !== 'number' || !Number.isFinite(m.matPools[k]) || m.matPools[k] < 0) m.matPools[k] = 0;

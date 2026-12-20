@@ -88,7 +88,7 @@ window._bossMuzzleWorldFromN=function(unit,mz){
   const m=window._bossScreenMetrics(),isPlayer=unit===b;
   const ux=isPlayer?b.playerWorldX:unit.worldX;
   if(typeof ux!=='number')return null;
-  const centerN=isPlayer?m.px:m.px+(ux-b.playerWorldX)/m.srw*(1-m.px);
+  const centerN=isPlayer?(typeof b.px==='number'?b.px:m.px):m.px+(ux-b.playerWorldX)/m.srw*(1-m.px);
   const wz=(typeof unit.worldZ==='number')?unit.worldZ:0;
   const ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(wz,.95,m.ppm,m.H):.95;
   return{x:ux+(mz.x-centerN)*m.srw/(1-m.px),y:(ground-mz.y)*m.H/m.ppm,z:wz};

@@ -751,6 +751,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
       /* rev-fix-raid-battleLog: 寫入當前 entry.status（狀態日誌） */
       if(window._raidActiveBattleEntry){
         window._raidActiveBattleEntry.status.push({ t: Date.now(), html: text, cls: cls || '' });
+        if(typeof window._gardenTrimBattleEntryLog === 'function') window._gardenTrimBattleEntryLog(window._raidActiveBattleEntry);
         /* rev-fix-raid-realtime-log: 實時刷新日誌欄 */
         if(typeof _gardenRefreshBattleLogNow === 'function') _gardenRefreshBattleLogNow();
       }
@@ -1430,6 +1431,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             }
           }
           window._raidActiveBattleEntry.kills.push({ t: Date.now(), html: _logText });
+          if(typeof window._gardenTrimBattleEntryLog === 'function') window._gardenTrimBattleEntryLog(window._raidActiveBattleEntry);
           /* rev-fix-raid-realtime-log: 實時刷新日誌欄 */
           if(typeof _gardenRefreshBattleLogNow === 'function') _gardenRefreshBattleLogNow();
         }

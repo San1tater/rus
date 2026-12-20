@@ -934,6 +934,32 @@ function autoSwitchOnNoAmmo(){
   return false;
 }
 
+window._bossPlayerWeaponForTarget = function(){
+  if(!battle) return null;
+  const previousSlot = battle.weaponSlot, previousWeapon = battle.weapon, previousRange = battle.playerWeaponRangeM, previousCompression = battle._weaponCompression || 0;
+  function attempt(slot){
+    if(!slotCanFire(slot)) return null;
+    const weapon = equippedWeapon(slot);
+    battle.weapon = weapon;battle.weaponSlot = slot;battle.playerWeaponRangeM = _rangeOfWeaponDef(weapon.def);
+    if(!isAimPartInRange()) return null;
+    return _muzzleShotOption(battle,battle.bossTarget,weapon) ? weapon : null;
+  }
+  let selected = attempt(previousSlot);
+  if(!selected){
+    for(const slot of ['primary','secondary','melee']){
+      if(slot === previousSlot) continue;
+      selected = attempt(slot);
+      if(selected) break;
+    }
+  }
+  if(selected){
+    if(selected.slot !== previousSlot) switchBattleWeapon(selected.slot);
+    return selected;
+  }
+  battle.weapon = previousWeapon;battle.weaponSlot = previousSlot;battle.playerWeaponRangeM = previousRange;battle._weaponCompression = previousCompression;
+  return null;
+};
+
 function triggerReload(){
   if(!battle || !battle.active) return;
   if(battle.reloading) return;
@@ -976,7 +1002,7 @@ function triggerReload(){
 
 function playerShoot(){
 if(battle.settling) return false;
-let w = battle.weapon;
+let w = window._bossPlayerWeaponForTarget();
 if(!w || battle.reloading || battle.consuming) return false;
 let def = w.def;
 window._unitSetAttackTarget(battle, battle.bossTarget);
@@ -1023,7 +1049,7 @@ battle.ammoInMag--;
 const mz = getPlayerMuzzlePos();
 const _fxElB = document.getElementById('battle-fx');
 const _mwB = (typeof window._bossMuzzleWorldFromN === 'function') ? window._bossMuzzleWorldFromN(battle,mz) : null;
-if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x*(_fxElB?_fxElB.clientWidth:400), mz.y*(_fxElB?_fxElB.clientHeight:500), w.def.type==='機槍'?1.2:1.0, false, 'boss', window._unitShotDirection(battle,battle.bossTarget), _mwB);
+if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x*(_fxElB?_fxElB.clientWidth:400), mz.y*(_fxElB?_fxElB.clientHeight:500), w.def.type==='機槍'?1.2:1.0, false, 'boss', window._unitShotDirection(battle,battle.bossTarget), _mwB, window._unitWeaponPose(battle,window._unitFaceTarget(battle,false),w.id).worldAngle);
 const _spd = (window.AMMO_SPEED_MS && window.AMMO_SPEED_MS[def.cal]) || 800;
 const hitRate = getHitRate(def.type);
 const _aRef = battle.ammoRef;
