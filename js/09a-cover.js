@@ -807,6 +807,18 @@ const CoverSystem = {
       const sprite = _coverSprite(cover, image, W, H);
       view.ctx.drawImage(sprite, x - W / 2, view.H * window.SceneModel.plane(STRATA_CONST.GEO, 'walk').contactY - H, W, H);
     }
+    for(const node of nodes || []){
+      for(const ev of node.events || []){
+        if(ev.type !== 'search' || ev.cleared) continue;
+        const anchorX = ev.searchAnchor && typeof ev.searchAnchor.worldX === 'number' ? ev.searchAnchor.worldX : ev.worldX;
+        const x = view.W * 0.25 + (anchorX - cameraX) * ppm;
+        if(x < -12 || x > view.W + 12) continue;
+        const y = view.H * window.SceneModel.plane(STRATA_CONST.GEO, 'walk').contactY - 5;
+        view.ctx.save();view.ctx.translate(x,y);view.ctx.rotate(Math.PI / 4);
+        view.ctx.strokeStyle = '#e8a33d';view.ctx.lineWidth = 1.5;view.ctx.strokeRect(-5,-5,10,10);
+        view.ctx.fillStyle = '#e8a33d';view.ctx.fillRect(-1.5,-1.5,3,3);view.ctx.restore();
+      }
+    }
   }
 };
 

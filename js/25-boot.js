@@ -231,6 +231,7 @@ async function init(){
       offlineSettle();
     }
   } else {
+    state.preferences.stealthMode=true;
     invAddRaw('6kh2','一般',1);
     invAddRaw('bandage','一般',3);
     invAddRaw('ai2','一般',1);

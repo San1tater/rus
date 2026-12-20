@@ -301,6 +301,7 @@ function defaultState(){
       throwableExplore:{priority:'破舊',fallback:'asc',exclude:['精品','傳奇']},
       throwableCombat:{priority:'傳奇',fallback:'desc',exclude:[]},
       regions:['廢棄工廠'],
+      stealthMode:false,
       ammoOrder:{primary:[],secondary:[],throwable:[]},
       tacticalAmmoOrder:{}
     },
@@ -1449,13 +1450,11 @@ function equipArmorValue(id, rarity){
   var def = ARMOR[id];
   if(!def) return 0;
   if(def.slot === 'backpack') return 0;
-  var base = 0;
-  if(def.slot === 'head'){
-    base = 10 * getHelmetTotalLevel(id);
-  } else if(def.slot === 'top'){
-    base = 10 * (def.level || 1) * 1.5;
-  } else {
-    base = 10 * (def.level || 1);
+  var base = (typeof def.armor === 'number' && isFinite(def.armor)) ? def.armor : 0;
+  if(!base){
+    if(def.slot === 'head') base = 10 * getHelmetTotalLevel(id);
+    else if(def.slot === 'top') base = 10 * (def.level || 1) * 1.5;
+    else base = 10 * (def.level || 1);
   }
   return Math.round(base * (RARITY_MULT[rarity] || 1));
 }

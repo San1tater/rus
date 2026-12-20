@@ -522,6 +522,25 @@ sweep: !!cfg.sweep,
   requestAnimationFrame(_loop);
 }
 
+window._ensureCombatFrameLayers = function(){
+  const z1 = document.getElementById('zone1');
+  if(!z1) return;
+  let fr = document.getElementById('combat-frames');
+  if(!fr){
+    fr = document.createElement('div');
+    fr.id = 'combat-frames';
+    fr.style.cssText = 'position:absolute;right:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
+    z1.appendChild(fr);
+  }
+  let fl = document.getElementById('combat-frames-left');
+  if(!fl){
+    fl = document.createElement('div');
+    fl.id = 'combat-frames-left';
+    fl.style.cssText = 'position:absolute;left:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
+    z1.appendChild(fl);
+  }
+};
+
 function _setupCanvas(){
   const ownsScene = (typeof currentTab === 'undefined' || currentTab === 'explore') ||
     (currentTab === 'combat' && window._combat && window._combat.sweep);
@@ -565,20 +584,7 @@ function _setupCanvas(){
   window._combat.playerCtxTop.setTransform(dpr, 0, 0, dpr, 0, 0);
   window._combat.dpr = dpr;
   window._combat.sm = computeScreenMetrics(w, h);
-  let fr = document.getElementById('combat-frames');
-  if(!fr){
-    fr = document.createElement('div');
-    fr.id = 'combat-frames';
-    fr.style.cssText = 'position:absolute;top:108px;right:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
-    z1.appendChild(fr);
-  }
-  let fl = document.getElementById('combat-frames-left');
-  if(!fl){
-    fl = document.createElement('div');
-    fl.id = 'combat-frames-left';
-    fl.style.cssText = 'position:absolute;top:108px;left:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
-    z1.appendChild(fl);
-  }
+  window._ensureCombatFrameLayers();
 }
 
 /* [v272] 全局战斗粒子 FX */
@@ -1283,6 +1289,10 @@ function _updatePAnim(now){
     if(heroAnim.name !== 'hurt') setPuppetAnimState(heroAnim, 'hurt', now);
     return;
   }
+  if(ex._lootingUntil && now < ex._lootingUntil){
+    if(heroAnim.name !== 'idle') setPuppetAnimState(heroAnim, 'idle', now);
+    return;
+  }
   if(heroAnim.name !== 'idle'){
     setPuppetAnimState(heroAnim, 'idle', now);
     heroAnim.forcedEnd = 0;
@@ -1399,7 +1409,7 @@ function _syncWorldEnemies(now){
   for(const node of ex.nodes){
     for(const ev of node.events){
       if(ev.cleared) continue;
-      if(ev.type !== 'combat') continue;
+      if(ev.type !== 'combat' || ev.worldX - ex.worldX < -.5) continue;
       if(!ev.content || !ev.content.length) continue;
       for(let j = 0; j < ev.content.length; j++){
         const en = ev.content[j];
@@ -1415,10 +1425,12 @@ function _syncWorldEnemies(now){
           }
         }
         if(!discovered) continue;
-        en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
-        en._initWorldX = en.worldX;
+        if(typeof en._initWorldX !== 'number' || !isFinite(en._initWorldX)){
+          en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
+          en._initWorldX = en.worldX;
+        }
         window._setEnemyEvent(en, ev);
-        en._nextFireAt = 0;
+        if(typeof en._nextFireAt !== 'number') en._nextFireAt = performance.now() + 600;
         c.enemies.push(en);
         _activeSet.add(en);
       }
@@ -3596,6 +3608,7 @@ function _render(){
     if(e.isBoss) continue;
     const rel = e.worldX - px;
     const sx = (EXPLORE_HERO_X_RATIO + (rel / sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO)) * W;
+    if(sx < -100 || sx > W + 100) continue;
     const eh = H * CHAR_HEIGHT_FACTOR;
     const fy = H * 0.95;
 
@@ -3740,6 +3753,32 @@ if(typeof window._getWeaponBullets === 'function'){
 }
   _renderBattleFX(ctx, c, ctxTop);
 }
+window._renderEnemyDistanceFrames = function(enemies, px, viewX, sm){
+  const layer = document.getElementById('combat-frames');
+  if(!layer) return;
+  const alive = (enemies || []).filter(function(e){ return e && e.hp > 0 && !e.isBoss; });
+  alive.sort(function(a, b){ return Math.abs(a.worldX - px) - Math.abs(b.worldX - px); });
+  const cameraX = typeof viewX === 'number' ? viewX : px;
+  let html = '', shown = 0, remaining = 0;
+  for(const e of alive){
+    const d = Math.abs(e.worldX - px);
+    const detectR = typeof getEntityDetectableR === 'function' ? getEntityDetectableR(e) :
+      ((typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[e.rarity]) ? ENEMY_DETECTABLE_R[e.rarity] : 225);
+    if(d > detectR) continue;
+    const srw = sm && sm.screenRightWorld ? sm.screenRightWorld : 2;
+    const sx = EXPLORE_HERO_X_RATIO + ((e.worldX - cameraX) / srw) * (1 - EXPLORE_HERO_X_RATIO);
+    if(sx >= -0.02 && sx <= 1.02) continue;
+    if(shown >= 2){ remaining++; continue; }
+    shown++;
+    const rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[e.rarity] || '#e0e0e0';
+    const arc = Math.round(Math.max(0, e.hp / e.maxHp) * 360);
+    const txt = typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (d < 1 ? d.toFixed(1) : String(Math.round(d)));
+    html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#ffb300">' + txt + '</div></div>';
+  }
+  if(remaining) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
+  if(layer.innerHTML !== html) layer.innerHTML = html;
+};
+
 function _renderFrames(){
   const c = window._combat;
   if(!c) return;
@@ -3753,35 +3792,7 @@ if(c.sweep){
 }
   const px = c.allies[0] ? c.allies[0].worldX : 0;
 
-  if(layerR){
-    const alive = [];
-    for(let i = 0; i < c.enemies.length; i++){
-      if(c.enemies[i].hp > 0) alive.push(c.enemies[i]);
-    }
-    alive.sort(function(a, b){ return Math.abs(a.worldX - px) - Math.abs(b.worldX - px); });
-    let html = '', shown = 0, remaining = 0;
-    for(let j = 0; j < alive.length; j++){
-      const e = alive[j];
-      if(e.isBoss) continue;
-const d = Math.abs(e.worldX - px);
-      /* rev-detect: 氣泡 = 已發現（dist <= R_敵人）且 螢幕外。
-         不可用 _isDiscovered 的 OR —— 那是參戰名單。
-         傳奇敵 R=45：60m 處牠發現你但你沒發現牠 -> 有子彈、無氣泡（隱蔽機制）。 */
-      const _eR = (typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[e.rarity]) ? ENEMY_DETECTABLE_R[e.rarity] : 225;
-      if(d > _eR) continue;
-      const _srwB = (c.sm && c.sm.screenRightWorld) ? c.sm.screenRightWorld : 2;
-      const _sxB = EXPLORE_HERO_X_RATIO + ((e.worldX - px) / _srwB) * (1 - EXPLORE_HERO_X_RATIO);
-      if(_sxB >= -0.02 && _sxB <= 1.02) continue;
-      if(shown >= 2){ remaining++; continue; }
-      shown++;
-      const rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[e.rarity] || '#e0e0e0';
-      const arc = Math.round(Math.max(0, e.hp / e.maxHp) * 360);
-      const dTxt = (typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (d < 1 ? d.toFixed(1) : String(Math.round(d))));
-      html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#ffb300">' + dTxt + '</div></div>';
-    }
-    if(remaining > 0) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
-    if(layerR.innerHTML !== html) layerR.innerHTML = html;
-  }
+  window._renderEnemyDistanceFrames(c.enemies, px, px, c.sm);
 
   if(layerL){
     const ex = window._explore;
@@ -3924,30 +3935,18 @@ window._playerShouldStandStill = function(){
 
 window._combatPlayerAdvance = function(delta){
   const c = window._combat;
-  if(!c || !c.active || c.resolved) return;
+  if(!c || !c.active || c.resolved || c.stealth) return;
   if(c.sceneType === 'vehicle') return;
   const p = c.allies[0];
   if(!p) return;
-  /* [v185b H26] 玩家推进时：
-     (1) firing/waiting 载员被玩家追上 → 让路（推到玩家 + 0.5m）
-         原代码只推敌人，玩家越过 firing 载员 → 载员落到玩家身后。
-     (2) 敌人被推到 max(玩家 + 0.5, 前方最近载员 + 0.5)
-         原代码只推敌人到玩家 + 0.5，可以落在载员身后（穿越载员）。 */
-  /* [v190] 删除「玩家推进推 firing/waiting 载员」——玩家和载员之间不阻挡。
-     这是「载员向右平移」的唯一原因。 */
-  for(let i = 0; i < c.enemies.length; i++){
-    const _eH26 = c.enemies[i];
-    if(!_eH26 || _eH26.hp <= 0) continue;
-    let _threshold = p.worldX + 0.5;
-    for(let _aiH26b = 1; _aiH26b < c.allies.length; _aiH26b++){
-      const _aH26b = c.allies[_aiH26b];
-      if(_aH26b.hp <= 0) continue;
-      if(_aH26b._retreating) continue;
-      if(_aH26b.worldX < _eH26.worldX && (_aH26b.worldX + 0.5) > _threshold){
-        _threshold = _aH26b.worldX + 0.5;
-      }
-    }
-    if(_eH26.worldX < _threshold) _eH26.worldX = _threshold;
+  /* 只限制玩家越過碰撞邊界，不把身後敵人推到前方；左右目標仍由原索敵邏輯處理。 */
+  let boundary = Infinity;
+  for(const enemy of c.enemies){
+    if(enemy && enemy.hp > 0 && typeof enemy.worldX === 'number') boundary = Math.min(boundary, enemy.worldX - 0.5);
+  }
+  if(p.worldX > boundary){
+    p.worldX = boundary;
+    if(window._explore) window._explore.worldX = boundary;
   }
 };;
 

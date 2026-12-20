@@ -1446,6 +1446,7 @@ function startBossBattle(bid, opts){
     const g = (typeof _garageInitState === 'function') ? _garageInitState() : null;
     const vid = opts.vehicleId || (g ? g.currentVehicle : 'btr80');
     if(!window._sweepDeploymentReady(vid).ok) return false;
+    if(window._isStealthMode && window._isStealthMode()) window._setStealthMode(false);
   }
   if(!opts.sweep){
     const seals = Math.max(0, parseInt(state.seals[b.seal] || 0, 10));

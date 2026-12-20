@@ -2,38 +2,49 @@
 
 'use strict';
 
-function buildGameLayers(){var B=window.__PUPPET_BAKE__,bx=B.box,f0=B.anim.R.idle.f[0].L,o=[];
-for(var i=0;i<B.ids.length;i++){var id=B.ids[i],d=f0[i];
-var z=B.order.R.indexOf(id);if(z<0)z=i;
-o.push({id:id,name:id,z:z,color:B.col[id],
-pivot:{x:d[3]?d[5]/d[3]:0,y:d[4]?d[6]/d[4]:0.5},
-x:(d[0]-bx[0])/bx[2],y:(d[1]-bx[1])/bx[3],w:d[3]/bx[2],h:d[4]/bx[3],rot:d[2]});}
-return o;}
-const GAME_LAYERS=buildGameLayers();
-
-function buildGameAnimations(){var B=window.__PUPPET_BAKE__,o={},k,i,j;
-for(k in B.anim.R){var a=B.anim.R[k],ks={};
-for(i=0;i<B.ids.length;i++){var arr=[];for(j=0;j<a.fc;j++)arr.push({rot:0,dx:0,dy:0});ks[B.ids[i]]=arr;}
-o[k]={frameCount:a.fc,fps:a.fps,loop:a.loop,showEq:a.show,keys:ks};}
-o.death=o.dead;return o;}
-const GAME_ANIMS=buildGameAnimations();
-
-/* rev-fix-heal-melee: 治療動畫 = attack_melee 循環版 */
-
-function buildWeaponLayout(){var B=window.__PUPPET_BAKE__,o={},k;
-for(k in B.attach){var a=B.attach[k];o[k]={scale:a.scale,rotation:a.rotation,trim:a.trim};}
-return o;}
-const WEAPON_LAYOUT=buildWeaponLayout();
-
-function buildHeadArmorLayout(){var B=window.__PUPPET_BAKE__,o={},k;
-for(k in B.armor){var a=B.armor[k];
-o[k]={layer:a.layer,behind:false,scale:a.scale,ox:a.ox,oy:a.oy,rotation:a.rotation};}
-return o;}
-const HEAD_ARMOR_LAYOUT=buildHeadArmorLayout();
-
-function buildWeaponMuzzles(){var B=window.__PUPPET_BAKE__,o={},k;
-for(k in B.muzzle)o[k]={x:B.muzzle[k].x,y:B.muzzle[k].y};return o;}
-const WEAPON_MUZZLE=buildWeaponMuzzles();
+/* PM21 是唯一資料來源；不再另存舊圖層與武器對照表。 */
+const _gameLayerDefs = {}, _gameAnimDefs = {}, _gameAnimOverrides = {};
+function _gameLayerDef(id){
+  if(_gameLayerDefs[id]) return _gameLayerDefs[id];
+  const B = window.__PUPPET_BAKE__, bx = B.box, index = B.ids.indexOf(id);
+  if(index < 0) return null;
+  const d = B.anim.R.idle.f[0].L[index];
+  let z = B.order.R.indexOf(id); if(z < 0) z = index;
+  return _gameLayerDefs[id] = {id:id,name:id,z:z,color:B.col[id],
+    pivot:{x:d[3]?d[5]/d[3]:0,y:d[4]?d[6]/d[4]:0.5},
+    x:(d[0]-bx[0])/bx[2],y:(d[1]-bx[1])/bx[3],w:d[3]/bx[2],h:d[4]/bx[3],rot:d[2]};
+}
+window._gameLayerDef = _gameLayerDef;
+function _gameAnimDef(name){
+  if(_gameAnimOverrides[name]) return _gameAnimOverrides[name];
+  if(_gameAnimDefs[name]) return _gameAnimDefs[name];
+  const B = window.__PUPPET_BAKE__, a = B.anim.R[name];
+  if(!a) return null;
+  const keys = {};
+  for(const id of B.ids){keys[id] = Array.from({length:a.fc},()=>({rot:0,dx:0,dy:0}));}
+  return _gameAnimDefs[name] = {frameCount:a.fc,fps:a.fps,loop:a.loop,showEq:a.show,keys:keys};
+}
+const GAME_ANIMS = new Proxy({}, {
+  get: (_, name) => _gameAnimDef(name),
+  set: (_, name, value) => {_gameAnimOverrides[name] = value;return true;},
+  ownKeys: () => Array.from(new Set(Object.keys(window.__PUPPET_BAKE__.anim.R).concat(Object.keys(_gameAnimOverrides)))),
+  getOwnPropertyDescriptor: () => ({enumerable:true,configurable:true})
+});
+const WEAPON_LAYOUT = new Proxy({}, {
+  get: (_, id) => {const a = window.__PUPPET_BAKE__.attach[id];return a ? {scale:a.scale,rotation:a.rotation,trim:a.trim} : undefined;},
+  ownKeys: () => Object.keys(window.__PUPPET_BAKE__.attach),
+  getOwnPropertyDescriptor: () => ({enumerable:true,configurable:true})
+});
+const HEAD_ARMOR_LAYOUT = new Proxy({}, {
+  get: (_, id) => {const a = window.__PUPPET_BAKE__.armor[id];return a ? {layer:a.layer,behind:false,scale:a.scale,ox:a.ox,oy:a.oy,rotation:a.rotation} : undefined;},
+  ownKeys: () => Object.keys(window.__PUPPET_BAKE__.armor),
+  getOwnPropertyDescriptor: () => ({enumerable:true,configurable:true})
+});
+const WEAPON_MUZZLE = new Proxy({}, {
+  get: (_, id) => window.__PUPPET_BAKE__.muzzle[id],
+  ownKeys: () => Object.keys(window.__PUPPET_BAKE__.muzzle),
+  getOwnPropertyDescriptor: () => ({enumerable:true,configurable:true})
+});
 
 /* rev-fix-mod-source: 改裝圖命名（WEAPON_LAYOUT / WEAPON_MUZZLE）為唯一真相源
  * 掃描 <baseId>_<mag>_<scope>_<grip> 形式的 key，僅提取 mag 段：
@@ -98,6 +109,23 @@ function _clearHeroImgCache(){
   _heroImgCacheBytes.clear();
   _heroImgCacheSize = 0;
 }
+function _clearPuppetDefCaches(){
+  for(const key of Object.keys(_gameLayerDefs)) delete _gameLayerDefs[key];
+  for(const key of Object.keys(_gameAnimDefs)) delete _gameAnimDefs[key];
+  for(const key of Object.keys(_gameAnimOverrides)) delete _gameAnimOverrides[key];
+}
+window._resetPuppetDerivedData = function(){
+  _clearPuppetDefCaches();
+  window.PuppetRig = initializePuppetRig();
+  _MOD_OPT_CACHE = {};
+  _clearHeroImgCache();
+  localStorage.removeItem(ASSET_MAP_KEY);
+  window._ASSET_VERSIONS = {};
+  if(window.AssetStore){
+    window.AssetStore.sources = Object.create(null);
+    window.AssetStore.manifest = window.AssetStore.baseManifest;
+  }
+};
 function _trimHeroImgCache(protectedKey){
   while(_heroImgCacheSize > HERO_IMAGE_CACHE_BUDGET && heroImgCache.size > 1){
     var keys = heroImgCache.keys();

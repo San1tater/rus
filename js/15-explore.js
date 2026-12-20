@@ -29,6 +29,96 @@ window._explore = {
 
 const RADIO_COOLDOWN_MS = 1 * 60 * 1000;
 
+window._isStealthMode = function(){ return !!(state.preferences && state.preferences.stealthMode); };
+function _stealthCanvas(){
+  const zone = document.getElementById('zone1');
+  if(!zone) return null;
+  let cv = document.getElementById('stealth-world-canvas');
+  if(!cv){
+    cv = document.createElement('canvas');cv.id = 'stealth-world-canvas';
+    cv.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5;';
+    zone.appendChild(cv);
+  }
+  const W = _viewW(zone), H = _viewH(zone), dpr = getCanvasDpr(1);
+  if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){
+    cv.width = Math.round(W * dpr);cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';cv.style.height = H + 'px';
+  }
+  return {cv:cv,ctx:cv.getContext('2d'),W:W,H:H,dpr:dpr};
+}
+window._renderStealthWorld = function(){
+  const enabled = window._isStealthMode() && (typeof currentTab === 'undefined' || currentTab === 'explore') && window._explore && window._explore.active;
+  if(!enabled){
+    const old = document.getElementById('stealth-world-canvas');if(old) old.remove();return;
+  }
+  const view = _stealthCanvas();if(!view) return;
+  const ex = window._explore, ctx = view.ctx, W = view.W, H = view.H;
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.clearRect(0,0,W,H);
+  const sm = computeScreenMetrics(W,H), cameraX = window._exploreViewX(ex), now = performance.now();
+  const playerR = getEntityDetectableR({isPlayer:true}), worldEnemies = [];
+  for(const node of ex.nodes){
+    for(const ev of node.events){
+      if(ev.type !== 'combat' || ev.cleared || !ev.content) continue;
+      const distance = Math.abs(ev.worldX - ex.worldX);
+      for(let j = 0; j < ev.content.length; j++){
+        const enemy = ev.content[j];
+        if(!enemy || enemy.hp <= 0) continue;
+        if(typeof enemy._initWorldX !== 'number' || !isFinite(enemy._initWorldX)){
+          enemy.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
+          enemy._initWorldX = enemy.worldX;
+        }
+        worldEnemies.push(enemy);
+        const enemyR = getEntityDetectableR(enemy);
+        if(distance > playerR && distance > enemyR) continue;
+        const sx = (EXPLORE_HERO_X_RATIO + ((enemy.worldX - cameraX) / sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO)) * W;
+        if(sx < -100 || sx > W + 100) continue;
+        const eh = H * CHAR_HEIGHT_FACTOR, fy = H * .95;
+        const stateNow = getUnitAnimState(enemy,now), animName = stateNow.name, frame = computeAnimFrame(animName,stateNow.startTime,now);
+        const rpg = window._enemyRpgLoadout ? window._enemyRpgLoadout(enemy) : null;
+        const active = (enemy.hasRPG && enemy.rpgAmmo > 0 && rpg && rpg.w) ? {id:rpg.w,slot:'primary'} : _pmActiveWeapon(enemy);
+        const eq = {head:enemy.helmet || null,top:enemy.body || null}, eqR = {head:enemy.rarity || '一般',top:enemy.rarity || '一般'};
+        if(active) eq[active.slot] = active.id;
+        const flip = typeof enemy._moveFlipX === 'boolean' ? enemy._moveFlipX : true;
+        ctx.save();
+        try{(window.drawHumanSprite || _raidDrawHuman)(ctx,sx,fy,eh/386,eq,eqR,animName,frame,active?active.slot:null,'enemy',flip,false,null,null,null,enemy);}catch(e){}
+        ctx.restore();
+      }
+    }
+  }
+  /* 氣泡只表達已發現的敵人；與戰鬥共用同一容器、定位與生成入口。 */
+  window._ensureCombatFrameLayers();
+  window._renderEnemyDistanceFrames(worldEnemies, ex.worldX, cameraX, sm);
+};
+function _clearWorldEnemyCombatState(){
+  const ex = window._explore, now = performance.now();
+  if(!ex || !Array.isArray(ex.nodes)) return;
+  for(const node of ex.nodes){
+    for(const ev of node.events){
+      if(ev.type !== 'combat' || !ev.content) continue;
+      for(const enemy of ev.content){
+        if(!enemy) continue;
+        enemy._fireAnimName = null;enemy._fireAnimStart = 0;enemy._fireAnimUntil = 0;
+        enemy._attackTarget = null;enemy._reloadEnd = 0;enemy._nextFireAt = now + 600;
+        enemy._vx = 0;enemy._lastWorldX = enemy.worldX;enemy._moveAnimName = 'idle';enemy._moveAnimStart = now;enemy._mode = null;
+        enemy._forceRunAnim = false;enemy._standingWait = false;
+        if(window._unitAimPointTrack) window._unitAimPointTrack(enemy,null,now);
+      }
+    }
+  }
+}
+window._setStealthMode = function(enabled){
+  const next = !!enabled, ex = window._explore, support = window.BTRSupport;
+  if(next && support && support.active) return false;
+  state.preferences.stealthMode = next;
+  if(next) _clearWorldEnemyCombatState();
+  if(window._combat) window._combatCleanup();
+  if(ex){ex.combatEvent = null;if(ex.mode === 'combat') ex.mode = 'walk';}
+  save();
+  if(typeof currentTab !== 'undefined' && currentTab === 'explore' && typeof renderEquipZone === 'function') renderEquipZone(document.getElementById('zone2'));
+  window._renderStealthWorld();
+  return true;
+};
+
 function _fallbackEnemy(){
 return {
 eid: 'raider', rarity: '一般', hp: 45, maxHp: 45, armor: 0, maxArmor: 0, armorLevel: 3,
@@ -40,6 +130,20 @@ hasRPG: false, rpgAmmo: 0,
 helmet: 'ssh68', helmetRarity: '一般', body: 'paca', bodyRarity: '一般',
 detectableR: 80, hitBase: 0.55, worldX: 0
 };
+}
+
+const SEARCH_ANCHOR_ASSETS = new Set(['locker','cable_spool','crate_stack','tire_stack','barrel_cluster','sample_shelf','lab_bench','cage_rack','scrap_metal','mush_cluster','stack_small','generator','valve','extinguisher','dead_tree','tree_pine','twisted_root','cooling_fins','steel_column','rubble','workbench']);
+function _searchAnchor(region, pi, worldX){
+  if(!window.STRATA || !window.STRATA.ready()) return null;
+  const route = window.STRATA.routeOf(region, pi);
+  if(!route) return null;
+  let best = null;
+  for(const el of route.els || []){
+    if(el.t !== 'prop' || !SEARCH_ANCHOR_ASSETS.has(el.a) || typeof el.x !== 'number') continue;
+    const distance = Math.abs(el.x - worldX);
+    if(distance <= 3 && (!best || distance < best.distance)) best = {el:el, distance:distance};
+  }
+  return best ? {id:best.el.id, asset:best.el.a, worldX:best.el.x} : null;
 }
 
 function _genMap(region, pi){
@@ -80,6 +184,10 @@ function _genMap(region, pi){
         t = r < 0.6 ? 'combat' : (r < 0.85 ? 'search' : 'empty');
       }
       const e = { worldX: pos, type: t, cleared: false, content: null, region: region };
+      if(t === 'search'){
+        const anchor = _searchAnchor(region, pi, pos);
+        if(anchor){e.worldX = anchor.worldX;e.searchAnchor = anchor;}
+      }
       if(authoredEvent){
         e.id = authoredEvent.id;
         if(authoredEvent.cover) e.cover = Object.assign({}, authoredEvent.cover);
@@ -253,6 +361,25 @@ function _nextSearchStopX(){
     else if(d>=-.5)stop=Math.min(stop,x);
   }
   return stop;
+}
+
+function _combatHasLiveContact(c){
+  if(!c || !c.active || c.resolved) return false;
+  if(c.sceneType !== 'foot') return true;
+  const now = performance.now();
+  if(c._hurtUntil && now < c._hurtUntil) return true;
+  if(c.bullets && c.bullets.some(function(b){ return !b._resolved; })) return true;
+  const p = c.allies && c.allies[0];if(!p) return true;
+  const pw = typeof _getPW === 'function' ? _getPW() : null;
+  const playerRange = pw && pw.def && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(pw.def) : 0;
+  for(const enemy of c.enemies || []){
+    if(!enemy || enemy.hp <= 0) continue;
+    const dist = Math.abs(enemy.worldX - p.worldX);
+    if(playerRange > 0 && window.canEngage(playerRange,enemy,dist)) return true;
+    const enemyRange = typeof _eRange === 'function' ? _eRange(enemy) : 0;
+    if(enemyRange > 0 && window.canEngage(enemyRange,p,dist)) return true;
+  }
+  return false;
 }
 
 /* ============== 背景 ============== */
@@ -1015,6 +1142,23 @@ function _lootSearch(ev){
 
 const CORPSE_LOOT_BATCH_RADIUS = 3;
 
+function _beginLootPending(type,target,duration,now){
+  const ex=window._explore;
+  ex._searchEvent={_pendingType:type,target:target,ends:now+duration};
+  ex._lootingUntil=ex._searchEvent.ends;
+}
+function _cancelLootPending(){
+  const ex=window._explore;if(!ex)return;
+  ex._searchEvent=null;ex._lootingUntil=0;
+}
+function _finishLootPending(now){
+  const ex=window._explore,pending=ex&&ex._searchEvent;
+  if(!pending||now<pending.ends)return;
+  if(pending._pendingType==='corpses') _lootCorpses(pending.target);
+  else {pending.target.cleared=true;_lootSearch(pending.target);}
+  ex._searchEvent=null;ex._lootingUntil=0;
+}
+
 function _lootCorpses(corpses){
   if(!corpses || !corpses.length) return 0;
   const ex = window._explore;
@@ -1092,9 +1236,26 @@ function _shuffle(){
 }
 
 /* ============== 戰鬥觸發 ============== */
+function _stealthToll(ev){
+  if(ev._stealthTollDone) return;
+  ev._stealthTollDone = true;
+  const candidates = [];
+  for(const key in state.inventory){
+    const parts = key.split('@'), id = parts[0], rarity = parts[1], count = state.inventory[key], cat = itemCat(id);
+    if(count > 0 && (cat === 'material' || cat === 'ammo')) candidates.push({id:id,rarity:rarity,count:count,cat:cat});
+  }
+  if(!candidates.length) return;
+  const item = pick(candidates), cap = item.cat === 'ammo' ? 15 : 5, rate = item.cat === 'ammo' ? .10 : .05;
+  const amount = Math.min(item.count, Math.max(1, Math.min(cap, Math.round(item.count * rate))));
+  if(amount > 0 && invRemove(item.id,item.rarity,amount) && typeof pushLog === 'function'){
+    pushLog('<span class="pl">玩家</span> 遭遇打劫，損失 ' + fmtItemSpan(item.id,item.rarity,amount) + '。',[],'explore');
+  }
+}
+
 function _trigger(ev){
   var ex=window._explore;if(ev.cleared)return;
   if(ev.type==='combat'){
+    if(window._isStealthMode()) return;
     var pd=(typeof window.getEntityDetectableR==='function')?window.getEntityDetectableR({isPlayer:true}):80;
     var ed=80;
     if(ev.content&&ev.content[0]&&ev.content[0].detectableR)ed=ev.content[0].detectableR;
@@ -1113,12 +1274,11 @@ function _trigger(ev){
     }
     return;
   }
-  ev.cleared=true;
   if(ev.type==='search'){
-    _lootSearch(ev);
-    ex._lootingUntil=performance.now()+2000;
+    /* 搜索是可中止動作：完成前不入庫，受到實際攻擊就放棄。 */
+    _beginLootPending('search',ev,2000,performance.now());
     if(typeof heroAnim!=='undefined'){heroAnim.name='idle';heroAnim.frame=0;heroAnim.lastUpdate=performance.now();}
-  }
+  } else if(ev.type==='empty') ev.cleared = true;
 }
 
 
@@ -1228,15 +1388,17 @@ grenades: passengerGrenadeRefs(p)
   for(const _node of ex.nodes){
     for(const _e of _node.events){
       if(_e.cleared) continue;
-      if(_e.type !== 'combat') continue;
+      if(_e.type !== 'combat' || _e.worldX - ex.worldX < -.5) continue;
       if(!_e.content || !_e.content.length) continue;
       for(let _j = 0; _j < _e.content.length; _j++){
         const _en = _e.content[_j];
         if(!_en || _en.hp <= 0) continue;
         if(enemies.indexOf(_en) !== -1) continue;
         if(!_isDiscovered(_en, _e.worldX, isV, allies[0], ex)) continue;
-        _en.worldX = _e.worldX + (_j - (_e.content.length - 1) / 2) * 1.5;
-        _en._initWorldX = _en.worldX;
+        if(typeof _en._initWorldX !== 'number' || !isFinite(_en._initWorldX)){
+          _en.worldX = _e.worldX + (_j - (_e.content.length - 1) / 2) * 1.5;
+          _en._initWorldX = _en.worldX;
+        }
         window._setEnemyEvent(_en, _e);
         enemies.push(_en);
       }
@@ -1244,7 +1406,8 @@ grenades: passengerGrenadeRefs(p)
   }
   if(!enemies.length){ ev.cleared = true; ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return; }
   if(typeof window._combatStart !== 'function'){ ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; ev.cleared = true; return; }
-  /* 接戰優先於搜索：真正建立交戰時結束剩餘搜索停留，不讓兩者並行。 */
+  /* 接戰優先於搜索：真正建立交戰時取消搜索，不讓兩者並行。 */
+  ex._searchEvent = null;
   ex._lootingUntil = 0;
   window._combatStart({
     sceneType: sceneType,
@@ -1665,11 +1828,12 @@ return;
 
   const _inVehCombat = !!(window._combat && window._combat.active && window._combat.sceneType === 'vehicle');
   const _passengerSupport = !!(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot' && _passengerAutonomousActive(window._combat));
-  /* 載員自主清掃不等於玩家直接交戰；其餘進行中的交戰與搜索互斥。 */
-  const _searchCombatBlocked = !!(window._combat && window._combat.active) && !_passengerSupport;
+  const _liveContact = _combatHasLiveContact(window._combat);
+  /* 發現不等於實際交火；射程、命中或未落地彈道才阻塞搜索。 */
+  const _searchCombatBlocked = _liveContact && !_passengerSupport;
   /* 搜刮與物資點都要求玩家親自到達；乘車與直接交戰都只暫停，不結算。 */
   const _searchWorldBlocked = _btrActiveH || _searchCombatBlocked;
-  if(_searchWorldBlocked) ex._lootingUntil = 0;
+  if(_searchWorldBlocked){ ex._lootingUntil = 0; ex._searchEvent = null; }
   let ts = _getPlayerWalkSpeed();
   if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
   else if(window._combat && window._combat.active && window._combat.sceneType === 'foot'){
@@ -1795,7 +1959,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
 
   /* 玩家抵達一具屍體後，一次搜刮身邊 3m 內的其他屍體。
      每具屍體只結算自己的敵人；事件、勝利與頁面切換均不參與。 */
-  if(!_searchWorldBlocked && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
+  if(!_searchWorldBlocked && !ex._searchEvent && ex.corpses.length > 0 && !(ex._lootingUntil > 0 && now < ex._lootingUntil)){
     let reachedCorpse = false;
     for(let ci = 0; ci < ex.corpses.length; ci++){
       const corpse = ex.corpses[ci];
@@ -1808,7 +1972,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
         return corpse.enemy && !corpse.looted && !corpse.enemy._lootDone &&
           Math.abs(corpse.worldX - ex.worldX) <= CORPSE_LOOT_BATCH_RADIUS;
       });
-      if(_lootCorpses(batch) > 0) ex._lootingUntil = now + 1000;
+      if(batch.length) _beginLootPending('corpses',batch,1000,now);
     }
   }
 
@@ -1817,10 +1981,11 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
   if(prev !== curr){ ex._curNodeIdx = curr; ex._bgDirty = true; }
   if(_fg) _updateBgTransform();
 
+  _finishLootPending(now);
   const _searching = ex._lootingUntil > 0 && now < ex._lootingUntil;
   const _normalEventScan = !ex.combatEvent && (ex.mode === 'walk' || ex.mode === 'vehicle') && !(window._combat && window._combat.active);
-  /* 自主清掃的長存 session 只讀取非戰鬥事件；新敵人仍由既有交戰核心接入。 */
-  const _supportEventScan = _passengerSupport;
+  /* 自主清掃或尚未形成實際接觸的 session 只讀取非戰鬥事件。 */
+  const _supportEventScan = _passengerSupport || ((ex.mode === 'walk' || ex.mode === 'combat' || ex.mode === 'vehicle') && !!(window._combat && window._combat.active) && !_liveContact);
   if(_normalEventScan || _supportEventScan){
     const pd = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
     const _isVMode = (ex.mode === 'vehicle');
@@ -1852,6 +2017,15 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     if(_bestEv) _trigger(_bestEv);
   }
 
+  if(window._isStealthMode() && !_btrActiveH){
+    for(const node of ex.nodes){
+      for(const ev of node.events){
+        if(ev.cleared || ev.type !== 'combat') continue;
+        if(Math.abs(ev.worldX - ex.worldX) <= .5) _stealthToll(ev);
+      }
+    }
+  }
+  window._renderStealthWorld();
   if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){
     ex._lastSaveAt = now;
     _syncExploreWorld();

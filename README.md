@@ -364,9 +364,7 @@ rus/
 │   └── build_manifest.py      # PNG 資產 manifest 產生與校驗
 ├── icons/                     # 圖示、物品、建築、載具與 Boss 素材
 ├── images/                    # 場景、背景與載具／Boss 圖片
-├── 9.7_pv108.html             # 獨立分析／素材頁面
 ├── tankcss.html               # 獨立載具樣式工具頁
-├── v1.html、v2.html           # 獨立舊版頁面
 └── README.md
 ```
 

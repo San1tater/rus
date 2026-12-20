@@ -725,15 +725,24 @@ function initStrataComposer(G) {
           if (endX <= 0 || startX >= W || endX <= startX) continue;
           var sy3 = (row.v * gih * 1.35) % gih, sh3 = Math.max(1, (row.v2 - row.v) * gih * 1.35);
           if (sy3 + sh3 > gih) sh3 = gih - sy3;
-          var wl2 = x + (0 - heroPx) / kp;
-          var n0b = Math.floor((Math.max(wl2, gs.x0) - gs.x0) / gm.w);
-          /* 材質只存在於自己的世界段；不得從段首向左覆蓋，也不得越過段尾。 */
-          back.save(); back.beginPath(); back.rect(startX, row.y, endX - startX, row.h); back.clip();
-          for (var n2 = n0b; ; n2++) {
-            var dx2 = sx(gs.x0 + n2 * gm.w);
-            if (dx2 >= endX) break;
-            if (dx2 + twPx < 0) continue;
-            back.drawImage(gt2, 0, sy3, giw, sh3, Math.floor(dx2), row.y, Math.ceil(twPx) + 1, row.h);
+          if (!isFinite(sy3)) sy3 = 0;
+          if (!isFinite(sh3) || sh3 <= 0) sh3 = 1;
+          sy3 = Math.max(0, Math.min(gih - 1, sy3));
+          sh3 = Math.max(1, sh3);
+          /* 地面與牆面共用連續 pattern；世界原點不取整，避免逐像素跳格與大量小圖重繪。 */
+          var tileKey = gs.a + '@' + giw + 'x' + sh3 + '@' + sy3.toFixed(2), tile = _patternMap[tileKey];
+          if (!tile) {
+            var tc = mkCanvas(giw, sh3), tx = tc.getContext('2d');
+            if(!(tc.width > 0 && tc.height > 0)) throw new Error('地面紋理尺寸無效：' + gs.a + ' / ' + giw + '×' + sh3 + ' / ' + JSON.stringify({v:row.v,v2:row.v2,gih:gih,tcW:tc.width,tcH:tc.height}));
+            tx.drawImage(gt2, 0, sy3, giw, sh3, 0, 0, giw, sh3);
+            tile = _patternMap[tileKey] = back.createPattern(tc, 'repeat');
+          }
+          if (tile) {
+            if (typeof tile.setTransform === 'function' && typeof DOMMatrix !== 'undefined') {
+              tile.setTransform(new DOMMatrix().translate(sx(gs.x0), row.y).scale(twPx / giw, row.h / sh3));
+            }
+            back.save(); back.beginPath(); back.rect(startX, row.y, endX - startX, row.h); back.clip();
+            back.fillStyle = tile; back.fillRect(startX, row.y, endX - startX, row.h); back.restore();
           }
           back.restore();
         }

@@ -32,8 +32,14 @@ function armorBreakdownText(id, rarity){
 
 
 function _armorClassWithSub(def){
-  /* rev-fix-armor-class-whitelist: 只有 head/top 顯示護甲等級；面罩/褲子/鞋子的 armor 是物理強度，非防彈等級 */
+  /* 等級徽標只對應真實防彈等級；褲鞋與無 subArmor 的面罩不補級。 */
   if(!def || def.armor == null || !def.level) return '';
+  if(def.slot === 'face'){
+    if(!def.subArmor || !def.subArmor.length) return '';
+    let faceLevel = 0;
+    for(const part of def.subArmor) faceLevel = Math.max(faceLevel,part.level || 0);
+    return faceLevel > 0 ? armorClass(faceLevel) : '';
+  }
   if(def.slot !== 'head' && def.slot !== 'top') return '';
   const main = armorClass(def.level);
   if(!def.subArmor || !def.subArmor.length) return main;
@@ -144,6 +150,9 @@ function uiCategoryHeader(key, label, count){
 function uiBindCategoryHeaders(bd, onChange){
   if(!bd) return;
   bd.querySelectorAll('.cat-header[data-ui-cat]').forEach(function(header){
+    if(typeof onChange === 'function') header._uiCatOnChange = onChange;
+    if(header._uiCatBound) return;
+    header._uiCatBound = true;
     header.onclick = function(){
       const key = header.getAttribute('data-ui-cat');
       window._collapseStates[key] = !uiCategoryCollapsed(key);
@@ -151,9 +160,9 @@ function uiBindCategoryHeaders(bd, onChange){
       if(body){
         body.hidden = uiCategoryCollapsed(key);
         const arrow = header.querySelector('span:last-child'); if(arrow) arrow.textContent = body.hidden ? '▶' : '▼';
-      } else {
-        closeModal();
-        if(typeof onChange === 'function') onChange();
+      } else if(typeof header._uiCatOnChange === 'function') {
+        /* 舊列表沒有獨立內容容器，直接重繪內容；不得先關閉整個彈窗。 */
+        header._uiCatOnChange();
       }
     };
   });
@@ -403,12 +412,16 @@ function openSlotDetail(slot){
 
   const tidy = ft.querySelector('#m-tidy');
   if(tidy) tidy.onclick = function(){
+    let rpt = '';
+    if(typeof window._resetPuppetDerivedData === 'function'){
+      window._resetPuppetDerivedData();
+      rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">已重建人偶資料</div>';
+    }
     const invalid = removeInvalidInventoryItems();
     const merged = consolidateInventoryDuplicates();
     const sync = _sanitizeState();
     save();
-    let rpt = '';
-    if(!invalid.length && !merged.length && !sync.removed.length && !sync.fixed.length){
+    if(!rpt && !invalid.length && !merged.length && !sync.removed.length && !sync.fixed.length){
       rpt = '<div class="empty-hint">背包乾淨，無需整理</div>';
     } else {
       if(invalid.length){
@@ -801,7 +814,7 @@ function _renderEquipZoneImpl(z2){
     if(!window._radioTickTimer){
       window._radioTickTimer = setInterval(function(){
         if(typeof currentTab === 'undefined' || currentTab !== 'explore') return;
-        const _rb = document.querySelector('#zone2 .radio-btn');
+        const _rb = document.querySelector('#zone2 #radio-btn');
         if(!_rb) return;
         if(typeof _radioGetStatus !== 'function') return;
         const _st = _radioGetStatus();
@@ -892,6 +905,14 @@ function _renderEquipZoneImpl(z2){
       const style = 'left:' + x + 'px;top:' + y + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px;' + bgStyle;
       html += '<div class="slot ' + (def ? 'filled' : 'empty') + ' ' + (isFixed ? 'fixed' : '') + '" style="' + style + '" data-slot="' + key + '">' + inner + '</div>';
     }
+    if(currentTab === 'explore'){
+      const _stealth = !!(state.preferences && state.preferences.stealthMode);
+      const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
+      const _stealthIcon = _stealth
+        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-2a8 8 0 0 1 16 0v2"/><path d="M7 13a5 5 0 0 1 10 0"/><path d="M9 13h.01M15 13h.01"/></svg>'
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4-9 9H5.5v-4z"/><path d="m13 7 4 4M4 4l4 4M16 16l4 4"/></svg>';
+      html += '<div class="radio-btn mode-slot" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '潛行' : '戰鬥') + '</span></div>';
+    }
 
     const _fmt = fmtNum;
     const statH = cellSize * 2 + gapY;
@@ -927,7 +948,11 @@ function _renderEquipZoneImpl(z2){
 
     z2.innerHTML = html;
 
-    $$('.slot', z2).forEach(function(e){ e.onclick = function(){ openSlotDetail(e.dataset.slot); }; });
+    $$('.slot[data-slot]', z2).forEach(function(e){ e.onclick = function(){ openSlotDetail(e.dataset.slot); }; });
+    const _stealthBtn = z2.querySelector('[data-stealth-toggle]');
+    if(_stealthBtn) _stealthBtn.onclick = function(){
+      if(typeof window._setStealthMode === 'function') window._setStealthMode(!state.preferences.stealthMode);
+    };
 
     const _rb = z2.querySelector('#radio-btn');
     if(_rb){

@@ -145,7 +145,7 @@ window.getEntityDetectableR = function(entity){
  *   canvasW, canvasH,           // 歸一化基準（screen px）
  *   scale,                      // 角色繪製縮放比 = spriteH * CHAR_HEIGHT_FACTOR(_BATTLE) / 386
  *   centerX_px, groundY_px,     // 角色中心 / 腳底在 screen 的 px（角色 pivot 對齊處）
- *   layerOverride               // 可選，直接傳 layer 定義，跳過 GAME_LAYERS 查找
+ *   layerOverride               // 可選，直接傳 layer 定義，跳過 _gameLayerDef 查找
  * }
  * 回傳 { x, y } 歸一化到 [0..1]，以 canvasW/canvasH 為單位 */
 window.getCharLayerCornerN = function(layerId, u, v, opts){
@@ -159,8 +159,8 @@ window.getCharLayerCornerN = function(layerId, u, v, opts){
       return { x: rx / cw, y: ry / ch };
     }
   }
-  const L = opts.layerOverride || (typeof GAME_LAYERS !== 'undefined'
-    ? GAME_LAYERS.find(function(l){ return l.id === layerId; })
+  const L = opts.layerOverride || (typeof window._gameLayerDef === 'function'
+    ? window._gameLayerDef(layerId)
     : null);
   if(!L) return { x: 0.25, y: 0.5 };
   const anim = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS[opts.animName || 'idle']) || null;

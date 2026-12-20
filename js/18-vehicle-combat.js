@@ -1950,6 +1950,7 @@ if(typeof window._refillPassengerAmmo === 'function') window._refillPassengerAmm
     }
     return false;
   };
+  if(window._isStealthMode && window._isStealthMode()) window._setStealthMode(false);
   try {
     window.BTRSupport.start(vid);
   } catch(e){

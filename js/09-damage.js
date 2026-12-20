@@ -150,7 +150,7 @@ const effMM = (pool > 0) ? Math.max(0, armorMM) : 0;
 const pen = penetration || 0;
 const R = pen - effMM;
 if(effMM > 0 && pool > 0){
-const al = (R > 0) ? Math.round(rawDmg) : (pen > 0 ? Math.round(rawDmg * pen / effMM) : 0);
+const al = (R > 0) ? Math.round(rawDmg * Math.min(1, R / effMM)) : (pen > 0 ? Math.round(rawDmg * pen / effMM) : 0);
 const lost = Math.min(pool, Math.max(0, al));
 target.armor = Math.max(0, pool - lost);
 result.armorLost = lost;
