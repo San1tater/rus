@@ -469,6 +469,18 @@ window._muzzleTargetClearance = function(shooterWorldX, muzzleWorldX, target){
   const compression = along <= near ? 0 : Math.max(0, Math.min(1, (along - near) / Math.max(.001, far - near)));
   return { clear:along < near, compression:compression, along:along, near:near, far:far, dir:dir };
 };
+window._offlineMuzzleClearance = function(attacker,target,weaponId,slot,compression){
+  const R=window.PuppetRig;
+  if(!R||!attacker||!target||!weaponId)return null;
+  const flip=target.worldX<attacker.worldX;
+  attacker._attackTarget=target;attacker._weaponCompression=compression||0;
+  const point=window._unitAutoAimPoint(attacker,target,weaponId);
+  window._unitAimPointTrack(attacker,point,1000);
+  const m=window._withUnitWeaponPose(attacker,flip,slot||'primary',weaponId,function(){return R.muzzle(slot||'primary',weaponId,'idle',0,flip);});
+  if(!m)return null;
+  const scale=(typeof PLAYER_HEIGHT_M==='number'?PLAYER_HEIGHT_M:1.7)/386;
+  return window._muzzleTargetClearance(attacker.worldX,attacker.worldX+(m.x-200)*scale,target);
+};
 window._unitFaceTarget = function(unit, fallback){
   if(!unit)return !!fallback;
   if(typeof unit._deathFlip === 'boolean')return unit._deathFlip;

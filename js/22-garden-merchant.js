@@ -70,6 +70,7 @@ function _gardenMaterialSnapshot(){
 }
 
 function _gardenMaterialFloatAfter(id, snapshot){
+  if(!snapshot || !snapshot.keys) return _gardenMaterialFloat(id);
   const keys = snapshot.keys[id] || [];
   let eq = 0;
   for(const k of keys){

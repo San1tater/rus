@@ -428,6 +428,10 @@ var _sealsGot = {};
   for(var i = 0; i < totalEvents; i++){
     var r = Math.random();
     if(r < 0.60){
+      if(window._isStealthMode && window._isStealthMode()){
+        _stealthToll({_stealthTollDone:false});
+        continue;
+      }
       var n=(window._enemyCountForRegion?window._enemyCountForRegion(region):(1+Math.floor(Math.random()*3)));
       var eventScore = 0;
       var eventEnemies = [];

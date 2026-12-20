@@ -108,7 +108,17 @@ function _clearWorldEnemyCombatState(){
 }
 window._setStealthMode = function(enabled){
   const next = !!enabled, ex = window._explore, support = window.BTRSupport;
-  if(next && support && support.active) return false;
+  if(next){
+    if(ex && ex.passengersFollowing && ex.passengersFollowing.length) _evac();
+    if(support && support.active){
+      if(support.phase === 'wreck' || support.phase === 'wreckPause'){
+        if(typeof support._finishSupportAndLog === 'function') support._finishSupportAndLog();
+        support._cleanup();support.active = false;
+      } else {
+        support.enterFastLeave();
+      }
+    }
+  }
   state.preferences.stealthMode = next;
   if(next) _clearWorldEnemyCombatState();
   if(window._combat) window._combatCleanup();
