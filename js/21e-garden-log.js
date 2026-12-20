@@ -122,35 +122,53 @@ function _gardenLogTime(t){
   return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
 }
 
+function _gardenBattleKillHtml(kill){
+  const time = _gardenLogTime(kill.t);
+  return '<div class="garden-log-line raid-log-kill" style="padding-left:0;border-left:none">'
+    + (time ? '<span class="gl-time">' + time + '</span> ' : '') + (kill.html || '') + '</div>';
+}
+function _gardenBattleStatusHtml(status, includeStatusTime){
+  const time = includeStatusTime ? _gardenLogTime(status.t) : '';
+  return '<div class="garden-log-line raid-log-status' + (status.cls ? ' ' + status.cls : '')
+    + '" style="padding-left:0;border-left:none">'
+    + (time ? '<span class="gl-time">' + time + '</span> ' : '') + (status.html || '') + '</div>';
+}
+function _gardenBattleSummaryHtml(entry, index){
+  const sum = entry.summary;
+  const text = (entry.win ? '⚔️ 防禦成功' : '💀 後院失守') + ' · ' + (entry.region || '')
+    + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
+  const time = _gardenLogTime(entry.t);
+  return '<div class="garden-log-line raid-log-summary" data-battle-idx="' + index
+    + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">'
+    + (time ? '<span class="gl-time">' + time + '</span> ' : '') + text + '</div>';
+}
 function _gardenBattleLogHtml(battleLog, includeStatusTime){
   if(!battleLog.length) return '<div class="gs-empty" style="position:static;padding:20px 0">暫無戰鬥</div>';
   let html = '';
   for(let i = 0; i < battleLog.length; i++){
     const entry = battleLog[i];
-    for(const kill of entry.kills || []){
-      const time = _gardenLogTime(kill.t);
-      html += '<div class="garden-log-line raid-log-kill" style="padding-left:0;border-left:none">'
-        + (time ? '<span class="gl-time">' + time + '</span> ' : '') + (kill.html || '') + '</div>';
-    }
-    for(const status of entry.status || []){
-      const time = includeStatusTime ? _gardenLogTime(status.t) : '';
-      html += '<div class="garden-log-line raid-log-status' + (status.cls ? ' ' + status.cls : '')
-        + '" style="padding-left:0;border-left:none">'
-        + (time ? '<span class="gl-time">' + time + '</span> ' : '') + (status.html || '') + '</div>';
-    }
-    if(entry.summary){
-      const sum = entry.summary;
-      const text = (entry.win ? '⚔️ 防禦成功' : '💀 後院失守') + ' · ' + (entry.region || '')
-        + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
-      const time = _gardenLogTime(entry.t);
-      html += '<div class="garden-log-line raid-log-summary" data-battle-idx="' + i
-        + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">'
-        + (time ? '<span class="gl-time">' + time + '</span> ' : '') + text + '</div>';
-    }
+    for(const kill of entry.kills || []) html += _gardenBattleKillHtml(kill);
+    for(const status of entry.status || []) html += _gardenBattleStatusHtml(status, includeStatusTime);
+    if(entry.summary) html += _gardenBattleSummaryHtml(entry, i);
   }
   return html;
 }
-
+const _gardenBattleRenderStates = new WeakMap();
+function _gardenBattleRenderReset(wrap, battleLog, includeStatusTime){
+  wrap.innerHTML = _gardenBattleLogHtml(battleLog, includeStatusTime);
+  _gardenBattleRenderStates.set(wrap, battleLog.map(function(entry, index){
+    return { kills:(entry.kills || []).length, status:(entry.status || []).length,
+      summary:JSON.stringify(entry.summary || null), summaryNode:entry.summary ? wrap.querySelector('[data-battle-idx="' + index + '"]') : null };
+  }));
+}
+function _gardenBattleLogScrollSoon(wrap){
+  if(wrap._gardenBattleScrollScheduled) return;
+  wrap._gardenBattleScrollScheduled = true;
+  requestAnimationFrame(function(){
+    wrap._gardenBattleScrollScheduled = false;
+    wrap.scrollTop = wrap.scrollHeight;
+  });
+}
 function _gardenRefreshBattleLogNow(){
   try {
     if(typeof _gardenActiveTab === 'undefined' || _gardenActiveTab !== 'log') return;
@@ -160,8 +178,34 @@ function _gardenRefreshBattleLogNow(){
     const wrap = box && box.querySelector('.gs-wrap[data-col="battle"]');
     if(!wrap) return;
     const battleLog = (state.garden && state.garden.battleLog) || [];
-    wrap.innerHTML = _gardenBattleLogHtml(battleLog, false);
-    wrap.scrollTop = wrap.scrollHeight;
+    let states = _gardenBattleRenderStates.get(wrap);
+    if(!states){ _gardenBattleRenderReset(wrap, battleLog, false); return; }
+    if(!states.length && battleLog.length) wrap.innerHTML = '';
+    function appendHtml(wrap, html, summaryNode){
+      const template = document.createElement('template');template.innerHTML = html.trim();
+      const node = template.content.firstChild;if(!node) return;
+      if(summaryNode && summaryNode.isConnected) wrap.insertBefore(node, summaryNode);else wrap.appendChild(node);
+    }
+    for(let i = 0; i < battleLog.length; i++){
+      const entry = battleLog[i], previous = states[i] || { kills:0, status:0, summary:'null', summaryNode:null };
+      let summaryNode = previous.summaryNode && previous.summaryNode.isConnected ? previous.summaryNode : wrap.querySelector('[data-battle-idx="' + i + '"]');
+      const kills = entry.kills || [], status = entry.status || [];
+      for(let k = previous.kills; k < kills.length; k++) appendHtml(wrap, _gardenBattleKillHtml(kills[k]), summaryNode);
+      for(let s = previous.status; s < status.length; s++) appendHtml(wrap, _gardenBattleStatusHtml(status[s], false), summaryNode);
+      const signature = JSON.stringify(entry.summary || null);
+      if(signature !== previous.summary){
+        if(entry.summary){
+          const html = _gardenBattleSummaryHtml(entry, i);
+          if(summaryNode) summaryNode.outerHTML = html;else appendHtml(wrap, html, null);
+        } else if(summaryNode) summaryNode.remove();
+        previous.summary = signature;
+        summaryNode = entry.summary ? wrap.querySelector('[data-battle-idx="' + i + '"]') : null;
+      }
+      previous.kills = kills.length;previous.status = status.length;previous.summaryNode = summaryNode;
+      states[i] = previous;
+    }
+    states.length = battleLog.length;
+    _gardenBattleLogScrollSoon(wrap);
   } catch(e){}
 }
 
@@ -169,10 +213,9 @@ function renderGardenLog(box){
   if(!box) return;
   const log = (state.garden && state.garden.log) || [];
   const battleLog = (state.garden && state.garden.battleLog) || [];
-  /* rev-fix-raid-log-unify: 不再使用 liveActive / live */
-  let left = '<div class="gs-wrap" data-col="prod">';
+  let left = '';
   if(!log.length){
-    left += '<div class="gs-empty" style="position:static;padding:20px 0">暫無記錄</div>';
+    left = '<div class="gs-empty" style="position:static;padding:20px 0">暫無記錄</div>';
   } else {
     for(let i = 0; i < log.length; i++){
       const e = log[i];
@@ -180,16 +223,19 @@ function renderGardenLog(box){
       left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + _gardenLogTime(e.t) + '</span> ' + e.text + '</div>';
     }
   }
-  left += '</div>';
-  let right = '<div class="gs-wrap" data-col="battle">';
-  right += _gardenBattleLogHtml(battleLog, true);
-  right += '</div>';
-  box.innerHTML = '<div class="gs-cols">' +
-    '<div class="gs-col" style="padding:0 6px;border-left:none">' + left + '</div>' +
-    '<div class="gs-col" style="padding:0 6px;border-left:1px solid #e8a33d">' + right + '</div>' +
-    '</div>';
-  const _lw = box.querySelector('.gs-wrap[data-col="prod"]');
-  const _rw = box.querySelector('.gs-wrap[data-col="battle"]');
+  let _lw = box.querySelector('.gs-wrap[data-col="prod"]'), _rw = box.querySelector('.gs-wrap[data-col="battle"]');
+  if(!_lw || !_rw){
+    box.innerHTML = '<div class="gs-cols">' +
+      '<div class="gs-col" style="padding:0 6px;border-left:none"><div class="gs-wrap" data-col="prod">' + left + '</div></div>' +
+      '<div class="gs-col" style="padding:0 6px;border-left:1px solid #e8a33d"><div class="gs-wrap" data-col="battle"></div></div>' +
+      '</div>';
+    _lw = box.querySelector('.gs-wrap[data-col="prod"]');
+    _rw = box.querySelector('.gs-wrap[data-col="battle"]');
+    if(_rw) _gardenBattleRenderReset(_rw, battleLog, true);
+  } else {
+    _lw.innerHTML = left;
+    _gardenRefreshBattleLogNow();
+  }
   requestAnimationFrame(function(){
     if(_lw) _lw.scrollTop = _lw.scrollHeight;
     if(_rw) _rw.scrollTop = _rw.scrollHeight;

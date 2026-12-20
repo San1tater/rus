@@ -180,6 +180,22 @@ function _enemyTryFire(e, now){
   }
   return { ok: true, weapon: w, melee: false };
 }
+function _enemyWeaponForTarget(e,p){
+  const previous = e._activeWeapon, previousCompression = e._weaponCompression || 0, exhausted = e._exhaustedWeapons || {};
+  for(const w of [e.primaryWeapon,e.secondaryWeapon,e.melee]){
+    if(!w || !w.id || exhausted[w.id]) continue;
+    const def = (typeof WEAPONS !== 'undefined') ? WEAPONS[w.id] : null;
+    if(!def) continue;
+    e._activeWeapon = w;
+    const range = _rangeOfWeaponDef(def);
+    if(!window.canEngage(range,p,Math.abs(p.worldX-e.worldX))) continue;
+    if(def.slot === 'melee') return w;
+    if(_muzzleShotOption(e,p,{id:w.id,slot:(e.primaryWeapon===w?'primary':'secondary'),def:def})) return w;
+  }
+  e._activeWeapon = previous;
+  e._weaponCompression = previousCompression;
+  return null;
+}
 function _enemyCommitFire(e, w){
   /* 只有通過實際武器射程與掩體閘門、確定建立實彈時才消耗本發。 */
   if(w && typeof w.ammoInMag === "number") w.ammoInMag--;
@@ -1459,8 +1475,8 @@ function _aimWeaponId(unit){
 }
 function _updateAimPoints(c,now){
   if(!c)return;
-  for(const unit of c.allies){var target=_nearestDiscoveredTarget(unit,c.enemies);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
-  for(const unit of c.enemies){var target=_nearestDiscoveredTarget(unit,c.allies);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
+  for(const unit of c.allies){var target=_nearestDiscoveredTarget(unit,c.enemies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
+  for(const unit of c.enemies){var target=_nearestDiscoveredTarget(unit,c.allies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
 }
 
 function _tickAI(dt, now){
@@ -1614,29 +1630,21 @@ function _autoFireFoot(now){
       }
     }
     if(!_threw){
-      const w = _getPW();
-      if(w && w.def){
-        const r = _rangeOfWeaponDef(w.def);
-        const ir = [];
-        for(let a = 0; a < alive.length; a++){
-          if(window.canEngage(r, alive[a], Math.abs(alive[a].worldX - p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p, alive[a], r))) ir.push(alive[a]);
+      const selection = _playerWeaponForTargets(p,alive,now), w = selection.weapon, target = selection.target;
+      if(w && w.def && target){
+        const cap = _skillPointCap(w.def,target,p);
+        if(cap && (c._chainShots || 0) >= cap){
+          const resetAt = (c._chainLast || 0) + (c._chainResetMs || 600);
+          if(now < resetAt){ p._nextFireAt = resetAt; return; }
+          c._chainShots = 0;
         }
-        if(ir.length){
-          ir.sort(function(x, y){ return Math.abs(x.worldX - p.worldX) - Math.abs(y.worldX - p.worldX); });
-          const cap = _skillPointCap(w.def, ir[0], p);
-          if(cap && (c._chainShots || 0) >= cap){
-            const resetAt = (c._chainLast || 0) + (c._chainResetMs || 600);
-            if(now < resetAt){ p._nextFireAt = resetAt; return; }
-            c._chainShots = 0;
-          }
-          const ok = _firePlayer(p, ir[0], now, w);
-          if(ok) _playerTarget = ir[0];
-          if(ok && cap && (c._chainShots || 0) >= cap){
-            p._nextFireAt = (c._chainLast || now) + (c._chainResetMs || 600);
-          } else {
-            var aimReadyAfter = window._unitAimReady(p,window._unitAutoAimPoint(p,ir[0],w.id),now);
-            p._nextFireAt = now + (ok ? Math.max(120, 60000 / (w.def.rpm || 600)) : (aimReadyAfter ? 800 : 0));
-          }
+        const ok = _firePlayer(p,target,now,w);
+        if(ok) _playerTarget = target;
+        if(ok && cap && (c._chainShots || 0) >= cap){
+          p._nextFireAt = (c._chainLast || now) + (c._chainResetMs || 600);
+        } else {
+          var aimReadyAfter = window._unitAimReady(p,window._unitAutoAimPoint(p,target,w.id),now);
+          p._nextFireAt = now + (ok ? Math.max(120, 60000 / (w.def.rpm || 600)) : (aimReadyAfter ? 800 : 0));
         }
       }
     }
@@ -1699,9 +1707,9 @@ function _findNextAvailableSlot(fromSlot){
   return null;
 }
 
-function _getPW(){
+function _getPW(slot){
   const c = window._combat;
-  const _order = ['primary', 'secondary', 'melee'];
+  const _order = slot ? [slot] : ['primary', 'secondary', 'melee'];
   for(let _oi = 0; _oi < _order.length; _oi++){
     const _s = _order[_oi];
     const _id = state.player.equipped[_s];
@@ -1722,6 +1730,40 @@ function _getPW(){
     }
   }
   return null;
+}
+
+function _playerTargetForWeapon(p,w,alive){
+  const range = _rangeOfWeaponDef(w.def);
+  const candidates = [];
+  for(const target of alive){
+    if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p,target,range))) candidates.push(target);
+  }
+  candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
+  return candidates[0] || null;
+}
+function _playerWeaponForTargets(p,alive,now){
+  const c = window._combat, previousSlot = c._activeSlot || 'primary', previousEq = typeof heroAnim !== 'undefined' ? heroAnim.eqSlot : null, previousCompression = p._weaponCompression || 0;
+  function attempt(slot){
+    const w = _getPW(slot);if(!w) return null;
+    if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = slot;
+    const target = _playerTargetForWeapon(p,w,alive);if(!target) return null;
+    return _muzzleShotOption(p,target,w) ? {weapon:w,target:target} : null;
+  }
+  let selected = attempt(previousSlot);
+  if(!selected){
+    for(const slot of ['primary','secondary','melee']){
+      if(slot === previousSlot) continue;
+      selected = attempt(slot);
+      if(selected){_playSwitch(now,selected.weapon.slot !== 'melee');break;}
+    }
+  }
+  if(!selected){
+    c._activeSlot = previousSlot;
+    if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = previousEq;
+    p._weaponCompression = previousCompression;
+    selected = {weapon:_getPW(previousSlot),target:null};
+  }
+  return selected;
 }
 
 function _ensureMag(w){
@@ -1749,6 +1791,37 @@ function _exploreMuzzleWorldFromN(unit,mz){
   const ppm=sm.bgPixelsPerMeter||H*.34,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
   return{x:unit.worldX+(mz.x-centerN)*srw/(1-hr),y:(ground-mz.y)*H/ppm,z:z};
 }
+function _muzzleClearOfTarget(unit,target,w,useCompression){
+  if(!w||!w.def||w.def.slot==='melee') return {clear:true,compression:0};
+  const previous = unit._weaponCompression || 0;
+  if(!useCompression) unit._weaponCompression = 0;
+  let mz = null;
+  if(unit.isPlayer) mz = _getPlayerMuzzlePosFoot();
+  else if(unit.isPassenger) mz = _getPassengerMuzzlePos(unit);
+  else mz = _getEnemyMuzzlePos(unit,target);
+  const world = mz ? _exploreMuzzleWorldFromN(unit,mz) : null;
+  const result = world ? window._muzzleTargetClearance(unit.worldX,world.x,target) : null;
+  unit._weaponCompression = result && !useCompression ? result.compression : previous;
+  if(result) result.world = world;
+  return result || {clear:true,compression:0};
+}
+function _muzzleShotOption(unit,target,w){
+  if(!w||!w.def||w.def.slot==='melee') return true;
+  if(_muzzleClearOfTarget(unit,target,w).clear) return true;
+  if(w.def.type!=='手槍') return false;
+  unit._weaponCompression = 1;
+  return _muzzleClearOfTarget(unit,target,w,true).clear;
+}
+function _updateWeaponCompression(unit,target){
+  if(!unit) return;
+  if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-unit.worldX) > 2){ unit._weaponCompression = 0; return; }
+  let w = null;
+  if(unit.isPlayer) w = _getPW();
+  else if(unit.isPassenger) w = unit.weapon;
+  else { const active = _pmActiveWeapon(unit), id = active && active.id, def = id && ((typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null); if(def) w = {id:id,slot:active.slot,def:def}; }
+  if(w) _muzzleClearOfTarget(unit,target,w);
+}
+
 function _exploreWorldToScreenPx(w,W,H){
   const c=window._combat;if(!c)return{x:0,y:0};const sm=c.sm||{screenRightWorld:2,bgPixelsPerMeter:H*.34},cameraX=(!c.sweep&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')?window._exploreViewX():((c.allies[0]&&c.allies[0].worldX)||0),hr=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=sm.screenRightWorld||2,ppm=sm.bgPixelsPerMeter||H*.34,z=w.z||0,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
   return{x:(hr+(w.x-cameraX)/srw*(1-hr))*W,y:(ground-w.y*ppm/H)*H};
@@ -1823,6 +1896,7 @@ function _firePlayer(p, t, now, w){
   window._unitSetAttackTarget(p, t);
   const isMelee = (w.def.slot === 'melee');
 
+  if(!isMelee && !_muzzleShotOption(p,t,w)) return false;
   if(c._playerReloadEnd && now < c._playerReloadEnd) return false;
 
   if(isMelee){
@@ -2166,6 +2240,7 @@ taken++;
     a._magInit = true;
   }
 
+  if(def.cal && !_muzzleShotOption(a,t,w)) return;
   if(!window._unitAimReady(a,window._unitAutoAimPoint(a,t,w.id),now)) return;
   a._magazine.inMag--;
   const am = { id: a._magazine.ammoId, rarity: a._magazine.ammoRarity, def: a._magazine.def };
@@ -2309,7 +2384,9 @@ function _enemyFire(e, now){
   /* rev-fix-enemy-3mags: 弹药检查 + 换弹 + 切武器 */
   var _fireRes = _enemyTryFire(e, now);
   if(!_fireRes.ok) return;
-  var w = _fireRes.weapon;
+  var w = _enemyWeaponForTarget(e,p);
+  if(!w) return;
+  _fireRes.melee = _enemyWeaponIsMelee(w);
 /* rev-range-gate: 切槍後以實際武器射程重檢，超射程不開火 */
 if(w){
   var _wdAct = (typeof WEAPONS !== 'undefined') ? WEAPONS[w.id] : null;

@@ -156,7 +156,8 @@ function uiBindCategoryHeaders(bd, onChange){
     header.onclick = function(){
       const key = header.getAttribute('data-ui-cat');
       window._collapseStates[key] = !uiCategoryCollapsed(key);
-      const body = header.parentNode && header.parentNode.querySelector('[data-ui-cat-body]');
+      const group = header.parentNode;
+      const body = group && group.hasAttribute('data-ui-group') ? group.querySelector('[data-ui-cat-body]') : null;
       if(body){
         body.hidden = uiCategoryCollapsed(key);
         const arrow = header.querySelector('span:last-child'); if(arrow) arrow.textContent = body.hidden ? '▶' : '▼';

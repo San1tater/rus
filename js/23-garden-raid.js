@@ -1533,6 +1533,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             alive.sort(function(a, b){ return Math.abs(a.worldX - _gWX) - Math.abs(b.worldX - _gWX); });
             target = alive[0];
           }
+          window._unitSetAttackTarget(g,target);
           if(!_unitAimReady(g,_unitAutoAimPoint(g,target,g.weaponId),now)){g.nextFireAt=now;continue;}
           const _gCap = (typeof _skillPointCap === 'function') ? _skillPointCap(g.weaponDef, target, g) : 0;
           if(typeof _skillFireGate === 'function' && !_skillFireGate(g, _gCap, now)){
@@ -1583,6 +1584,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
             });
             if(_rpgInRange.length){
               const target = _rpgInRange[0];
+              window._unitSetAttackTarget(e,target);
               if(!_unitAimReady(e,_unitAutoAimPoint(e,target,e.weaponId),now)){e.nextFireAt=now;continue;}
               e.rpgAmmo--;
               _rpgInRange.sort(function(a, b){ return Math.abs(a.worldX - _eWX) - Math.abs(b.worldX - _eWX); });
@@ -1653,6 +1655,7 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
           if(!alive.length) continue;
           alive.sort(function(a, b){ return Math.abs(a.worldX - _eWX) - Math.abs(b.worldX - _eWX); });
           const target = alive[0];
+          window._unitSetAttackTarget(e,target);
           if(!_unitAimReady(e,_unitAutoAimPoint(e,target,e.weaponId),now)){e.nextFireAt=now;continue;}
           const _effMode = _getFireChainMode(e);
           const _hb = 0.55;

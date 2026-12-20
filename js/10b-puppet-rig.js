@@ -43,7 +43,7 @@ else{W0=mul(mul(T(A.x+num(at.dx,0),A.y+num(at.dy,0)),R(s*num(c.rotation,0))),S);
 var K=mul(inv(G0),W0);KC[ck]=K;return K;}
 var WP=null;
 function setPose(p){WP=p&&typeof p.worldAngle==='number'&&isFinite(p.worldAngle)?p:null;}
-function wpPoseKey(c,actionName){return WP?c.id+'|'+WP.worldAngle+'|'+(WP.depth||0)+'|'+(actionName||'idle'):'';}
+function wpPoseKey(c,actionName){return WP?c.id+'|'+WP.worldAngle+'|'+(WP.depth||0)+'|'+(WP.compression||0)+'|'+(actionName||'idle'):'';}
 function wpWrap(d){while(d>180)d-=360;while(d<=-180)d+=360;return d;}
 function wpClamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function wpPointRow(row,x,y){var r=row[2]*D,c=Math.cos(r),s=Math.sin(r),lx=x-row[5],ly=y-row[6];return{x:row[0]+c*lx-s*ly,y:row[1]+s*lx+c*ly};}
@@ -79,7 +79,7 @@ function wpArmAngles(g){
 function wpElbowPoint(g,target){
   var DV=wpSub(target,g.S),d=wpLen(DV);if(!(d>.001))return null;
   var u=wpMul(DV,1/d),normal={x:-u.y,y:u.x},bend=typeof g.bend==='number'?g.bend:(g.baseCross<0?-1:1),half=d*.5,nominal=g.poseSide||g.baseSide,side,h;
-  var down=(g.stateKey&&g.stateKey.charAt(0)==='L'?-1:1)*(g._aimDeg||0),baseAngle=wpClamp(g.baseAngle,35,165),angle=wpClamp(baseAngle+down*.12,35,165),wanted=half/Math.max(.001,Math.sin(angle*.5*D));side=wpClamp(wanted,nominal*.85,nominal*1.1);side=Math.max(side,half);h=Math.sqrt(Math.max(0,side*side-half*half));
+  var down=(g.stateKey&&g.stateKey.charAt(0)==='L'?-1:1)*(g._aimDeg||0),minAngle=typeof g.minAngle==='number'?g.minAngle:35,baseAngle=wpClamp(g.baseAngle,minAngle,165),angle=wpClamp(baseAngle+down*.12,minAngle,165),wanted=half/Math.max(.001,Math.sin(angle*.5*D));side=wpClamp(wanted,nominal*.85,nominal*1.1);side=Math.max(side,half);h=Math.sqrt(Math.max(0,side*side-half*half));
   var M=wpAdd(g.S,wpMul(DV,.5)),E=wpAdd(M,wpMul(normal,bend*h));E.z=(target.z||0)*wpClamp(side/Math.max(.001,nominal),.85,1.1);
   return{rows:wpArmRows(g,E,target),wrist:target,target:target,scale:side/Math.max(.001,nominal),elbow:E};
 }
@@ -101,6 +101,10 @@ function wpSupportPoint(frontTarget,backTarget,G,maxReach){
   return{point:wpAdd(frontTarget,wpMul(support,lambda)),lambda:lambda};
 }
 var RP={};
+function wpWeaponCompact(id){
+  var d=(typeof WEAPONS!=='undefined'&&WEAPONS[id])||null;
+  return!!(d&&d.type==='手槍');
+}
 function wpReferencePose(f){
   if(RP[f])return RP[f];var frame=B.anim[f]&&B.anim[f].idle&&B.anim[f].idle.f[0],c=weaponCfg('primary','ak74');if(!frame||!c||!wpStockAnchor('ak74'))return null;
   var ix=B.ix,F=wpArmInfo(frame.L[ix.front_upper_arm],frame.L[ix.front_forearm],B.uv[f]),G=wpArmInfo(frame.L[ix.back_upper_arm],frame.L[ix.back_forearm]),level=f==='L'?180:0,nativeW=wpNativeGun(f,frame,c);if(!nativeW)return null;
@@ -120,13 +124,20 @@ function wpChainArm(g,ref,f,aimDelta){
 }
 function wpSolvePose(f,frame,c,deg,nativeW,actionName){
   var ix=B.ix,F=wpArmInfo(frame.L[ix.front_upper_arm],frame.L[ix.front_forearm],B.uv[f]),G=wpArmInfo(frame.L[ix.back_upper_arm],frame.L[ix.back_forearm]),ref=wpReferencePose(f);if(!(F.L1>0&&F.L2>0&&G.L1>0&&G.L2>0)||!ref)return null;
-  F.stateKey=f+'_front';G.stateKey=f+'_back';var depth=WP.depth||0,dead=actionName==='dead'||actionName==='death',actionDriven=c.type==='melee'||dead,hasStock=wpWeaponHasStock(c.id)&&!dead;nativeW=nativeW||wpNativeGun(f,frame,c);var nativeAngle=nativeW?wpWrap(Math.atan2(nativeW[1],nativeW[0])/D):(f==='L'?180:0),aimDelta=actionDriven?0:wpWrap(nativeAngle+deg-ref.gunAngle),gunDeg=deg,shift={x:0,y:0},frontTarget,backTarget,front,back,lambda=0,W;
+  F.stateKey=f+'_front';G.stateKey=f+'_back';var depth=WP.depth||0,compression=wpClamp(num(WP.compression,0),0,1),dead=actionName==='dead'||actionName==='death',actionDriven=c.type==='melee'||dead,hasStock=wpWeaponHasStock(c.id)&&!dead&&!(wpWeaponCompact(c.id)&&compression>0);nativeW=nativeW||wpNativeGun(f,frame,c);var nativeAngle=nativeW?wpWrap(Math.atan2(nativeW[1],nativeW[0])/D):(f==='L'?180:0),aimDelta=actionDriven?0:wpWrap(nativeAngle+deg-ref.gunAngle),gunDeg=deg,shift={x:0,y:0},frontTarget,backTarget,front,back,lambda=0,W;
   if(hasStock){
     W=wpMatrixAimed(f,frame,c,deg,nativeW);frontTarget=wpGunTrigger(f,c,W);var localBack=P(inv(nativeW),G.H.x,G.H.y);backTarget=P(W,localBack.x,localBack.y);frontTarget.z=depth;backTarget.z=depth;
     wpCalibrateArm(F,ref.front,aimDelta);wpCalibrateArm(G,ref.back,aimDelta);
     var support=wpSupportPoint(frontTarget,backTarget,G,2*ref.back.side-.001);lambda=support.lambda;backTarget=support.point;backTarget.z=depth;front=wpSolveArmIK(F,frontTarget);back=wpSolveArmIK(G,backTarget);
   }else{
-    front=wpChainArm(F,ref.front,f,aimDelta);var actionBaseAngle=actionDriven?wpGunAngle(f,B.anim[f].idle.f[0],c):ref.gunAngle+aimDelta;gunDeg=actionBaseAngle+front.actionFore-nativeAngle;W=wpMatrixNoStock(f,frame,c,gunDeg,nativeW);back=wpChainArm(G,ref.back,f,aimDelta);frontTarget=front.wrist;backTarget=back.wrist;
+    front=wpChainArm(F,ref.front,f,aimDelta);
+    if(wpWeaponCompact(c.id)&&compression>0){
+      var actionFore=front.actionFore,compressedTarget=wpAdd(F.S,wpMul(wpSub(front.wrist,F.S),1-.38*compression));
+      F.baseAngle=45;F.minAngle=45;F.poseSide=F.baseSide;F.bend=ref.front.bend;
+      front=wpElbowPoint(F,compressedTarget);if(front)front.actionFore=actionFore;
+    }
+    if(!front)return null;
+    var actionBaseAngle=actionDriven?wpGunAngle(f,B.anim[f].idle.f[0],c):ref.gunAngle+aimDelta;gunDeg=actionBaseAngle+front.actionFore-nativeAngle;W=wpMatrixNoStock(f,frame,c,gunDeg,nativeW);back=wpChainArm(G,ref.back,f,aimDelta);frontTarget=front.wrist;backTarget=back.wrist;
     var mounted=wpGunTrigger(f,c,W);shift=wpSub(frontTarget,mounted);W=mul(T(shift.x,shift.y),W);
   }
   if(!front||!back||!W)return null;return{front:front.rows,back:back.rows,shift:shift,gunDeg:gunDeg,gunMatrix:W,poseKey:wpPoseKey(c,actionName),frontTarget:frontTarget,backTarget:backTarget,frontScale:front.scale,backScale:back.scale,supportLambda:lambda,reference:ref};
@@ -139,7 +150,7 @@ function wpFrameRows(frame,out,c,fallback){
 }
 function wpSolveFrame(f,frame,c,worldAngle,depth,actionName){
   var previous=WP,out=null;
-  WP={worldAngle:worldAngle,depth:depth||0,slot:c.slot,weaponId:c.id};
+  WP={worldAngle:worldAngle,depth:depth||0,slot:c.slot,weaponId:c.id,compression:(previous&&previous.compression)||0};
   try{
     for(var attempt=0;attempt<2&&!out;attempt++){
       var nativeW=wpNativeGun(f,frame,c),nativeAngle=nativeW?wpWrap(Math.atan2(nativeW[1],nativeW[0])/D):(f==='L'?180:0),deg=wpWrap(worldAngle-nativeAngle);

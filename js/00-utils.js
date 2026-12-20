@@ -423,7 +423,7 @@ window._withUnitWeaponPose = function(unit,flip,slot,weaponId,fn){
   var R=window.PuppetRig;if(!R||typeof R.setPose!=='function')return fn();
   var pose=null;if(unit){
     if(!weaponId||!R.weaponCfg(slot,weaponId)){slot='melee';weaponId='6kh2';}
-    var p=window._unitWeaponPose(unit,flip,weaponId);pose={worldAngle:p.worldAngle,depth:p.depth,slot:slot,weaponId:weaponId};
+    var p=window._unitWeaponPose(unit,flip,weaponId);pose={worldAngle:p.worldAngle,depth:p.depth,slot:slot,weaponId:weaponId,compression:Math.max(0,Math.min(1,unit._weaponCompression||0))};
   }
   R.setPose(pose);try{return fn();}finally{R.setPose(null);}
 };
@@ -458,6 +458,16 @@ window._unitShotDirection = function(attacker, target, fallback){
   const tx=target&&typeof target.worldX==='number'?target.worldX:null;
   if(ax!==null&&tx!==null&&Math.abs(tx-ax)>1e-9)return tx<ax?-1:1;
   return fallback===true?-1:1;
+};
+window._muzzleTargetClearance = function(shooterWorldX, muzzleWorldX, target){
+  const box = target && typeof window._getTargetBox === 'function' ? window._getTargetBox(target) : null;
+  if(!box || typeof shooterWorldX !== 'number' || typeof muzzleWorldX !== 'number' || typeof target.worldX !== 'number') return null;
+  const dir = target.worldX >= shooterWorldX ? 1 : -1;
+  const along = (muzzleWorldX - shooterWorldX) * dir;
+  const relative = (target.worldX - shooterWorldX) * dir;
+  const near = relative - box.L / 2, far = relative + box.L / 2;
+  const compression = along <= near ? 0 : Math.max(0, Math.min(1, (along - near) / Math.max(.001, far - near)));
+  return { clear:along < near, compression:compression, along:along, near:near, far:far, dir:dir };
 };
 window._unitFaceTarget = function(unit, fallback){
   if(!unit)return !!fallback;
