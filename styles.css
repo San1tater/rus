@@ -70,7 +70,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .modal-hd{flex:0 0 auto;padding:10px 12px;border-bottom:1px solid #2a231c;font-size:13px;color:var(--c-accent);font-weight:bold;display:flex;justify-content:space-between;align-items:center}
 .modal-hd .x{font-size:15px;color:#fff;background:#6a2a2a;padding:3px 10px;border-radius:4px;line-height:1.2;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-weight:bold}
 .modal-bd-inner{flex:1;min-height:0;overflow-y:auto;padding:10px 12px}
-.modal-ft{flex:0 0 auto;padding:8px;border-top:1px solid #2a231c;display:flex;gap:6px}
+.modal-ft{flex:0 0 auto;padding:8px;display:flex;gap:6px}
 .btn{flex:1;padding:10px;border:none;border-radius:8px;background:#2c2419;color:#ddd;font-size:12px;font-weight:bold;cursor:pointer}
 .btn.primary{background:#8a5f18;color:#fff}
 .btn.danger{background:#6a2a2a}

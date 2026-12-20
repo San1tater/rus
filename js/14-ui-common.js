@@ -463,11 +463,15 @@ function openSlotPicker(slot, returnFn){
       const _ac = (it.def.armor != null && it.def.level) ? _armorClassWithSub(it.def) : '';
       const _acHtml = _ac ? ' <span class="armor-class">' + _ac + '</span>' : '';
       const _w = (typeof getItemWeight === 'function') ? getItemWeight(it.id, it.rarity).toFixed(1) + ' kg' : '';
+      const _extra = [];
+      if(it.def.armor != null) _extra.push(armorBreakdownText(it.id,it.rarity));
+      if(it.def.detectableMult != null) _extra.push(formatDetectableMult(getDisplayStat(it.id,it.rarity,'detectableMult')));
+      const _sub = [_w].concat(_extra).filter(function(x){return !!x;}).join(' · ');
       const _now = (state.player.equipped[slot] === it.id && (state.player.equippedRarity[slot] || '一般') === it.rarity);
       body += uiItemRow({
         id:it.id,rarity:it.rarity,
         nameHtml:escapeHtml(it.def.name) + _acHtml,
-        sub:_w,
+        sub:_sub,
         count:slot === 'throwable' ? it.count : null,
         countText:slot === 'throwable' ? null : (_now ? '使用中' : '')
       });

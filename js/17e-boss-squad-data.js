@@ -1,7 +1,7 @@
 'use strict';
 
 /* 真人 Boss 編組：人物、裝備大類、初始站位與行為資料。
-   戰鬥品級由 17f 統一為傳奇；戰後掉落品級另行隨機，不把來源品級當成每局固定值。
+   I／II 階保留各自的人員與裝備梯度，不再把整隊統一為傳奇；戰後掉落品級另行隨機。
    不保存科幻技能、護盾、階段回血或 Boss 專用血量倍率。 */
 (function(){
   function gun(id, rarity, ammo, mags){ return { id:id, rarity:rarity, ammo:ammo, mags:mags }; }
@@ -88,25 +88,31 @@
     'swamp_hydra|leader':{body:'defender2'},'swamp_hydra|observer':{body:'6b45'}
   };
   const II_AMMO = {
-    '5.45':'5.45_7n39', '7.62':'7.62_ma', '7.62x54':'7.62x54_bs',
-    '9x39':'9x39_sp6', '9x18':'9x18_sp7', '9x19':'9x19_cci', '12ga':'12ga_magnum'
+    '5.45':'5.45_bp', '7.62':'7.62_bp', '7.62x54':'7.62x54_bt',
+    '9x39':'9x39_spp', '9x18':'9x18_psv', '9x19':'9x19_pso', '12ga':'12ga_express'
   };
+  function tier2Rarity(rarity){
+    const order=['破舊','一般','庫存','精品'];
+    if(rarity==='傳奇'||rarity==='具名')return '精品';
+    const index=order.indexOf(rarity);
+    return index<0?'一般':order[Math.min(order.length-1,index+1)];
+  }
   function tier2Member(source){
     const m = JSON.parse(JSON.stringify(source));
     const gear = II_GEAR[(GROUPS._current || '') + '|' + m.id];
     if(gear){if(gear.helmet)m.helmet=gear.helmet;if(gear.body)m.body=gear.body;if(gear.shoes)m.shoes=gear.shoes;}
     const cal = WEAPONS[m.primary.id].cal;
     if(II_AMMO[cal]) m.primary.ammo = II_AMMO[cal];
-    m.primary.rarity = '傳奇';
+    m.primary.rarity = tier2Rarity(m.primary.rarity);
     m.primary.mags = Math.min(5, m.primary.mags + 1);
     if(m.secondary){
-      m.secondary.rarity = '傳奇';
+      m.secondary.rarity = tier2Rarity(m.secondary.rarity);
       const secondaryCal = WEAPONS[m.secondary.id].cal;
       if(II_AMMO[secondaryCal]) m.secondary.ammo = II_AMMO[secondaryCal];
     }
-    m.helmetRarity = '傳奇'; m.bodyRarity = '傳奇'; m.rarity = '傳奇';
-    if(m.shoes)m.shoesRarity = '傳奇';
-    m.behavior.gearRarity = '傳奇';
+    m.helmetRarity = tier2Rarity(m.helmetRarity); m.bodyRarity = tier2Rarity(m.bodyRarity); m.rarity = tier2Rarity(m.rarity);
+    if(m.shoes)m.shoesRarity = tier2Rarity(m.shoesRarity);
+    m.behavior.gearRarity = m.rarity;
     m.behavior.hitBase = Math.min(.88, m.behavior.hitBase + .06);
     m.behavior.preferred = Math.max(3, m.behavior.preferred - 1.5);
     m.behavior.advance = (m.behavior.advance || 1.4) * 1.12;

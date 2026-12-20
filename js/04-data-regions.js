@@ -57,6 +57,24 @@ REGIONS['郊區公路II']={name:'郊區公路 II',desc:'二級入口：深入被
 REGIONS['輻射沼澤II']={name:'輻射沼澤 II',desc:'二級入口：腐化最深的沼心',enemies:['raider','raider_vet','rocket_gunner'],loot:['electronics','gears','metal','cloth','7.62x54_bs','7.62_ma','9x39_sp6','12ga_magnum','12.7_ps12b','23x75_barrikada','rpd','pkm','pkp','ash12','gp7','ballglasses','svd','sv98','defender2','zhuk6a','6b45','redutm','altyn','zsh12m','maska','surv12','rgn'],combat:{attack:0.72,stealth:0.35},seal:'seal_swamp_ii',sealRate:0.010,enemyHpMult:8.0,needUnlock:true,unlockHint:'擊敗 公路暴君 · 鐵鎚 II 解鎖',spawnWeights:{1:0.25,2:0.30,3:0.30,4:0.15},maxEnemies:5};
 REGIONS['廢土核心II']={name:'廢土核心 II',desc:'二級入口：接近終焉的鋼鐵深淵',enemies:['raider','raider_vet','rocket_gunner'],loot:['electronics','gears','metal','cloth','7.62x54_bs','7.62_ma','5.45_7n39','9x39_sp6','12.7_ps12b','23x75_barrikada','pkm','pkp','ash12','svd','rpd','rpdn','gp7','ballglasses','defender2','zhuk6a','altyn','zsh12m','maska','6b45','redutm','belleville','surv12','rgn'],combat:{attack:0.75,stealth:0.38},seal:'seal_core_ii',sealRate:0.008,enemyHpMult:10.0,needUnlock:true,unlockHint:'擊敗 沼澤九頭 · 腐母 II 解鎖',spawnWeights:{1:0.20,2:0.30,3:0.30,4:0.15,5:0.05},maxEnemies:5};
 
+/* 每張地圖都必須能搜到面罩、褲子與鞋；只補齊缺失項，不改變原有物品權重。 */
+const REGION_REQUIRED_GEAR={
+  '廢棄工廠':['balaclava','cargopants','workboots'],
+  '廢棄實驗室':['balaclava','cargopants','workboots'],
+  '郊區公路':['balaclava','cargopants','tactboots'],
+  '輻射沼澤':['gp7','cargopants','lowaz'],
+  '廢土核心':['gp7','cargopants','haix'],
+  '廢棄工廠II':['gp7','cargopants','tactboots'],
+  '廢棄實驗室II':['gp7','cargopants','lowaz'],
+  '郊區公路II':['gp7','cargopants','lowaz'],
+  '輻射沼澤II':['gp7','cargopants','haix'],
+  '廢土核心II':['gp7','cargopants','belleville']
+};
+for(const region in REGION_REQUIRED_GEAR){
+  const loot=REGIONS[region].loot;
+  for(const id of REGION_REQUIRED_GEAR[region])if(loot.indexOf(id)<0)loot.push(id);
+}
+
 const ROUTES={
   '廢棄工廠':[{name:'東線',nodes:['東門','休息室一樓','休息室二樓','回廊','檢修通道','儲油罐','車床','經理室']},{name:'西線',nodes:['西側卸貨區','倉庫','裝卸平台','車間','鍋爐房','經理室']},{name:'地下線',nodes:['地下入口','排水管道','維修隧道','動力室','經理室']}],
   '廢棄實驗室':[{name:'主樓',nodes:['正門大廳','接待處','電梯井','B1 實驗區','樣本室','主控室']},{name:'側翼',nodes:['側門','更衣室','消毒通道','培養槽區','觀察室','主控室']},{name:'地下',nodes:['貨梯','儲藏間','冷凍庫','動物房','主控室']}],

@@ -46,7 +46,8 @@ function _stEnsureStyles(){
     '.st-passenger-card{position:relative;border:1.5px solid #3a2f25;border-radius:6px;padding:8px 6px;cursor:pointer;display:flex;align-items:center;gap:6px;box-sizing:border-box;min-width:0;min-height:76px}',
     '.st-pass-ico{width:40px;height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:center;border-radius:4px;overflow:hidden}',
     '.st-pass-ico img{width:100%;height:100%;object-fit:contain}',
-    '.st-pass-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.2}',
+    '.st-pass-info{flex:1;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:2px;line-height:1.2}',
+    '.st-pass-name,.st-pass-stat{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.st-pass-name{font-size:12px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.st-pass-stat{font-family:monospace;font-size:10px;color:#fff;white-space:nowrap}',
     '.st-passenger-card.cant-go,.st-crew-card.cant-go,.tower-guard-btn.cant-go{filter:grayscale(1);opacity:0.45}',
@@ -104,7 +105,7 @@ function _stEnsureStyles(){
     '.st-ammo-cell-hd img{width:32px;height:32px;object-fit:contain;flex:0 0 auto}',
     '.st-ammo-cell-hd .nm{flex:1;color:#e8a33d;font-weight:bold;font-size:12px}',
     '.st-ammo-cell-hd .cnt{color:#fff;font-family:monospace;font-size:14px;font-weight:bold}',
-    '@media (max-width:420px){.st-passenger-card,.st-crew-card{min-height:64px;padding:6px 4px;gap:4px}.st-pass-ico,.st-crew-ico{width:32px;height:32px;flex:0 0 32px}.st-pass-name,.st-crew-name{font-size:11px}.st-pass-stat,.st-crew-stat{font-size:9px}.st-belt-preset img{width:24px;height:24px}.st-main-icon{width:26px;height:26px}.st-pd-slot,.st-pd-grenade{width:56px;height:56px}.st-pd-row,.st-pd-grenades{grid-template-columns:repeat(3,56px);gap:4px}.st-veh .btn{padding:4px 8px;font-size:10px}.st-title{font-size:12px;max-width:40%}.st-pd-sprite{flex:0 0 44px;width:44px;height:44px}.st-pd-heal-area{height:44px;padding:4px 8px}.st-belt-name,.st-main-name{font-size:10px;padding-right:4px}.st-talent-badge{width:44px;height:44px}}'
+    '@media (max-width:420px){.st-passenger-card,.st-crew-card{min-height:64px;padding:6px 2px;gap:2px}.st-pass-ico,.st-crew-ico{width:30px;height:30px;flex:0 0 30px}.st-pass-name,.st-crew-name{font-size:11px}.st-pass-stat,.st-crew-stat{font-size:9px}.st-belt-preset img{width:24px;height:24px}.st-main-icon{width:26px;height:26px}.st-pd-slot,.st-pd-grenade{width:56px;height:56px}.st-pd-row,.st-pd-grenades{grid-template-columns:repeat(3,56px);gap:4px}.st-veh .btn{padding:4px 8px;font-size:10px}.st-title{font-size:12px;max-width:40%}.st-pd-sprite{flex:0 0 44px;width:44px;height:44px}.st-pd-heal-area{height:44px;padding:4px 8px}.st-belt-name,.st-main-name{font-size:10px;padding-right:4px}.st-talent-badge{width:44px;height:44px}}'
     ,'.st-passenger-card.over-cap::after,.st-crew-card.over-cap::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px)),linear-gradient(to top left,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px))}'
   ,
 '.st-pd-grenade.oos{filter:grayscale(1);opacity:0.45}',
@@ -229,10 +230,20 @@ function _stFmtNum(n){
   if(n == null || isNaN(n)) return '0';
   const v = Math.floor(Math.abs(n));
   const sign = n < 0 ? '-' : '';
-  if(v < 10000) return sign + v;
-  if(v < 1000000) return sign + Math.round(v / 1000) + 'K';
+  if(v < 1000) return sign + v;
+  if(v < 1000000) return sign + (v < 10000 ? (v / 1000).toFixed(1) : Math.round(v / 1000)) + 'K';
   if(v < 10000000) return sign + (v / 1000000).toFixed(1) + 'M';
   return sign + Math.round(v / 1000000) + 'M';
+}
+
+function _stAtgmIconHtml(ammoId){
+  const visual=typeof MISSILE_VISUAL!=='undefined'?MISSILE_VISUAL[ammoId]:null;
+  if(visual&&visual.icon){
+    const path='icons/vehicle-ammo/rounds/'+visual.icon+'.png';
+    return '<img src="'+path+assetSuffix(path)+'" alt="">';
+  }
+  /* 沒有獨立圖片的彈型也必須保持可辨識、可點擊，不請求不存在的資產。 */
+  return '<svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 26h34v12H10z" fill="#7f8257"/><path d="M44 26l14 6-14 6z" fill="#c4bd8b"/><path d="M13 26L5 17v9zm0 12L5 47v-9z" fill="#5b603e"/><path d="M5 29h7v6H5z" fill="#373b2c"/><path d="M24 26l6-7h6l-3 7zm0 12l6 7h6l-3-7z" fill="#686d47"/></svg>';
 }
 
 function _stTalentBadges(srv){
@@ -408,14 +419,15 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
 
   const _vh = _stVehicleHealth(vid);
   const _hpCol = _vh.pct > 60 ? '#4caf50' : (_vh.pct > 30 ? '#e8a33d' : '#e05252');
-  const _repairTxt = _vh.repairing ? ('維修 ' + Math.ceil((_vh.repairUntil - Date.now()) / 60000) + 'm') : '';
+  const _repairTxt = _vh.repairing ? (Math.ceil((_vh.repairUntil - Date.now()) / 60000) + 'm') : '';
   const _vname = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
 
   let html = '<div class="st-header">';
   html += '<div class="st-title">🚂 車站 · ' + _vname + '</div>';
   html += '<div class="st-veh">';
-  html += '<span style="color:' + _hpCol + ';font-size:12px;font-weight:bold;font-family:monospace">' + _stFmtNum(_vh.hp) + '/' + _stFmtNum(_vh.max) + '</span>';
+  html += '<span style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;flex:0 0 auto"><span style="color:' + _hpCol + ';font-size:12px;font-weight:bold;font-family:monospace">' + _stFmtNum(_vh.hp) + '/' + _stFmtNum(_vh.max) + '</span>';
   if(_repairTxt) html += '<span style="color:#e05252;font-size:11px">' + _repairTxt + '</span>';
+  html += '</span>';
   html += '<button class="btn" id="st-repair-btn" style="background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">維修</button>';
   html += '<button class="btn" id="st-heal-btn" style="background:#4caf50;color:#fff;border-color:#4caf50;font-weight:bold">治療</button>';
   html += '</div>';
@@ -438,14 +450,14 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
       if(srv2.injuredUntil && srv2.injuredUntil > Date.now()) hp2 = 0;
       const hpCol2 = hp2 <= 0 ? '#e05252' : '#fff';
       const _isInjured = srv2.injuredUntil && srv2.injuredUntil > Date.now();
-      html += '<div class="st-crew-card occupied' + (_isInjured ? ' cant-go' : '') + '" data-crew="' + r2 + '" style="border-color:' + cbg + '">';
-      html += '<div class="st-crew-ico" style="background:' + cbg + '"><img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '"></div>';
-      html += '<div class="st-crew-info">';
-      html += '<div class="st-crew-name ' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</div>';
-      html += '<div class="st-crew-stat" style="color:' + hpCol2 + '">生命 ' + _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2) + '</div>';
+      html += '<div class="st-passenger-card occupied' + (_isInjured ? ' cant-go' : '') + '" data-crew="' + r2 + '" style="border-color:' + cbg + '">';
+      html += '<div class="st-pass-ico" style="background:' + cbg + '"><img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '"></div>';
+      html += '<div class="st-pass-info">';
+      html += '<div class="st-pass-name ' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</div>';
+      html += '<div class="st-pass-stat" style="color:' + hpCol2 + '">生命 ' + _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2) + '</div>';
       html += '</div></div>';
     } else {
-      html += '<div class="st-crew-card" data-crew="' + r2 + '"><div class="st-crew-ico" style="color:#3a2f25;font-size:22px">＋</div><div class="st-crew-info"><div style="color:#5a5040;font-size:11px">空缺</div></div></div>';
+      html += '<div class="st-passenger-card" data-crew="' + r2 + '"><div class="st-pass-ico" style="color:#3a2f25;font-size:22px">＋</div><div class="st-pass-info"><div style="color:#5a5040;font-size:11px">空缺</div></div></div>';
     }
   }
   html += '</div></div>';
@@ -557,7 +569,9 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   if(mainRows) html += mainRows;
   if(ld && ld.atgm){
     const _atgmName140 = (typeof window._vehicleWeaponDisplayName === 'function') ? window._vehicleWeaponDisplayName('atgm', vid) : 'ATGM';
-    html += '<div class="st-main-row" style="cursor:default;opacity:.85"><div class="st-main-name">' + _atgmName140 + '</div><div class="st-main-icons" style="color:#e8a33d;font-weight:bold">車型固定 ' + (ld.atgm.rounds || 0) + ' 發</div></div>';
+    const _atgmState = (state.vehicleAmmo && state.vehicleAmmo[vid] && state.vehicleAmmo[vid].atgm) || {current:ld.atgm.rounds || 0,max:ld.atgm.rounds || 0};
+    const _atgmAmmoId = ld.atgm.ammoId || '9m113';
+    html += '<div class="st-main-row" data-atgm="1"><div class="st-main-name">' + _atgmName140 + '</div><div class="st-main-icons"><div class="st-main-icon">' + _stAtgmIconHtml(_atgmAmmoId) + '</div></div><div class="st-main-curmax">' + _stFmtNum(_atgmState.current || 0) + ' / ' + _stFmtNum(ld.atgm.rounds || 0) + '</div></div>';
   }
 
   html += '</div>';
@@ -602,6 +616,8 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   Array.from(mr).forEach(function(el, mi){
       el.onclick = function(){ _stOpenMainAmmoPicker(vid, el.getAttribute('data-main-wid'), function(){ _stRefresh(); }); };
     });
+  const atgmRow = page.querySelector('[data-atgm]');
+  if(atgmRow) atgmRow.onclick = function(){ _stOpenAtgmPicker(vid); };
 
   const hb = page.querySelector('#st-heal-btn');
   if(hb) hb.onclick = function(){ _stHealAllCrew(vid); };
@@ -707,6 +723,31 @@ function _stPickBelt(vid, wid){
         _stRefresh();
       };
     });
+}
+
+function _stOpenAtgmPicker(vid){
+  const ld = (typeof _getLoadout === 'function') ? _getLoadout(vid) : null;
+  if(!ld || !ld.atgm) return;
+  const a = state.vehicleAmmo && state.vehicleAmmo[vid] && state.vehicleAmmo[vid].atgm;
+  if(!a) return;
+  const max = ld.atgm.rounds || 0, ammoId = ld.atgm.ammoId || '9m113';
+  const name = (typeof VEHICLE_ATGM_AMMO !== 'undefined' && VEHICLE_ATGM_AMMO[ammoId] && VEHICLE_ATGM_AMMO[ammoId].name) || ammoId;
+  a.max = max;
+  if(typeof a.current !== 'number' || a.current < 0) a.current = max;
+  a.current = Math.min(max, Math.max(0, a.current));
+  const body = '<div class="st-ammo-cell"><div class="st-ammo-cell-hd">' + _stAtgmIconHtml(ammoId) + '<span class="nm">' + name + '</span><span class="cnt" id="st-atgm-cnt">' + a.current + ' / ' + max + '</span></div><input type="range" id="st-atgm-slider" class="st-main-slider" min="0" max="' + max + '" value="' + a.current + '"></div>'
+    + '<button class="btn" id="st-atgm-zero" style="width:100%;margin-top:6px">不帶</button><button class="btn primary" id="st-atgm-confirm" style="width:100%;margin-top:6px">確認</button>';
+  const bd = openModal({ title: '導彈預設', body: body, onClose: function(){ _stRefresh(); } });
+  const slider = bd.querySelector('#st-atgm-slider');
+  slider.oninput = function(){
+    a.current = Math.max(0, Math.min(max, parseInt(this.value, 10) || 0));
+    bd.querySelector('#st-atgm-cnt').textContent = a.current + ' / ' + max;
+  };
+  slider.onchange = function(){ save(); };
+  bd.querySelector('#st-atgm-zero').onclick = function(){
+    slider.value = 0;a.current = 0;bd.querySelector('#st-atgm-cnt').textContent = '0 / ' + max;save();
+  };
+  bd.querySelector('#st-atgm-confirm').onclick = function(){ save();closeModal();_stRefresh(); };
 }
 
 function _stOpenMainAmmoPicker(vid, wid, onClose){

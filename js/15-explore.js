@@ -232,6 +232,29 @@ function _nextEvent(){
   return best;
 }
 
+/* 未搜索目標是連續世界中的實際到達點：交戰可以阻停搜索，但不能把玩家推過目標。 */
+function _nextSearchStopX(){
+  const ex=window._explore;
+  if(!ex||!Array.isArray(ex.nodes))return Infinity;
+  const x=ex.worldX;
+  let stop=Infinity;
+  for(const node of ex.nodes){
+    for(const ev of node.events){
+      if(ev.cleared||ev.type!=='search')continue;
+      const near=ev.worldX-.5,far=ev.worldX+.5;
+      if(x<near)stop=Math.min(stop,near);
+      else if(x<=far)stop=Math.min(stop,x);
+    }
+  }
+  for(const corpse of ex.corpses||[]){
+    if(!corpse.enemy||corpse.looted||corpse.enemy._lootDone)continue;
+    const d=corpse.worldX-x;
+    if(d>0)stop=Math.min(stop,corpse.worldX);
+    else if(d>=-.5)stop=Math.min(stop,x);
+  }
+  return stop;
+}
+
 /* ============== 背景 ============== */
 function _renderBg(){
   if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
@@ -1659,6 +1682,8 @@ return;
       else ts = (typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ? 0 : _walkSpeed;
     }
   }
+  const _searchStopX = _btrActiveH ? Infinity : _nextSearchStopX();
+  if(isFinite(_searchStopX) && ex.worldX + Math.max(0,ex._currentSpeed)*dt >= _searchStopX) ts=0;
   /* 車速由載具相位機統一發佈。 */
   /* [v178 R3] 缺陷B：載具戰期間 ex.combatEvent 被鎖住，也要允許拼新地圖，
      否則載具 22m/s 跑幾十秒就把整張地圖甩到身後 → 後半段無敵人 */
@@ -1694,7 +1719,8 @@ return;
   if(_btrOwnsSpeed){ ex._currentSpeed = _computeTS(now); }
   else { ex._currentSpeed = window.SceneModel.speedStep(ex._currentSpeed, ts, dt, window.SceneModel.vehicleDynamics(VEHICLES[window._activeVehicleId()])); }
 
-  const _delta = ex._currentSpeed * dt;
+  let _delta = ex._currentSpeed * dt;
+  if(isFinite(_searchStopX))_delta=Math.min(_delta,Math.max(0,_searchStopX-ex.worldX));
   ex.worldX += _delta;
   if(window._combat && window._combat.allies){
     if(window._combat.allies[0]){

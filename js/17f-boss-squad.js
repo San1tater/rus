@@ -100,23 +100,31 @@
   function groupOf(bid){ return window.BOSS_SQUAD_DATA && window.BOSS_SQUAD_DATA[bid]; }
   function baseBossId(bid){ return String(bid || '').replace(/_ii$/,''); }
   function ammoFor(id, rarity){
-    const d=AMMO[id]; if(!d) throw new Error('Unknown squad ammo: '+id);
+    let d=AMMO[id]; if(!d) throw new Error('Unknown squad ammo: '+id);
+    /* 編組實彈不使用傳奇彈；同口徑、同用途的最高非傳奇彈保留原有戰術梯度。 */
+    if(d.rarity==='傳奇'){
+      const enemyOnly=!!d.enemyOnly,legendaryIndex=RARITY_ORDER.indexOf('傳奇');
+      const candidates=Object.keys(AMMO).filter(function(aid){
+        const def=AMMO[aid],ri=RARITY_ORDER.indexOf(def.rarity);
+        return def.cal===d.cal&&!!def.enemyOnly===enemyOnly&&ri>=0&&ri<legendaryIndex;
+      }).sort(function(a,b){return RARITY_ORDER.indexOf(AMMO[b].rarity)-RARITY_ORDER.indexOf(AMMO[a].rarity);});
+      if(candidates.length){id=candidates[0];d=AMMO[id];}
+    }
     return { id:id, rarity:d.rarity || rarity || '一般', def:d };
   }
   function makeWeapon(spec){
     if(!spec) return null;
     const def=WEAPONS[spec.id]; if(!def) throw new Error('Unknown squad weapon: '+spec.id);
     const ammo=ammoFor(spec.ammo, spec.rarity);
-    /* 戰鬥狀態固定為傳奇；彈種仍由小隊的戰術配置決定。掉落品級在結算時另行隨機。 */
-    return { id:spec.id, rarity:'傳奇', ammoId:ammo.id, ammoRarity:ammo.rarity,
+    return { id:spec.id, rarity:spec.rarity || '一般', ammoId:ammo.id, ammoRarity:ammo.rarity,
       ammoInMag:def.mag, magsLeft:spec.mags, magSize:def.mag,
       dmg:ammo.def.dmg, penMM:ammo.def.penMM || 0 };
   }
   function makeActor(source, bid, index){
     source=JSON.parse(JSON.stringify(source));
     const a=Object.assign({}, source);
-    a.rarity='傳奇';
-    a.helmetRarity='傳奇'; a.bodyRarity='傳奇';
+    a.rarity=source.rarity || (source.behavior && source.behavior.gearRarity) || '一般';
+    a.helmetRarity=source.helmetRarity || a.rarity; a.bodyRarity=source.bodyRarity || a.rarity;
     a.eid='raider_vet'; a.bossMemberId=source.id; a.id=source.id; a.bossId=bid;
     a.name=source.name; a.isBoss=false; a.isSquadMember=true; a.isPlayer=false;
     a.hp=Math.max(1,Math.round(ENEMIES[a.eid].hp*(RARITY_MULT[a.rarity]||1))); a.maxHp=a.hp;
@@ -124,7 +132,7 @@
     a.secondaryWeapon=makeWeapon(source.secondary);
     a._activeWeapon=null; a._exhaustedWeapons={};
     a.helmet=source.helmet; a.body=source.body; a.shoes=source.shoes||null;
-    a.shoesRarity='傳奇';
+    a.shoesRarity=source.shoesRarity || a.rarity;
     const headArmor=a.helmet ? equipArmorValue(a.helmet,a.helmetRarity) : 0;
     const bodyArmor=a.body ? equipArmorValue(a.body,a.bodyRarity) : 0;
     const shoesArmor=a.shoes ? equipArmorValue(a.shoes,a.shoesRarity) : 0;
@@ -137,7 +145,7 @@
     a._nextFireAt=performance.now()+600+index*170;
     a._nextRepositionAt=performance.now()+1500+index*300;a._patrolAnchorX=a.worldX;a._patrolStage=index%2;
     a._moveAnimName='idle'; a._moveAnimStart=performance.now();
-    a._behavior=Object.assign({},source.behavior,{gearRarity:'傳奇'});
+    a._behavior=Object.assign({},source.behavior,{gearRarity:a.rarity});
     a.hitBase=a._behavior.hitBase;
     a.detectableR=window.getEntityDetectableR(a);
     a._known=false;
@@ -698,11 +706,31 @@
 
   /* ===== 玩家實彈 → 指定成員 ===== */
   function lootForActor(a){if(!a._pendingLoot)a._pendingLoot=rollEnemyLoot(a,{degrade:true,boss:true});return a._pendingLoot;}
+  function bossClearAmmoReward(){
+    const equipped=state.player&&state.player.equipped||{};
+    for(const slot of ['primary','secondary']){
+      const weapon=equipped[slot]&&itemDef(equipped[slot]);
+      if(!weapon||!weapon.cal)continue;
+      const candidates=Object.keys(AMMO).filter(function(id){
+        const def=AMMO[id];return def.cal===weapon.cal&&def.rarity==='傳奇'&&!def.enemyOnly;
+      }).sort(function(a,b){
+        return (AMMO[b].penMM||0)-(AMMO[a].penMM||0)||(AMMO[b].dmg||0)-(AMMO[a].dmg||0);
+      });
+      if(candidates.length)return[{id:candidates[0],rarity:'傳奇',count:Math.max(1,weapon.mag||30)}];
+    }
+    return[];
+  }
   function collectDeadLoot(b,commit){
     const loot=[];
     for(const a of actorsOf(b)){
       if(a.hp>0)continue;
       const drops=lootForActor(a);for(const d of drops){loot.push(d);if(commit)invAdd(d.id,d.rarity,d.count);}
+    }
+    const s=squadOf(b);
+    /* 全滅獎勵只在同一條結算入口生成；撤離、彈盡與部分擊殺都不會取得。 */
+    if(s&&actorsOf(b).length>0&&aliveActors(b).length===0){
+      if(!s._clearAmmoReward)s._clearAmmoReward=bossClearAmmoReward();
+      for(const d of s._clearAmmoReward){loot.push(d);if(commit)invAdd(d.id,d.rarity,d.count);}
     }
     return loot;
   }
@@ -1128,9 +1156,13 @@
 
   window._rollSweepLoot=function(bid){
     const s=window._lastSweepSquad;if(!s||s.bid!==bid)return[];
-    if(s.lootSettled)return s.settledLoot||[];
-    const b=battle&&battle._squad===s?battle:{_squad:s};
-    const result=collectDeadLoot(b,true);s.lootSettled=true;s.settledLoot=result.slice();
+    if(!s.lootSettled){
+      const b=battle&&battle._squad===s?battle:{_squad:s};
+      s.settledLoot=collectDeadLoot(b,false).slice();s.lootSettled=true;
+    }
+    /* 同一場只生成一次；每一次掃蕩份額各自入帳，避免畫面 N 份、庫存一份。 */
+    const result=s.settledLoot||[];
+    for(const d of result)invAdd(d.id,d.rarity,d.count);
     return result;
   };
 
