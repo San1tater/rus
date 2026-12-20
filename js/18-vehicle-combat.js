@@ -1829,12 +1829,10 @@ c._forceLeaveAt = 0;
     c._fireAnim = null;
     c._playerAnimUntil = 0;
     const _exWX = (window._explore && typeof window._explore.worldX === 'number') ? window._explore.worldX : 0;
-    /* v177 修復6：舊邏輯把「後方敵人瞬移到前方 5m」，導致下車一落地被十幾個
-       敵人近身圍殺。改為：只保留前方且活著的敵人（含 0.5m 緩衝），
-       後方敵人直接從交戰列表移除——它們仍在 event content 裡，
-       玩家後續步行時會自然遇到。 */
+    /* 下車不改變敵人的世界位置；左右兩側只保留玩家目前可發現的活敵。 */
+    const _leaveDetectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
     c.enemies = c.enemies.filter(function(e){
-      return e.hp > 0 && isFinite(e.worldX) && e.worldX >= _exWX + 0.5;
+      return e.hp > 0 && isFinite(e.worldX) && Math.abs(e.worldX - _exWX) <= _leaveDetectR;
     });
     /* [v178 R5] 缺陷A2/A3/A4+D：下車後清後方事件 + 復位 ex 狀態。
        引擎/履帶/駕駛員陣亡走 enterWreckMode → 本分支 → 3.5s 後 _finishWreck

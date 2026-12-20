@@ -935,7 +935,7 @@ const BTRSupport = {
   width: 0, height: 0, dpr: 1, raf: null,
   kills: {}, loot: [], killCount: 0, lastTickSec: -1,
   muzzles: [], fireFx: [], dustParticles: [], recoilStates: {}, fireShakes: [], cameraShakes: [],
-  playerClipH: 1.0, playerXOffset: 0, doorOpen: 0, shakeX: 0, shakeY: 0, _finished: false,
+  playerClipH: 1.0, playerXOffset: 0, doorOpen: 0, shakeX: 0, shakeY: 0, _finished: false, _supportReported: false,
 
   fx: {
     smoke: [], tracers: [],
@@ -1090,7 +1090,7 @@ const BTRSupport = {
     this.kills = {}; this.loot = []; this.killCount = 0; this.weaponKills = {}; this.lastTickSec = -1;
     this.fireFx = []; this.dustParticles = []; this.fx.smoke = []; this.fx.tracers = [];
     this.recoilStates = {}; this.fireShakes = []; this.cameraShakes = []; this._resetCameraShake(); this.missiles = []; this.erasedMissilePolys = []; this.erasedBaseImg = null;
-    this.playerClipH = 1.0; this.playerXOffset = 0; this._cameraXOffset = 0; this._finished = false; this._disembarkReadyAt = null; this._disembarkPlan = null;
+    this.playerClipH = 1.0; this.playerXOffset = 0; this._cameraXOffset = 0; this._finished = false; this._supportReported = false; this._disembarkReadyAt = null; this._disembarkPlan = null;
     /* rev-gl-atgm-fix: 按 wid 记录首发射，避免并列机枪 pkt 抢先消耗 */
     this._cannonFirstShotDone = {};
  this._disembarked = false;
@@ -1188,6 +1188,16 @@ const BTRSupport = {
     const el = (now - this.startTime) / 1000;
     this._update(el, now);
     this._updateWorldMotion(now);
+    if(this.phase === 'wreck'){
+      const px = _vehicleScreenX(this) * this.width;
+      if(px + this.targetW < 0 || px > this.width){
+        /* 殘骸完全離屏後結束所屬循環；可見期間仍逐幀按世界座標投影。 */
+        this._finished = true;
+        try { this._cleanup(); }
+        finally { this.active = false; this.phase = null; }
+        return;
+      }
+    }
     const ownsScene = (typeof currentTab === 'undefined' || currentTab === 'explore') ||
       (currentTab === 'combat' && window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep);
     if(ownsScene) this._render(now);
@@ -1209,6 +1219,8 @@ const BTRSupport = {
       this.wreckStartTime = this._phaseStartedAt;
       this._wreckStartClipAt = this._phaseStartedAt;
       this._lastWreckTick = this._phaseStartedAt;
+      /* 支援在癱瘓落地時結算；殘骸只保留世界呈現，不代表支援仍在進行。 */
+      this._finishSupportAndLog();
     }
   },
 
@@ -2274,6 +2286,8 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
   },
 
   _finishSupportAndLog(){
+    if(this._supportReported) return;
+    this._supportReported = true;
     const vid = this.vehicleId;
     const vehName = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
     const exp = (this.killCount || 0) * 10;
@@ -2327,7 +2341,7 @@ _suspend(){
       erasedMissilePolys: this.erasedMissilePolys,
       erasedMissileImgs: this.erasedMissileImgs, erasedBaseImg: this.erasedBaseImg,
       kills: this.kills, loot: this.loot, killCount: this.killCount, weaponKills: this.weaponKills,
-      _finished: this._finished, _cannonFirstShotDone: this._cannonFirstShotDone,
+      _finished: this._finished, _supportReported: this._supportReported, _cannonFirstShotDone: this._cannonFirstShotDone,
       _snap: this._snap, _ammoSnap: this._ammoSnap, _disembarked: this._disembarked, _rosterIds: this._rosterIds,
       lastTickSec: this.lastTickSec,
       wreckPauseStart: this.wreckPauseStart, wreckPauseDuration: this.wreckPauseDuration,
@@ -2387,7 +2401,7 @@ _suspend(){
     this.erasedBaseImg = s.erasedBaseImg || null;
     this.kills = s.kills || {}; this.loot = s.loot || [];
     this.killCount = s.killCount || 0; this.weaponKills = s.weaponKills || {};
-    this._finished = s._finished; this._cannonFirstShotDone = s._cannonFirstShotDone || {};
+    this._finished = s._finished; this._supportReported = !!s._supportReported; this._cannonFirstShotDone = s._cannonFirstShotDone || {};
     this._snap = s._snap; this._ammoSnap = s._ammoSnap; this._disembarked = s._disembarked; this._rosterIds = s._rosterIds; this._disembarkPlan = s.disembarkPlan || null;
     this.lastTickSec = s.lastTickSec; this._lastTick = performance.now();
     this.wreckPauseStart = s.wreckPauseStart ? s.wreckPauseStart + gap : s.wreckPauseStart;

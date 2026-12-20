@@ -12,9 +12,9 @@ function num(v,d){return typeof v==='number'&&isFinite(v)?v:d;}
 function lm(d){return mul(mul(T(d[0],d[1]),R(d[2])),T(-d[5],-d[6]));}
 function far(d){return d[5]<d[3]*0.5?d[3]:0;}
 function an(a){a=B.alias[a]||a||'idle';return B.anim.R[a]?a:'idle';}
-function fr(f,a,i){var F=(f==='L')?'L':'R',n=an(a),A=B.anim[F][n]||B.anim[F].idle,k=i|0;
+function fr(f,a,i,cfg){var F=(f==='L')?'L':'R',n=an(a),A=B.anim[F][n]||B.anim[F].idle,k=i|0;
 if(A.loop)k=((k%A.fc)+A.fc)%A.fc;else k=Math.max(0,Math.min(A.fc-1,k));
-var raw=A.f[k],d=typeof wpFramePose==='function'?wpFramePose(F,raw,n):raw;
+var raw=A.f[k],d=typeof wpFramePose==='function'?wpFramePose(F,raw,n,cfg):raw;
 return{A:A,d:d,raw:raw,i:k,name:n,F:F};}
 function fps(a){return(B.anim.R[an(a)]||B.anim.R.idle).fps;}
 function fc(a){return(B.anim.R[an(a)]||B.anim.R.idle).fc;}
@@ -131,20 +131,54 @@ function wpSolvePose(f,frame,c,deg,nativeW,actionName){
   }
   if(!front||!back||!W)return null;return{front:front.rows,back:back.rows,shift:shift,gunDeg:gunDeg,gunMatrix:W,poseKey:wpPoseKey(c,actionName),frontTarget:frontTarget,backTarget:backTarget,frontScale:front.scale,backScale:back.scale,supportLambda:lambda,reference:ref};
 }
-function wpFramePose(f,frame,actionName){
-  if(!WP||!frame)return frame;var c=weaponCfg(WP.slot,WP.weaponId);if(!c)return frame;
-  var nativeW=wpNativeGun(f,frame,c),nativeAngle=nativeW?wpWrap(Math.atan2(nativeW[1],nativeW[0])/D):(f==='L'?180:0),deg=wpWrap(WP.worldAngle-nativeAngle),out=wpSolvePose(f,frame,c,deg,nativeW,actionName);if(!out)return Object.assign({},frame,{__poseFallback:true});var rows=frame.L.slice(),ix=B.ix;
+var FC=new WeakMap();
+function wpFrameRows(frame,out,c,fallback){
+  var rows=frame.L.slice(),ix=B.ix;
   rows[ix.front_upper_arm]=out.front[0];rows[ix.front_forearm]=out.front[1];rows[ix.back_upper_arm]=out.back[0];rows[ix.back_forearm]=out.back[1];
-  return Object.assign({},frame,{L:rows,__poseShift:out.shift,__poseGunDeg:out.gunDeg,__poseGunMatrix:out.gunMatrix,__poseKey:out.poseKey});
+  return Object.assign({},frame,{L:rows,__poseShift:out.shift,__poseGunDeg:out.gunDeg,__poseGunMatrix:out.gunMatrix,__poseKey:out.poseKey,__poseWeaponId:c.id,__poseFallback:!!fallback});
 }
-function wpGunPose(f,q,c,W){
-  if(!WP||key(WP.weaponId)!==c.id)return W;if(q.d&&q.d.__poseGunMatrix&&q.d.__poseKey===wpPoseKey(c,q.name))return q.d.__poseGunMatrix;
-  var frame=q.raw||q.d,nativeAngle=W?wpWrap(Math.atan2(W[1],W[0])/D):(f==='L'?180:0),deg=wpWrap(WP.worldAngle-nativeAngle),out=wpSolvePose(f,frame,c,deg,W,q.name);return out?out.gunMatrix:W;
+function wpSolveFrame(f,frame,c,worldAngle,depth,actionName){
+  var previous=WP,out=null;
+  WP={worldAngle:worldAngle,depth:depth||0,slot:c.slot,weaponId:c.id};
+  try{
+    for(var attempt=0;attempt<2&&!out;attempt++){
+      var nativeW=wpNativeGun(f,frame,c),nativeAngle=nativeW?wpWrap(Math.atan2(nativeW[1],nativeW[0])/D):(f==='L'?180:0),deg=wpWrap(worldAngle-nativeAngle);
+      out=wpSolvePose(f,frame,c,deg,nativeW,actionName);
+      if(!out&&c.id!=='ak74'){
+        c=weaponCfg('primary','ak74');WP.slot='primary';WP.weaponId='ak74';
+      }
+    }
+  }finally{WP=previous;}
+  return out?{out:out,c:c}:null;
 }
-function gunM(f,q,c){if(WP&&key(WP.weaponId)===c.id&&q.d&&q.d.__poseGunMatrix&&q.d.__poseKey===wpPoseKey(c,q.name))return q.d.__poseGunMatrix;var W=wpNativeGun(f,q.raw||q.d,c);return W?wpGunPose(f,q,c,W):null;}
+function wpReferenceFrame(f,frame){
+  var ref=wpReferencePose(f);if(!ref)return null;
+  function chain(up,lo,uv,r){
+    var g=wpArmInfo(up,lo,uv),E=wpAdd(g.S,{x:Math.cos(r.upper*D)*r.side,y:Math.sin(r.upper*D)*r.side}),H=wpAdd(E,{x:Math.cos(r.fore*D)*r.side,y:Math.sin(r.fore*D)*r.side});
+    return wpArmRows(g,E,H);
+  }
+  var ix=B.ix,out={front:chain(frame.L[ix.front_upper_arm],frame.L[ix.front_forearm],B.uv[f],ref.front),back:chain(frame.L[ix.back_upper_arm],frame.L[ix.back_forearm],null,ref.back),shift:{x:0,y:0},gunDeg:f==='L'?155:25,gunMatrix:null,poseKey:''};
+  return wpFrameRows(frame,out,{id:'ak74'},true);
+}
+function wpFramePose(f,frame,actionName,drawCfg){
+  if(!frame)return frame;
+  var pose=WP,c=drawCfg||(pose?weaponCfg(pose.slot,pose.weaponId):weaponCfg('primary','ak74'));
+  if(!c)c=weaponCfg('primary','ak74');
+  var cacheKey=!pose?c.id+'|'+actionName+'|'+f:null,cache=cacheKey?FC.get(frame):null;
+  if(cache&&cache[cacheKey])return cache[cacheKey];
+  var solved=wpSolveFrame(f,frame,c,pose?pose.worldAngle:(f==='L'?155:25),pose?pose.depth:0,actionName),out=solved?wpFrameRows(frame,solved.out,solved.c,!pose):wpReferenceFrame(f,frame);
+  if(cacheKey){if(!cache){cache={};FC.set(frame,cache);}cache[cacheKey]=out;}
+  return out;
+}
+function wpGunPose(f,q,c){
+  if(q.d&&q.d.__poseGunMatrix&&q.d.__poseWeaponId===c.id&&(!WP||q.d.__poseKey===wpPoseKey(c,q.name)))return q.d.__poseGunMatrix;
+  var posed=wpFramePose(f,q.raw||q.d,q.name,c);
+  return posed&&posed.__poseWeaponId===c.id?posed.__poseGunMatrix:null;
+}
+function gunM(f,q,c){return wpGunPose(f,q,c);}
 function anchorPt(f,d){var uv=B.uv[f];return P(lm(d),d[3]*uv.u,d[4]*uv.v);}
 function muzzle(slot,id,a,i,flip){var c=weaponCfg(slot,id);if(!c)return null;var b=boxOf(c);if(!b)return null;
-var f=flip?'L':'R',q=fr(f,a,i),W=gunM(f,q,c);if(!W)return null;
+var f=flip?'L':'R',q=fr(f,a,i,c),W=gunM(f,q,c);if(!W)return null;
 var mz=B.muzzle[c.id]||{x:c.trim.w-1,y:c.trim.h/2};
 return P(W,(mz.x/Math.max(1,c.trim.w))*b.bw,-b.bh/2+(mz.y/Math.max(1,c.trim.h))*b.bh);}
 function hand(a,i,flip){var f=flip?'L':'R',q=fr(f,a,i);return anchorPt(f,q.d.L[B.gun]);}
@@ -186,7 +220,7 @@ else if(p.t==='sack')out.push({x:p.x,y:p.y+28,w:87,h:118});
 else if(p.t==='shovel')out.push({x:p.x,y:p.y+120,w:60,h:250});
 else if(p.t==='flask')out.push({x:p.x,y:p.y+50,w:80,h:130});}
 return out;}
-function bbox(a,i,flip,cfg,opt){opt=opt||{};var f=flip?'L':'R',q=fr(f,a,i);
+function bbox(a,i,flip,cfg,opt){opt=opt||{};var f=flip?'L':'R',q=fr(f,a,i,cfg);
 var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
 function add(p){if(p.x<x0)x0=p.x;if(p.y<y0)y0=p.y;if(p.x>x1)x1=p.x;if(p.y>y1)y1=p.y;}
 function rect(m,cx,cy,hx,hy){add(P(m,cx-hx,cy-hy));add(P(m,cx+hx,cy-hy));add(P(m,cx+hx,cy+hy));add(P(m,cx-hx,cy+hy));}
@@ -228,8 +262,7 @@ if(p.t==='sack')drawHandItemUnit(ctx,{handItemType:'sack',bagX:p.x,bagY:p.y});
 else if(p.t==='shovel')drawHandItemUnit(ctx,{handItemType:'shovel',anchorX:p.x,anchorY:p.y});
 else if(p.t==='clipboard')drawHandItemUnit(ctx,{handItemType:'clipboard',armMidX:p.x,armMidY:p.y});
 else if(p.t==='flask')drawHandItemUnit(ctx,{handItemType:'flask',flaskPositions:[{x:p.x,y:p.y}]});}
-function draw(ctx,px,py,s,o){o=o||{};var f=o.flip?'L':'R',q=fr(f,o.anim,o.frame);
-var c=o.weaponId?weaponCfg(o.slot,o.weaponId):null;
+function draw(ctx,px,py,s,o){o=o||{};var f=o.flip?'L':'R',c=o.weaponId?weaponCfg(o.slot,o.weaponId):null,q=fr(f,o.anim,o.frame,c);
 var pl=propPlan(q,o),ord=B.order[f],i;
 ctx.save();ctx.translate(px,py);ctx.scale(s,s);ctx.translate(-FX,-FY);
 for(i=0;i<ord.length;i++){var id=ord[i];

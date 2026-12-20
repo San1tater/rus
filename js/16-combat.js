@@ -539,6 +539,13 @@ window._ensureCombatFrameLayers = function(){
     fl.style.cssText = 'position:absolute;left:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
     z1.appendChild(fl);
   }
+  let pl = document.getElementById('passenger-left-explore');
+  if(!pl){
+    pl = document.createElement('div');
+    pl.id = 'passenger-left-explore';
+    pl.style.cssText = 'position:absolute;left:8px;width:40px;pointer-events:none;z-index:22;display:flex;flex-direction:column;gap:4px;';
+    z1.appendChild(pl);
+  }
 };
 
 function _setupCanvas(){
@@ -1389,12 +1396,12 @@ function _passengerAutonomousActive(c){
   }
   return false;
 }
-function _isDiscovered(en, evWorldX, isV, p, ex, observerX){
+function _isDiscovered(en, evWorldX, isV, p, ex, observerX, observerOnly){
   const dist = Math.abs(evWorldX - (typeof observerX === 'number' ? observerX : ex.worldX));
   const _R = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR : function(){ return 80; };
-  /* 參戰名單 = 任一方發現對方（氣泡另有 R_目標 閘門，見 _renderFrames） */
   if(dist <= _R(p)) return true;
-  if(dist <= _R(en)) return true;
+  /* 切回戰鬥只讀觀察者範圍；自主載員搜敵仍沿用原本的雙向發現。 */
+  if(!observerOnly && dist <= _R(en)) return true;
   return false;
 }
 
@@ -1408,27 +1415,24 @@ function _syncWorldEnemies(now){
   const isV = c.sceneType === 'vehicle' && _p.isVehicle;
   for(const node of ex.nodes){
     for(const ev of node.events){
-      if(ev.cleared) continue;
-      if(ev.type !== 'combat' || ev.worldX - ex.worldX < -.5) continue;
-      if(!ev.content || !ev.content.length) continue;
+      if(ev.cleared || ev.type !== 'combat' || !ev.content || !ev.content.length) continue;
       for(let j = 0; j < ev.content.length; j++){
         const en = ev.content[j];
-        if(!en || en.hp <= 0) continue;
-        if(_activeSet.has(en)) continue;
-        let discovered = _isDiscovered(en, ev.worldX, isV, _p, ex);
+        if(!en || en.hp <= 0 || _activeSet.has(en)) continue;
+        if(typeof en._initWorldX !== 'number' || !isFinite(en._initWorldX)){
+          en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
+          en._initWorldX = en.worldX;
+        }
+        let discovered = _isDiscovered(en, en.worldX, isV, _p, ex, ex.worldX, true);
         if(!discovered && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerAutonomous', 'ally')){
           for(let ai = 1; ai < c.allies.length; ai++){
             const a = c.allies[ai];
             if(!a || !a.isPassenger || a.hp <= 0 || a._retreating || a._spawnAt) continue;
             if(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a)) continue;
-            if(_isDiscovered(en, ev.worldX, false, a, ex, a.worldX)){ discovered = true; break; }
+            if(_isDiscovered(en, en.worldX, false, a, ex, a.worldX)){ discovered = true; break; }
           }
         }
         if(!discovered) continue;
-        if(typeof en._initWorldX !== 'number' || !isFinite(en._initWorldX)){
-          en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
-          en._initWorldX = en.worldX;
-        }
         window._setEnemyEvent(en, ev);
         if(typeof en._nextFireAt !== 'number') en._nextFireAt = performance.now() + 600;
         c.enemies.push(en);
@@ -3754,13 +3758,11 @@ if(typeof window._getWeaponBullets === 'function'){
   _renderBattleFX(ctx, c, ctxTop);
 }
 window._renderEnemyDistanceFrames = function(enemies, px, viewX, sm){
-  const layer = document.getElementById('combat-frames');
-  if(!layer) return;
-  const alive = (enemies || []).filter(function(e){ return e && e.hp > 0 && !e.isBoss; });
-  alive.sort(function(a, b){ return Math.abs(a.worldX - px) - Math.abs(b.worldX - px); });
-  const cameraX = typeof viewX === 'number' ? viewX : px;
-  let html = '', shown = 0, remaining = 0;
-  for(const e of alive){
+  const layers = {left:document.getElementById('combat-frames-left'),right:document.getElementById('combat-frames')};
+  if(!layers.left && !layers.right) return;
+  const groups = {left:[],right:[]}, cameraX = typeof viewX === 'number' ? viewX : px;
+  for(const e of enemies || []){
+    if(!e || e.hp <= 0 || e.isBoss || typeof e.worldX !== 'number') continue;
     const d = Math.abs(e.worldX - px);
     const detectR = typeof getEntityDetectableR === 'function' ? getEntityDetectableR(e) :
       ((typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[e.rarity]) ? ENEMY_DETECTABLE_R[e.rarity] : 225);
@@ -3768,15 +3770,23 @@ window._renderEnemyDistanceFrames = function(enemies, px, viewX, sm){
     const srw = sm && sm.screenRightWorld ? sm.screenRightWorld : 2;
     const sx = EXPLORE_HERO_X_RATIO + ((e.worldX - cameraX) / srw) * (1 - EXPLORE_HERO_X_RATIO);
     if(sx >= -0.02 && sx <= 1.02) continue;
-    if(shown >= 2){ remaining++; continue; }
-    shown++;
-    const rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[e.rarity] || '#e0e0e0';
-    const arc = Math.round(Math.max(0, e.hp / e.maxHp) * 360);
-    const txt = typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (d < 1 ? d.toFixed(1) : String(Math.round(d)));
-    html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#ffb300">' + txt + '</div></div>';
+    groups[sx < -0.02 ? 'left' : 'right'].push({enemy:e,distance:d});
   }
-  if(remaining) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
-  if(layer.innerHTML !== html) layer.innerHTML = html;
+  for(const side of ['left','right']){
+    const layer = layers[side];if(!layer) continue;
+    const list = groups[side];list.sort(function(a,b){return a.distance - b.distance;});
+    let html = '', remaining = 0;
+    for(let i = 0; i < list.length; i++){
+      if(i >= 2){remaining++;continue;}
+      const e = list[i].enemy, d = list[i].distance;
+      const rc = {'破舊':'#b87333','一般':'#e0e0e0','庫存':'#4caf50','精品':'#2196f3','傳奇':'#ffb300'}[e.rarity] || '#e0e0e0';
+      const arc = Math.round(Math.max(0, e.hp / e.maxHp) * 360);
+      const txt = typeof window._fmtDistN === 'function' ? window._fmtDistN(d) : (d < 1 ? d.toFixed(1) : String(Math.round(d)));
+      html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + rc + ';background:conic-gradient(#e05252 0deg ' + arc + 'deg, rgba(20,18,16,0.95) ' + arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#ffb300">' + txt + '</div></div>';
+    }
+    if(remaining) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
+    if(layer.innerHTML !== html) layer.innerHTML = html;
+  }
 };
 
 function _renderFrames(){
@@ -3784,17 +3794,19 @@ function _renderFrames(){
   if(!c) return;
   const layerR = document.getElementById('combat-frames');
   const layerL = document.getElementById('combat-frames-left');
-  if(!layerR && !layerL) return;
+  const layerP = document.getElementById('passenger-left-explore');
+  if(!layerR && !layerL && !layerP) return;
 if(c.sweep){
   if(layerR && layerR.innerHTML) layerR.innerHTML = '';
   if(layerL && layerL.innerHTML) layerL.innerHTML = '';
+  if(layerP && layerP.innerHTML) layerP.innerHTML = '';
   return;
 }
   const px = c.allies[0] ? c.allies[0].worldX : 0;
 
   window._renderEnemyDistanceFrames(c.enemies, px, px, c.sm);
 
-  if(layerL){
+  if(layerP){
     const ex = window._explore;
     const fw = ex.passengersFollowing || [];
     const _nowMsFF = Date.now();
@@ -3832,7 +3844,7 @@ if(c.sweep){
       html += '<div style="width:32px;height:32px;border-radius:50%;border:2px solid ' + _rc + ';background:conic-gradient(#4caf50 0deg ' + _arc + 'deg, rgba(20,18,16,0.95) ' + _arc + 'deg 360deg);box-sizing:border-box;position:relative"><div style="position:absolute;inset:3px;border-radius:50%;background:rgba(14,12,10,0.95);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:' + _rc + '">' + dTxt + '</div></div>';
     }
     if(remaining > 0) html += '<div style="width:32px;height:32px;border-radius:50%;border:1px solid #7a6f60;background:rgba(14,12,10,.9);display:flex;align-items:center;justify-content:center;font-size:10px;color:#a89a85">+' + remaining + '</div>';
-    if(layerL.innerHTML !== html) layerL.innerHTML = html;
+    if(layerP.innerHTML !== html) layerP.innerHTML = html;
   }
 }
 
@@ -3939,10 +3951,10 @@ window._combatPlayerAdvance = function(delta){
   if(c.sceneType === 'vehicle') return;
   const p = c.allies[0];
   if(!p) return;
-  /* 只限制玩家越過碰撞邊界，不把身後敵人推到前方；左右目標仍由原索敵邏輯處理。 */
+  /* 只限制玩家越過前方碰撞邊界；左側敵人參與雙向接戰，不向後鉗住玩家。 */
   let boundary = Infinity;
   for(const enemy of c.enemies){
-    if(enemy && enemy.hp > 0 && typeof enemy.worldX === 'number') boundary = Math.min(boundary, enemy.worldX - 0.5);
+    if(enemy && enemy.hp > 0 && typeof enemy.worldX === 'number' && enemy.worldX >= p.worldX) boundary = Math.min(boundary, enemy.worldX - 0.5);
   }
   if(p.worldX > boundary){
     p.worldX = boundary;

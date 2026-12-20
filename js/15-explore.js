@@ -862,8 +862,6 @@ paint();}
 
 function _renderPass(now){
   const ex = window._explore;
-  const _legacyLeft = document.getElementById('passenger-left-explore');
-  if(_legacyLeft) _legacyLeft.remove();
   if(!ex.passengersFollowing) ex.passengersFollowing = [];
   const ps = _passengerState();
   const _c = ps.combat;
@@ -1387,18 +1385,16 @@ grenades: passengerGrenadeRefs(p)
   const enemies = [];
   for(const _node of ex.nodes){
     for(const _e of _node.events){
-      if(_e.cleared) continue;
-      if(_e.type !== 'combat' || _e.worldX - ex.worldX < -.5) continue;
-      if(!_e.content || !_e.content.length) continue;
+      if(_e.cleared || _e.type !== 'combat' || !_e.content || !_e.content.length) continue;
       for(let _j = 0; _j < _e.content.length; _j++){
         const _en = _e.content[_j];
-        if(!_en || _en.hp <= 0) continue;
-        if(enemies.indexOf(_en) !== -1) continue;
-        if(!_isDiscovered(_en, _e.worldX, isV, allies[0], ex)) continue;
+        if(!_en || _en.hp <= 0 || enemies.indexOf(_en) !== -1) continue;
         if(typeof _en._initWorldX !== 'number' || !isFinite(_en._initWorldX)){
           _en.worldX = _e.worldX + (_j - (_e.content.length - 1) / 2) * 1.5;
           _en._initWorldX = _en.worldX;
         }
+        /* 雙向只讀玩家目前可發現的實際敵人位置；範圍外不搬動、不清除。 */
+        if(!_isDiscovered(_en, _en.worldX, isV, allies[0], ex, ex.worldX, true)) continue;
         window._setEnemyEvent(_en, _e);
         enemies.push(_en);
       }
@@ -2002,11 +1998,9 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
         if(_ev.cleared || (_supportEventScan && _ev.type === 'combat') || (_searching && _ev.type !== 'combat')) continue;
         const _d = _ev.worldX - ex.worldX;
         if(_ev.type === 'combat'){
-          if(_d < 0) continue;
-          let _ed = 80;
-          if(_ev.content && _ev.content[0] && _ev.content[0].detectableR) _ed = _ev.content[0].detectableR;
-          const _dr = Math.max(pd, _ed);
-          if(_d <= _dr && _d <= _maxRange && _d < _bestD){ _bestEv = _ev; _bestD = _d; }
+          const _distance = Math.abs(_d);
+          /* 左側近敵同樣接戰；左右範圍外只不建立本次 session，不搬動或清除事件。 */
+          if(_distance <= pd && _distance <= _maxRange && _distance < _bestD){ _bestEv = _ev; _bestD = _distance; }
         } else {
           /* 非戰鬥事件沒有發現距離；搜索點與空點都在實際抵達時處理。 */
           const _reach = Math.abs(_d);
