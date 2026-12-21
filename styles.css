@@ -437,7 +437,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .radio-btn[data-mode="sweep"]{border-color:#a45ede;color:#a45ede;background:rgba(30,20,40,.85)}
 .radio-btn[data-mode="challenge"]{border-color:var(--c-accent)}
 .radio-btn.on{border-color:var(--c-accent);background:#3a2a15}
-.ui-icon{display:inline-block;vertical-align:middle;object-fit:contain;flex:0 0 auto}
 .gp-plot.built[data-type="distillery"]{background-image:url('icons/garden/distillery_bg.png')}
 .radio-btn.cooldown{border-color:#5a5040;color:#7a6f60;background:rgba(20,20,20,.85)}
 .radio-btn.empty{border-color:#5a2a2a;color:#7a4a4a;background:rgba(30,15,15,.85)}
@@ -1286,7 +1285,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .skill-node.unlocked{border-color:var(--branch,#e8a33d);background:#1d1d18;box-shadow:inset 0 0 0 1px #3a3529}
 .skill-node.available::after,.skill-node.unlocked::after{position:absolute;top:4px;right:4px;width:17px;height:17px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:12px;font-weight:bold;line-height:1}
 .skill-node.available::after{content:'+';color:#0e0c0a;background:var(--branch,#e8a33d)}
-.skill-node.unlocked::after{content:'';background:var(--branch,#e8a33d) url('icons/ui/check.svg') center/12px no-repeat}
+.skill-node.unlocked::after{content:'✓';color:#0e0c0a;background:var(--branch,#e8a33d)}
 .skill-node.available:hover{border-color:#d7c6a5}
 .skill-node:focus-visible{outline:2px solid #e8a33d;outline-offset:2px}
 .skill-detail-text{color:#d7c6a5;font-size:13px;line-height:1.65;margin-bottom:12px}

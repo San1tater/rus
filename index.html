@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
 <title>廢土求生 v17.5</title>
   <link rel="icon" href="editor/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=cdb8853bb3">
+  <link rel="stylesheet" href="styles.css?v=d11e2fe3a4">
 <style id="btn-geom">
 /* ===== btn-geom: 全站按鍵幾何唯一真相，28px；顏色不動 ===== */
 /* ===== rev-btn-unify: 全遊戲按鍵幾何統一（靜態一次注入；顏色一律不动） ===== */
@@ -61,24 +61,24 @@ button:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-p
     </div>
   </div>
   <nav id="tabbar">
-    <div class="tab active" data-tab="explore"><div class="ico"><img class="ui-icon" src="icons/ui/compass.svg" style="width:16px;height:16px;object-fit:contain" alt=""></div><div>探索</div></div>
-    <div class="tab" data-tab="combat"><div class="ico"><img class="ui-icon" src="icons/ui/sword.svg" style="width:16px;height:16px;object-fit:contain" alt=""></div><div>戰鬥</div></div>
-    <div class="tab" data-tab="garden"><div class="ico"><img class="ui-icon" src="icons/ui/garden.svg" style="width:16px;height:16px;object-fit:contain" alt=""></div><div>後院</div></div>
-    <div class="tab" data-tab="base"><div class="ico"><img class="ui-icon" src="icons/ui/base.svg" style="width:16px;height:16px;object-fit:contain" alt=""></div><div>基地</div></div>
+    <div class="tab active" data-tab="explore"><div class="ico">🧭</div><div>探索</div></div>
+    <div class="tab" data-tab="combat"><div class="ico">⚔️</div><div>戰鬥</div></div>
+    <div class="tab" data-tab="garden"><div class="ico">🌱</div><div>後院</div></div>
+    <div class="tab" data-tab="base"><div class="ico">🏗️</div><div>基地</div></div>
   </nav>
 </div>
 <div id="modal-layer"><div class="modal-bd"></div><div class="modal"></div></div>
 
   <script src="js/asset-manifest.js?v=83bd95f0da"></script>
   <script src="js/00-assets.js?v=3667a0be78"></script>
-  <script src="js/00-utils.js?v=f766e5330e"></script>
+  <script src="js/00-utils.js?v=b35cbb7d0a"></script>
   <script src="js/01-constants.js?v=776e66d370"></script>
-  <script src="js/02-data-items.js?v=b1c1398d4b"></script>
+  <script src="js/02-data-items.js?v=d022dde2df"></script>
   <script src="js/03-data-enemies.js?v=6e4c78830a"></script>
   <script src="js/04-data-regions.js?v=5b1392544f"></script>
   <script src="js/05-data-vehicles.js?v=b98a0a5fc3"></script>
   <script src="js/06-data-boss.js?v=b74712f193"></script>
-  <script src="js/07-data-garden.js?v=da179bc4f5"></script>
+  <script src="js/07-data-garden.js?v=4238151beb"></script>
   <script src="js/08-state.js?v=f35c924355"></script>
   <script src="js/09-damage.js?v=5eb32dce70"></script>
   <script src="js/09a-cover.js?v=71ef52b14c"></script>
@@ -128,29 +128,29 @@ button:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-p
   };
   </script>
   <script src="js/scene-model.js?v=49be7f26bc"></script>
-  <script src="js/13-render-vehicle.js?v=51e5fcbe5a"></script>
-  <script src="js/14-ui-common.js?v=edc84a8c11"></script>
+  <script src="js/13-render-vehicle.js?v=9fa04ed323"></script>
+  <script src="js/14-ui-common.js?v=1b122eddc3"></script>
   <script src="js/strata-runtime.js?v=f76fa06b38"></script>
   <script src="js/strata-world.js?v=63a8656933"></script>
-  <script src="js/15-explore.js?v=369f93915a"></script>
+  <script src="js/15-explore.js?v=579d666807"></script>
   <script src="js/16-combat.js?v=6aaff5fcf1"></script>
-  <script src="js/17a-boss-ui.js?v=718c7fb9e3"></script>
-  <script src="js/17b-boss-combat.js?v=14b6d5bb6e"></script>
+  <script src="js/17a-boss-ui.js?v=9525d6f9e2"></script>
+  <script src="js/17b-boss-combat.js?v=91cbbcc0a5"></script>
   <script src="js/17c-combat-feedback.js?v=91b77aa8b9"></script>
   <script src="js/17d-boss-doorways.js?v=5e4ed032dc"></script>
   <script src="js/17e-boss-squad-data.js?v=ae52c3c669"></script>
   <script src="js/17f-boss-squad.js?v=e877f148bc"></script>
   <script src="js/18-vehicle-combat.js?v=d2dd7063e7"></script>
-  <script src="js/19-garage.js?v=24faa41660"></script>
-  <script src="js/20-station.js?v=6c70a30081"></script>
-  <script src="js/21a-garden-core.js?v=2afb81a5c4"></script>
-  <script src="js/21b-garden-servants.js?v=6f4aedc7db"></script>
-  <script src="js/21c-garden-actors.js?v=37d125c2b4"></script>
-  <script src="js/21d-garden-features.js?v=3478c54d78"></script>
-  <script src="js/21e-garden-log.js?v=2a6d1dcece"></script>
-  <script src="js/22-garden-merchant.js?v=8de9f00ebf"></script>
-  <script src="js/23-garden-raid.js?v=0df3242fa2"></script>
-  <script src="js/24-base.js?v=b46f07dd68"></script>
+  <script src="js/19-garage.js?v=1cc75166f0"></script>
+  <script src="js/20-station.js?v=2606990211"></script>
+  <script src="js/21a-garden-core.js?v=eaa9a003d0"></script>
+  <script src="js/21b-garden-servants.js?v=c6d6424fb5"></script>
+  <script src="js/21c-garden-actors.js?v=db569b135b"></script>
+  <script src="js/21d-garden-features.js?v=090dc7d152"></script>
+  <script src="js/21e-garden-log.js?v=466951d2cd"></script>
+  <script src="js/22-garden-merchant.js?v=6947709c10"></script>
+  <script src="js/23-garden-raid.js?v=6bbccef600"></script>
+  <script src="js/24-base.js?v=dd89a378c3"></script>
   <script src="js/25-boot.js?v=f03d047a30"></script>
 
 </body>
