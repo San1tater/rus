@@ -18,7 +18,8 @@ function armorBreakdownText(id, rarity){
   const mult = RARITY_MULT[rarity] || 1;
   if(def.slot === 'head' && def.subArmor && def.subArmor.length){
     return def.subArmor.map(function(s){
-      const v = Math.round(armorPartDurability(s.level) * mult);
+      const partValue = s.level === 1 ? def.armor / def.subArmor.length : armorPartDurability(s.level);
+      const v = Math.round(partValue * mult);
       const r = ROMAN_NUM[s.level] || '';
       return v + '（' + r + '級）';
     }).join('+');

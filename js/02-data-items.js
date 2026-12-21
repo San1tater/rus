@@ -6,7 +6,7 @@ const TK_MAG={aks74u:30,aks74un:30,ak74:30,ak74n:30,ak74m:30,akm:30,akms:30,akmn
 const ARMOR={
   ssh68:{name:'SSh-68',slot:'head',level:2},
   sssh94:{name:'SSh-94',slot:'head',level:3},
-  kolpak:{name:'Kolpak-1S',slot:'head',level:1,subArmor:[{level:1},{level:1}]},
+  kolpak:{name:'Kolpak-1S',slot:'head',level:1,armor:60,subArmor:[{level:1},{level:1}]},
   '6b47':{name:'6B47',slot:'head',level:3},
   '6b47m':{name:'6B47M',slot:'head',level:3},
   altyn:{name:'Altyn',slot:'head',level:5,subArmor:[{level:5},{level:5}]},
@@ -15,7 +15,7 @@ const ARMOR={
   zsh12m:{name:'ZSh-1-2M',slot:'head',level:4,subArmor:[{level:4},{level:3}]},
   balaclava:{name:'巴拉克拉法面罩',slot:'face',level:1,detectableMult:.90},
   gp7:{name:'GP-7 防毒面具',slot:'face',level:1,detectableMult:.90},
-  ballglasses:{name:'彈道眼鏡',slot:'face',level:1,subArmor:[{level:1}]},
+  ballglasses:{name:'彈道眼鏡',slot:'face',level:1,armor:10,subArmor:[{level:1}]},
   paca:{name:'PACA 軟甲',slot:'top',level:3,coverageMult:1.5},
   '6b13':{name:'6B13',slot:'top',level:4,coverageMult:2},
   '6b13m':{name:'6B13-M',slot:'top',level:4,coverageMult:2},
@@ -106,6 +106,7 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '9x19_pst':{name:'9×19mm PSt',cal:'9x19',dmg:54,penMM:4,rarity:'庫存'},
   '9x19_pso':{name:'9×19mm PSO',cal:'9x19',dmg:59,penMM:2,rarity:'精品'},
   '9x19_cci':{name:'9×19mm Luger CCI',cal:'9x19',dmg:70,penMM:1,rarity:'傳奇'},
+  '9x21_7n28':{name:'9×21mm P 7N28',cal:'9x21',dmg:55,penMM:4,rarity:'一般'},
   '5.45_hp':{name:'5.45×39mm HP',cal:'5.45',dmg:73,penMM:3,rarity:'破舊'},
   '5.45_ps':{name:'5.45×39mm PS',cal:'5.45',dmg:56,penMM:6,rarity:'一般'},
   '5.45_bt':{name:'5.45×39mm BT',cal:'5.45',dmg:44,penMM:9,rarity:'庫存'},
@@ -121,6 +122,7 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '7.62x54_ps':{name:'7.62×54mmR PS',cal:'7.62x54',dmg:84,penMM:8,rarity:'庫存'},
   '7.62x54_bt':{name:'7.62×54mmR BT',cal:'7.62x54',dmg:78,penMM:10,rarity:'精品'},
   '7.62x54_bs':{name:'7.62×54mmR BS',cal:'7.62x54',dmg:72,penMM:18,rarity:'傳奇'},
+  '7.62x54_b32':{name:'7.62×54mmR B-32',cal:'7.62x54',dmg:88,penMM:18,rarity:'傳奇'},
   '9x39_fmj':{name:'9×39mm FMJ',cal:'9x39',dmg:75,penMM:5,rarity:'破舊'},
   '9x39_sp5':{name:'9×39mm SP-5',cal:'9x39',dmg:71,penMM:6,rarity:'一般'},
   '9x39_pab9':{name:'9×39mm PAB-9',cal:'9x39',dmg:62,penMM:9,rarity:'庫存'},
@@ -155,13 +157,18 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
 'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:100, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
 }
 
-/* 現實同級指定彈以五發不穿透為基準；耐久＝該彈遊戲傷害 × 五發 × 覆蓋倍率。
-   只護要害為 1，連胃腹覆蓋為 1.5，另有護襠為 2；不按等級另造耐久倍率。 */
-const ARMOR_REFERENCE_AMMO={1:'9x18_ps',2:'9x19_pst',3:'7.62_ps',4:'7.62x54_ps',5:'7.62_bp',6:'7.62x54_bs'};
+/* 遊戲 2～6 級對應 GOST Br1～Br5；1 級是破片防護，不套用手槍彈公式。
+   指定彈：Br1 9×18 PSt、Br2 9×21 P 7N28、Br3 9×19 PSt 7N21、
+   Br4 7.62×39 PS、Br5 7.62×54R B-32。以指定彈實際每發耐久損耗 × 五發為基準；
+   胸腹覆蓋倍率只表示防護面積，不改變指定彈或防彈等級。 */
+const ARMOR_REFERENCE_AMMO={2:'9x18_pst',3:'9x21_7n28',4:'9x19_pst',5:'7.62_ps',6:'7.62x54_b32'};
 const ARMOR_REFERENCE_SHOTS=5;
 function armorPartDurability(level){
-  const ammo=AMMO[ARMOR_REFERENCE_AMMO[level]];
-  return ammo?ammo.dmg*ARMOR_REFERENCE_SHOTS:0;
+  const ammo=AMMO[ARMOR_REFERENCE_AMMO[level]],mm=ARMOR_LEVEL_TO_MM[level]||0;
+  if(!ammo||!mm)return 0;
+  const penetration=ammo.penMM||0,remaining=penetration-mm;
+  const lost=remaining>0?Math.round(ammo.dmg*Math.min(1,remaining/mm)):(penetration>0?Math.round(ammo.dmg*penetration/mm):0);
+  return lost*ARMOR_REFERENCE_SHOTS;
 }
 function armorItemDurability(id){
   const def=ARMOR[id];
@@ -183,7 +190,10 @@ function armorItemDurability(id){
   return 0;
 }
 for(const _armorId in ARMOR){
-  if(_armorId!=='bplarge')ARMOR[_armorId].armor=armorItemDurability(_armorId);
+  const def=ARMOR[_armorId];
+  if(_armorId==='bplarge')continue;
+  if(def.level===1){if(typeof def.armor!=='number')def.armor=0;}
+  else def.armor=armorItemDurability(_armorId);
 }
 
 /* ===== rev-rpg-tier: 稀有度 → 發射器／彈頭（1:1） =====

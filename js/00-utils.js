@@ -481,17 +481,21 @@ function _playerWeaponForTargets(p,alive,now){
       if(!slotCanFire(slot)) return null;
       w = equippedWeapon(slot);
       p.weapon = w;p.weaponSlot = slot;p.playerWeaponRangeM = _rangeOfWeaponDef(w.def);
-      if(!isAimPartInRange()) return null;
+      /* 手動槽位超出射程只停火，不把「打不到」當成自動切槍理由。 */
+      if(!isAimPartInRange()) return slot === previousSlot ? {weapon:w,target:null} : null;
     } else {
       w = _getPW(slot);if(!w) return null;
       if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = slot;
     }
     const target = boss ? p.bossTarget : _playerTargetForWeapon(p,w,alive);
-    if(!target) return null;
+    if(!target) return slot === previousSlot ? {weapon:w,target:null} : null;
     return _muzzleShotOption(p,target,w) ? {weapon:w,target:target} : null;
   }
   let selected = null;
-  for(const slot of ['primary','secondary','melee']){
+  /* 玩家手動槽位優先；只有目前武器真的無法接戰時才按備用順序切換。 */
+  const slotOrder = [previousSlot || 'primary'];
+  for(const slot of ['primary','secondary','melee']) if(slotOrder.indexOf(slot) < 0) slotOrder.push(slot);
+  for(const slot of slotOrder){
     selected = attempt(slot);
     if(selected){if(slot !== previousSlot){if(boss) switchBattleWeapon(slot);else _playSwitch(now,selected.weapon.slot !== 'melee');}break;}
   }
