@@ -131,9 +131,23 @@ function uiStatLine(label, value, opts){
   const style = opts.valueStyle ? ' style="' + escapeHtml(opts.valueStyle) + '"' : '';
   return '<div class="stat-line"><span class="k">' + escapeHtml(String(label)) + '</span><span class="v"' + style + '>' + content + '</span></div>';
 }
+/* 彈藥的肉傷值（對軟目標的毀傷）＝基礎傷害 × 構型係數；載具彈藥沒有構型係數 → 基礎值。 */
+function _ammoFleshValue(def){
+  if(!def) return 0;
+  var id = def.id || null;
+  if(!id && typeof AMMO !== 'undefined'){
+    /* 條目物件沒有自帶 id（ALL_ITEMS[id] === AMMO[id] 是同一個參考）→ 反查 id */
+    for(var k in AMMO){ if(AMMO[k] === def){ id = k; break; } }
+  }
+  if(id && typeof AMMO !== 'undefined' && AMMO[id]){
+    return (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(id, AMMO[id].dmg) : (AMMO[id].dmg || 0);
+  }
+  return Math.round(def.dmg || 0);   /* 載具彈藥等無構型係數者 → 基礎值（載具部分不變） */
+}
 function uiAmmoStatLine(def,count,countLabel){
   if(!def) return '';
-  let text = '傷害 ' + fmtNum(def.dmg || 0) + ' · 穿深 ' + fmtNum(def.penMM || 0) + ' mm';
+  /* 顯示對軟目標的毀傷（肉傷）＝基礎傷害 × 彈種構型係數；基礎傷害不對外顯示。 */
+  let text = '傷害 ' + fmtNum(_ammoFleshValue(def)) + ' · 穿深 ' + fmtNum(def.penMM || 0) + ' mm';
   if(count !== null && count !== undefined) text += ' · ' + (countLabel || '庫存') + ' ' + fmtNum(count);
   return text;
 }
@@ -362,15 +376,14 @@ function openTacticalAmmoPicker(slot){
     };
   });
 }
-/* 弹药详情：伤害显示「肉傷/基础伤害」——前者是对软目标（人体）的毁伤，
-   后者是对护板的损耗基准（動能值）。不额外加文字說明。 */
+/* 弹药详情：伤害只顯示「肉傷」（對軟目標的毀傷）；基礎傷害（對護板的損耗基準）不對外顯示。 */
 function ammoDamageText(id){
   if(typeof AMMO === 'undefined' || !id) return null;
   var _id = String(id).split('@')[0];
   if(!AMMO[_id]) return null;
   var base = Math.round(AMMO[_id].dmg || 0);
   var flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(_id, base) : base;
-  return flesh + '/' + base;
+  return String(flesh);
 }
 function openSlotDetail(slot){
   const id = state.player.equipped[slot];

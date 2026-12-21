@@ -1443,7 +1443,7 @@ window._applyFragmentsToTarget = function(tgt, P, opts, box){
   out.coverage = out.fragments / Math.max(1, N);
   /* 超壓通道：封閉殼（載具）免疫；其餘全額，不經護甲、不擲暴擊。 */
   if(inRange && opts.chargeKg > 0 && !tgt.isVehicle && typeof opts.applyBlast === 'function'){
-    var bd = window._blastDamage(opts.chargeKg, geo.dNear, (P.y || 0) <= 0.2);
+    var bd = window._blastDamage(opts.chargeKg, geo.dNear, (P.y || 0) <= 0.2, opts.blastMult);
     if(bd > 0){ opts.applyBlast(bd); out.hpLost += bd; out.blastHp = bd; }
   }
   return out;
@@ -1477,18 +1477,18 @@ const AMMO_FRAG = {
   '3uof17':   { frags:600,  eff:23, pen:4 },
   'og15v':    { frags:250,  eff:44, pen:4 },
   '30mm_hef': { frags:40,  eff:59, pen:4 },
-  'pg15v':    { frags:120,  eff:48, pen:3 },
-  '3bk29':    { frags:150,  eff:58, pen:3 },
-  '9m14':     { frags:200,  eff:45, pen:3 },
-  '9m113':    { frags:200,  eff:53, pen:3 },
-  '9m112':    { frags:180,  eff:76, pen:3 },
-  '9m119m':   { frags:200,  eff:54, pen:3 },
-  '9m117m1':  { frags:200,  eff:83, pen:3 },
-  'pg18':     { frags:100,  eff:58, pen:3 },
-  'pg22':     { frags:120,  eff:66, pen:3 },
-  'pg26':     { frags:120,  eff:74, pen:3 },
-  'pg7v1':    { frags:150,  eff:73, pen:3 },
-  'pg27':     { frags:200,  eff:65, pen:3 },
+  'pg15v':    { frags:120,  eff:69, pen:3 },
+  '3bk29':    { frags:150,  eff:82, pen:3 },
+  '9m14':     { frags:200,  eff:65, pen:3 },
+  '9m113':    { frags:200,  eff:75, pen:3 },
+  '9m112':    { frags:180,  eff:108, pen:3 },
+  '9m119m':   { frags:200,  eff:76, pen:3 },
+  '9m117m1':  { frags:200,  eff:118, pen:3 },
+  'pg18':     { frags:100,  eff:83, pen:3 },
+  'pg22':     { frags:120,  eff:93, pen:3 },
+  'pg26':     { frags:120,  eff:105, pen:3 },
+  'pg7v1':    { frags:150,  eff:104, pen:3 },
+  'pg27':     { frags:200,  eff:92, pen:3 },
 };
 window.AMMO_FRAG = AMMO_FRAG;
 window._ammoFrag = function(id){ return (id && AMMO_FRAG[id]) ? AMMO_FRAG[id] : null; };
@@ -1523,22 +1523,22 @@ const BLAST_CHARGE = {
   'rgn':      { kgTNT:0.1164, dmg:377 },
   'vog17':    { kgTNT:0.0828, dmg:318 },
   'vog25':    { kgTNT:0.0576, dmg:265 },
-  '3of26':    { kgTNT:4.42, dmg:2432 },
-  '3uof17':   { kgTNT:1.885, dmg:1436 },
-  'og15v':    { kgTNT:1.17, dmg:1132 },
-  '30mm_hef': { kgTNT:0.039, dmg:244 },
-  'pg15v':    { kgTNT:0.9, dmg:605 },
-  '3bk29':    { kgTNT:2.0, dmg:902 },
-  '9m14':     { kgTNT:2.2, dmg:946 },
-  '9m113':    { kgTNT:3.0, dmg:1104 },
-  '9m112':    { kgTNT:5.0, dmg:1426 },
-  '9m119m':   { kgTNT:3.05, dmg:1114 },
-  '9m117m1':  { kgTNT:7.4, dmg:1734 },
-  'pg18':     { kgTNT:0.9, dmg:605 },
-  'pg22':     { kgTNT:1.65, dmg:819 },
-  'pg26':     { kgTNT:2.1, dmg:924 },
-  'pg7v1':    { kgTNT:3.2, dmg:1141 },
-  'pg27':     { kgTNT:4.5, dmg:1353 },
+  '3of26':    { kgTNT:4.42, dmg:2432, leg:1 },
+  '3uof17':   { kgTNT:1.885, dmg:1436, leg:1 },
+  'og15v':    { kgTNT:1.17, dmg:1132, leg:1 },
+  '30mm_hef': { kgTNT:0.039, dmg:244, leg:1 },
+  'pg15v':    { kgTNT:0.9, dmg:716, leg:1 },
+  '3bk29':    { kgTNT:2.0, dmg:1067, leg:1 },
+  '9m14':     { kgTNT:2.2, dmg:1119, leg:1 },
+  '9m113':    { kgTNT:3.0, dmg:1307, leg:1 },
+  '9m112':    { kgTNT:5.0, dmg:1687, leg:1 },
+  '9m119m':   { kgTNT:3.05, dmg:1318, leg:1 },
+  '9m117m1':  { kgTNT:7.4, dmg:2052, leg:1 },
+  'pg18':     { kgTNT:0.9, dmg:716 },
+  'pg22':     { kgTNT:1.65, dmg:969 },
+  'pg26':     { kgTNT:2.1, dmg:1093 },
+  'pg7v1':    { kgTNT:3.2, dmg:1350 },
+  'pg27':     { kgTNT:4.5, dmg:1600 },
 };
 /* kgTNT ＝ TNT 當量千克（物理裝藥 × 當量係數）：超壓 kPa 計算直接用它，
    舊版用物理裝藥 kg、把 tnt 當量漏在表裡，超壓被系統性低估。
@@ -1572,7 +1572,15 @@ window._blastAttenuation = function(armorMM, directPenMM){
   var ratio = (mm > 0) ? Math.min(1, pen / mm) : (pen > 0 ? 1 : 0);
   return base + (1 - base) * ratio;
 };
-window._blastDamage = function(chargeKg, distM, surface){
+/* 載具用彈（炮彈／ATGM）在戰鬥層統一視為傳奇檔 → 整條濺射鏈（破片、超壓、車內結算）
+   都乘同一個 ×5；手雷與敵方 RPG 走各自的稀有度乘子，不在此表。 */
+window._blastMult = function(ammoId){
+  if(ammoId && typeof BLAST_CHARGE !== 'undefined' && BLAST_CHARGE[ammoId] && BLAST_CHARGE[ammoId].leg){
+    return (typeof RARITY_MULT !== 'undefined' && RARITY_MULT['傳奇']) ? RARITY_MULT['傳奇'] : 5;
+  }
+  return 1;
+};
+window._blastDamage = function(chargeKg, distM, surface, mult){
   /* 漿射補償：超壓＝該彈總毀傷值 × 0.35 × 距離衰減（以 1 m 的 kPa 為 1，35 kPa 以下無傷）。
      舊版 (kPa−35)/2 是與彈藥傷害體系脫節的獨立刻度，也沒有上限。 */
   var kpa = _blastKPa(chargeKg, distM, surface);
@@ -1581,7 +1589,8 @@ window._blastDamage = function(chargeKg, distM, surface){
     ? BLAST_KG_TO_DMG[chargeKg] : Math.round(K_FALLBACK_TOTAL * Math.sqrt(chargeKg));
   var kpa1 = _blastKPa(chargeKg, 1, surface);
   var decay = (kpa1 > 35) ? Math.min(1, (kpa - 35) / (kpa1 - 35)) : 1;
-  return Math.max(0, Math.round(total * 0.35 * decay));
+  var m = (typeof mult === 'number' && isFinite(mult) && mult > 0) ? mult : 1;
+  return Math.max(0, Math.round(total * 0.35 * decay * m));
 };
 /* id 字串或武器定義物件皆可 —— 定義物件可能沒有 id（itemDef 回傳副本），
    退回 WEAPONS 身分比對，再退回名稱比對（手雷名稱唯一）。 */

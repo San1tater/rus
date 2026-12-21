@@ -371,13 +371,22 @@
      槍彈只移除局部截面，爆炸由現有超壓造成支座破裂，超載才會整段失穩。 */
   const CONCRETE={
     compressivePa:30e6,tensileKPa:3500,rhaEquivalentMM:30,
-    supportAreaM2:.18,supportSpacingM:1.5,deadLoadN:10.75e6
+    supportAreaM2:.18,supportSpacingM:1.5,deadLoadN:10.75e6,
+    /* 支座斷面：截面面積 0.18 m²、寬 0.3 m → 高 0.6 m（推定值，用於受彎截面削弱）。 */
+    supportWidthM:.3,supportHeightM:.6,
+    /* 動能穿孔：小於此口徑只是表面崩落（承載力影響極小），大於則削弱截面。 */
+    spallHoleMM:20,
+    /* 結構完整度（統一傷害值尺度）：手榴彈約 4 發、RPG/ATGM/炮彈 1～2 發破門。 */
+    integrityHp:3000,
+    /* 結構被命中時破片能擋住的立體角比例（期望命中片數係數）。 */
+    fragHitFrac:0.0676
   };
   function newRouteSupports(){
     return[-1,0,1].map(function(n){return{id:'support-'+n,localX:n*CONCRETE.supportSpacingM,
       areaM2:CONCRETE.supportAreaM2,fracture:0};});
   }
-  function routeMaxHp(){return CONCRETE.supportAreaM2*3*CONCRETE.compressivePa-CONCRETE.deadLoadN;}
+  /* 結構完整度 = 統一傷害值尺度（不再是 MN 承載力）。 */
+  function routeMaxHp(){return CONCRETE.integrityHp;}
   function makeSweepStructures(b){
     if(!b._doorwayGraph)return[];
     return b._doorwayGraph.doors.map(function(d){
@@ -413,19 +422,25 @@
   window._bossStructureAimX=structureAimX;
   function concreteDamage(a,shot){
     shot=shot||{};
-    const before=a.hp,capacityBefore=routeCapacity(a);
+    const before=a.hp;
     const bound=shot.supportId?a.supports.find(function(s){return s.id===shot.supportId;}):null;
     /* 實彈綁定的支座才是結算位置；包圍盒近緣不能取代支座。 */
     const impactX=bound?a.worldX+bound.localX:(typeof shot.hitX==='number'&&isFinite(shot.hitX)?shot.hitX:a.worldX);
     let kineticLoss=0,blastLoss=0,maxPressure=0;
-    /* 動能命中只影響最近的一個支座；穿孔面積由既有口徑與穿深自然決定。 */
+    /* 動能命中：統一傷害模型 ——
+       穿過混凝土等效厚度（RHA 30mm）→ 結構傷害＝彈藥傷害值；
+       未穿透 → 只是表面崩落：彈藥傷害值 ×（孔洞面積 ÷ 支座截面積）。 */
     if(shot.caliberMM>0){
       const target=bound||a.supports.slice().sort(function(x,y){return Math.abs(a.worldX+x.localX-impactX)-Math.abs(a.worldX+y.localX-impactX);})[0];
-      const beforeSupport=Math.max(0,target.areaM2)*CONCRETE.compressivePa*Math.max(0,1-target.fracture);
+      const dmgBase=(shot.dmg>0&&isFinite(shot.dmg))?shot.dmg:0;
       const holeM2=Math.PI/4*Math.pow(shot.caliberMM/1000,2)*Math.min(1,Math.max(0,shot.penMM||0)/CONCRETE.rhaEquivalentMM);
+      if((shot.penMM||0)>CONCRETE.rhaEquivalentMM){
+        kineticLoss=dmgBase;
+        target.fracture=1;                       /* 貫通：該支座失效 */
+      } else {
+        kineticLoss=dmgBase*(holeM2/Math.max(1e-6,target.areaM2));
+      }
       target.areaM2=Math.max(0,target.areaM2-holeM2);
-      const afterSupport=Math.max(0,target.areaM2)*CONCRETE.compressivePa*Math.max(0,1-target.fracture);
-      kineticLoss=Math.max(0,beforeSupport-afterSupport);
     }
     /* 爆炸影響所有支座，壓力按各自與爆心的實際距離衰減。 */
     let kg=window._blastChargeKg(shot.blastKey||shot.ammoId);
@@ -437,17 +452,25 @@
         maxPressure=Math.max(maxPressure,kPa);
         if(kPa<=CONCRETE.tensileKPa)continue;
         const failed=Math.max(0,Math.min(1,(kPa-CONCRETE.tensileKPa)/(CONCRETE.compressivePa/1000-CONCRETE.tensileKPa)));
-        const beforeSupport=Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
         s.fracture=Math.min(1,s.fracture+(1-s.fracture)*failed);
-        const afterSupport=Math.max(0,s.areaM2)*CONCRETE.compressivePa*Math.max(0,1-s.fracture);
-        blastLoss+=Math.max(0,beforeSupport-afterSupport);
+      }
+      /* 統一傷害通道：超壓傷害 × 衰減（衰減與裝甲厚度綁定，規則同載具）＋ 破片投送傷害 */
+      const dist2=Math.max(.5,Math.abs(a.worldX-impactX));
+      const att=(typeof window._blastAttenuation==='function')
+        ? window._blastAttenuation(CONCRETE.rhaEquivalentMM, shot.directPenMM||0) : 1;
+      const mult=(typeof shot.blastMult==='number'&&shot.blastMult>0)?shot.blastMult:1;
+      const od=window._blastDamage(kg,dist2,true,mult);
+      if(od>0)blastLoss+=od*att;
+      if(shot.fragEff>0&&shot.fragments>0){
+        const rays=shot.fragments*(shot.hitFrac!=null?shot.hitFrac:CONCRETE.fragHitFrac);
+        blastLoss+=rays*shot.fragEff;
       }
     }
-    a.hp=Math.max(0,routeCapacity(a)-a.deadLoadN);
-    const lost=Math.min(before,Math.max(0,capacityBefore-routeCapacity(a)));
+    a.hp=Math.max(0,before-kineticLoss-blastLoss);
+    const lost=Math.min(before,kineticLoss+blastLoss);
     const state=a._structureDamage||(a._structureDamage={kinetic:0,blast:0,hits:0});
     state.kinetic+=kineticLoss;state.blast+=blastLoss;state.hits++;
-    a._lastStructureEffect={hpLost:lost,kinetic:kineticLoss,blast:blastLoss,remaining:a.hp,peakKPa:maxPressure,capacityN:routeCapacity(a)};
+    a._lastStructureEffect={hpLost:lost,kinetic:kineticLoss,blast:blastLoss,remaining:a.hp,peakKPa:maxPressure,integrityMax:routeMaxHp()};
     return a._lastStructureEffect;
   }
   window._bossConcreteDamage=concreteDamage;
@@ -458,7 +481,7 @@
     if(!a._hitLogged){
       a._hitLogged=true;
       const kind=fx&&fx.blast>0?'爆破損壞':'表層剝落';
-      window._sweepLog('命中 '+doorDisplayName(a)+'，'+kind+(fx?' −'+Math.round(fx.hpLost/1000)+' kN':''));
+      window._sweepLog('命中 '+doorDisplayName(a)+'，'+kind+(fx?' −'+Math.round(fx.hpLost):''));
     }
     const ratio=a.hp/a.maxHp,stage=ratio<=.25?3:(ratio<=.5?2:(ratio<=.75?1:0));
     if(stage>(a._structureLogStage||0)&&a.hp>0){a._structureLogStage=stage;window._sweepLog(doorDisplayName(a)+'結構完整度 '+Math.ceil(ratio*100)+'%');}

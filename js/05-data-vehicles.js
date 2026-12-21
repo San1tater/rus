@@ -207,13 +207,13 @@ const VEHICLE_WEAPON_CALIBER_MM = {
 /* 載具彈藥傷害值：與玩家彈藥同一套換算式（全遊戲單一體系，見 02-data-items.js 頂部說明）。
    定義：傷害值＝該彈種命中目標時的總毀傷量，只描述彈藥本身（不含稀有度乘子；
    載具彈藥在戰鬥層統一視為傳奇檔，那是戰鬥層的事）。
-   D = K·√E_eff，K = 1394；E_eff：非裝藥 = ½mv²（彈頭整重）／裝藥 = TNT當量×4.184×0.15／聚能 = 戰鬥部裝藥×4.184×0.05。
+   D = K·√E_eff，K = 1394；E_eff：非裝藥 = ½mv²（彈頭整重）／裝藥 = TNT當量×4.184×0.15／聚能 = 戰鬥部裝藥×4.184×0.07。
    本表數值全部由該式算出（各彈種的彈重／初速／裝藥量見下方逐項註解）：
      非裝藥：PKT 7.62×54R gzh 9.4g/855 → 82；T-46M gzh 9.9g/830 → 81；NSVT 12.7×108 B-32 48.3g/840 → 182；
              BZT-44M 48.3g/850 → 184；KPVT 14.5×114 КПС-190 250g/950 → 468；KPVT 高爆曳光 250g/970 → 478；
              30mm 3UBR6 400g/970 → 605；3UBR8 440g/1120 → 732；125mm 3BM42 3.4kg/1500 → 2726。
      裝藥：30mm 3UOF8 裝藥 49g → 244；73mm OG-15VM1 1.05kg → 1132；100mm 3UOF17 1.69kg → 1436；125mm 3OF26（當量 4.85kg）→ 2432。
-     聚能：73mm PG-15V 0.9kg → 605；100mm 3UOF4 1.6kg → 806；125mm 3BK29 2.0kg → 902。
+     聚能：73mm PG-15V 0.9kg → 716；100mm 3UOF4 1.6kg → 806；125mm 3BK29 2.0kg → 1067。
    階梯核對（單調）：9×18 < 9×19 < 5.45×39 < 7.62×39 < 7.62×54R < 9×39 < 12.7×108(182) < 14.5×114(468)
              < 30mm AP(605) < 73mm HE(1132) < 100mm HE(1436) < 125mm HE(2432) < 125mm APFSDS(2726)；
              RPG：PG-18 605 < PG-22 819 < PG-26 924 < PG-7V1 1141 < PG-27V 1353。 */
@@ -243,7 +243,7 @@ const VEHICLE_WEAPON_STATS = {
   '30mm_apds': { dmg: 732, penMM: 65 },
   '30mm_hef':  { dmg: 244, penMM: 4 },
   /* 2A28 73mm */
-  /* 73mm：PG-15V 聚能（戰鬥部 0.9kg → 605，穿深 300mm）；OG-15VM1 高爆（裝藥族，TNT 當量 1.05kg → 1132）。 */  '2a28_heat': { dmg: 605, penMM: 300 },
+  /* 73mm：PG-15V 聚能（戰鬥部 0.9kg → 716，穿深 300mm）；OG-15VM1 高爆（裝藥族，TNT 當量 1.05kg → 1132）。 */  '2a28_heat': { dmg: 716, penMM: 300 },
   '2a28_he':   { dmg: 1132, penMM: 20 },
   /* 2A70 100mm：3UOF4 聚能（戰鬥部 1.6kg → 806，穿深 500mm）；3UOF17 高爆（裝藥族，TNT 當量 1.69kg → 1436）。 */
   '2a70_heat': { dmg: 806, penMM: 500 },
@@ -251,7 +251,7 @@ const VEHICLE_WEAPON_STATS = {
   /* 2A46 125mm：3BM42 穿甲（3.4kg／1500m/s ＝ 3825kJ → 2726，穿深 470mm）；
      3BK29 熱壓（戰鬥部 2.0kg → 902，穿深 650mm）；3OF26 高爆（A-IX-2 3.148kg ≈ TNT 當量 4.85kg → 2432）。 */
   '2a46_apfsds': { dmg: 2726,  penMM: 470 },
-  '2a46_heat':   { dmg: 902,  penMM: 650 },
+  '2a46_heat':   { dmg: 1067, penMM: 650 },
   '2a46_he':     { dmg: 2432, penMM: 30 },
 };
 
@@ -426,11 +426,11 @@ window.getVehicleWeaponBurst = function(vid, wid){
    穿深取現實值；傷害值由統一換算式算出（聚能族：戰鬥部裝藥量 × 4.184 MJ/kg × 0.05，再套 D = K·√E_eff），
    與 RPG、聚能炮彈同一條式 —— 戰鬥部最小的不能反而傷害最高。 */
 const VEHICLE_ATGM_AMMO = {
-  '9m14':   { name:'9M14 嬰兒',    dmg:946, penMM:400, speed:120, caliberMM:125, hrBonus:3,  guidanceMode:'radio', guidanceUpdateMs:500 },
-  '9m113':  { name:'9M113 競賽',   dmg:1104, penMM:650, speed:200, caliberMM:120, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 },
-  '9m112':  { name:'9M112 眼鏡蛇', dmg:1426,  penMM:950, speed:350, caliberMM:125, isGL:true, hrBonus:5,  guidanceMode:'radio', guidanceUpdateMs:500 },
-  '9m119m': { name:'9M119M 殷鋼',  dmg:1114,  penMM:900, speed:350, caliberMM:125, isGL:true, hrBonus:10, guidanceMode:'laser', guidanceUpdateMs:250 },
-  '9m117m1':{ name:'9M117M1 阿爾坎', dmg:1734, penMM:950, speed:320, caliberMM:100, isGL:true, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 }
+  '9m14':   { name:'9M14 嬰兒',    dmg:1119, penMM:400, speed:120, caliberMM:125, hrBonus:3,  guidanceMode:'radio', guidanceUpdateMs:500 },
+  '9m113':  { name:'9M113 競賽',   dmg:1307, penMM:650, speed:200, caliberMM:120, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 },
+  '9m112':  { name:'9M112 眼鏡蛇', dmg:1687,  penMM:950, speed:350, caliberMM:125, isGL:true, hrBonus:5,  guidanceMode:'radio', guidanceUpdateMs:500 },
+  '9m119m': { name:'9M119M 殷鋼',  dmg:1318,  penMM:900, speed:350, caliberMM:125, isGL:true, hrBonus:10, guidanceMode:'laser', guidanceUpdateMs:250 },
+  '9m117m1':{ name:'9M117M1 阿爾坎', dmg:2052, penMM:950, speed:320, caliberMM:100, isGL:true, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 }
 };
 /* rev-gl-atgm: 每車 GL-ATGM 硬上限（不做 UI 强制，供 _stOpenMainAmmoPicker 校驗） */
 const GL_ATGM_MAX_CARRY = {

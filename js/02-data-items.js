@@ -75,12 +75,12 @@ const WEAPONS={
   '6kh2':{name:'6Kh2',slot:'melee',type:'刺刀',dmg:25,penMM:3,modes:['近戰'],rpm:120,range:0.15},
   '6kh5':{name:'6Kh5',slot:'melee',type:'刺刀',dmg:26,penMM:3,modes:['近戰'],rpm:120,range:0.15},
   kukri:{name:'Kukri 彎刀',slot:'melee',type:'刀',dmg:32,penMM:3,modes:['近戰'],rpm:100,range:0.18},
-  f1:{name:'F-1',slot:'throwable',type:'手榴彈',dmg:9,fragments:300,fragmentDamage:9,fuze:'delay',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
-  rgd5:{name:'RGD-5',slot:'throwable',type:'手榴彈',dmg:10,fragments:350,fragmentDamage:10,fuze:'delay',penMM:1,modes:['投擲'],rpm:60,range:0.5,explosive:true},
-  rgo:{name:'RGO',slot:'throwable',type:'手榴彈',dmg:6,fragments:600,fragmentDamage:6,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
-  rgn:{name:'RGN',slot:'throwable',type:'手榴彈',dmg:6,fragments:600,fragmentDamage:6,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
-  vog17:{name:'VOG-17',slot:'throwable',type:'手榴彈',dmg:10,fragments:300,fragmentDamage:10,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.55,explosive:true},
-  vog25:{name:'VOG-25',slot:'throwable',type:'手榴彈',dmg:73,fragments:35,fragmentDamage:73,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.55,explosive:true},
+  f1:{name:'F-1',slot:'throwable',type:'手榴彈',dmg:32,fragments:300,fragmentDamage:32,fuze:'delay',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
+  rgd5:{name:'RGD-5',slot:'throwable',type:'手榴彈',dmg:36,fragments:350,fragmentDamage:36,fuze:'delay',penMM:1,modes:['投擲'],rpm:60,range:0.5,explosive:true},
+  rgo:{name:'RGO',slot:'throwable',type:'手榴彈',dmg:22,fragments:600,fragmentDamage:22,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
+  rgn:{name:'RGN',slot:'throwable',type:'手榴彈',dmg:22,fragments:600,fragmentDamage:22,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
+  vog17:{name:'VOG-17',slot:'throwable',type:'手榴彈',dmg:36,fragments:300,fragmentDamage:36,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.55,explosive:true},
+  vog25:{name:'VOG-25',slot:'throwable',type:'手榴彈',dmg:263,fragments:35,fragmentDamage:263,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.55,explosive:true},
 
 /* ===== rev-rpg-tier: 五級火箭筒（敵方專用） =====
    slot:'rpg' —— 不在 primary/secondary/melee/throwable 任何玩家可裝備欄，
@@ -101,7 +101,7 @@ rpg27:  {name:'RPG-27 Tavolga', slot:'rpg', type:'火箭筒', enemyOnly:true, ma
      ① 非裝藥（步槍／機槍／機炮穿甲彈／反器材）：E_eff = ½·m·v²（m 為彈頭整重，v 為槍口初速）
      ② 裝藥（高爆破片／熱壓）：E_eff = TNT 當量(kg) × 4.184 MJ/kg × 0.15
         （單一目標只能吃到破片雲的一小部分能量，其餘散失）
-     ③ 聚能（RPG／ATGM／聚能炮彈）：E_eff = 戰鬥部裝藥量(kg) × 4.184 MJ/kg × 0.05
+     ③ 聚能（RPG／ATGM／聚能炮彈）：E_eff = 戰鬥部裝藥量(kg) × 4.184 MJ/kg × 0.07
         （能量主要用於形成射流與穿深，而非破片殺傷）
    定標點：12.7×108mm B-32（48.3g／840m/s＝17.0kJ）→182；7.62×54mmR BT（9.6g／820m/s＝3.23kJ）→79。
    與塔科夫數值不同處，是因為塔科夫並非能量序（例：其 9×39 低於 7.62×54）；此處一律以現實彈道能量為準，
@@ -159,15 +159,16 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
 
 /* ===== rev-rpg-tier: 五級火箭彈頭 =====
    penMM = 最高穿深（無 ERA 之 RHA 貫穿值）；裝甲側 base+ERA 為總等效，直接比較。
-   dmg 依「統一換算式」計算（聚能族：戰鬥部裝藥量 × 4.184 MJ/kg × 0.05，再套 D = K·√E_eff）：
-   PG-18 0.9kg→605、PG-22 1.65kg→819、PG-26 2.1kg→924、PG-7V1 3.2kg→1141、PG-27V 4.5kg→1353。
+   dmg 依「統一換算式」計算（聚能族：戰鬥部裝藥量 × 4.184 MJ/kg × 0.07，再套 D = K·√E_eff）：
+   PG-18 0.9kg→716、PG-22 1.65kg→969、PG-26 2.1kg→1093、PG-7V1 3.2kg→1350、PG-27V 4.5kg→1600。
+   （係數 0.07 的依據：聚能彈對軟目標是射流＋背板崩落，射流本身約 0.5kg／1000m/s，實際帶走 250~270kJ。）
    梯度只由戰鬥部裝藥量決定（與載具 ATGM 同一族、同一條式）。cal 獨立（rpgXX），
    不與任何玩家槍械口徑重疊。speed 供彈道與 APS 閘門；caliberMM 供 APS 口徑閘門（>=40 通過）。 */
-'pg18':  {name:'PG-18 破甲彈',   cal:'rpg64',  dmg:605, penMM:300, rarity:'破舊', caliberMM:64,   speed:114, enemyOnly:true },
-'pg22':  {name:'PG-22 破甲彈',   cal:'rpg72',  dmg:819, penMM:400, rarity:'一般', caliberMM:72.5, speed:133, enemyOnly:true },
-'pg26':  {name:'PG-26 破甲彈',   cal:'rpg72b', dmg:924, penMM:440, rarity:'庫存', caliberMM:72.5, speed:144, enemyOnly:true },
-'pg7v1': {name:'PG-7V1 破甲彈',  cal:'rpg93',  dmg:1141, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
-'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:1353, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
+'pg18':  {name:'PG-18 破甲彈',   cal:'rpg64',  dmg:716, penMM:300, rarity:'破舊', caliberMM:64,   speed:114, enemyOnly:true },
+'pg22':  {name:'PG-22 破甲彈',   cal:'rpg72',  dmg:969, penMM:400, rarity:'一般', caliberMM:72.5, speed:133, enemyOnly:true },
+'pg26':  {name:'PG-26 破甲彈',   cal:'rpg72b', dmg:1093, penMM:440, rarity:'庫存', caliberMM:72.5, speed:144, enemyOnly:true },
+'pg7v1': {name:'PG-7V1 破甲彈',  cal:'rpg93',  dmg:1350, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
+'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:1600, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
 }
 
 /* ===== 肉傷機制：對軟目標（人體）的毀傷 =====

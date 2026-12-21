@@ -207,15 +207,19 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     let res;
     if(enemy.isStructure){
       const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(enemy,{
-        hitX:P.x,penMM:0,caliberMM:0,wid:wid,ammoId:usedAmmoId,blastKey:sp.fragKey
+        hitX:P.x,penMM:0,caliberMM:0,wid:wid,ammoId:usedAmmoId,blastKey:sp.fragKey,
+        /* 破片崩落：載具彈藥在戰鬥層按傳奇檔 ×5，結構效果同乘 */
+        fragments:spec.frags, fragEff:Math.round(spec.eff*_LEG_MULT),
+        blastMult:_LEG_MULT, directPenMM:0
       }):null;
       res={hpLost:effect?Math.max(0,effect.hpLost):0,armorLost:0};
       if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(enemy);
     } else if(enemy.isBoss){
       /* Boss 走統一管線；破片暴擊已由引擎逐片擲，此處傳 false 避免雙重。 */
       res = window._applyExplosionToBox(enemy, P, {
-        fragments: spec.frags, fragEff: spec.eff, pen: spec.pen, maxR: sp.maxR, crit: _crit,
+        fragments: spec.frags, fragEff: Math.round(spec.eff * _LEG_MULT), pen: spec.pen, maxR: sp.maxR, crit: _crit,
         chargeKg: _chgW,
+        blastMult: _LEG_MULT,
         applyBlast: function(d){
           if(typeof battle !== 'undefined' && battle){ battle.bossHp = Math.max(0, Math.round(battle.bossHp - d)); battle.damageDealt += d; }
         },
@@ -228,8 +232,9 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     } else {
       const proxy = { hp: enemy.hp, armor: enemy.armor || 0 },_actualHp0=proxy.hp,_actualArmor0=proxy.armor;
       res = window._applyExplosionToBox(enemy, P, {
-        fragments: spec.frags, fragEff: spec.eff, pen: spec.pen, maxR: sp.maxR, crit: _crit,
+        fragments: spec.frags, fragEff: Math.round(spec.eff * _LEG_MULT), pen: spec.pen, maxR: sp.maxR, crit: _crit,
         chargeKg: _chgW,
+        blastMult: _LEG_MULT,
         applyBlast: function(d){ proxy.hp = Math.max(0, Math.round(proxy.hp - d)); },
         applyBand: function(part, dmg, pen){
           return applyDamage(proxy, dmg, pen, { part: part, armorProvider: function(p){
@@ -761,7 +766,12 @@ const _bulletRef = window._weaponFire({
             const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(tgt,{
               hitX:impactX,penMM:penMM,caliberMM:_caliberMM,
               supportId:_supportShotId,
-              wid:wid,ammoId:_usedAmmoId,blastKey:_spMainW?_spMainW.fragKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30
+              wid:wid,ammoId:_usedAmmoId,blastKey:_spMainW?_spMainW.fragKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30,
+              /* 統一傷害模型：動能傷害值與破片資料 */
+              dmg:(typeof dmg==='number')?dmg:0, directPenMM:(typeof penMM==='number')?penMM:0,
+              /* 直擊穿透（炮彈）的大孔洞 → 截面削弱；破片同時崩落 */
+              fragments:(_spMainW&&_spMainW.frags)?_spMainW.frags:0,
+              fragEff:(_spMainW&&_spMainW.eff)?Math.round(_spMainW.eff*_LEG_MULT):0
             }):null;
             _hpLost=effect?Math.max(0,effect.hpLost):0;_shown=_hpLost;
             _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
@@ -1551,7 +1561,7 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
      未穿透則按剩餘厚度線性插值（見 09-damage.js _blastAttenuation）。 */
   var _chgD = (typeof BLAST_CHARGE !== 'undefined' && ammoId && BLAST_CHARGE[ammoId]) ? BLAST_CHARGE[ammoId].kgTNT : 0;
   if(_chgD > 0){
-    var _bdD = window._blastDamage(_chgD, 0.5, false);   /* 命中點即模型距離下限 */
+    var _bdD = window._blastDamage(_chgD, 0.5, false, window._blastMult ? window._blastMult(ammoId) : 1);   /* 命中點即模型距離下限 */
     if(_bdD > 0){
       var _inD = _vApplyBlastInside(d, vid, Math.round(_bdD * _vBlastAttenuation(vid, penMM)));
       if(_inD > 0) total += _inD;
@@ -2255,7 +2265,7 @@ window._vApplyExplosionToVehicle = function(veh, P, opts){
     _chgB = BLAST_CHARGE[opts.ammoId].kgTNT;
   }
   if(_chgB > 0 && agg.dNear < Infinity){
-    var _bd = window._blastDamage(_chgB, agg.dNear, (P.y || 0) <= 0.2);
+    var _bd = window._blastDamage(_chgB, agg.dNear, (P.y || 0) <= 0.2, window._blastMult ? window._blastMult(opts.ammoId) : 1);
     if(_bd > 0){
       var _att = _vBlastAttenuation(veh.vehicleId, 0);
       var _inside = _vApplyBlastInside(_vEnsureDamage(veh.vehicleId), veh.vehicleId, Math.round(_bd * _att));

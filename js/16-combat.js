@@ -2761,8 +2761,10 @@ maxR: maxR,
 applyBand: function(part, dmg, pen){ return applyDamage(proxy, dmg, pen, ap ? { part:part, armorProvider:ap } : { part:part }); }
 };
 if(spec){
-_o.fragments = spec.frags; _o.fragEff = spec.eff; _o.pen = spec.pen;
+var _legM = (typeof window._blastMult === 'function') ? window._blastMult(opts.ammoId) : 1;
+_o.fragments = spec.frags; _o.fragEff = Math.round(spec.eff * _legM); _o.pen = spec.pen;
 _o.chargeKg = (typeof window._blastChargeKg === 'function') ? window._blastChargeKg(opts.ammoId) : 0;
+_o.blastMult = _legM;
 _o.applyBlast = function(d){ proxy.hp = Math.max(0, Math.round(proxy.hp - d)); };
 if(opts.crit) _o.crit = opts.crit;
 }
@@ -3048,6 +3050,18 @@ function _applyGrenadeToTargets(targets, gDef, gRar, hitRate, penMM, armorProvid
     var x1 = t.worldX - box.L/2, x2 = t.worldX + box.L/2;
     var ddx = (P.x < x1) ? (x1 - P.x) : ((P.x > x2) ? (P.x - x2) : 0);
     if(ddx >= radius) continue;
+    if(t.isStructure){
+      /* 結構（門洞）：手榴彈的破片崩落 → 混凝土承載力損失 */
+      if(typeof window._bossConcreteDamage === 'function'){
+        var sres = window._bossConcreteDamage(t, {
+          hitX:P.x, penMM:0, caliberMM:0, wid:'grenade', ammoId:(gDef&&gDef.id)||'grenade',
+          fragments:N, fragEff:Math.round(eff), blastMult:(RARITY_MULT[gRar]||1), directPenMM:0
+        });
+        results.push({ target:t, hits:(sres&&sres.hpLost>0)?1:0, hpLost:Math.round((sres&&sres.hpLost)||0), armorLost:0, crit:false });
+        if(typeof window._bossSweepStructureHit === 'function') window._bossSweepStructureHit(t);
+      }
+      continue;
+    }
     if(t.isVehicle){
       if(typeof window._vApplyExplosionToVehicle === 'function'){
         var vres = window._vApplyExplosionToVehicle(t, P, {
@@ -3072,6 +3086,7 @@ function _applyGrenadeToTargets(targets, gDef, gRar, hitRate, penMM, armorProvid
       fragments:N, fragEff:eff, maxR:radius, pen:penMM || 0,
       crit:{ rate:critRate, mult:critMult },
       chargeKg: (typeof window._blastChargeKg === 'function') ? window._blastChargeKg(gDef) : 0,
+      blastMult: (RARITY_MULT[gRar] || 1),
       applyBlast: function(d){ proxy.hp = Math.max(0, Math.round(proxy.hp - d)); },
       applyBand:function(part, dmg, pen, R){
         return applyDamage(proxy, dmg, pen, ap ? { part:part, armorProvider:ap } : { part:part });
@@ -4045,7 +4060,7 @@ if(!a || a.hp <= 0 || a._retreating) continue;
 if(a.isVehicle){
 if(typeof window._vApplyExplosionToVehicle === 'function'){
 window._vApplyExplosionToVehicle(a, P, {
-fragments: spec.frags, fragEff: spec.eff, maxR: 8, crit: _crit,
+fragments: spec.frags, fragEff: Math.round(spec.eff * (RARITY_MULT[rarR] || 1)), maxR: 8, crit: _crit,
 penFor: function(){ return spec.pen; },
 ammoId: 'frag', attackerName: eName, weaponName: 'RPG',
 weaponRarity: rarR || '一般', attackerRarity: (e && e.rarity) || '一般'
@@ -4056,8 +4071,10 @@ continue;
 var ap = (typeof window._armorProviderFor === 'function') ? window._armorProviderFor(a) : null;
 var proxy = { hp: a.hp || 0, armor: a.armor || 0 };
 var res = (typeof window._applyExplosionToBox === 'function') ? window._applyExplosionToBox(a, P, {
-fragments: spec.frags, fragEff: spec.eff, pen: spec.pen, maxR: 8, crit: _crit,
+fragments: spec.frags, fragEff: Math.round(spec.eff * (RARITY_MULT[rarR] || 1)), pen: spec.pen, maxR: 8, crit: _crit,
+      _structFrag:{frags:spec.frags,eff:Math.round(spec.eff*(RARITY_MULT[rarR]||1))},
 chargeKg: (typeof window._blastChargeKg === 'function') ? window._blastChargeKg(ammoId) : 0,
+blastMult: (RARITY_MULT[rarR] || 1),
 applyBlast: function(d){ proxy.hp = Math.max(0, Math.round(proxy.hp - d)); },
 applyBand: function(part, dmg, pen){ return applyDamage(proxy, dmg, pen, ap ? { part:part, armorProvider:ap } : { part:part }); }
 }) : null;
