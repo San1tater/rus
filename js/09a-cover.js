@@ -265,8 +265,8 @@ function _coverApplyLoss(cover, section, loss){
 
 function _coverProjectileEnergy(bullet){
   const ammo = typeof AMMO !== 'undefined' ? AMMO[bullet.ammoId] : null;
-  const cal = ammo && ammo.cal ? ammo.cal : (typeof WEAPONS !== 'undefined' && WEAPONS[bullet.weaponId] ? WEAPONS[bullet.weaponId].cal : '7.62');
-  const massByCal = { '9mm': 0.008, '5.45': 0.0034, '5.56': 0.004, '7.62': 0.0096, '12g': 0.032, '14.5': 0.064 };
+  const cal = ammo && ammo.cal ? ammo.cal : (typeof WEAPONS !== 'undefined' && WEAPONS[bullet.weaponId] ? WEAPONS[bullet.weaponId].cal : '7.62x39');
+  const massByCal = { '9mm': 0.008, '5.45x39': 0.0034, '5.56': 0.004, '7.62x39': 0.0096, '12g': 0.032, '14.5x114': 0.064 };
   const mass = massByCal[cal] || 0.0096;
   const speed = bullet.flightSpeed || (typeof _ammoSpeedForCal === 'function' ? _ammoSpeedForCal(cal) : 700);
   return 0.5 * mass * speed * speed;

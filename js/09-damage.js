@@ -89,6 +89,7 @@ window._isAllyUnit = function(t){
    是輸入錨不是派生量：無甲滿穿時 path = 參考弦長、係數 1 → 恰好等於 rawDmg。
    舊 ×1.2 無甲加成已移除 —— 無甲不再額外放大。
    穿深與毀傷脫鉤：組織幾乎不擋（TISSUE_F 極小）但極脆弱（係數高）。
+   rawDmg（基礎傷害／動能）用於護板損耗；fleshDmg（肉傷）用於扣 HP。
    頭／臉同一部件、同一係數，只有護甲查詢鍵不同（頭盔 vs 面罩）。
    心肺是軀幹的高度子區，共用軀幹護甲，不另立 HP 欄位。
    護甲耐久歸零 → 該部位失效，等同無甲（沿用舊語義）。 */
@@ -129,6 +130,9 @@ if(penetration == null || isNaN(penetration) || !isFinite(penetration)) penetrat
 const _directCtx = window._hitCtx || null;
 if(_directCtx && _directCtx.bullet && typeof _directCtx.bullet._coverPenRemaining === 'number') penetration = _directCtx.bullet._coverPenRemaining;
 if(isNaN(armorLevel) || !isFinite(armorLevel)) armorLevel = 0;
+/* 肉傷：對軟目標（人體）扣 HP 用「肉傷值」；對護板的損耗仍用「基礎傷害」（動能值）。
+   兩者的分工與構型係數見 02-data-items.js「肉傷機制」。 */
+const fleshDmg = (armorOpts && typeof armorOpts.fleshDmg === 'number' && isFinite(armorOpts.fleshDmg)) ? armorOpts.fleshDmg : rawDmg;
 const result = { armorLost:0, hpLost:0, finalDmg:0, overkill:false, part:null };
 const pool = Math.max(0, Math.round(target.armor || 0));
 const ctx = window._hitCtx || null;
@@ -150,9 +154,12 @@ const effMM = (pool > 0) ? Math.max(0, armorMM) : 0;
 const pen = penetration || 0;
 const R = pen - effMM;
 if(effMM > 0 && pool > 0){
-/* 護板消耗與護甲耐久定義同一條規則：穿過護板的彈藥整發傷害都算在護板上，
-   未穿過時按穿深比例消耗；護甲耐久＝參考彈五發的消耗總量（見 02-data-items.js）。 */
-const al = (R > 0) ? Math.round(rawDmg) : (pen > 0 ? Math.round(rawDmg * pen / effMM) : 0);
+/* 護板損耗＝基礎傷害 × 消耗穿深比例（與護甲耐久模型同一條規則，見 02-data-items.js）：
+   比例＝min(彈藥總穿深, 護板等效) ÷ 彈藥總穿深。
+   · 穿過去（R > 0）：只有「用來打穿護板的那段穿深」對應的能量算在護板上；
+   · 穿不過去：彈藥全部能量砸在護板上（比例 1）。
+   護板被打穿（耐久歸零）即失效，等同無甲。 */
+const al = (pen > 0) ? Math.round(rawDmg * Math.min(pen, effMM) / pen) : 0;
 const lost = Math.min(pool, Math.max(0, al));
 target.armor = Math.max(0, pool - lost);
 result.armorLost = lost;
@@ -168,7 +175,7 @@ result.part = key;
 const chord = BODY_CHORD_MM[key] || REF_CHORD_MM;
 const vuln = BODY_VULN[key] || 1;
 const path = Math.min(chord, R / TISSUE_F);
-const hpDmg = Math.round(rawDmg * (path / REF_CHORD_MM) * vuln);
+const hpDmg = Math.round(fleshDmg * (path / REF_CHORD_MM) * vuln);
 target.hp = Math.max(0, Math.round((target.hp || 0) - hpDmg));
 result.hpLost = hpDmg;
 result.finalDmg = hpDmg;
@@ -1453,25 +1460,35 @@ window._applyFragmentsToTarget = function(tgt, P, opts, box){
      通用濺射 baseDmg × splashRatio(0.35)
    全部廢除。破片數與單片傷害是彈頭屬性，命中率由目標對爆心張開的立體角給出。
 
-   數值來源：3OF26 裝藥 3.4kg A-IX-2 為公開值，破片數由彈體鋼重÷平均破片質量估；
-   其餘破片數／單片質量／速度為工程估值。eff 錨定 5.45 PS（1.35kJ → 56）。 */
+   數值來源（統一式，全部由彈體鋼重與破片初速算得，與主彈藥同一條動能換算）：
+     單片質量＝彈體鋼重 ÷ 破片數；單片動能 E＝½mv²（v＝700 m/s）；
+     單片傷害 eff ＝ K·√E（K＝1394，E 以 MJ 計）—— 破片就是小口徑動能彈；
+     單片穿深 pen ＝ clamp(round(1.6·√E[kJ]), 1, 8)：破片是不規則鋼片、沒有硬芯，
+       穿透能力遠低於同口徑步槍彈（舊值 8~15mm 是拍的，會讓破片比步槍彈還能穿甲）。
+     能量預算校核：Σ 單片動能 ≤ 裝藥能量 × 0.30（破片只帶走三成，剩下的走衝擊波與熱）。
+   破片數沿用既有設定（遊戲內數量）。
+     單片傷害 eff 改用「漿射補償」標定：eff ＝ 該彈總毀傷值 × 0.65 ÷ (0.0676 × 破片數)
+     —— 0.0676 是 1 m 處一個 0.5×1.7 m 人體擋住的立體角比例（ω/4π ≈ 6.8%），
+     因此 1 m 處破片投送 ≈ 0.65 × 總毀傷值，剩下的 0.35 由超壓（衝擊波）通道負責，
+     兩條通道合計 ≈ 該彈的總毀傷值（漿射與肉傷同構的補償機制）。
+     單片穿深 pen ＝ 高爆 4mm／聚能 3mm：破片是不規則鋼片、無硬芯，穿透遠低於步槍彈。 */
 const AMMO_FRAG = {
-  '3of26':    { frags:1000, eff:450, pen:15 },
-  '3uof17':   { frags:600,  eff:320, pen:12 },
-  'og15v':    { frags:250,  eff:210, pen:10 },
-  '3bk29':    { frags:150,  eff:240, pen:10 },
-  'pg15v':    { frags:120,  eff:180, pen:8  },
-  '30mm_hef': { frags:40,   eff:90,  pen:8  },
-  '9m14':     { frags:200,  eff:260, pen:10 },
-  '9m113':    { frags:200,  eff:260, pen:10 },
-  '9m112':    { frags:180,  eff:240, pen:10 },
-  '9m119m':   { frags:200,  eff:260, pen:10 },
-  '9m117m1':  { frags:200,  eff:260, pen:10 },
-  'pg18':     { frags:100,  eff:150, pen:8  },
-  'pg22':     { frags:120,  eff:170, pen:8  },
-  'pg26':     { frags:120,  eff:170, pen:8  },
-  'pg7v1':    { frags:150,  eff:200, pen:10 },
-  'pg27':     { frags:200,  eff:260, pen:10 }
+  '3of26':    { frags:1000,  eff:23, pen:4 },
+  '3uof17':   { frags:600,  eff:23, pen:4 },
+  'og15v':    { frags:250,  eff:44, pen:4 },
+  '30mm_hef': { frags:40,  eff:59, pen:4 },
+  'pg15v':    { frags:120,  eff:48, pen:3 },
+  '3bk29':    { frags:150,  eff:58, pen:3 },
+  '9m14':     { frags:200,  eff:45, pen:3 },
+  '9m113':    { frags:200,  eff:53, pen:3 },
+  '9m112':    { frags:180,  eff:76, pen:3 },
+  '9m119m':   { frags:200,  eff:54, pen:3 },
+  '9m117m1':  { frags:200,  eff:83, pen:3 },
+  'pg18':     { frags:100,  eff:58, pen:3 },
+  'pg22':     { frags:120,  eff:66, pen:3 },
+  'pg26':     { frags:120,  eff:74, pen:3 },
+  'pg7v1':    { frags:150,  eff:73, pen:3 },
+  'pg27':     { frags:200,  eff:65, pen:3 },
 };
 window.AMMO_FRAG = AMMO_FRAG;
 window._ammoFrag = function(id){ return (id && AMMO_FRAG[id]) ? AMMO_FRAG[id] : null; };
@@ -1500,18 +1517,37 @@ window._ammoFrag = function(id){ return (id && AMMO_FRAG[id]) ? AMMO_FRAG[id] : 
    裝藥質量為公開值；TNT 當量 A-IX-1 取 1.20、A-IX-2 取 1.30（工程估值）。
    聚能裝藥（HEAT／ATGM）不列 —— 能量歸射流，爆壓份額另論。 */
 const BLAST_CHARGE = {
-  f1:       { kg:0.060, tnt:1.00 },
-  rgd5:     { kg:0.110, tnt:1.00 },
-  rgo:      { kg:0.090, tnt:1.20 },
-  rgn:      { kg:0.097, tnt:1.20 },
-  vog17:    { kg:0.069, tnt:1.20 },
-  vog25:    { kg:0.048, tnt:1.20 },
-  '3of26':  { kg:3.400, tnt:1.30 },
-  '3uof17': { kg:1.450, tnt:1.30 },
-  'og15v':  { kg:0.900, tnt:1.30 },
-  '30mm_hef':{ kg:0.030, tnt:1.30 }
+  'f1':       { kgTNT:0.06, dmg:271 },
+  'rgd5':     { kgTNT:0.11, dmg:366 },
+  'rgo':      { kgTNT:0.108, dmg:363 },
+  'rgn':      { kgTNT:0.1164, dmg:377 },
+  'vog17':    { kgTNT:0.0828, dmg:318 },
+  'vog25':    { kgTNT:0.0576, dmg:265 },
+  '3of26':    { kgTNT:4.42, dmg:2432 },
+  '3uof17':   { kgTNT:1.885, dmg:1436 },
+  'og15v':    { kgTNT:1.17, dmg:1132 },
+  '30mm_hef': { kgTNT:0.039, dmg:244 },
+  'pg15v':    { kgTNT:0.9, dmg:605 },
+  '3bk29':    { kgTNT:2.0, dmg:902 },
+  '9m14':     { kgTNT:2.2, dmg:946 },
+  '9m113':    { kgTNT:3.0, dmg:1104 },
+  '9m112':    { kgTNT:5.0, dmg:1426 },
+  '9m119m':   { kgTNT:3.05, dmg:1114 },
+  '9m117m1':  { kgTNT:7.4, dmg:1734 },
+  'pg18':     { kgTNT:0.9, dmg:605 },
+  'pg22':     { kgTNT:1.65, dmg:819 },
+  'pg26':     { kgTNT:2.1, dmg:924 },
+  'pg7v1':    { kgTNT:3.2, dmg:1141 },
+  'pg27':     { kgTNT:4.5, dmg:1353 },
 };
+/* kgTNT ＝ TNT 當量千克（物理裝藥 × 當量係數）：超壓 kPa 計算直接用它，
+   舊版用物理裝藥 kg、把 tnt 當量漏在表裡，超壓被系統性低估。
+   dmg ＝ 該彈的裝藥族總毀傷值（與彈藥表同一條換算）：漿射補償的基準。 */
+const BLAST_KG_TO_DMG = {};
+for(var _bk in BLAST_CHARGE){ BLAST_KG_TO_DMG[BLAST_CHARGE[_bk].kgTNT] = BLAST_CHARGE[_bk].dmg; }
 var _BLAST_MIN_R = 0.5;
+/* 漿射補償用的裝藥族總毀傷值（找不到對應裝藥時的兜底：η=0.15 的裝藥族） */
+const K_FALLBACK_TOTAL = 1394 * Math.sqrt(4.184 * 0.15);
 function _blastKPa(chargeKg, distM, surface){
   if(!(chargeKg > 0)) return 0;
   var W = chargeKg * (surface ? 1.8 : 1.0);
@@ -1522,8 +1558,30 @@ function _blastKPa(chargeKg, distM, surface){
   return Math.max(0, bar * 100);
 }
 window._blastKPa = _blastKPa;
+/* 超壓衰減：與裝甲厚度綁定（載具與人員共用同一條）
+     衰減 = 基礎衰減(完整裝甲厚度) + (1 − 基礎衰減) × min(1, 直擊穿深 ÷ 裝甲厚度)
+   · 直擊且穿深 ≥ 裝甲厚度 → 剩餘厚度 0 → 衰減 = 1（不衰減）
+   · 近失彈（只有濺射，直擊穿深視為 0）→ 衰減 = 基礎衰減(完整裝甲厚度)
+   · 部分穿透 → 線性插值
+   基礎衰減(厚度) = 1 ÷ (1 + 厚度 ÷ 10)：厚裝甲削弱更多。
+   裝甲厚度為 0（無甲目標）→ 不衰減。 */
+window._blastAttenuation = function(armorMM, directPenMM){
+  var mm = Math.max(0, armorMM || 0);
+  var base = (mm > 0) ? 1 / (1 + mm / 10) : 1;
+  var pen = Math.max(0, directPenMM || 0);
+  var ratio = (mm > 0) ? Math.min(1, pen / mm) : (pen > 0 ? 1 : 0);
+  return base + (1 - base) * ratio;
+};
 window._blastDamage = function(chargeKg, distM, surface){
-  return Math.max(0, Math.round((_blastKPa(chargeKg, distM, surface) - 35) / 2));
+  /* 漿射補償：超壓＝該彈總毀傷值 × 0.35 × 距離衰減（以 1 m 的 kPa 為 1，35 kPa 以下無傷）。
+     舊版 (kPa−35)/2 是與彈藥傷害體系脫節的獨立刻度，也沒有上限。 */
+  var kpa = _blastKPa(chargeKg, distM, surface);
+  if(!(kpa > 35)) return 0;
+  var total = (typeof BLAST_KG_TO_DMG !== 'undefined' && BLAST_KG_TO_DMG[chargeKg] != null)
+    ? BLAST_KG_TO_DMG[chargeKg] : Math.round(K_FALLBACK_TOTAL * Math.sqrt(chargeKg));
+  var kpa1 = _blastKPa(chargeKg, 1, surface);
+  var decay = (kpa1 > 35) ? Math.min(1, (kpa - 35) / (kpa1 - 35)) : 1;
+  return Math.max(0, Math.round(total * 0.35 * decay));
 };
 /* id 字串或武器定義物件皆可 —— 定義物件可能沒有 id（itemDef 回傳副本），
    退回 WEAPONS 身分比對，再退回名稱比對（手雷名稱唯一）。 */
@@ -1540,7 +1598,7 @@ window._blastChargeKg = function(idOrDef){
     }
   }
   var e = id ? BLAST_CHARGE[id] : null;
-  return e ? e.kg * e.tnt : 0;
+  return e ? e.kgTNT : 0;   /* kgTNT 已是 TNT 當量千克（含當量係數） */
 };
 window.BLAST_CHARGE = BLAST_CHARGE;
 /* ===== rev-blast-op:end ===== */

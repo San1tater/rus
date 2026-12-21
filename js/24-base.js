@@ -1346,7 +1346,7 @@ function _wkUpdateQueueProgress(){
     var fill = el.querySelector('.fill');
     var rem = el.querySelector('.remain');
     if(fill) fill.style.width = pct + '%';
-    if(rem) rem.textContent = '剩 ' + remain + ' s';
+    if(rem) rem.textContent = '剩 ' + fmtNum(remain) + ' s';
   }
   /* rev-fix-craft-tick-via-ui: UI 看到完成时立即调 processCrafting，不等 buildingTick */
   if(_hasDone && typeof processCrafting === 'function'){

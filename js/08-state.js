@@ -1235,20 +1235,23 @@ function _calcAttackDamage(atk){
   var ammoDef = (atk.ammoId && typeof AMMO !== "undefined" && AMMO[atk.ammoId]) ? AMMO[atk.ammoId] : null;
   var aRar = atk.ammoRarity || (ammoDef ? ammoDef.rarity : "一般");
   var wRar = atk.weaponRarity || "一般";
-  var baseDmg;
+  var baseDmg, fleshDmg;
   if(ammoDef){
     baseDmg = Math.round(ammoDef.dmg * (RARITY_MULT[aRar] || 1));
+    /* 肉傷＝基礎傷害 × 彈種構型係數（對軟目標用；見 02-data-items.js 肉傷機制） */
+    fleshDmg = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(atk.ammoId, baseDmg) : baseDmg;
   } else {
     baseDmg = atk.fallbackDmg || 10;
+    fleshDmg = baseDmg;
   }
   var penMM = (atk.penMM != null) ? atk.penMM : ((ammoDef && ammoDef.penMM) || 0);
   var crit = false;
   if(!atk.noCrit){
     var cr = (typeof calcCritRate === "function") ? calcCritRate(wRar, aRar) : 0.1;
     var cm = (typeof calcCritMult === "function") ? calcCritMult(wRar, aRar) : 1.5;
-    if(Math.random() < cr){ baseDmg = Math.round(baseDmg * cm); crit = true; }
+    if(Math.random() < cr){ baseDmg = Math.round(baseDmg * cm); fleshDmg = Math.round(fleshDmg * cm); crit = true; }
   }
-  return { baseDmg: baseDmg, crit: crit, aRar: aRar, wRar: wRar, penMM: penMM };
+  return { baseDmg: baseDmg, fleshDmg: fleshDmg, crit: crit, aRar: aRar, wRar: wRar, penMM: penMM };
 }
 function removeInvalidInventoryItems(){
   var removed = [];

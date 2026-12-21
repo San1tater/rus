@@ -213,7 +213,10 @@ function cfOutcome(target, result, opts){
   /* 每個成立條件獨立入帳；致死不再吞掉弱點、暴擊、破甲、破片或濺射。 */
   const part = result.part || opts.part || (window._hitCtx && window._hitCtx.part);
   const weak = opts.weakPoint || part === 'head' || part === 'face' || part === 'chest' || part === 'torso' || part === 'vitals' || part === 'core';
-  if(opts.moduleDestroyed || result.moduleDestroyed || weak) cfEmit('trauma', opts);
+  /* 弱點提示必須真的造成傷害才成立：被護甲完全吸收的命中不算傷害，也就不該掛弱點標記。 */
+  const _hpLost = (result && typeof result.hpLost === 'number') ? result.hpLost
+    : (typeof opts.hpLost === 'number' ? opts.hpLost : 0);
+  if(opts.moduleDestroyed || result.moduleDestroyed || (weak && _hpLost > 0)) cfEmit('trauma', opts);
   if(opts.crit || result.crit) cfEmit('critical', opts);
   if(target && typeof target.armor === 'number' && target.armor <= 0 && ((previousArmor !== null && previousArmor > 0) || armorLost > 0)) cfEmit('armorBreak', opts);
   if(opts.fragment || result.fragments > 0) cfEmit('fragment', opts);

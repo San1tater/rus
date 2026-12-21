@@ -1138,7 +1138,12 @@ function _vEnsureDamage(vid){
   if(!d){
     d = {
       ammoRackDamage: 0,
-      parts: { engine: 800, tracks: 1000, turret: 400 },
+      parts: /* 部件耐久（整十整百）：機槍要靠持續命中才打壞履帶／發動機（十幾發以上），
+         炮彈仍是幾發到一發。依現實：履帶是最大最耐打的部件，炮塔環與乘員最脆。
+         數值已按新版彈藥傷害重算（載具彈藥在戰鬥層統一視為傳奇檔，傷害 ×5）：
+         同軸 PKT 每發 410 → 炮塔 9.8 發、發動機 19.5 發、履帶 29.3 發；
+         30mm AP 每發 3025 → 炮塔 1.3 發、履帶 4.0 發；125mm HE 每發 12160 → 一發解決。 */
+         { engine: 8000, tracks: 12000, turret: 4000 },
       members: { driver: 1, gunner: 1, commander: 1, player: 1 },
       weapons: {},
       disabled: false,
@@ -1541,6 +1546,17 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
     }
     if(d.destroyed) break;
   }
+  /* 超壓（衝擊波）通道：直擊命中載具時，車內也吃衝擊波 —— 與破片分開、不吃個人護甲。
+     衰減與裝甲厚度綁定：直擊穿深 ≥ 裝甲厚度（剩餘厚度 0）→ 不衰減；
+     未穿透則按剩餘厚度線性插值（見 09-damage.js _blastAttenuation）。 */
+  var _chgD = (typeof BLAST_CHARGE !== 'undefined' && ammoId && BLAST_CHARGE[ammoId]) ? BLAST_CHARGE[ammoId].kgTNT : 0;
+  if(_chgD > 0){
+    var _bdD = window._blastDamage(_chgD, 0.5, false);   /* 命中點即模型距離下限 */
+    if(_bdD > 0){
+      var _inD = _vApplyBlastInside(d, vid, Math.round(_bdD * _vBlastAttenuation(vid, penMM)));
+      if(_inD > 0) total += _inD;
+    }
+  }
   /* 全員喪失戰鬥能力 → 殉爆。整條鏈結算後判一次，不逐部件判。 */
   if(!d.destroyed && d.members.driver <= 0 && d.members.gunner <= 0 && d.members.commander <= 0 && d.members.player <= 0){
     _detonate(vid, veh, partKey);
@@ -1912,7 +1928,7 @@ window._radioBTRTrigger = function(){
   if(state.vehicleDamage && state.vehicleDamage[vid]){
     const d = state.vehicleDamage[vid];
     d.members = { driver: 1, gunner: 1, commander: 1, player: 1 };
-    d.parts = { engine: 800, tracks: 1000, turret: 400 };
+    d.parts = { engine: 6000, tracks: 8000, turret: 2500 };
     if(d.weapons){ for(const _wid in d.weapons){ d.weapons[_wid].hp = d.weapons[_wid].max; } }
     d.ammoRackDamage = 0;
     /* rev-arena-radar-reset: 雷達隨出車／維修修復 —— 與同區塊 ammoRackDamage=0 同一慣例。
@@ -2134,6 +2150,64 @@ function _vPartKeyFromCtx(veh){
 }
 window._vPartKeyFromCtx = _vPartKeyFromCtx;
 /* 載具受濺射統一入口（敵人載具尚未實裝，先備好；逐帶回呼 _vHitVehicle 走完內部損傷） */
+/* 超壓（衝擊波）對車內的作用：與破片完全不同的路徑 ——
+   不吃個人護甲、不做穿透判定，只按「裝甲厚度綁定的衰減」打折後直接生效。
+   衰減規則見 09-damage.js _blastAttenuation。 */
+function _vBlastArmorMM(vid){
+  var mm = 0;
+  if(typeof VEHICLE_ARMOR_LAYOUT !== 'undefined' && VEHICLE_ARMOR_LAYOUT[vid]){
+    var lay0 = VEHICLE_ARMOR_LAYOUT[vid];
+    for(var k in lay0){
+      var lay = lay0[k];
+      if(!lay) continue;
+      var v = Math.max(lay.baseHEAT || 0, lay.baseKE || 0);
+      if(v > mm) mm = v;
+    }
+  }
+  return mm;
+}
+function _vBlastAttenuation(vid, directPenMM){
+  var mm = _vBlastArmorMM(vid);
+  return (typeof window._blastAttenuation === 'function')
+    ? window._blastAttenuation(mm, directPenMM || 0) : 1;
+}
+/* 車內人員（乘員／載員／玩家）與部件一起吃超壓；不動個人護甲與其耐久。 */
+function _vApplyBlastInside(d, vid, dmg){
+  if(!d || !(dmg > 0)) return 0;
+  var now = Date.now(), applied = 0;
+  var REPAIR_MS = 4*3600*1000;   /* 乘員重傷修復時長（與乘員陣亡同一常數） */
+  var st = (typeof window._getLiveStation === 'function') ? window._getLiveStation() : null;
+  var seats = ['driver','gunner','commander'];
+  for(var i=0;i<seats.length;i++){
+    var seat = seats[i];
+    if(!(d.members[seat] > 0)) continue;
+    var sid = (st && st.crew) ? st.crew[seat] : null;
+    var srv = sid ? (state.servants || []).find(function(s){ return s.id === sid; }) : null;
+    if(srv){
+      srv.hp = Math.max(0, Math.round((srv.hp || 0) - dmg));
+      d.members[seat] = srv.hp > 0 ? 1 : 0;
+      if(srv.hp <= 0){ srv.injuredUntil = now + REPAIR_MS; srv._injuredDown = true; }
+      applied += dmg;
+    }
+  }
+  var roster = (typeof window._vehicleRosterMap === 'function') ? window._vehicleRosterMap() : [];
+  for(var j=0;j<roster.length;j++){
+    var rr = roster[j];
+    if(!rr || !rr.srv || !(rr.srv.hp > 0)) continue;
+    rr.srv.hp = Math.max(0, Math.round((rr.srv.hp || 0) - dmg));
+    if(rr.srv.hp <= 0){ rr.srv.injuredUntil = now + REPAIR_MS; rr.srv._injuredDown = true; }
+    applied += dmg;
+  }
+  if(d.members.player > 0 && state.player && state.player.hp > 0){
+    state.player.hp = Math.max(0, Math.round(state.player.hp - dmg));
+    applied += dmg;
+  }
+  /* 車內部件：整體震動，各部件各吃一份（部件耐久遠大於人體，這裡主要反映結構震傷）。 */
+  if(d.parts){
+    for(var p in d.parts){ if(typeof d.parts[p] === 'number') d.parts[p] = Math.max(0, d.parts[p] - dmg); }
+  }
+  return applied;
+}
 window._vApplyExplosionToVehicle = function(veh, P, opts){
   if(!veh || !veh.isVehicle || !P || !opts) return null;
   var agg = { hpLost:0, armorLost:0, penetrated:0, bands:[], fragments:0 };
@@ -2175,6 +2249,22 @@ window._vApplyExplosionToVehicle = function(veh, P, opts){
   });
   agg.coverage = res ? res.coverage : 0;
   agg.dNear = res ? res.dNear : Infinity;
+  /* 超壓通道（與破片分開）：近失彈只有濺射 → 直擊穿深視為 0 → 按完整裝甲厚度衰減。 */
+  var _chgB = opts.chargeKg || 0;
+  if(!_chgB && opts.ammoId && typeof BLAST_CHARGE !== 'undefined' && BLAST_CHARGE[opts.ammoId]){
+    _chgB = BLAST_CHARGE[opts.ammoId].kgTNT;
+  }
+  if(_chgB > 0 && agg.dNear < Infinity){
+    var _bd = window._blastDamage(_chgB, agg.dNear, (P.y || 0) <= 0.2);
+    if(_bd > 0){
+      var _att = _vBlastAttenuation(veh.vehicleId, 0);
+      var _inside = _vApplyBlastInside(_vEnsureDamage(veh.vehicleId), veh.vehicleId, Math.round(_bd * _att));
+      if(_inside > 0){
+        agg.hpLost += _inside;
+        agg.blastHp = (agg.blastHp || 0) + Math.round(_bd * _att);
+      }
+    }
+  }
   agg.fragments = res ? (res.fragments || 0) : 0;
   if(agg.hpLost > 0 && typeof _vehicleCombatFloat === 'function'){
     _vehicleCombatFeedback((typeof veh.worldX==='number')?veh.worldX:0, '-' + Math.round(agg.hpLost), 'enemy');

@@ -204,37 +204,55 @@ const VEHICLE_WEAPON_CALIBER_MM = {
   '2a28':73,'2a70':100,'2a46':125,'2a46m1':125,atgm:120
 };
 
-/* 需求整理三：載具武器傷害 + penMM */
+/* 載具彈藥傷害值：與玩家彈藥同一套換算式（全遊戲單一體系，見 02-data-items.js 頂部說明）。
+   定義：傷害值＝該彈種命中目標時的總毀傷量，只描述彈藥本身（不含稀有度乘子；
+   載具彈藥在戰鬥層統一視為傳奇檔，那是戰鬥層的事）。
+   D = K·√E_eff，K = 1394；E_eff：非裝藥 = ½mv²（彈頭整重）／裝藥 = TNT當量×4.184×0.15／聚能 = 戰鬥部裝藥×4.184×0.05。
+   本表數值全部由該式算出（各彈種的彈重／初速／裝藥量見下方逐項註解）：
+     非裝藥：PKT 7.62×54R gzh 9.4g/855 → 82；T-46M gzh 9.9g/830 → 81；NSVT 12.7×108 B-32 48.3g/840 → 182；
+             BZT-44M 48.3g/850 → 184；KPVT 14.5×114 КПС-190 250g/950 → 468；KPVT 高爆曳光 250g/970 → 478；
+             30mm 3UBR6 400g/970 → 605；3UBR8 440g/1120 → 732；125mm 3BM42 3.4kg/1500 → 2726。
+     裝藥：30mm 3UOF8 裝藥 49g → 244；73mm OG-15VM1 1.05kg → 1132；100mm 3UOF17 1.69kg → 1436；125mm 3OF26（當量 4.85kg）→ 2432。
+     聚能：73mm PG-15V 0.9kg → 605；100mm 3UOF4 1.6kg → 806；125mm 3BK29 2.0kg → 902。
+   階梯核對（單調）：9×18 < 9×19 < 5.45×39 < 7.62×39 < 7.62×54R < 9×39 < 12.7×108(182) < 14.5×114(468)
+             < 30mm AP(605) < 73mm HE(1132) < 100mm HE(1436) < 125mm HE(2432) < 125mm APFSDS(2726)；
+             RPG：PG-18 605 < PG-22 819 < PG-26 924 < PG-7V1 1141 < PG-27V 1353。 */
 const VEHICLE_WEAPON_STATS = {
-  /* 机枪 */
-  /* 同軸 PKT = 7.62×54R（塔科夫 BT gzh 78／穿深 55 點 → 等效 5 級 → 12mm RHA）；
-     T-46M 是同口徑穿甲版（T-46M gzh 82／41 點 → 等效 4 級 → 9mm RHA）。 */
-  pkt:       { dmg: 78,   penMM: 12 },
-  pkt_t46m:  { dmg: 82,   penMM: 9 },
-  /* 車載 NSVT 是 12.7×108 口徑（塔科夫：B-32 傷害 182／穿透 88；BZT-44M 傷害 199／穿透 80），
+/* 需求整理三：載具武器傷害 + penMM */
+
+  /* 机枪（皆按「非裝藥」統一式：彈頭整重＋槍口初速） */
+  /* 同軸 PKT ＝ 7.62×54R gzh：9.4g／855m/s ＝ 3.44kJ → 82；
+     T-46M gzh（穿甲版）9.9g／830m/s ＝ 3.41kJ → 81。兩者能量相近，差異表現在穿深
+     （PKT 12mm RHA、T-46M 9mm RHA，現實等效）。 */
+  pkt:       { dmg: 82,   penMM: 12 },
+  pkt_t46m:  { dmg: 81,   penMM: 9 },
+  /* 車載 NSVT ＝ 12.7×108：B-32 48.3g／840m/s ＝ 17.0kJ → 182；
+     BZT-44M（曳光燃燒）48.3g／850m/s ＝ 17.4kJ → 184。
      穿深是現實 RHA 等效：B-32 約 20mm、BZT-44M 約 18mm。 */
   nsvt:      { dmg: 182,  penMM: 20 },
-  nsvt_md:   { dmg: 199,  penMM: 18 },
-  /* 車頂 KPVT 是 14.5×114（КПВТМД／КПС-190）：塔科夫沒有此口徑，但單發能量遠高於 12.7×108
-     （КПС-190 約 250g／950m/s，對比 B-32 約 6.2g／840m/s），傷害不得低於 12.7×108。
-     依遊戲既有載具口徑梯度（30mm 350～450、73mm 400～500、100mm 600～700、125mm 700～1000）
-     與能量現實定在 12.7×108 之上、30mm 之下；穿深 32mm 為 КПС-190 的現實 RHA 等效。 */
-  kpvt:      { dmg: 350,  penMM: 32 },
-  kpvt_mdz:  { dmg: 220,  penMM: 4 },
-  /* 30mm */
-  '30mm_ap':   { dmg: 450, penMM: 40 },
-  '30mm_apds': { dmg: 450, penMM: 65 },
-  '30mm_hef':  { dmg: 350, penMM: 4 },
+  nsvt_md:   { dmg: 184,  penMM: 18 },
+  /* 車頂 KPVT ＝ 14.5×114（КПВТМД／КПС-190）：250g／950m/s ＝ 112.8kJ → 468；
+     高爆曳光型 250g／970m/s ＝ 117.6kJ → 478。
+     註：B-32 的彈頭整重是 48.3g（動能 16~18kJ），不是 6.2g —— 6.2g 只是彈芯質量，
+     用彈芯算動能會把 12.7×108 低估一個數量級。穿深 32mm 為 КПС-190 的現實 RHA 等效。 */
+  kpvt:      { dmg: 468,  penMM: 32 },
+  kpvt_mdz:  { dmg: 478,  penMM: 4 },
+  /* 30×152：3UBR6 穿甲 400g／970m/s ＝ 188kJ → 605；3UBR8 穿燃 440g／1120m/s ＝ 276kJ → 732；
+     3UOF8 高爆（裝藥族）裝藥僅 49g → 244。 */
+  '30mm_ap':   { dmg: 605, penMM: 40 },
+  '30mm_apds': { dmg: 732, penMM: 65 },
+  '30mm_hef':  { dmg: 244, penMM: 4 },
   /* 2A28 73mm */
-  '2a28_heat': { dmg: 400, penMM: 300 },
-  '2a28_he':   { dmg: 500, penMM: 20 },
-  /* 2A70 100mm */
-  '2a70_heat': { dmg: 600, penMM: 500 },
-  '2a70_he':   { dmg: 700, penMM: 25 },
-  /* 2A46 125mm */
-  '2a46_apfsds': { dmg: 800,  penMM: 470 },
-  '2a46_heat':   { dmg: 700,  penMM: 650 },
-  '2a46_he':     { dmg: 1000, penMM: 30 },
+  /* 73mm：PG-15V 聚能（戰鬥部 0.9kg → 605，穿深 300mm）；OG-15VM1 高爆（裝藥族，TNT 當量 1.05kg → 1132）。 */  '2a28_heat': { dmg: 605, penMM: 300 },
+  '2a28_he':   { dmg: 1132, penMM: 20 },
+  /* 2A70 100mm：3UOF4 聚能（戰鬥部 1.6kg → 806，穿深 500mm）；3UOF17 高爆（裝藥族，TNT 當量 1.69kg → 1436）。 */
+  '2a70_heat': { dmg: 806, penMM: 500 },
+  '2a70_he':   { dmg: 1436, penMM: 25 },
+  /* 2A46 125mm：3BM42 穿甲（3.4kg／1500m/s ＝ 3825kJ → 2726，穿深 470mm）；
+     3BK29 熱壓（戰鬥部 2.0kg → 902，穿深 650mm）；3OF26 高爆（A-IX-2 3.148kg ≈ TNT 當量 4.85kg → 2432）。 */
+  '2a46_apfsds': { dmg: 2726,  penMM: 470 },
+  '2a46_heat':   { dmg: 902,  penMM: 650 },
+  '2a46_he':     { dmg: 2432, penMM: 30 },
 };
 
 /* rev-7part: 載具 7 部位裝甲 RHA 等效（不含 ERA，ERA 額外加成見 ERA_TYPES）
@@ -398,12 +416,21 @@ window.getVehicleWeaponBurst = function(vid, wid){
 
 /* 載具基礎命中率（百分比） */
 /* rev-fix-atgm-ammo: 導彈彈藥表（與 VEHICLE_MAIN_AMMO_POOL 平級）*/
+/* 反裝甲導彈：傷害值模擬「命中目標的總毀傷能量」，不是單看彈藥本身。
+   現實戰鬥部（烏克蘭國防部 2022 戰鬥部手冊 / Bulletpicker / Shephard）：
+     9M14M 裝藥 2.2kg、聚能、穿透 400mm → 毀傷最小
+     9M113 聚能戰鬥部 3.0kg、穿透 650mm
+     9M117M1 串聯聚能 7.4kg、穿透 950mm → 能量大但主要作用在射流
+     9M119M 聚能 800g ＋ OKFOL 主裝藥 2250g（帶破片）、穿透約 900mm → 對人員毀傷明顯
+     9M120／9M114Φ 熱壓戰鬥部 7.4kg（TNT 當量 6kg）、穿透 950mm → 爆炸效應最大
+   穿深取現實值；傷害值由統一換算式算出（聚能族：戰鬥部裝藥量 × 4.184 MJ/kg × 0.05，再套 D = K·√E_eff），
+   與 RPG、聚能炮彈同一條式 —— 戰鬥部最小的不能反而傷害最高。 */
 const VEHICLE_ATGM_AMMO = {
-  '9m14':   { name:'9M14 嬰兒',    dmg:1000, penMM:400, speed:120, caliberMM:125, hrBonus:3,  guidanceMode:'radio', guidanceUpdateMs:500 },
-  '9m113':  { name:'9M113 競賽',   dmg:1200, penMM:600, speed:200, caliberMM:120, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 },
-  '9m112':  { name:'9M112 眼鏡蛇', dmg:650,  penMM:600, speed:350, caliberMM:125, isGL:true, hrBonus:5,  guidanceMode:'radio', guidanceUpdateMs:500 },
-  '9m119m': { name:'9M119M 殷鋼',  dmg:850,  penMM:800, speed:350, caliberMM:125, isGL:true, hrBonus:10, guidanceMode:'laser', guidanceUpdateMs:250 },
-  '9m117m1':{ name:'9M117M1 阿爾坎', dmg:750, penMM:750, speed:320, caliberMM:100, isGL:true, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 }
+  '9m14':   { name:'9M14 嬰兒',    dmg:946, penMM:400, speed:120, caliberMM:125, hrBonus:3,  guidanceMode:'radio', guidanceUpdateMs:500 },
+  '9m113':  { name:'9M113 競賽',   dmg:1104, penMM:650, speed:200, caliberMM:120, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 },
+  '9m112':  { name:'9M112 眼鏡蛇', dmg:1426,  penMM:950, speed:350, caliberMM:125, isGL:true, hrBonus:5,  guidanceMode:'radio', guidanceUpdateMs:500 },
+  '9m119m': { name:'9M119M 殷鋼',  dmg:1114,  penMM:900, speed:350, caliberMM:125, isGL:true, hrBonus:10, guidanceMode:'laser', guidanceUpdateMs:250 },
+  '9m117m1':{ name:'9M117M1 阿爾坎', dmg:1734, penMM:950, speed:320, caliberMM:100, isGL:true, hrBonus:8,  guidanceMode:'laser', guidanceUpdateMs:250 }
 };
 /* rev-gl-atgm: 每車 GL-ATGM 硬上限（不做 UI 强制，供 _stOpenMainAmmoPicker 校驗） */
 const GL_ATGM_MAX_CARRY = {

@@ -764,13 +764,13 @@
     if(b.sweep)syncSweepStructures(b);
     syncSelected(b);
   }
-  window.applyBossDamage=function(dmg,isCrit,penMM,isThrowable,skipHitFx,forceNonWeak,part){
+  window.applyBossDamage=function(dmg,isCrit,penMM,isThrowable,skipHitFx,forceNonWeak,part,fleshDmg){
     if(!battle||!squadOf(battle))return null;
     const b=battle,ctx=window._hitCtx&&window._hitCtx.target;
     const a=ctx&&ctx.isSquadMember?ctx:selected(b);if(!a||a.hp<=0)return null;
     a._hurtUntil=performance.now()+250;a._hurtStart=performance.now();a._alertUntil=performance.now()+5000;a._alertX=b.playerWorldX;
     const proxy={hp:a.hp,armor:a.armor},actualHp0=a.hp,actualArmor0=a.armor;
-    const res=applyDamage(proxy,dmg,penMM||0,{armorProvider:window._armorProviderFor(a),part:part||null});
+    const res=applyDamage(proxy,dmg,penMM||0,{armorProvider:window._armorProviderFor(a),part:part||null,fleshDmg:(typeof fleshDmg==='number'&&isFinite(fleshDmg))?fleshDmg:null});
     a.hp=proxy.hp;a.armor=proxy.armor;
     const wearSlot=(part==='head'||part==='face')?'helmet':(part==='top'?'body':null);
     if(wearSlot){
@@ -817,7 +817,7 @@
         onHit:function(hx,hy,tgt,part){
           if(!battle||battle.settling||!tgt||tgt.hp<=0)return;
           const d=(typeof _calcAttackDamage==='function')?_calcAttackDamage({ammoId:ammoId,ammoRarity:ammoRarity,weaponRarity:weaponRarity,penMM:pen,fallbackDmg:fbDmg}):{baseDmg:fbDmg,crit:false};
-          applyBossDamage(d.baseDmg,d.crit,pen,false,false,false,part||'top');
+          applyBossDamage(d.baseDmg,d.crit,pen,false,false,false,part||'top',d.fleshDmg);
         },
         onMiss:function(ix,iy){if(!battle)return;const sp=window._bossWorldToScreenN(ix,Math.max(0,iy));spawnHitFx('boss',0,'MISS','miss',sp.x,sp.y);}
       });

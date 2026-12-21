@@ -1316,10 +1316,10 @@ function _gardenDoOneMeal(g){
     merchant: merchantAccum
   };
   const parts = [];
-  if(totalHarvest) parts.push('收穫 ' + totalHarvest + ' 次');
-  if(totalPlant) parts.push('種植 ' + totalPlant + ' 次');
-  if(totalClean) parts.push('清理 ' + totalClean + ' 次');
-  if(totalFert) parts.push('施肥 ' + totalFert + ' 次');
+  if(totalHarvest) parts.push('收穫 ' + fmtNum(totalHarvest) + ' 次');
+  if(totalPlant) parts.push('種植 ' + fmtNum(totalPlant) + ' 次');
+  if(totalClean) parts.push('清理 ' + fmtNum(totalClean) + ' 次');
+  if(totalFert) parts.push('施肥 ' + fmtNum(totalFert) + ' 次');
   if(totalLeaves) parts.push(totalLeaves + ' 名僕人離開');
   if(_merchantHas){
     const _mp = [];

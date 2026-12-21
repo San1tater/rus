@@ -118,7 +118,7 @@ var proxy = { hp: tgt.hp || 0, armor: tgt.armor || 0 };
 /* rev-box3d: part 顯式優先，否則 applyDamage 讀 _hitCtx（幾何判定） */
 var _hitContext = window._hitCtx;
 var _penetration = _hitContext && _hitContext.bullet && typeof _hitContext.bullet._coverPenRemaining === 'number' ? _hitContext.bullet._coverPenRemaining : d.penMM;
-var res = applyDamage(proxy, d.baseDmg, _penetration, { armorProvider: armorProvider, part: opts.part || null });
+var res = applyDamage(proxy, d.baseDmg, _penetration, { armorProvider: armorProvider, part: opts.part || null, fleshDmg: d.fleshDmg });
 if(window.CoverSystem) window.CoverSystem.noteHit(tgt, res);
 return { crit: d.crit, hpLost: res.hpLost, armorLost: res.armorLost, totalShown: res.hpLost > 0 ? res.hpLost : res.armorLost, baseDmg: d.baseDmg, part: res.part };
 }
@@ -575,6 +575,22 @@ function _setupCanvas(){
   window._combat.playerCtx = c.getContext('2d');
   window._combat.playerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   /* rev-fix-bullet-zlayer: 頂層 canvas 只畫打載員的子彈/曳光 */
+  /* 底層畫布（z=4）：飛行中的手雷 —— 必須在人偶的前側手圖層之下，
+     投擲時手要蓋在手雷前面，才像從手上甩出去。 */
+  let cUnder = document.getElementById('combat-overlay-under');
+  if(!cUnder){
+    cUnder = document.createElement('canvas');
+    cUnder.id = 'combat-overlay-under';
+    cUnder.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:4;';
+    window.SceneModel.worldRoot(z1).appendChild(cUnder);
+  }
+  if(cUnder.width !== bw) cUnder.width = bw;
+  if(cUnder.height !== bh) cUnder.height = bh;
+  if(cUnder.style.width !== w + 'px') cUnder.style.width = w + 'px';
+  if(cUnder.style.height !== h + 'px') cUnder.style.height = h + 'px';
+  window._combat.playerCanvasUnder = cUnder;
+  window._combat.playerCtxUnder = cUnder.getContext('2d');
+  window._combat.playerCtxUnder.setTransform(dpr, 0, 0, dpr, 0, 0);
   let cTop = document.getElementById('combat-overlay-top');
   if(!cTop){
     cTop = document.createElement('canvas');
@@ -3603,9 +3619,11 @@ function _render(){
   if(!c.playerCtx) return;
 
   const ctxTop = c.playerCtxTop || null; /* rev-fix-bullet-split */
+  const ctxUnder = c.playerCtxUnder || null; /* 手雷專用底層畫布 */
   const ctx = c.playerCtx;
   const W = window._viewW(c.playerCanvas), H = window._viewH(c.playerCanvas);
   ctx.clearRect(0, 0, W, H);
+  if(ctxUnder) ctxUnder.clearRect(0, 0, W, H);
   if(ctxTop) ctxTop.clearRect(0, 0, W, H);
   _clearGroundDepthFx(W, H);
 
@@ -3693,7 +3711,8 @@ if(window.MuzzleFX) window.MuzzleFX.render(ctx, 'explore', function(w){ return _
       if(bb.arc){ by -= Math.sin(Math.min(1, bb.t) * Math.PI) * H * 0.35; }
     }
     const _isTopLayer = !!(bb._target && bb._target.isPassenger);
-    const _ctx = _isTopLayer && ctxTop ? ctxTop : ctx;
+    /* 手雷畫在底層畫布：人偶的前側手要蓋在手雷前面。 */
+    const _ctx = bb.isGrenade ? (ctxUnder || ctx) : (_isTopLayer && ctxTop ? ctxTop : ctx);
     if(bx < -30 || bx > W + 30 || by < -30 || by > H + 30) continue;
     window._drawBulletShape(_ctx, bx, by, {
       rarity: bb.rarity, rpg: !!bb.isRPG, big: !!bb.big,

@@ -2022,9 +2022,11 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
           /* 左側近敵同樣接戰；左右範圍外只不建立本次 session，不搬動或清除事件。 */
           if(_distance <= pd && _distance <= _maxRange && _distance < _bestD){ _bestEv = _ev; _bestD = _distance; }
         } else {
-          /* 非戰鬥事件沒有發現距離；搜索點與空點都在實際抵達時處理。 */
-          const _reach = Math.abs(_d);
-          if(!_searchWorldBlocked && _reach <= 0.5 && _reach < _bestD){ _bestEv = _ev; _bestD = _reach; }
+          /* 非戰鬥事件沒有發現距離；搜索點與空點在實際抵達時處理。
+             判定用「有向」距離：已抵達（±0.5m 內）或已經越過都算抵達 ——
+             戰鬥／載具期間被封鎖時不會觸發，但封鎖解除後仍能補上，不會漏搜。 */
+          const _reach = _d <= 0.5;
+          if(!_searchWorldBlocked && _reach && Math.abs(_d) < _bestD){ _bestEv = _ev; _bestD = Math.abs(_d); }
         }
       }
     }

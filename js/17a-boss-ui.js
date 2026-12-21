@@ -1070,14 +1070,16 @@ ammoId: _aId, ammoRarity: _aRar, weaponRarity: _wRar, penMM: ammoPenMM, fallback
 }) : { baseDmg: _fbDmg, crit: false };
 const _sp = (typeof window._bossWorldToScreenN === 'function') ? window._bossWorldToScreenN(hx, hy) : {x:battle.bx,y:0.6};
 const _dmg = _d.baseDmg, _crit = _d.crit;
+/* Boss 無甲可穿 → 屬軟目標，實際結算用肉傷值（基礎傷害 × 彈種構型係數） */
+const _flesh = (typeof _d.fleshDmg === 'number' && isFinite(_d.fleshDmg)) ? _d.fleshDmg : _dmg;
 if(part && part !== 'body'){
 battle.engaged = true;
-battle.bossHp = Math.max(0, battle.bossHp - _dmg);
-battle.damageDealt += _dmg;
-spawnHitFx('boss', 0, '-' + _dmg + (_crit ? '!' : ''), _crit ? 'crit' : 'weak', _sp.x, _sp.y);
+battle.bossHp = Math.max(0, battle.bossHp - _flesh);
+battle.damageDealt += _flesh;
+spawnHitFx('boss', 0, '-' + _flesh + (_crit ? '!' : ''), _crit ? 'crit' : 'weak', _sp.x, _sp.y);
 if(battle.bossHp <= 0){ endBattle(true); return; }
 } else {
-applyBossDamage(_dmg, _crit, ammoPenMM, false, false, false, part || 'body');
+applyBossDamage(_dmg, _crit, ammoPenMM, false, false, false, part || 'body', _flesh);
 }
 },
 onMiss: function(ix, iy){

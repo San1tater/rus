@@ -88,8 +88,8 @@
     'swamp_hydra|leader':{body:'defender2'},'swamp_hydra|observer':{body:'6b45'}
   };
   const II_AMMO = {
-    '5.45':'5.45_bp', '7.62':'7.62_bp', '7.62x54':'7.62x54_bt',
-    '9x39':'9x39_spp', '9x18':'9x18_psv', '9x19':'9x19_pso', '12ga':'12ga_express'
+    '5.45x39':'5.45_bp', '7.62x39':'7.62_bp', '7.62x54':'7.62x54_bt',
+    '9x39':'9x39_spp', '9x18':'9x18_psv', '9x19':'9x19_pso', '12x70':'12ga_express'
   };
   function tier2Rarity(rarity){
     const order=['破舊','一般','庫存','精品'];

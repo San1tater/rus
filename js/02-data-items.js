@@ -75,12 +75,12 @@ const WEAPONS={
   '6kh2':{name:'6Kh2',slot:'melee',type:'刺刀',dmg:25,penMM:3,modes:['近戰'],rpm:120,range:0.15},
   '6kh5':{name:'6Kh5',slot:'melee',type:'刺刀',dmg:26,penMM:3,modes:['近戰'],rpm:120,range:0.15},
   kukri:{name:'Kukri 彎刀',slot:'melee',type:'刀',dmg:32,penMM:3,modes:['近戰'],rpm:100,range:0.18},
-  f1:{name:'F-1',slot:'throwable',type:'手榴彈',dmg:16,fragments:300,fragmentDamage:16,fuze:'delay',penMM:15,modes:['投擲'],rpm:60,range:0.6,explosive:true},
-  rgd5:{name:'RGD-5',slot:'throwable',type:'手榴彈',dmg:12,fragments:350,fragmentDamage:12,fuze:'delay',penMM:15,modes:['投擲'],rpm:60,range:0.5,explosive:true},
-  rgo:{name:'RGO',slot:'throwable',type:'手榴彈',dmg:20,fragments:600,fragmentDamage:20,fuze:'impact',penMM:15,modes:['投擲'],rpm:60,range:0.6,explosive:true},
-  rgn:{name:'RGN',slot:'throwable',type:'手榴彈',dmg:18,fragments:600,fragmentDamage:18,fuze:'impact',penMM:15,modes:['投擲'],rpm:60,range:0.6,explosive:true},
-  vog17:{name:'VOG-17',slot:'throwable',type:'手榴彈',dmg:15,fragments:300,fragmentDamage:15,fuze:'impact',penMM:15,modes:['投擲'],rpm:60,range:0.55,explosive:true},
-  vog25:{name:'VOG-25',slot:'throwable',type:'手榴彈',dmg:16,fragments:35,fragmentDamage:16,fuze:'impact',penMM:15,modes:['投擲'],rpm:60,range:0.55,explosive:true},
+  f1:{name:'F-1',slot:'throwable',type:'手榴彈',dmg:9,fragments:300,fragmentDamage:9,fuze:'delay',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
+  rgd5:{name:'RGD-5',slot:'throwable',type:'手榴彈',dmg:10,fragments:350,fragmentDamage:10,fuze:'delay',penMM:1,modes:['投擲'],rpm:60,range:0.5,explosive:true},
+  rgo:{name:'RGO',slot:'throwable',type:'手榴彈',dmg:6,fragments:600,fragmentDamage:6,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
+  rgn:{name:'RGN',slot:'throwable',type:'手榴彈',dmg:6,fragments:600,fragmentDamage:6,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.6,explosive:true},
+  vog17:{name:'VOG-17',slot:'throwable',type:'手榴彈',dmg:10,fragments:300,fragmentDamage:10,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.55,explosive:true},
+  vog25:{name:'VOG-25',slot:'throwable',type:'手榴彈',dmg:73,fragments:35,fragmentDamage:73,fuze:'impact',penMM:1,modes:['投擲'],rpm:60,range:0.55,explosive:true},
 
 /* ===== rev-rpg-tier: 五級火箭筒（敵方專用） =====
    slot:'rpg' —— 不在 primary/secondary/melee/throwable 任何玩家可裝備欄，
@@ -92,86 +92,151 @@ rpg7v2: {name:'RPG-7V2',        slot:'rpg', type:'火箭筒', enemyOnly:true, ma
 rpg27:  {name:'RPG-27 Tavolga', slot:'rpg', type:'火箭筒', enemyOnly:true, mag:1, modes:['點射'], rpm:12, range:0.85, aimY:0.85, burstFactor:0},
 };
 
+/* RPG 與載具 ATGM 同一族（聚能彈）：射流穿透與初速無關，對人員的毀傷來自背板剝落，按戰鬥部裝藥量定序，
+   數值由統一換算式算出（見下方彈藥傷害體系說明）；檔位另由穿深表達。 */
+/* ===== 全遊戲彈藥傷害值：單一換算體系 =====
+   定義：dmg ＝ 該彈種命中單一目標時的總毀傷量。只描述彈藥本身：不含稀有度乘子、
+   不含命中部位／護甲的分配機制（那些由戰鬥層負責）。
+   統一換算式：D = K·√E_eff ，K = 1394，E_eff 以 MJ 計；三族只差 E_eff 的取法：
+     ① 非裝藥（步槍／機槍／機炮穿甲彈／反器材）：E_eff = ½·m·v²（m 為彈頭整重，v 為槍口初速）
+     ② 裝藥（高爆破片／熱壓）：E_eff = TNT 當量(kg) × 4.184 MJ/kg × 0.15
+        （單一目標只能吃到破片雲的一小部分能量，其餘散失）
+     ③ 聚能（RPG／ATGM／聚能炮彈）：E_eff = 戰鬥部裝藥量(kg) × 4.184 MJ/kg × 0.05
+        （能量主要用於形成射流與穿深，而非破片殺傷）
+   定標點：12.7×108mm B-32（48.3g／840m/s＝17.0kJ）→182；7.62×54mmR BT（9.6g／820m/s＝3.23kJ）→79。
+   與塔科夫數值不同處，是因為塔科夫並非能量序（例：其 9×39 低於 7.62×54）；此處一律以現實彈道能量為準，
+   塔科夫只作梯度參照。散彈的 dmg 為「每片彈丸」的傷害，命中時按 pellets 逐片結算。 */
 const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、不進掉落、不預載圖示。
    cal 獨立（rpgXX），與任何玩家槍械口徑零交集。 */
 {
-  '9x18_pst':{name:'9×18mm PSt',cal:'9x18',dmg:50,penMM:2,rarity:'破舊'},
-  '9x18_ps':{name:'9×18mm PS',cal:'9x18',dmg:55,penMM:2,rarity:'一般'},
-  '9x18_pmm':{name:'9×18mm PMM',cal:'9x18',dmg:58,penMM:3,rarity:'庫存'},
-  '9x18_psv':{name:'9×18mm PSV',cal:'9x18',dmg:69,penMM:1,rarity:'精品'},
-  '9x18_sp7':{name:'9×18mm SP7',cal:'9x18',dmg:77,penMM:1,rarity:'傳奇'},
-  '9x18_pbm_gzh':{name:'9×18mm PM PBM gzh',cal:'9x18',dmg:40,penMM:4,rarity:'傳奇'},
-  '9x19_pbp':{name:'9×19mm PBP',cal:'9x19',dmg:44,penMM:6,rarity:'破舊'},
-  '9x19_ap63':{name:'9×19mm AP 6.3',cal:'9x19',dmg:52,penMM:5,rarity:'一般'},
-  '9x19_pst':{name:'9×19mm PSt',cal:'9x19',dmg:54,penMM:4,rarity:'庫存'},
-  '9x19_pso':{name:'9×19mm PSO',cal:'9x19',dmg:59,penMM:2,rarity:'精品'},
-  '9x19_cci':{name:'9×19mm Luger CCI',cal:'9x19',dmg:70,penMM:1,rarity:'傳奇'},
-  '5.45_hp':{name:'5.45×39mm HP',cal:'5.45x39',dmg:73,penMM:3,rarity:'破舊'},
-  '5.45_ps':{name:'5.45×39mm PS',cal:'5.45x39',dmg:56,penMM:6,rarity:'一般'},
-  '5.45_bt':{name:'5.45×39mm BT',cal:'5.45x39',dmg:54,penMM:9,rarity:'庫存'},
-  '5.45_bp':{name:'5.45×39mm BP',cal:'5.45x39',dmg:48,penMM:11,rarity:'精品'},
-  '5.45_7n39':{name:'5.45×39mm 7N39',cal:'5.45x39',dmg:37,penMM:15,rarity:'傳奇'},
-  '7.62_hp':{name:'7.62×39mm HP',cal:'7.62x39',dmg:80,penMM:3,rarity:'破舊'},
-  '7.62_fmj':{name:'7.62×39mm FMJ',cal:'7.62x39',dmg:63,penMM:5,rarity:'一般'},
-  '7.62_ps':{name:'7.62×39mm PS',cal:'7.62x39',dmg:61,penMM:7,rarity:'庫存'},
-  '7.62_bp':{name:'7.62×39mm BP',cal:'7.62x39',dmg:58,penMM:11,rarity:'精品'},
-  '7.62_ma':{name:'7.62×39mm MAI AP',cal:'7.62x39',dmg:53,penMM:13,rarity:'傳奇'},
-  '7.62x54_hp':{name:'7.62×54mmR HP BT',cal:'7.62x54',dmg:102,penMM:5,rarity:'破舊'},
-  '7.62x54_fmj':{name:'7.62×54mmR FMJ',cal:'7.62x54',dmg:90,penMM:6,rarity:'一般'},
-  '7.62x54_ps':{name:'7.62×54mmR PS',cal:'7.62x54',dmg:84,penMM:8,rarity:'庫存'},
-  '7.62x54_bt':{name:'7.62×54mmR BT',cal:'7.62x54',dmg:78,penMM:10,rarity:'精品'},
-  '7.62x54_bs':{name:'7.62×54mmR BS',cal:'7.62x54',dmg:72,penMM:18,rarity:'傳奇'},
-  '9x39_fmj':{name:'9×39mm FMJ',cal:'9x39',dmg:75,penMM:5,rarity:'破舊'},
-  '9x39_sp5':{name:'9×39mm SP-5',cal:'9x39',dmg:71,penMM:6,rarity:'一般'},
-  '9x39_pab9':{name:'9×39mm PAB-9',cal:'9x39',dmg:62,penMM:9,rarity:'精品'},
-  '9x39_spp':{name:'9×39mm SPP',cal:'9x39',dmg:68,penMM:8,rarity:'庫存'},
-  '9x39_sp6':{name:'9×39mm SP-6',cal:'9x39',dmg:60,penMM:10,rarity:'傳奇'},
-  '12ga_buck':{name:'12/70 5.25mm 鹿彈',cal:'12x70',dmg:37,penMM:1,rarity:'破舊',pellets:8},
-  '12ga_7mm':{name:'12/70 7mm 鹿彈',cal:'12x70',dmg:39,penMM:1,rarity:'一般',pellets:8},
-  '12ga_express':{name:'12/70 6.5mm Express',cal:'12x70',dmg:35,penMM:1,rarity:'庫存',pellets:9},
-  '12ga_magnum':{name:'12/70 8.5mm Magnum',cal:'12x70',dmg:50,penMM:2,rarity:'傳奇',pellets:8},
-  '12.7_ps12':{name:'12.7×55mm PS12',cal:'12.7x55',dmg:115,penMM:7,rarity:'庫存',pellets:1},
-  '12.7_ps12b':{name:'12.7×55mm PS12B',cal:'12.7x55',dmg:102,penMM:13,rarity:'傳奇',pellets:1},
-  '12.7_ps12a':{name:'12.7×55mm PS12A',cal:'12.7x55',dmg:165,penMM:2,rarity:'傳奇',pellets:1},
-  '20x70_5.6':{name:'20/70 5.6mm Buckshot',cal:'20x70',dmg:26,penMM:1,rarity:'破舊',pellets:8},
-  '20x70_6.2':{name:'20/70 6.2mm Buckshot',cal:'20x70',dmg:22,penMM:1,rarity:'一般',pellets:8},
-  '20x70_7.3':{name:'20/70 7.3mm Buckshot',cal:'20x70',dmg:23,penMM:1,rarity:'庫存',pellets:9},
+  '9x18_pst':{name:'9×18mm PSt',cal:'9x18',dmg:27,penMM:1,rarity:'破舊'},
+  '9x18_ps':{name:'9×18mm PS',cal:'9x18',dmg:27,penMM:2,rarity:'一般'},
+  '9x18_pmm':{name:'9×18mm PMM',cal:'9x18',dmg:33,penMM:3,rarity:'庫存'},
+  '9x18_psv':{name:'9×18mm PSV',cal:'9x18',dmg:26,penMM:1,rarity:'精品'},
+  '9x18_sp7':{name:'9×18mm SP7',cal:'9x18',dmg:37,penMM:2,rarity:'傳奇'},
+  '9x18_pbm_gzh':{name:'9×18mm PM PBM gzh',cal:'9x18',dmg:38,penMM:4,rarity:'傳奇'},
+  '9x19_pbp':{name:'9×19mm PBP',cal:'9x19',dmg:36,penMM:6,rarity:'破舊'},
+  '9x19_ap63':{name:'9×19mm AP 6.3',cal:'9x19',dmg:35,penMM:5,rarity:'一般'},
+  '9x19_pst':{name:'9×19mm PSt',cal:'9x19',dmg:37,penMM:4,rarity:'庫存'},
+  '9x19_pso':{name:'9×19mm PSO',cal:'9x19',dmg:40,penMM:2,rarity:'精品'},
+  '9x19_cci':{name:'9×19mm Luger CCI',cal:'9x19',dmg:36,penMM:1,rarity:'傳奇'},
+  '5.45_hp':{name:'5.45×39mm HP',cal:'5.45x39',dmg:51,penMM:3,rarity:'破舊'},
+  '5.45_ps':{name:'5.45×39mm PS',cal:'5.45x39',dmg:88,penMM:6,rarity:'一般'},
+  '5.45_bt':{name:'5.45×39mm BT',cal:'5.45x39',dmg:84,penMM:9,rarity:'庫存'},
+  '5.45_bp':{name:'5.45×39mm BP',cal:'5.45x39',dmg:86,penMM:11,rarity:'精品'},
+  '5.45_7n39':{name:'5.45×39mm 7N39',cal:'5.45x39',dmg:51,penMM:15,rarity:'傳奇'},
+  '7.62_hp':{name:'7.62×39mm HP',cal:'7.62x39',dmg:64,penMM:3,rarity:'破舊'},
+  '7.62_fmj':{name:'7.62×39mm FMJ',cal:'7.62x39',dmg:64,penMM:5,rarity:'一般'},
+  '7.62_ps':{name:'7.62×39mm PS',cal:'7.62x39',dmg:64,penMM:7,rarity:'庫存'},
+  '7.62_bp':{name:'7.62×39mm BP',cal:'7.62x39',dmg:64,penMM:11,rarity:'精品'},
+  '7.62_ma':{name:'7.62×39mm MAI AP',cal:'7.62x39',dmg:62,penMM:13,rarity:'傳奇'},
+  '7.62x54_hp':{name:'7.62×54mmR HP BT',cal:'7.62x54',dmg:83,penMM:5,rarity:'破舊'},
+  '7.62x54_fmj':{name:'7.62×54mmR FMJ',cal:'7.62x54',dmg:79,penMM:6,rarity:'一般'},
+  '7.62x54_ps':{name:'7.62×54mmR PS',cal:'7.62x54',dmg:79,penMM:8,rarity:'庫存'},
+  '7.62x54_bt':{name:'7.62×54mmR BT',cal:'7.62x54',dmg:79,penMM:10,rarity:'精品'},
+  '7.62x54_bs':{name:'7.62×54mmR BS',cal:'7.62x54',dmg:81,penMM:18,rarity:'傳奇'},
+  '9x39_fmj':{name:'9×39mm FMJ',cal:'9x39',dmg:113,penMM:5,rarity:'破舊'},
+  '9x39_sp5':{name:'9×39mm SP-5',cal:'9x39',dmg:113,penMM:6,rarity:'一般'},
+  '9x39_pab9':{name:'9×39mm PAB-9',cal:'9x39',dmg:90,penMM:9,rarity:'精品'},
+  '9x39_spp':{name:'9×39mm SPP',cal:'9x39',dmg:110,penMM:8,rarity:'庫存'},
+  '9x39_sp6':{name:'9×39mm SP-6',cal:'9x39',dmg:110,penMM:10,rarity:'傳奇'},
+  '12ga_buck':{name:'12/70 5.25mm 鹿彈',cal:'12x70',dmg:24,penMM:1,rarity:'破舊',pellets:8},
+  '12ga_7mm':{name:'12/70 7mm 鹿彈',cal:'12x70',dmg:25,penMM:1,rarity:'一般',pellets:8},
+  '12ga_express':{name:'12/70 6.5mm Express',cal:'12x70',dmg:24,penMM:1,rarity:'庫存',pellets:9},
+  '12ga_magnum':{name:'12/70 8.5mm Magnum',cal:'12x70',dmg:27,penMM:2,rarity:'傳奇',pellets:8},
+  '12.7_ps12':{name:'12.7×55mm PS12',cal:'12.7x55',dmg:54,penMM:7,rarity:'庫存',pellets:1},
+  '12.7_ps12b':{name:'12.7×55mm PS12B',cal:'12.7x55',dmg:40,penMM:13,rarity:'傳奇',pellets:1},
+  '12.7_ps12a':{name:'12.7×55mm PS12A',cal:'12.7x55',dmg:72,penMM:2,rarity:'傳奇',pellets:1},
+  '20x70_5.6':{name:'20/70 5.6mm Buckshot',cal:'20x70',dmg:22,penMM:1,rarity:'破舊',pellets:8},
+  '20x70_6.2':{name:'20/70 6.2mm Buckshot',cal:'20x70',dmg:24,penMM:1,rarity:'一般',pellets:8},
+  '20x70_7.3':{name:'20/70 7.3mm Buckshot',cal:'20x70',dmg:25,penMM:1,rarity:'庫存',pellets:9},
   '20x70_7.5':{name:'20/70 7.5mm Buckshot',cal:'20x70',dmg:25,penMM:1,rarity:'精品',pellets:8},
-  '20x70_devastator':{name:'20/70 Devastator',cal:'20x70',dmg:198,penMM:1,rarity:'傳奇',pellets:1},
-  '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:78,penMM:1,rarity:'庫存',pellets:8},
-  '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'精品',pellets:8},
-  '23x75_shrapnel10_legend':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'傳奇',pellets:8},
-  '23x75_barrikada':{name:'23×75mmR Barrikada',cal:'23x75',dmg:192,penMM:11,rarity:'傳奇',pellets:1},
+  '20x70_devastator':{name:'20/70 Devastator',cal:'20x70',dmg:56,penMM:1,rarity:'傳奇',pellets:1},
+  '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:21,penMM:1,rarity:'庫存',pellets:8},
+  '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:19,penMM:1,rarity:'精品',pellets:8},
+  '23x75_shrapnel10_legend':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:19,penMM:1,rarity:'傳奇',pellets:8},
+  '23x75_barrikada':{name:'23×75mmR Barrikada',cal:'23x75',dmg:117,penMM:11,rarity:'傳奇',pellets:1},
 
 /* ===== rev-rpg-tier: 五級火箭彈頭 =====
    penMM = 最高穿深（無 ERA 之 RHA 貫穿值）；裝甲側 base+ERA 為總等效，直接比較。
-   dmg 五級皆 100 —— 100×RARITY_MULT 與舊 e.rpgDmg 完全等值，傷害量級不變，
-   威脅梯度全部來自穿深。cal 獨立（rpgXX），不與任何玩家槍械口徑重疊。
-   speed 供彈道與 APS 閘門；caliberMM 供 APS 口徑閘門（>=40 通過）。 */
-'pg18':  {name:'PG-18 破甲彈',   cal:'rpg64',  dmg:100, penMM:300, rarity:'破舊', caliberMM:64,   speed:114, enemyOnly:true },
-'pg22':  {name:'PG-22 破甲彈',   cal:'rpg72',  dmg:100, penMM:400, rarity:'一般', caliberMM:72.5, speed:133, enemyOnly:true },
-'pg26':  {name:'PG-26 破甲彈',   cal:'rpg72b', dmg:100, penMM:440, rarity:'庫存', caliberMM:72.5, speed:144, enemyOnly:true },
-'pg7v1': {name:'PG-7V1 破甲彈',  cal:'rpg93',  dmg:100, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
-'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:100, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
+   dmg 依「統一換算式」計算（聚能族：戰鬥部裝藥量 × 4.184 MJ/kg × 0.05，再套 D = K·√E_eff）：
+   PG-18 0.9kg→605、PG-22 1.65kg→819、PG-26 2.1kg→924、PG-7V1 3.2kg→1141、PG-27V 4.5kg→1353。
+   梯度只由戰鬥部裝藥量決定（與載具 ATGM 同一族、同一條式）。cal 獨立（rpgXX），
+   不與任何玩家槍械口徑重疊。speed 供彈道與 APS 閘門；caliberMM 供 APS 口徑閘門（>=40 通過）。 */
+'pg18':  {name:'PG-18 破甲彈',   cal:'rpg64',  dmg:605, penMM:300, rarity:'破舊', caliberMM:64,   speed:114, enemyOnly:true },
+'pg22':  {name:'PG-22 破甲彈',   cal:'rpg72',  dmg:819, penMM:400, rarity:'一般', caliberMM:72.5, speed:133, enemyOnly:true },
+'pg26':  {name:'PG-26 破甲彈',   cal:'rpg72b', dmg:924, penMM:440, rarity:'庫存', caliberMM:72.5, speed:144, enemyOnly:true },
+'pg7v1': {name:'PG-7V1 破甲彈',  cal:'rpg93',  dmg:1141, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
+'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:1353, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
 }
+
+/* ===== 肉傷機制：對軟目標（人體）的毀傷 =====
+   同一發彈藥、同一次命中，兩個傷害值分工：
+     dmg  基礎傷害＝動能／裝藥換算出的總毀傷量 → 只用於「護板損耗」（護甲耐久消耗）
+     肉傷 對人體的毀傷量 ＝ dmg × F_構型 × 稀有度倍率 × 暴擊倍率 → 用於 HP 結算
+   剩餘穿深 R ＝ penMM − 部位護甲等效，決定彈丸能在體內走多深
+   （path ＝ min(部位弦長, R / 組織阻力)，見 09-damage.js applyDamage）；
+   走完之後扣的 HP 用「肉傷」計算，護板消耗仍用「基礎傷害」計算。
+   F_構型（依彈藥構型；現實依據是能量去向與空腔效應，塔科夫梯度作參照）：
+     標準被甲         1.00  基準
+     高爆/燃燒/曳光   1.30  破片與燃燒造成額外組織毀傷；塔科夫 HP/FMJ ≈ 1.27～1.31
+     穿甲/硬芯       0.85  能量轉為穿深、留在體內的少；塔科夫 BP/FMJ ≈ 0.85～0.92、MAI/FMJ ≈ 0.84
+     高速小口徑硬芯   1.20  暫時空腔大、毀傷面積大；塔科夫 SP7/PS ≈ 1.40（取保守值）
+     空尖/獨頭       1.05  不翻滾，能量集中傳遞
+     亞音速重彈       1.35  低速大質量彈在體內沉積能量多
+     散彈/破片       1.00  每片是獨立傷口，總量由 pellets 決定
+     炮彈/ATGM/RPG  1.00  對軟目標是爆炸毀傷，基礎傷害即總毀傷
+   未列出的彈種一律 1.00。 */
+const FLESH_FACTOR = {
+  /* 高爆／燃燒／曳光 */
+  '5.45_hp':1.30, '7.62_hp':1.30, '7.62x54_hp':1.30,
+  /* 穿甲／硬芯 */
+  '9x18_pbm_gzh':0.85, '9x19_pbp':0.85, '9x19_ap63':0.85, '9x19_pso':0.85,
+  '5.45_bp':0.85, '5.45_7n39':0.85, '7.62_bp':0.85, '7.62_ma':0.85, '7.62x54_bs':0.85,
+  '9x39_pab9':0.85, '9x39_sp6':0.85, '12.7_ps12b':0.85, '23x75_barrikada':0.85,
+  /* 高速小口徑硬芯 */
+  '9x18_sp7':1.20, '12.7_ps12a':1.20,
+  /* 空尖／獨頭 */
+  '20x70_devastator':1.05,
+  /* 亞音速重彈 */
+  '12.7_ps12':1.35
+};
+function ammoFleshFactor(id){
+  return (id && Object.prototype.hasOwnProperty.call(FLESH_FACTOR, id)) ? FLESH_FACTOR[id] : 1.00;
+}
+/* 肉傷值（未乘稀有度／暴擊）：基礎傷害 × 構型係數 */
+function ammoFleshDamage(id, baseDmg){
+  var def = (id && typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : null;
+  var base = (typeof baseDmg === 'number' && isFinite(baseDmg)) ? baseDmg : (def ? def.dmg : 0);
+  return Math.round(base * ammoFleshFactor(id));
+}
+window.ammoFleshFactor = ammoFleshFactor;
+window.ammoFleshDamage = ammoFleshDamage;
 
 /* 遊戲 1～6 級直接對應 GOST Br1～Br6，不調整任何裝備的既有 level。
    護甲耐久＝參考彈的「單發護板消耗 × 現實抗彈發數」：
-   - 參考彈＝該級護甲在現實中對應的典型威脅彈種（全部取遊戲內既有彈種；
-     Br6 的 12.7×108 是車載 NSVT 的口徑，參照塔科夫 B-32：傷害 182、
-     穿透 88 點（有效防彈等級 6）→ 現實 RHA 等效 20mm）。
-   - 單發護板消耗與戰鬥結算同一條規則（見 09-damage.js）：穿過護板的彈藥
-     整發傷害都算在護板上（護板被打穿即失效）；未穿過時按穿深比例消耗。
-   - 現實抗彈發數＝該級護板被參考彈打穿的發數（1 級 10 發 → 6 級 2 發）。
+   - 參考彈＝該級護甲在現實中對應的典型威脅彈種，全部取遊戲內既有彈種，
+     傷害值與彈藥表同一套換算（Br6 的 12.7×108 是車載 NSVT 的口徑，參照 B-32：
+     48.3g／840m/s＝17.0kJ → 傷害 182；穿透 88 點（有效防彈等級 6）→ 現實 RHA 等效 20mm）。
+   - 單發護板消耗與戰鬥結算同一條規則（見 09-damage.js applyDamage）：
+     護板損耗＝基礎傷害 × 消耗穿深比例，比例＝min(總穿深, 護板等效) ÷ 總穿深；
+     穿過去時只有打穿護板的那段穿深算在護板上，穿不過去時整發能量砸在護板上。
+   - 參考彈一律取「一般」檔：護板結構容量與彈藥稀有度無關（稀有度是戰鬥層的乘子）。
+   - 可承受發數依現實抗彈發數取整，耐久＝單發護板消耗 × 可承受發數，逐級單調遞增：
+     L1 270、L2 420、L3 560、L4 680、L5 810、L6 980（六級不再跳躍過大）。
    - 彈藥數值本身不乘稀有度乘子；單發傷害＝基礎傷害 × 該彈種稀有度倍率，
      因為戰鬥中實際造成的就是這個數字。 */
 const ARMOR_REFERENCE_ROUNDS={
-  1:[{name:'9×18mm PSt',dmg:50,penMM:2,rarity:'破舊',hits:10}],
-  2:[{name:'9×19mm PSt',dmg:54,penMM:4,rarity:'庫存',hits:6}],
-  3:[{name:'5.45×39mm BT',dmg:54,penMM:9,rarity:'庫存',hits:5}],
-  4:[{name:'7.62×39mm BP',dmg:58,penMM:11,rarity:'精品',hits:4}],
-  5:[{name:'7.62×54mmR BS',dmg:72,penMM:18,rarity:'傳奇',hits:3}],
-  6:[{name:'12.7×108mm B-32',dmg:182,penMM:20,rarity:'傳奇',hits:2}]
+  /* 參考彈＝該級護甲在現實中對應的典型威脅（口徑逐級變大），
+     可承受發數依現實抗彈發數取整（參考彈越重、單發毀傷越大，能扛的發數越少），
+     兩者相乘後總耐久隨等級遞增 —— 低等級不是「更耐用」，
+     而是它承受的是威力小得多的彈種。 */
+  1:[{name:'9×18mm PSt',dmg:27,penMM:1,rarity:'一般',hits:10}],
+  2:[{name:'9×19mm AP 6.3',dmg:35,penMM:5,rarity:'一般',hits:15}],
+  3:[{name:'5.45×39mm BP',dmg:86,penMM:11,rarity:'一般',hits:12}],
+  4:[{name:'7.62×39mm BP',dmg:64,penMM:11,rarity:'一般',hits:13}],
+  5:[{name:'7.62×54mmR BS',dmg:81,penMM:18,rarity:'一般',hits:15}],
+  6:[{name:'12.7×108mm B-32',dmg:182,penMM:20,rarity:'一般',hits:6}]
 };
 function armorRoundConsumption(round,mm){
   if(!round||!mm)return 0;
@@ -179,7 +244,10 @@ function armorRoundConsumption(round,mm){
   if(penetration<=0)return 0;
   const mult=(typeof RARITY_MULT!=='undefined'&&RARITY_MULT[round.rarity])||1;
   const dmg=Math.round(round.dmg*mult);
-  return penetration>mm?dmg:Math.round(dmg*penetration/mm);
+  /* 與 09-damage.js applyDamage 同一條護板損耗規則：
+     消耗穿深比例＝min(總穿深, 護板等效) ÷ 總穿深，再乘基礎傷害。
+     穿不過去（總穿深 ≤ 護板等效）時彈藥全部能量砸在護板上 → 比例 1。 */
+  return Math.round(dmg*Math.min(penetration,mm)/penetration);
 }
 function armorPartDurability(level){
   const rounds=ARMOR_REFERENCE_ROUNDS[level]||[],mm=ARMOR_LEVEL_TO_MM[level]||0;
@@ -189,7 +257,8 @@ function armorPartDurability(level){
     const perShot=armorRoundConsumption(round,mm);
     if(perShot>durability) durability=perShot*(round.hits||1);
   }
-  return durability;
+  /* 部件耐久取整十：護板是結構件，不該出現零碎數值 */
+  return Math.round(durability/10)*10;
 }
 function armorItemDurability(id){
   const def=ARMOR[id];

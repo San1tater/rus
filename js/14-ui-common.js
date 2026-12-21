@@ -362,6 +362,16 @@ function openTacticalAmmoPicker(slot){
     };
   });
 }
+/* 弹药详情：伤害显示「肉傷/基础伤害」——前者是对软目标（人体）的毁伤，
+   后者是对护板的损耗基准（動能值）。不额外加文字說明。 */
+function ammoDamageText(id){
+  if(typeof AMMO === 'undefined' || !id) return null;
+  var _id = String(id).split('@')[0];
+  if(!AMMO[_id]) return null;
+  var base = Math.round(AMMO[_id].dmg || 0);
+  var flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(_id, base) : base;
+  return flesh + '/' + base;
+}
 function openSlotDetail(slot){
   const id = state.player.equipped[slot];
   const def = id ? itemDef(id) : null;
@@ -371,6 +381,7 @@ function openSlotDetail(slot){
     const ac = _armorClassWithSub(def);
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
     const dVal = def.dmg != null ? Math.round(def.dmg) : null;
+    const dTxt = ammoDamageText(id);
     body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + _ammoConfigHtml(slot) + '</div>';
     /* 口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     if(def.cal) body += uiStatLine('口徑',def.cal);
@@ -378,7 +389,8 @@ function openSlotDetail(slot){
       body += uiStatLine('破片數',def.fragments || 1);
       body += uiStatLine('每片傷害',Math.round(def.fragmentDamage || def.dmg || 0));
     } else {
-      if(dVal != null) body += uiStatLine('傷害',dVal);
+      if(dTxt) body += uiStatLine('傷害',dTxt);
+      else if(dVal != null) body += uiStatLine('傷害',dVal);
       if(def.mag) body += uiStatLine('彈匣',def.mag);
       if(!isArmor && def.rpm) body += uiStatLine('射速',def.rpm + ' RPM');
       var _rangeMS = getDisplayStat(id, rar, 'range');
@@ -674,7 +686,7 @@ function openInventory(){
           const isArmorDef = it.def.slot === 'head' || it.def.slot === 'face' || it.def.slot === 'top' || it.def.slot === 'pants' || it.def.slot === 'shoes';
           const subParts = [];
           if(it.def.cal) subParts.push(it.def.cal);
-          if(!isArmorDef && it.def.penMM) subParts.push('穿深 ' + it.def.penMM + ' mm');
+          if(!isArmorDef && it.def.penMM) subParts.push('穿深 ' + fmtNum(it.def.penMM) + ' mm');
           if(dVal != null) subParts.push('傷害 ' + dVal);
           const sub = subParts.join(' · ');
           body += uiItemRow({
@@ -699,6 +711,7 @@ function openItemDetail(id, rarity, returnFn){
   if(!d) return;
   const ac = _armorClassWithSub(d);
   const dVal = (d.dmg != null) ? Math.round(d.dmg) : null;
+  const dTxt = ammoDamageText(id);
   const isArmorDef = d.slot === 'head' || d.slot === 'face' || d.slot === 'top' || d.slot === 'pants' || d.slot === 'shoes';
   const iconBox = uiItemIconBadge(id,rarity,34,itemIcon(id,30));
   let body = '<div class="detail-title ' + rarityClass(rarity) + '">' + iconBox + ' ' + d.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
@@ -708,7 +721,8 @@ function openItemDetail(id, rarity, returnFn){
     body += uiStatLine('破片數',d.fragments || 1);
     body += uiStatLine('每片傷害',Math.round(d.fragmentDamage || d.dmg || 0));
   } else {
-    if(dVal != null) body += uiStatLine('傷害',dVal);
+    if(dTxt) body += uiStatLine('傷害',dTxt);
+    else if(dVal != null) body += uiStatLine('傷害',dVal);
     if(!isArmorDef && d.penMM) body += uiStatLine('穿深',d.penMM + ' mm');
     if(d.pellets) body += uiStatLine('彈丸數',d.pellets);
     if(d.mag) body += uiStatLine('彈匣',d.mag);
