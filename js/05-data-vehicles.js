@@ -17,7 +17,7 @@ const VEHICLES = {
     armorGrid:['10/10/7','23/10/10','—'],
     speedFwd:87, speedRev:20, speedRoad:87, speedOffroad:'40-50',
     supportDuration:35, next:['btr82'],
-    researchCost:{ ammoCal:'5.45', ammoCount:2000, liquor:200, exp:1000 }
+    researchCost:{ ammoCal:'5.45x39', ammoCount:2000, liquor:200, exp:1000 }
   },
   btr82: {
     id:'btr82', name:'BTR-82', tier:3, line:'btr',
@@ -25,7 +25,7 @@ const VEHICLES = {
     armorGrid:['10/10/7','10/10/10','—'],
     speedFwd:100, speedRev:20, speedRoad:100, speedOffroad:'50-60',
     supportDuration:35, next:['btr82a'],
-    researchCost:{ ammoCal:'7.62', ammoCount:1500, liquor:300, exp:2000 }
+    researchCost:{ ammoCal:'7.62x54', ammoCount:1500, liquor:300, exp:2000 }
   },
   btr82a: {
     id:'btr82a', name:'BTR-82A', tier:4, line:'btr',
@@ -33,7 +33,7 @@ const VEHICLES = {
     armorGrid:['15/10/7','23/10/10','—'],
     speedFwd:100, speedRev:20, speedRoad:100, speedOffroad:'50-60',
     supportDuration:40, next:['btr90'],
-    researchCost:{ ammoCal:'7.62', ammoCount:2500, liquor:800, exp:5000 }
+    researchCost:{ ammoCal:'7.62x54', ammoCount:2500, liquor:800, exp:5000 }
   },
   btr90: {
     id:'btr90', name:'BTR-90', tier:5, line:'btr',
@@ -41,7 +41,7 @@ const VEHICLES = {
     armorGrid:['30/15/10','30/15/10','—'],
     speedFwd:100, speedRev:20, speedRoad:100, speedOffroad:'50-60',
     supportDuration:45, next:[],
-    researchCost:{ ammoCal:'12.7', ammoCount:1500, liquor:1500, exp:12000 }
+    researchCost:{ ammoCal:'12.7x108', ammoCount:1500, liquor:1500, exp:12000 }
   },
   /* ---------- T-80 線 ---------- */
   t80: {
@@ -58,7 +58,7 @@ const VEHICLES = {
     armorGrid:['480/80/60','500/200/80','—'],
     speedFwd:78, speedRev:11, speedRoad:78, speedOffroad:48,
     supportDuration:42, next:['t80bv'],
-    researchCost:{ ammoCal:'7.62', ammoCount:3000, liquor:1200, exp:7000 }
+    researchCost:{ ammoCal:'7.62x54', ammoCount:3000, liquor:1200, exp:7000 }
   },
   t80bv: {
     id:'t80bv', name:'T-80BV', tier:4, line:'t80',
@@ -82,7 +82,7 @@ const VEHICLES = {
     armorGrid:['500/80/60','600/250/80','接觸-5'],
     speedFwd:70, speedRev:11, speedRoad:70, speedOffroad:48,
     supportDuration:50, next:[],
-    researchCost:{ ammoCal:'12.7', ammoCount:2000, liquor:4000, exp:20000 }
+    researchCost:{ ammoCal:'12.7x108', ammoCount:2000, liquor:4000, exp:20000 }
   },
   t80um: {
     id:'t80um', name:'T-80UM', tier:6, line:'t80',
@@ -90,7 +90,7 @@ const VEHICLES = {
     armorGrid:['500/80/60','600/250/80','接觸-5'],
     speedFwd:70, speedRev:11, speedRoad:70, speedOffroad:48,
     supportDuration:52, next:[],
-    researchCost:{ ammoCal:'12.7', ammoCount:2500, liquor:5000, exp:22000 }
+    researchCost:{ ammoCal:'12.7x108', ammoCount:2500, liquor:5000, exp:22000 }
   },
   /* ---------- BMP 線 ---------- */
   bmp1: {
@@ -99,7 +99,7 @@ const VEHICLES = {
     armorGrid:['19/16/6','23/19/13','—'],
     speedFwd:65, speedRev:10, speedRoad:65, speedOffroad:'45-50',
     supportDuration:30, next:['bmp1m'],
-    researchCost:{ ammoCal:'5.45', ammoCount:1000, liquor:100, exp:500 }
+    researchCost:{ ammoCal:'5.45x39', ammoCount:1000, liquor:100, exp:500 }
   },
   bmp1m: {
     id:'bmp1m', name:'BMP-1M', tier:2, line:'bmp',
@@ -107,7 +107,7 @@ const VEHICLES = {
     armorGrid:['19/16/6','23/19/13','—'],
     speedFwd:65, speedRev:10, speedRoad:65, speedOffroad:'45-50',
     supportDuration:32, next:['bmp2'],
-    researchCost:{ ammoCal:'5.45', ammoCount:1500, liquor:150, exp:800 }
+    researchCost:{ ammoCal:'5.45x39', ammoCount:1500, liquor:150, exp:800 }
   },
   bmp2: {
     id:'bmp2', name:'BMP-2', tier:3, line:'bmp',
@@ -115,7 +115,7 @@ const VEHICLES = {
     armorGrid:['19/16/6','23/19/13','—'],
     speedFwd:65, speedRev:10, speedRoad:65, speedOffroad:'45-50',
     supportDuration:35, next:['bmp3'],
-    researchCost:{ ammoCal:'7.62', ammoCount:2000, liquor:500, exp:3000 }
+    researchCost:{ ammoCal:'7.62x54', ammoCount:2000, liquor:500, exp:3000 }
   },
   bmp3: {
     id:'bmp3', name:'BMP-3', tier:4, line:'bmp',
@@ -207,12 +207,17 @@ const VEHICLE_WEAPON_CALIBER_MM = {
 /* 需求整理三：載具武器傷害 + penMM */
 const VEHICLE_WEAPON_STATS = {
   /* 机枪 */
-  pkt:       { dmg: 61,   penMM: 16 },
-  pkt_t46m:  { dmg: 50,   penMM: 16 },
-  nsvt:      { dmg: 110,  penMM: 20 },
-  nsvt_md:   { dmg: 150,  penMM: 3 },
-  kpvt:      { dmg: 160,  penMM: 32 },
-  kpvt_mdz:  { dmg: 220,  penMM: 4 },
+  /* 同軸 PKT／車頂 KPVT 都是 7.62×54R（不是 7.62×39）；NSVT 是 12.7×108。
+     傷害取塔科夫同口徑彈種（7.62×54R BT gzh 78／T-46M gzh 82／SP BT 92、12.7×108 B-32 182／BZT-44M 199），
+     穿深取同口徑已核實彈種的 RHA 等效。 */
+  pkt:       { dmg: 78,   penMM: 12 },
+  pkt_t46m:  { dmg: 82,   penMM: 9 },
+  /* 車載 NSVT 是 12.7×108 口徑（塔科夫：B-32 傷害 182／穿透 88；BZT-44M 傷害 199／穿透 80），
+     穿深是現實 RHA 等效：B-32 約 20mm、BZT-44M 約 18mm。 */
+  nsvt:      { dmg: 182,  penMM: 20 },
+  nsvt_md:   { dmg: 199,  penMM: 18 },
+  kpvt:      { dmg: 78,   penMM: 12 },
+  kpvt_mdz:  { dmg: 92,   penMM: 4 },
   /* 30mm */
   '30mm_ap':   { dmg: 450, penMM: 40 },
   '30mm_apds': { dmg: 450, penMM: 65 },
@@ -643,7 +648,7 @@ function calcPassengerMaxWeight(srv){
 
 function calcAmmoBoxWeight(aid){
   var cal=AMMO[aid]&&AMMO[aid].cal;
-  var t={'9x18':5.3,'9x19':6.3,'5.45':7.05,'7.62':10.05,'7.62x54':12.3,'9x39':10.3,'12ga':24.3,'12.7':35.8,'20/70':16.8,'23x75':41.8};
+  var t={'9x18':5.3,'9x19':6.3,'5.45x39':7.05,'7.62x39':10.05,'7.62x54':12.3,'9x39':10.3,'12x70':24.3,'12.7x55':35.8,'20x70':16.8,'23x75':41.8};
   return t[cal]||AMMOBOX_CONTAINER_WEIGHT;
 }
 

@@ -10,14 +10,14 @@ function _calToMM(cal){
   if(!cal) return 7.62;
   if(typeof cal === 'number') return cal;
   var s = String(cal);
-  if(s === '5.45') return 5.45;
-  if(s === '7.62') return 7.62;
+  if(s === '5.45x39') return 5.45;
+  if(s === '7.62x39') return 7.62;
   if(s === '7.62x54') return 7.62;
   if(s === '9x18') return 9;
   if(s === '9x19') return 9;
   if(s === '9x39') return 9;
-  if(s === '12ga' || s === '20/70') return 12;
-  if(s === '12.7') return 12.7;
+  if(s === '12x70' || s === '20x70') return 12;
+  if(s === '12.7x55') return 12.7;
   if(s === '23x75') return 23;
   var m = s.match(/^([d.]+)/);
   return m ? parseFloat(m[1]) : 7.62;

@@ -370,13 +370,13 @@ function openSlotDetail(slot){
   if(def){
     const ac = _armorClassWithSub(def);
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
-    const dVal = def.dmg != null ? Math.round(def.dmg * (RARITY_MULT[rar] || 1)) : null;
+    const dVal = def.dmg != null ? Math.round(def.dmg) : null;
     body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + _ammoConfigHtml(slot) + '</div>';
     /* 口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     if(def.cal) body += uiStatLine('口徑',def.cal);
     if(def.slot === 'throwable'){
       body += uiStatLine('破片數',def.fragments || 1);
-      body += uiStatLine('每片傷害',Math.round((def.fragmentDamage || def.dmg || 0) * (RARITY_MULT[rar] || 1)));
+      body += uiStatLine('每片傷害',Math.round(def.fragmentDamage || def.dmg || 0));
     } else {
       if(dVal != null) body += uiStatLine('傷害',dVal);
       if(def.mag) body += uiStatLine('彈匣',def.mag);
@@ -532,7 +532,7 @@ function getDisplayStat(id, rarity, key){
   const d = itemDef(id);
   if(!d) return null;
   const mult = RARITY_MULT[rarity] || 1;
-  if(key === 'dmg' && d.dmg != null) return Math.round(d.dmg * mult);
+  if(key === 'dmg' && d.dmg != null) return Math.round(d.dmg);
   if(key === 'armor' && d.armor != null && d.armor > 0) return equipArmorValue(id, rarity);
   if(key === 'heal' && d.heal != null) return Math.round(d.heal * mult);
   if(key === 'detectableMult' && d.detectableMult != null) return window.getItemDetectableMult(d,rarity);
@@ -599,13 +599,13 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
     }
   } else {
     const ac = _armorClassWithSub(newDef);
-    const dVal = (newDef.dmg != null) ? Math.round(newDef.dmg * (RARITY_MULT[newRarity] || 1)) : null;
+    const dVal = (newDef.dmg != null) ? Math.round(newDef.dmg) : null;
     body += '<div class="detail-title ' + rarityClass(newRarity) + '">' + newDef.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
     /* rev-fix-unify-order-equiv: 統一順序 */
     if(newDef.cal) body += '<div class="stat-line"><span class="k">口徑</span><span class="v">' + newDef.cal + '</span></div>';
     if(newDef.slot === 'throwable'){
       body += '<div class="stat-line"><span class="k">破片數</span><span class="v">' + (newDef.fragments || 1) + '</span></div>';
-      body += '<div class="stat-line"><span class="k">每片傷害</span><span class="v">' + Math.round((newDef.fragmentDamage || newDef.dmg || 0) * (RARITY_MULT[newRarity] || 1)) + '</span></div>';
+      body += '<div class="stat-line"><span class="k">每片傷害</span><span class="v">' + Math.round(newDef.fragmentDamage || newDef.dmg || 0) + '</span></div>';
     } else {
       if(dVal != null) body += '<div class="stat-line"><span class="k">傷害</span><span class="v">' + dVal + '</span></div>';
       if(newDef.mag) body += '<div class="stat-line"><span class="k">彈匣</span><span class="v">' + newDef.mag + '</span></div>';
@@ -670,7 +670,7 @@ function openInventory(){
         for(const it of groups[g]){
           if(!it.def) continue;
           const ac = _armorClassWithSub(it.def);
-          const dVal = (it.def.dmg != null) ? Math.round(it.def.dmg * (RARITY_MULT[it.rarity] || 1)) : null;
+          const dVal = (it.def.dmg != null) ? Math.round(it.def.dmg) : null;
           const isArmorDef = it.def.slot === 'head' || it.def.slot === 'face' || it.def.slot === 'top' || it.def.slot === 'pants' || it.def.slot === 'shoes';
           const subParts = [];
           if(it.def.cal) subParts.push(it.def.cal);
@@ -698,7 +698,7 @@ function openItemDetail(id, rarity, returnFn){
   const d = itemDef(id);
   if(!d) return;
   const ac = _armorClassWithSub(d);
-  const dVal = (d.dmg != null) ? Math.round(d.dmg * (RARITY_MULT[rarity] || 1)) : null;
+  const dVal = (d.dmg != null) ? Math.round(d.dmg) : null;
   const isArmorDef = d.slot === 'head' || d.slot === 'face' || d.slot === 'top' || d.slot === 'pants' || d.slot === 'shoes';
   const iconBox = uiItemIconBadge(id,rarity,34,itemIcon(id,30));
   let body = '<div class="detail-title ' + rarityClass(rarity) + '">' + iconBox + ' ' + d.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
@@ -706,7 +706,7 @@ function openItemDetail(id, rarity, returnFn){
   if(d.cal) body += uiStatLine('口徑',d.cal);
   if(d.slot === 'throwable'){
     body += uiStatLine('破片數',d.fragments || 1);
-    body += uiStatLine('每片傷害',Math.round((d.fragmentDamage || d.dmg || 0) * (RARITY_MULT[rarity] || 1)));
+    body += uiStatLine('每片傷害',Math.round(d.fragmentDamage || d.dmg || 0));
   } else {
     if(dVal != null) body += uiStatLine('傷害',dVal);
     if(!isArmorDef && d.penMM) body += uiStatLine('穿深',d.penMM + ' mm');

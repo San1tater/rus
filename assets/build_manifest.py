@@ -14,6 +14,20 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def read_text(path: Path) -> str:
+    """Read a UTF-8 text file without locale decoding or newline translation.
+
+    The manifest and index.html must stay byte-stable on every platform, so the
+    script never relies on the system default encoding (cp950 on zh-TW Windows)
+    and never rewrites CRLF/LF endings of files it did not intend to change.
+    """
+    return path.read_bytes().decode("utf-8")
+
+def write_text(path: Path, text: str) -> None:
+    """Write UTF-8 text exactly as given, keeping LF endings on every platform."""
+    path.write_bytes(text.encode("utf-8"))
+
+
 def group_for(path: str) -> str:
     if path.startswith("images/strata/"):
         return "world"
@@ -50,7 +64,7 @@ version = hashlib.sha256(canonical).hexdigest()[:16]
 world_file = ROOT / "js/strata-world.js"
 world_revision = None
 if world_file.is_file():
-    match = re.search(r'"revision"\s*:\s*"([0-9a-f]+)"', world_file.read_text())
+    match = re.search(r'"revision"\s*:\s*"([0-9a-f]+)"', read_text(world_file))
     if match:
         world_revision = match.group(1)
 manifest = {
@@ -67,18 +81,18 @@ serialized = (
 index_file = ROOT / "index.html"
 expected_ref = "js/asset-manifest.js?v=" + hashlib.sha256(serialized.encode()).hexdigest()[:10]
 if "--check" in sys.argv:
-    if not out.is_file() or out.read_text() != serialized:
+    if not out.is_file() or read_text(out) != serialized:
         raise SystemExit("Asset manifest is stale; run python3 assets/build_manifest.py")
     if index_file.is_file():
-        refs = re.findall(r"js/asset-manifest\.js\?v=[0-9a-f]{10}", index_file.read_text())
+        refs = re.findall(r"js/asset-manifest\.js\?v=[0-9a-f]{10}", read_text(index_file))
         if refs != [expected_ref]:
             raise SystemExit("index.html asset manifest reference is stale; run python3 assets/build_manifest.py")
 else:
-    out.write_text(serialized)
+    write_text(out, serialized)
     if index_file.is_file():
-        index_text = index_file.read_text()
+        index_text = read_text(index_file)
         index_text, replacements = re.subn(r"js/asset-manifest\.js\?v=[0-9a-f]{10}", expected_ref, index_text, count=1)
         if replacements != 1:
             raise SystemExit("index.html must contain exactly one versioned js/asset-manifest.js reference")
-        index_file.write_text(index_text)
+        write_text(index_file, index_text)
 print(json.dumps({"version": version, "assets": len(assets), "bytes": sum(a["bytes"] for a in assets.values()), "worldRevision": world_revision}, ensure_ascii=False))

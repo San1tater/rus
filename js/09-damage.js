@@ -150,7 +150,9 @@ const effMM = (pool > 0) ? Math.max(0, armorMM) : 0;
 const pen = penetration || 0;
 const R = pen - effMM;
 if(effMM > 0 && pool > 0){
-const al = (R > 0) ? Math.round(rawDmg * Math.min(1, R / effMM)) : (pen > 0 ? Math.round(rawDmg * pen / effMM) : 0);
+/* 護板消耗與護甲耐久定義同一條規則：穿過護板的彈藥整發傷害都算在護板上，
+   未穿過時按穿深比例消耗；護甲耐久＝參考彈五發的消耗總量（見 02-data-items.js）。 */
+const al = (R > 0) ? Math.round(rawDmg) : (pen > 0 ? Math.round(rawDmg * pen / effMM) : 0);
 const lost = Math.min(pool, Math.max(0, al));
 target.armor = Math.max(0, pool - lost);
 result.armorLost = lost;

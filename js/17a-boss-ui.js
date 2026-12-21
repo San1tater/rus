@@ -769,7 +769,12 @@ function refreshBattleControlsLive(){
     });
   });
   z3.querySelectorAll('.weapon-slot-btn').forEach(function(b){
-    _bindBattleTap(b, function(){ switchBattleWeapon(b.dataset.slot); });
+    _bindBattleTap(b, function(){
+      if(!battle) return;
+      /* 手動選槽＝玩家選定，優先級高於應急鏈；解除裝備後自動失效。 */
+      if(['primary','secondary','melee'].indexOf(b.dataset.slot) >= 0) battle.manualSlot = b.dataset.slot;
+      switchBattleWeapon(b.dataset.slot);
+    });
   });
 
   const fb = document.getElementById('fire-btn');
@@ -1481,7 +1486,7 @@ function startBossBattle(bid, opts){
     px: 0.15, py: BOSS_UNIT_CENTER, bx: 0.75, by: BOSS_UNIT_CENTER,
     moveDir: 0, bullets: [], firing: false, reloading: false, consuming: false,
     lastShot: 0, damageDealt: 0,
-    weapon: null, weaponSlot: null, playerWeaponRange: 0.5,
+    weapon: null, weaponSlot: null, manualSlot: null, playerWeaponRange: 0.5,
     fireMode: '點射', fireHeld: false, burstLeft: 0,
     ammoRef: null, ammoInMag: 0, weaponStates: {},
     engaged: false,

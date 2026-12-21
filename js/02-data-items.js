@@ -16,61 +16,61 @@ const ARMOR={
   balaclava:{name:'巴拉克拉法面罩',slot:'face',level:1,detectableMult:.90},
   gp7:{name:'GP-7 防毒面具',slot:'face',level:1,detectableMult:.90},
   ballglasses:{name:'彈道眼鏡',slot:'face',level:1,armor:10,subArmor:[{level:1}]},
-  paca:{name:'PACA 軟甲',slot:'top',level:3,coverageMult:1.5},
-  '6b13':{name:'6B13',slot:'top',level:4,coverageMult:2},
-  '6b13m':{name:'6B13-M',slot:'top',level:4,coverageMult:2},
-  '6b23':{name:'6B23',slot:'top',level:4,coverageMult:2},
-  '6b231':{name:'6B23-1',slot:'top',level:4,coverageMult:2},
-  '6b232':{name:'6B23-2',slot:'top',level:5,coverageMult:2},
-  zhuk6a:{name:'Zhuk-6a',slot:'top',level:6,coverageMult:1.5},
-  zhuk3:{name:'Zhuk-3',slot:'top',level:3,coverageMult:1.5},
-  defender2:{name:'Defender 2',slot:'top',level:5,coverageMult:2},
+  paca:{name:'PACA 軟甲',slot:'top',level:3,coverageMult:0.78},
+  '6b13':{name:'6B13',slot:'top',level:4,coverageMult:1.22},
+  '6b13m':{name:'6B13-M',slot:'top',level:4,coverageMult:1.22},
+  '6b23':{name:'6B23',slot:'top',level:4,coverageMult:1.07},
+  '6b231':{name:'6B23-1',slot:'top',level:4,coverageMult:1.07},
+  '6b232':{name:'6B23-2',slot:'top',level:5,coverageMult:1.07},
+  zhuk6a:{name:'Zhuk-6a',slot:'top',level:6,coverageMult:1.0},
+  zhuk3:{name:'Zhuk-3',slot:'top',level:3,coverageMult:1.07},
+  defender2:{name:'Defender 2',slot:'top',level:5,coverageMult:1.54},
   cargopants:{name:'工裝褲',slot:'pants',level:1},
   workboots:{name:'工作靴',slot:'shoes',level:1},
   tactboots:{name:'戰術靴',slot:'shoes',level:1},
   lowaz:{name:'Lowa Zephyr',slot:'shoes',level:1},
   haix:{name:'Haix 軍靴',slot:'shoes',level:1},
   belleville:{name:'Belleville 軍靴',slot:'shoes',level:1},
-  '6b45':{name:'6B45',slot:'top',level:6,coverageMult:1.5},
-  redutm:{name:'Redut-M',slot:'top',level:5,coverageMult:2},
+  '6b45':{name:'6B45',slot:'top',level:6,coverageMult:1.0},
+  redutm:{name:'Redut-M',slot:'top',level:5,coverageMult:1.54},
   bplarge:{name:'探險背包',slot:'backpack',armor:0,fixed:true},
 };
 
 const WEAPONS={
-  aks74u:{name:'AKS-74U',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.aks74u,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.55},
-  aks74un:{name:'AKS-74UN',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.aks74un,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.55},
-  ak74:{name:'AK-74',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.ak74,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
-  ak74n:{name:'AK-74N',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.ak74n,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
-  ak74m:{name:'AK-74M',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.ak74m,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
-  akm:{name:'AKM',slot:'primary',type:'突擊步槍',cal:'7.62',mag:TK_MAG.akm,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.65},
-  akms:{name:'AKMS',slot:'primary',type:'突擊步槍',cal:'7.62',mag:TK_MAG.akms,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.6},
-  akmn:{name:'AKMN',slot:'primary',type:'突擊步槍',cal:'7.62',mag:TK_MAG.akmn,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.65},
-  ak103:{name:'AK-103',slot:'primary',type:'突擊步槍',cal:'7.62',mag:TK_MAG.ak103,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.65},
-  ak104:{name:'AK-104',slot:'primary',type:'突擊步槍',cal:'7.62',mag:TK_MAG.ak104,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.6},
-  ak105:{name:'AK-105',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.ak105,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.55},
-  ak12:{name:'AK-12',slot:'primary',type:'突擊步槍',cal:'5.45',mag:TK_MAG.ak12,modes:['掃射','長點射','短點射','點射'],rpm:700,range:0.65},
+  aks74u:{name:'AKS-74U',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.aks74u,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.55},
+  aks74un:{name:'AKS-74UN',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.aks74un,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.55},
+  ak74:{name:'AK-74',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.ak74,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
+  ak74n:{name:'AK-74N',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.ak74n,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
+  ak74m:{name:'AK-74M',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.ak74m,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
+  akm:{name:'AKM',slot:'primary',type:'突擊步槍',cal:'7.62x39',mag:TK_MAG.akm,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.65},
+  akms:{name:'AKMS',slot:'primary',type:'突擊步槍',cal:'7.62x39',mag:TK_MAG.akms,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.6},
+  akmn:{name:'AKMN',slot:'primary',type:'突擊步槍',cal:'7.62x39',mag:TK_MAG.akmn,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.65},
+  ak103:{name:'AK-103',slot:'primary',type:'突擊步槍',cal:'7.62x39',mag:TK_MAG.ak103,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.65},
+  ak104:{name:'AK-104',slot:'primary',type:'突擊步槍',cal:'7.62x39',mag:TK_MAG.ak104,modes:['掃射','長點射','短點射','點射'],rpm:600,range:0.6},
+  ak105:{name:'AK-105',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.ak105,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.55},
+  ak12:{name:'AK-12',slot:'primary',type:'突擊步槍',cal:'5.45x39',mag:TK_MAG.ak12,modes:['掃射','長點射','短點射','點射'],rpm:700,range:0.65},
   asval:{name:'AS VAL',slot:'primary',type:'突擊步槍',cal:'9x39',mag:TK_MAG.asval,modes:['掃射','長點射','短點射','點射'],rpm:900,range:0.5},
   '9a91':{name:'9A-91',slot:'primary',type:'突擊步槍',cal:'9x39',mag:TK_MAG['9a91'],modes:['掃射','長點射','短點射','點射'],rpm:700,range:0.5},
   sr3m:{name:'SR-3M',slot:'primary',type:'突擊步槍',cal:'9x39',mag:TK_MAG.sr3m,modes:['掃射','長點射','短點射','點射'],rpm:900,range:0.5},
   vss:{name:'VSS Vintorez',slot:'primary',type:'狙擊槍',cal:'9x39',mag:TK_MAG.vss,modes:['掃射','長點射','短點射','點射'],rpm:900,range:0.55},
   svd:{name:'SVD',slot:'primary',type:'狙擊槍',cal:'7.62x54',mag:TK_MAG.svd,modes:['點射'],rpm:70,range:0.9},
   sv98:{name:'SV-98',slot:'primary',type:'狙擊槍',cal:'7.62x54',mag:TK_MAG.sv98,modes:['點射'],rpm:30,range:0.95},
-  rpk16:{name:'RPK-16',slot:'primary',type:'機槍',cal:'5.45',mag:TK_MAG.rpk16,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
-  rpd:{name:'RPD',slot:'primary',type:'機槍',cal:'7.62',mag:TK_MAG.rpd,modes:['掃射','長點射','短點射'],rpm:700,range:0.7},
-  rpdn:{name:'RPDN',slot:'primary',type:'機槍',cal:'7.62',mag:TK_MAG.rpd,modes:['掃射','長點射','短點射'],rpm:700,range:0.7},
+  rpk16:{name:'RPK-16',slot:'primary',type:'機槍',cal:'5.45x39',mag:TK_MAG.rpk16,modes:['掃射','長點射','短點射','點射'],rpm:650,range:0.65},
+  rpd:{name:'RPD',slot:'primary',type:'機槍',cal:'7.62x39',mag:TK_MAG.rpd,modes:['掃射','長點射','短點射'],rpm:700,range:0.7},
+  rpdn:{name:'RPDN',slot:'primary',type:'機槍',cal:'7.62x39',mag:TK_MAG.rpd,modes:['掃射','長點射','短點射'],rpm:700,range:0.7},
   pkm:{name:'PKM',slot:'primary',type:'機槍',cal:'7.62x54',mag:TK_MAG.pkm,modes:['掃射','長點射','短點射'],rpm:650,range:0.7},
   pkp:{name:'PKP Pecheneg',slot:'primary',type:'機槍',cal:'7.62x54',mag:TK_MAG.pkp,modes:['掃射','長點射','短點射'],rpm:650,range:0.7},
-  ash12:{name:'ASH-12',slot:'primary',type:'突擊步槍',cal:'12.7',mag:10,modes:['掃射','點射'],rpm:650,range:0.6},
+  ash12:{name:'ASH-12',slot:'primary',type:'突擊步槍',cal:'12.7x55',mag:10,modes:['掃射','點射'],rpm:650,range:0.6},
   pp19:{name:'PP-19-01 Vityaz',slot:'primary',type:'衝鋒槍',cal:'9x19',mag:TK_MAG.pp19,modes:['掃射','長點射','短點射','點射'],rpm:700,range:0.45},
   pm:{name:'PM',slot:'secondary',type:'手槍',cal:'9x18',mag:TK_MAG.pm,modes:['點射'],rpm:120,range:0.35},
   pb:{name:'PB 微聲',slot:'secondary',type:'手槍',cal:'9x18',mag:TK_MAG.pb,modes:['點射'],rpm:120,range:0.35},
   mp443:{name:'MP-443 Grach',slot:'secondary',type:'手槍',cal:'9x19',mag:TK_MAG.mp443,modes:['點射'],rpm:120,range:0.4},
   aps:{name:'APS 斯捷奇金',slot:'secondary',type:'手槍',cal:'9x18',mag:TK_MAG.aps,modes:['掃射','長點射','短點射','點射'],rpm:750,range:0.35},
-  mp133:{name:'MP-133',slot:'secondary',type:'霰彈槍',cal:'12ga',mag:TK_MAG.mp133,modes:['點射'],rpm:30,range:0.4},
-  mp153:{name:'MP-153',slot:'secondary',type:'霰彈槍',cal:'12ga',mag:TK_MAG.mp153,modes:['點射'],rpm:70,range:0.42},
-  mp155:{name:'MP-155',slot:'secondary',type:'霰彈槍',cal:'12ga',mag:TK_MAG.mp155,modes:['點射'],rpm:70,range:0.4},
-  saiga12:{name:'Saiga-12',slot:'secondary',type:'霰彈槍',cal:'12ga',mag:5,modes:['掃射','點射'],rpm:450,range:0.45},
-  toz106:{name:'TOZ-106',slot:'secondary',type:'霰彈槍',cal:'20/70',mag:TK_MAG.toz106,modes:['點射'],rpm:30,range:0.35,fireMode:'栓動'},
+  mp133:{name:'MP-133',slot:'secondary',type:'霰彈槍',cal:'12x70',mag:TK_MAG.mp133,modes:['點射'],rpm:30,range:0.4},
+  mp153:{name:'MP-153',slot:'secondary',type:'霰彈槍',cal:'12x70',mag:TK_MAG.mp153,modes:['點射'],rpm:70,range:0.42},
+  mp155:{name:'MP-155',slot:'secondary',type:'霰彈槍',cal:'12x70',mag:TK_MAG.mp155,modes:['點射'],rpm:70,range:0.4},
+  saiga12:{name:'Saiga-12',slot:'secondary',type:'霰彈槍',cal:'12x70',mag:5,modes:['掃射','點射'],rpm:450,range:0.45},
+  toz106:{name:'TOZ-106',slot:'secondary',type:'霰彈槍',cal:'20x70',mag:TK_MAG.toz106,modes:['點射'],rpm:30,range:0.35,fireMode:'栓動'},
   ks23:{name:'KS-23',slot:'secondary',type:'霰彈槍',cal:'23x75',mag:TK_MAG.ks23,modes:['點射'],rpm:30,range:0.45},
   '6kh2':{name:'6Kh2',slot:'melee',type:'刺刀',dmg:25,penMM:3,modes:['近戰'],rpm:120,range:0.15},
   '6kh5':{name:'6Kh5',slot:'melee',type:'刺刀',dmg:26,penMM:3,modes:['近戰'],rpm:120,range:0.15},
@@ -106,46 +106,41 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '9x19_pst':{name:'9×19mm PSt',cal:'9x19',dmg:54,penMM:4,rarity:'庫存'},
   '9x19_pso':{name:'9×19mm PSO',cal:'9x19',dmg:59,penMM:2,rarity:'精品'},
   '9x19_cci':{name:'9×19mm Luger CCI',cal:'9x19',dmg:70,penMM:1,rarity:'傳奇'},
-  '9x21_7n28':{name:'9×21mm P 7N28',cal:'9x21',dmg:55,penMM:4,rarity:'一般'},
-  '5.45_hp':{name:'5.45×39mm HP',cal:'5.45',dmg:73,penMM:3,rarity:'破舊'},
-  '5.45_ps':{name:'5.45×39mm PS',cal:'5.45',dmg:56,penMM:6,rarity:'一般'},
-  '5.45_7n10':{name:'5.45×39mm PP 7N10',cal:'5.45',dmg:60,penMM:9,rarity:'庫存'},
-  '5.45_bt':{name:'5.45×39mm BT',cal:'5.45',dmg:44,penMM:9,rarity:'庫存'},
-  '5.45_bp':{name:'5.45×39mm BP',cal:'5.45',dmg:48,penMM:11,rarity:'精品'},
-  '5.45_7n39':{name:'5.45×39mm 7N39',cal:'5.45',dmg:37,penMM:15,rarity:'傳奇'},
-  '7.62_hp':{name:'7.62×39mm HP',cal:'7.62',dmg:80,penMM:3,rarity:'破舊'},
-  '7.62_fmj':{name:'7.62×39mm FMJ',cal:'7.62',dmg:63,penMM:5,rarity:'一般'},
-  '7.62_ps':{name:'7.62×39mm PS',cal:'7.62',dmg:61,penMM:7,rarity:'庫存'},
-  '7.62_bp':{name:'7.62×39mm BP',cal:'7.62',dmg:58,penMM:11,rarity:'精品'},
-  '7.62_ma':{name:'7.62×39mm MAI AP',cal:'7.62',dmg:53,penMM:13,rarity:'傳奇'},
+  '5.45_hp':{name:'5.45×39mm HP',cal:'5.45x39',dmg:73,penMM:3,rarity:'破舊'},
+  '5.45_ps':{name:'5.45×39mm PS',cal:'5.45x39',dmg:56,penMM:6,rarity:'一般'},
+  '5.45_bt':{name:'5.45×39mm BT',cal:'5.45x39',dmg:54,penMM:9,rarity:'庫存'},
+  '5.45_bp':{name:'5.45×39mm BP',cal:'5.45x39',dmg:48,penMM:11,rarity:'精品'},
+  '5.45_7n39':{name:'5.45×39mm 7N39',cal:'5.45x39',dmg:37,penMM:15,rarity:'傳奇'},
+  '7.62_hp':{name:'7.62×39mm HP',cal:'7.62x39',dmg:80,penMM:3,rarity:'破舊'},
+  '7.62_fmj':{name:'7.62×39mm FMJ',cal:'7.62x39',dmg:63,penMM:5,rarity:'一般'},
+  '7.62_ps':{name:'7.62×39mm PS',cal:'7.62x39',dmg:61,penMM:7,rarity:'庫存'},
+  '7.62_bp':{name:'7.62×39mm BP',cal:'7.62x39',dmg:58,penMM:11,rarity:'精品'},
+  '7.62_ma':{name:'7.62×39mm MAI AP',cal:'7.62x39',dmg:53,penMM:13,rarity:'傳奇'},
   '7.62x54_hp':{name:'7.62×54mmR HP BT',cal:'7.62x54',dmg:102,penMM:5,rarity:'破舊'},
-  '7.62x54_fmj':{name:'7.62×54mmR FMJ',cal:'7.62x54',dmg:84,penMM:7,rarity:'一般'},
+  '7.62x54_fmj':{name:'7.62×54mmR FMJ',cal:'7.62x54',dmg:90,penMM:6,rarity:'一般'},
   '7.62x54_ps':{name:'7.62×54mmR PS',cal:'7.62x54',dmg:84,penMM:8,rarity:'庫存'},
-  '7.62x54_7n13':{name:'7.62×54mmR PP 7N13',cal:'7.62x54',dmg:83,penMM:12,rarity:'精品'},
   '7.62x54_bt':{name:'7.62×54mmR BT',cal:'7.62x54',dmg:78,penMM:10,rarity:'精品'},
   '7.62x54_bs':{name:'7.62×54mmR BS',cal:'7.62x54',dmg:72,penMM:18,rarity:'傳奇'},
-  '7.62x54_b32':{name:'7.62×54mmR B-32',cal:'7.62x54',dmg:88,penMM:18,rarity:'傳奇'},
-  '12.7x108_b32':{name:'12.7×108mm B-32',cal:'12.7x108',dmg:422,penMM:20,rarity:'傳奇'},
   '9x39_fmj':{name:'9×39mm FMJ',cal:'9x39',dmg:75,penMM:5,rarity:'破舊'},
   '9x39_sp5':{name:'9×39mm SP-5',cal:'9x39',dmg:71,penMM:6,rarity:'一般'},
-  '9x39_pab9':{name:'9×39mm PAB-9',cal:'9x39',dmg:62,penMM:9,rarity:'庫存'},
-  '9x39_spp':{name:'9×39mm SPP',cal:'9x39',dmg:68,penMM:10,rarity:'精品'},
-  '9x39_sp6':{name:'9×39mm SP-6',cal:'9x39',dmg:60,penMM:8,rarity:'傳奇'},
-  '12ga_buck':{name:'12/70 5.25mm 鹿彈',cal:'12ga',dmg:37,penMM:1,rarity:'破舊',pellets:8},
-  '12ga_7mm':{name:'12/70 7mm 鹿彈',cal:'12ga',dmg:39,penMM:1,rarity:'一般',pellets:8},
-  '12ga_express':{name:'12/70 6.5mm Express',cal:'12ga',dmg:35,penMM:1,rarity:'庫存',pellets:9},
-  '12ga_magnum':{name:'12/70 8.5mm Magnum',cal:'12ga',dmg:50,penMM:2,rarity:'傳奇',pellets:8},
-  '12.7_ps12':{name:'12.7×55mm PS12',cal:'12.7',dmg:115,penMM:7,rarity:'庫存',pellets:1},
-  '12.7_ps12b':{name:'12.7×55mm PS12B',cal:'12.7',dmg:102,penMM:13,rarity:'傳奇',pellets:1},
-  '12.7_ps12a':{name:'12.7×55mm PS12A',cal:'12.7',dmg:165,penMM:2,rarity:'傳奇',pellets:1},
-  '20x70_5.6':{name:'20/70 5.6mm Buckshot',cal:'20/70',dmg:26,penMM:1,rarity:'破舊',pellets:8},
-  '20x70_6.2':{name:'20/70 6.2mm Buckshot',cal:'20/70',dmg:22,penMM:1,rarity:'一般',pellets:8},
-  '20x70_7.3':{name:'20/70 7.3mm Buckshot',cal:'20/70',dmg:23,penMM:1,rarity:'庫存',pellets:9},
-  '20x70_7.5':{name:'20/70 7.5mm Buckshot',cal:'20/70',dmg:25,penMM:1,rarity:'精品',pellets:8},
-  '20x70_devastator':{name:'20/70 Devastator',cal:'20/70',dmg:198,penMM:1,rarity:'傳奇',pellets:1},
-  '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:78,penMM:1,rarity:'庫存',pellets:8},
-  '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'精品',pellets:8},
-  '23x75_shrapnel10_legend':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'傳奇',pellets:8},
+  '9x39_pab9':{name:'9×39mm PAB-9',cal:'9x39',dmg:62,penMM:9,rarity:'精品'},
+  '9x39_spp':{name:'9×39mm SPP',cal:'9x39',dmg:68,penMM:8,rarity:'庫存'},
+  '9x39_sp6':{name:'9×39mm SP-6',cal:'9x39',dmg:60,penMM:10,rarity:'傳奇'},
+  '12ga_buck':{name:'12/70 5.25mm 鹿彈',cal:'12x70',dmg:37,penMM:1,rarity:'破舊',pellets:8},
+  '12ga_7mm':{name:'12/70 7mm 鹿彈',cal:'12x70',dmg:39,penMM:1,rarity:'一般',pellets:8},
+  '12ga_express':{name:'12/70 6.5mm Express',cal:'12x70',dmg:35,penMM:1,rarity:'庫存',pellets:9},
+  '12ga_magnum':{name:'12/70 8.5mm Magnum',cal:'12x70',dmg:50,penMM:2,rarity:'傳奇',pellets:8},
+  '12.7_ps12':{name:'12.7×55mm PS12',cal:'12.7x55',dmg:115,penMM:7,rarity:'庫存',pellets:1},
+  '12.7_ps12b':{name:'12.7×55mm PS12B',cal:'12.7x55',dmg:102,penMM:13,rarity:'傳奇',pellets:1},
+  '12.7_ps12a':{name:'12.7×55mm PS12A',cal:'12.7x55',dmg:165,penMM:2,rarity:'傳奇',pellets:1},
+  '20x70_5.6':{name:'20/70 5.6mm Buckshot',cal:'20x70',dmg:26,penMM:1,rarity:'破舊',pellets:8},
+  '20x70_6.2':{name:'20/70 6.2mm Buckshot',cal:'20x70',dmg:22,penMM:1,rarity:'一般',pellets:8},
+  '20x70_7.3':{name:'20/70 7.3mm Buckshot',cal:'20x70',dmg:23,penMM:1,rarity:'庫存',pellets:9},
+  '20x70_7.5':{name:'20/70 7.5mm Buckshot',cal:'20x70',dmg:25,penMM:1,rarity:'精品',pellets:8},
+  /* 20/70 步槍彈（實心彈）：穿深由塔科夫同口徑實心彈（TSS AP 30 點 → 等效 2 級 → 4mm RHA）反推 */
+  '20x70_devastator':{name:'20/70 Devastator',cal:'20x70',dmg:198,penMM:4,rarity:'傳奇',pellets:1},
+  '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:35,penMM:1,rarity:'庫存',pellets:25},
+  '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'傳奇',pellets:10},
   '23x75_barrikada':{name:'23×75mmR Barrikada',cal:'23x75',dmg:192,penMM:11,rarity:'傳奇',pellets:1},
 
 /* ===== rev-rpg-tier: 五級火箭彈頭 =====
@@ -161,21 +156,38 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
 }
 
 /* 遊戲 1～6 級直接對應 GOST Br1～Br6，不調整任何裝備的既有 level。
-   Br4／Br5 各有兩種認證彈，取實際每發耐久損耗較高者；再乘五發與覆蓋倍率。 */
-const ARMOR_REFERENCE_AMMO={
-  1:['9x18_pst'],2:['9x21_7n28'],3:['9x19_pst'],
-  4:['5.45_7n10','7.62_ps'],5:['7.62x54_7n13','7.62x54_b32'],6:['12.7x108_b32']
+   護甲耐久＝參考彈的「單發護板消耗 × 現實抗彈發數」：
+   - 參考彈＝該級護甲在現實中對應的典型威脅彈種（全部取遊戲內既有彈種；
+     Br6 的 12.7×108 是車載 NSVT 的口徑，參照塔科夫 B-32：傷害 182、
+     穿透 88 點（有效防彈等級 6）→ 現實 RHA 等效 20mm）。
+   - 單發護板消耗與戰鬥結算同一條規則（見 09-damage.js）：穿過護板的彈藥
+     整發傷害都算在護板上（護板被打穿即失效）；未穿過時按穿深比例消耗。
+   - 現實抗彈發數＝該級護板被參考彈打穿的發數（1 級 10 發 → 6 級 2 發）。
+   - 彈藥數值本身不乘稀有度乘子；單發傷害＝基礎傷害 × 該彈種稀有度倍率，
+     因為戰鬥中實際造成的就是這個數字。 */
+const ARMOR_REFERENCE_ROUNDS={
+  1:[{name:'9×18mm PSt',dmg:50,penMM:2,rarity:'破舊',hits:10}],
+  2:[{name:'9×19mm PSt',dmg:54,penMM:4,rarity:'庫存',hits:6}],
+  3:[{name:'5.45×39mm BT',dmg:54,penMM:9,rarity:'庫存',hits:5}],
+  4:[{name:'7.62×39mm BP',dmg:58,penMM:11,rarity:'精品',hits:4}],
+  5:[{name:'7.62×54mmR BS',dmg:72,penMM:18,rarity:'傳奇',hits:3}],
+  6:[{name:'12.7×108mm B-32',dmg:182,penMM:20,rarity:'傳奇',hits:2}]
 };
-const ARMOR_REFERENCE_SHOTS=5;
+function armorRoundConsumption(round,mm){
+  if(!round||!mm)return 0;
+  const penetration=round.penMM||0;
+  if(penetration<=0)return 0;
+  const mult=(typeof RARITY_MULT!=='undefined'&&RARITY_MULT[round.rarity])||1;
+  const dmg=Math.round(round.dmg*mult);
+  return penetration>mm?dmg:Math.round(dmg*penetration/mm);
+}
 function armorPartDurability(level){
-  const ids=ARMOR_REFERENCE_AMMO[level]||[],mm=ARMOR_LEVEL_TO_MM[level]||0;
+  const rounds=ARMOR_REFERENCE_ROUNDS[level]||[],mm=ARMOR_LEVEL_TO_MM[level]||0;
+  if(!mm)return 0;
   let durability=0;
-  for(const id of ids){
-    const ammo=AMMO[id];
-    if(!ammo||!mm)continue;
-    const penetration=ammo.penMM||0,remaining=penetration-mm;
-    const lost=remaining>0?Math.round(ammo.dmg*Math.min(1,remaining/mm)):(penetration>0?Math.round(ammo.dmg*penetration/mm):0);
-    durability=Math.max(durability,lost*ARMOR_REFERENCE_SHOTS);
+  for(const round of rounds){
+    const perShot=armorRoundConsumption(round,mm);
+    if(perShot>durability) durability=perShot*(round.hits||1);
   }
   return durability;
 }
@@ -190,7 +202,7 @@ function armorItemDurability(id){
     }
     return armorPartDurability(def.level);
   }
-  if(def.slot==='top')return Math.round(armorPartDurability(def.level)*(def.coverageMult||0));
+  if(def.slot==='top')return Math.round(armorPartDurability(def.level)*(def.coverageMult||1));
   if(def.slot==='face'&&def.subArmor&&def.subArmor.length){
     let total=0;
     for(const part of def.subArmor)total+=armorPartDurability(part.level);
@@ -261,19 +273,19 @@ const ITEM_WEIGHT = {
   wood:1.5,metal:2.5,screws:0.05,cloth:0.5,gears:0.3,electronics:0.4,
 };
 const AMMO_UNIT_WEIGHT = {
-  '9x18':0.007,'9x19':0.009,'5.45':0.0105,'7.62':0.0165,'7.62x54':0.021,
-  '9x39':0.017,'12ga':0.045,'12.7':0.068,'20/70':0.030,'23x75':0.08
+  '9x18':0.007,'9x19':0.009,'5.45x39':0.0105,'7.62x39':0.0165,'7.62x54':0.021,
+  '9x39':0.017,'12x70':0.045,'12.7x55':0.068,'20x70':0.030,'23x75':0.08
 };
 const PANTS_SHOES_EMOJI = {
   cargopants:'👖',
   workboots:'🥾', tactboots:'🥾', lowaz:'🥾', haix:'🥾', belleville:'🥾',
 };
 const AMMO_ICON_BY_CAL = {
-  '9x18':'918.png', '9x19':'919.png', '5.45':'545.png',
-  '7.62':'76239.png', '7.62x54':'76254.png', '9x39':'939.png',
-  '12ga':'12ga.png', '12.7':'12755.png',
+  '9x18':'918.png', '9x19':'919.png', '5.45x39':'545.png',
+  '7.62x39':'76239.png', '7.62x54':'76254.png', '9x39':'939.png',
+  '12x70':'12ga.png', '12.7x55':'12755.png',
   '23x75':'2375.png',
-  '20/70':'2070.png'
+  '20x70':'2070.png'
 };
 
 const WEAPON_MOD_RULES={
@@ -645,9 +657,9 @@ function getMagOptionsForWeapon(weaponId){
   const type = def.type;
   const defaultMag = def.mag;
   let candidates = [];
-  if(cal === '5.45' && (type === '突擊步槍' || type === '機槍')){
+  if(cal === '5.45x39' && (type === '突擊步槍' || type === '機槍')){
     candidates = [30, 60, 95];
-  } else if(cal === '7.62' && type === '突擊步槍'){
+  } else if(cal === '7.62x39' && type === '突擊步槍'){
     candidates = [30, 75];
   } else if(cal === '9x39'){
     if(weaponId === '9a91') candidates = [];

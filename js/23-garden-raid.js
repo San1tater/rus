@@ -150,7 +150,6 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
   function pickFireMode(g, aliveE){
     const def = g.weaponDef;
     if(!def || !def.modes) return '點射';
-    if(typeof isSemiAutoOnly === 'function' && isSemiAutoOnly(def)) return '點射';
     if(aliveE >= 3 && def.modes.indexOf('掃射') !== -1) return '掃射';
     if(aliveE >= 2 && def.modes.indexOf('短點射') !== -1) return '短點射';
     return '點射';

@@ -470,9 +470,26 @@ function _playerTargetForWeapon(p,w,alive){
   candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
   return candidates[0] || null;
 }
+/* 選定槽位：戰鬥中手動點選的槽位優先（且該槽仍裝備武器），否則取
+   主武器 → 副武器 → 近戰 中第一個裝備了武器的格子。
+   每次都由當前裝備狀態推導：解除裝備或切換點選，最高優先級立刻跟著變。 */
+function _slotHasWeapon(slot){
+  const id = state.player.equipped[slot];
+  return !!(id && typeof itemDef === 'function' && itemDef(id));
+}
+function _preferredWeaponSlot(){
+  const manual = (typeof battle !== 'undefined' && battle && battle.manualSlot) ? battle.manualSlot : null;
+  if(manual && _slotHasWeapon(manual)) return manual;
+  const order = ['primary','secondary','melee'];
+  for(let i = 0; i < order.length; i++) if(_slotHasWeapon(order[i])) return order[i];
+  return 'primary';
+}
 function _playerWeaponForTargets(p,alive,now){
   const boss = typeof battle !== 'undefined' && p === battle, c = boss ? null : window._combat;
   const previousSlot = boss ? p.weaponSlot : (c && c._activeSlot) || 'primary';
+  /* 選定槽位（玩家手動／預設）與當前生效槽位是兩件事：
+     應急鏈（無彈、槍口受阻）只改生效槽位；應急結束後自動回到選定槽位。 */
+  const preferredSlot = _preferredWeaponSlot();
   const previousWeapon = boss ? p.weapon : null, previousRange = boss ? p.playerWeaponRangeM : null;
   const previousEq = !boss && typeof heroAnim !== 'undefined' ? heroAnim.eqSlot : null, previousCompression = p._weaponCompression || 0;
   function attempt(slot){
@@ -481,19 +498,19 @@ function _playerWeaponForTargets(p,alive,now){
       if(!slotCanFire(slot)) return null;
       w = equippedWeapon(slot);
       p.weapon = w;p.weaponSlot = slot;p.playerWeaponRangeM = _rangeOfWeaponDef(w.def);
-      /* 手動槽位超出射程只停火，不把「打不到」當成自動切槍理由。 */
-      if(!isAimPartInRange()) return slot === previousSlot ? {weapon:w,target:null} : null;
+      /* 選定槽位超出射程只停火，不把「打不到」當成自動切槍理由。 */
+      if(!isAimPartInRange()) return slot === preferredSlot ? {weapon:w,target:null} : null;
     } else {
       w = _getPW(slot);if(!w) return null;
       if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = slot;
     }
     const target = boss ? p.bossTarget : _playerTargetForWeapon(p,w,alive);
-    if(!target) return slot === previousSlot ? {weapon:w,target:null} : null;
+    if(!target) return slot === preferredSlot ? {weapon:w,target:null} : null;
     return _muzzleShotOption(p,target,w) ? {weapon:w,target:target} : null;
   }
   let selected = null;
-  /* 玩家手動槽位優先；只有目前武器真的無法接戰時才按備用順序切換。 */
-  const slotOrder = [previousSlot || 'primary'];
+  /* 選定槽位優先；只有它真的無法接戰時才按備用順序切換（應急鏈）。 */
+  const slotOrder = [preferredSlot || 'primary'];
   for(const slot of ['primary','secondary','melee']) if(slotOrder.indexOf(slot) < 0) slotOrder.push(slot);
   for(const slot of slotOrder){
     selected = attempt(slot);
