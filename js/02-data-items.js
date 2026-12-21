@@ -109,6 +109,7 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '9x21_7n28':{name:'9×21mm P 7N28',cal:'9x21',dmg:55,penMM:4,rarity:'一般'},
   '5.45_hp':{name:'5.45×39mm HP',cal:'5.45',dmg:73,penMM:3,rarity:'破舊'},
   '5.45_ps':{name:'5.45×39mm PS',cal:'5.45',dmg:56,penMM:6,rarity:'一般'},
+  '5.45_7n10':{name:'5.45×39mm PP 7N10',cal:'5.45',dmg:60,penMM:9,rarity:'庫存'},
   '5.45_bt':{name:'5.45×39mm BT',cal:'5.45',dmg:44,penMM:9,rarity:'庫存'},
   '5.45_bp':{name:'5.45×39mm BP',cal:'5.45',dmg:48,penMM:11,rarity:'精品'},
   '5.45_7n39':{name:'5.45×39mm 7N39',cal:'5.45',dmg:37,penMM:15,rarity:'傳奇'},
@@ -120,9 +121,11 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '7.62x54_hp':{name:'7.62×54mmR HP BT',cal:'7.62x54',dmg:102,penMM:5,rarity:'破舊'},
   '7.62x54_fmj':{name:'7.62×54mmR FMJ',cal:'7.62x54',dmg:84,penMM:7,rarity:'一般'},
   '7.62x54_ps':{name:'7.62×54mmR PS',cal:'7.62x54',dmg:84,penMM:8,rarity:'庫存'},
+  '7.62x54_7n13':{name:'7.62×54mmR PP 7N13',cal:'7.62x54',dmg:83,penMM:12,rarity:'精品'},
   '7.62x54_bt':{name:'7.62×54mmR BT',cal:'7.62x54',dmg:78,penMM:10,rarity:'精品'},
   '7.62x54_bs':{name:'7.62×54mmR BS',cal:'7.62x54',dmg:72,penMM:18,rarity:'傳奇'},
   '7.62x54_b32':{name:'7.62×54mmR B-32',cal:'7.62x54',dmg:88,penMM:18,rarity:'傳奇'},
+  '12.7x108_b32':{name:'12.7×108mm B-32',cal:'12.7x108',dmg:422,penMM:20,rarity:'傳奇'},
   '9x39_fmj':{name:'9×39mm FMJ',cal:'9x39',dmg:75,penMM:5,rarity:'破舊'},
   '9x39_sp5':{name:'9×39mm SP-5',cal:'9x39',dmg:71,penMM:6,rarity:'一般'},
   '9x39_pab9':{name:'9×39mm PAB-9',cal:'9x39',dmg:62,penMM:9,rarity:'庫存'},
@@ -157,18 +160,24 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
 'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:100, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
 }
 
-/* 遊戲 2～6 級對應 GOST Br1～Br5；1 級是破片防護，不套用手槍彈公式。
-   指定彈：Br1 9×18 PSt、Br2 9×21 P 7N28、Br3 9×19 PSt 7N21、
-   Br4 7.62×39 PS、Br5 7.62×54R B-32。以指定彈實際每發耐久損耗 × 五發為基準；
-   胸腹覆蓋倍率只表示防護面積，不改變指定彈或防彈等級。 */
-const ARMOR_REFERENCE_AMMO={2:'9x18_pst',3:'9x21_7n28',4:'9x19_pst',5:'7.62_ps',6:'7.62x54_b32'};
+/* 遊戲 1～6 級直接對應 GOST Br1～Br6，不調整任何裝備的既有 level。
+   Br4／Br5 各有兩種認證彈，取實際每發耐久損耗較高者；再乘五發與覆蓋倍率。 */
+const ARMOR_REFERENCE_AMMO={
+  1:['9x18_pst'],2:['9x21_7n28'],3:['9x19_pst'],
+  4:['5.45_7n10','7.62_ps'],5:['7.62x54_7n13','7.62x54_b32'],6:['12.7x108_b32']
+};
 const ARMOR_REFERENCE_SHOTS=5;
 function armorPartDurability(level){
-  const ammo=AMMO[ARMOR_REFERENCE_AMMO[level]],mm=ARMOR_LEVEL_TO_MM[level]||0;
-  if(!ammo||!mm)return 0;
-  const penetration=ammo.penMM||0,remaining=penetration-mm;
-  const lost=remaining>0?Math.round(ammo.dmg*Math.min(1,remaining/mm)):(penetration>0?Math.round(ammo.dmg*penetration/mm):0);
-  return lost*ARMOR_REFERENCE_SHOTS;
+  const ids=ARMOR_REFERENCE_AMMO[level]||[],mm=ARMOR_LEVEL_TO_MM[level]||0;
+  let durability=0;
+  for(const id of ids){
+    const ammo=AMMO[id];
+    if(!ammo||!mm)continue;
+    const penetration=ammo.penMM||0,remaining=penetration-mm;
+    const lost=remaining>0?Math.round(ammo.dmg*Math.min(1,remaining/mm)):(penetration>0?Math.round(ammo.dmg*penetration/mm):0);
+    durability=Math.max(durability,lost*ARMOR_REFERENCE_SHOTS);
+  }
+  return durability;
 }
 function armorItemDurability(id){
   const def=ARMOR[id];
@@ -190,10 +199,7 @@ function armorItemDurability(id){
   return 0;
 }
 for(const _armorId in ARMOR){
-  const def=ARMOR[_armorId];
-  if(_armorId==='bplarge')continue;
-  if(def.level===1){if(typeof def.armor!=='number')def.armor=0;}
-  else def.armor=armorItemDurability(_armorId);
+  if(_armorId!=='bplarge')ARMOR[_armorId].armor=armorItemDurability(_armorId);
 }
 
 /* ===== rev-rpg-tier: 稀有度 → 發射器／彈頭（1:1） =====
