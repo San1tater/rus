@@ -1312,6 +1312,9 @@ function consolidateInventoryDuplicates(){
     if(!id || isNamedWeaponId(id)) continue;
     var cat = itemCat(id);
     if(cat !== 'weapon' && cat !== 'armor') continue;
+    /* 投擲物與彈藥同屬消耗品：不是唯一裝備，不同稀有度可並存，不做分解。 */
+    var _dThrow = ALL_ITEMS[id];
+    if(_dThrow && _dThrow.slot === 'throwable') continue;
     var m = RARITY_MULT[rar] || 1;
     if(!_keep[id] || m > _keep[id].m){ _keep[id] = {m:m, k:k}; }
   }

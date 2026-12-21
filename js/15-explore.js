@@ -359,9 +359,10 @@ function _nextSearchStopX(){
   for(const node of ex.nodes){
     for(const ev of node.events){
       if(ev.cleared||ev.type!=='search')continue;
-      const near=ev.worldX-.5,far=ev.worldX+.5;
-      if(x<near)stop=Math.min(stop,near);
-      else if(x<=far)stop=Math.min(stop,x);
+      /* 未搜索的目標必須停在事件點本體：只夾 ±0.5m 窗口會讓大步長或戰鬥推移
+         直接越過物資點，導致玩家走過卻沒搜集。屍體用的是同樣的夾法。 */
+      if(x<ev.worldX)stop=Math.min(stop,ev.worldX);
+      else if(x<=ev.worldX+.5)stop=Math.min(stop,x);
     }
   }
   for(const corpse of ex.corpses||[]){

@@ -1679,7 +1679,6 @@ function startBossBattle(bid, opts){
    * spawnHitFx 只負責畫傷害數字；火花如需獨立顯示，應在結算點（applyBossDamage / tryHitPlayer）單獨觸發。 */
 
   /* 独立 rAF（Boss 战没有统一 tick 帧循环处理 bullets 绘制） */
-  window._bossRenderBullets = _renderBossBulletFrame;
   let _bossFxLastTime = performance.now();
   function _bossBulletFxLoop(){
     requestAnimationFrame(_bossBulletFxLoop);
@@ -1711,31 +1710,6 @@ window._sweepLog = function(html){
   box.scrollTop = box.scrollHeight;
 };
 
-window._abandonSweep = function(reason){
-  if(!window._sweepLock) return false;
-  var current = (typeof battle !== 'undefined') ? battle : null;
-  var bid = current ? current.bossId : null;
-  var total = (current && current.sweep) ? current.sweep.total : 0;
-  try{
-    var btr = window.BTRSupport;
-    if(btr){ btr._snap = null; btr._ammoSnap = null; if(btr.active) btr.stop(); btr.phase = null; }
-  }catch(e){}
-  try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
-  try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
-  try{ if(current && typeof window._clearWeaponBullets === 'function') window._clearWeaponBullets(current); }catch(e){}
-  if(current){ current.active = false; current.sweep = null; current.settling = false; }
-  if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
-  battle = null;
-  if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
-  if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
-  window._sweepLock = false;
-  var bossName = (bid && typeof BOSSES !== 'undefined' && BOSSES[bid]) ? BOSSES[bid].name : (bid || '');
-  if(typeof pushLog === 'function'){
-    pushLog('<span class="pl">玩家</span> <span class="lose">放棄掃蕩</span> <b>' + bossName + '</b>' + (total ? ' ×' + fmtNum(total) : '') + '（已消耗資源不退還，無獎勵）', [], 'combat');
-  }
-  if(typeof save === 'function') save();
-  return true;
-};
 
 window._completeSweepBattle = function(b){
   if(!b || b._sweepDone) return;

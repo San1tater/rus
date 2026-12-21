@@ -137,10 +137,10 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '20x70_6.2':{name:'20/70 6.2mm Buckshot',cal:'20x70',dmg:22,penMM:1,rarity:'一般',pellets:8},
   '20x70_7.3':{name:'20/70 7.3mm Buckshot',cal:'20x70',dmg:23,penMM:1,rarity:'庫存',pellets:9},
   '20x70_7.5':{name:'20/70 7.5mm Buckshot',cal:'20x70',dmg:25,penMM:1,rarity:'精品',pellets:8},
-  /* 20/70 步槍彈（實心彈）：穿深由塔科夫同口徑實心彈（TSS AP 30 點 → 等效 2 級 → 4mm RHA）反推 */
-  '20x70_devastator':{name:'20/70 Devastator',cal:'20x70',dmg:198,penMM:4,rarity:'傳奇',pellets:1},
-  '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:35,penMM:1,rarity:'庫存',pellets:25},
-  '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'傳奇',pellets:10},
+  '20x70_devastator':{name:'20/70 Devastator',cal:'20x70',dmg:198,penMM:1,rarity:'傳奇',pellets:1},
+  '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:78,penMM:1,rarity:'庫存',pellets:8},
+  '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'精品',pellets:8},
+  '23x75_shrapnel10_legend':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:87,penMM:1,rarity:'傳奇',pellets:8},
   '23x75_barrikada':{name:'23×75mmR Barrikada',cal:'23x75',dmg:192,penMM:11,rarity:'傳奇',pellets:1},
 
 /* ===== rev-rpg-tier: 五級火箭彈頭 =====

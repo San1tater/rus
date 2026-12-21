@@ -207,17 +207,20 @@ const VEHICLE_WEAPON_CALIBER_MM = {
 /* 需求整理三：載具武器傷害 + penMM */
 const VEHICLE_WEAPON_STATS = {
   /* 机枪 */
-  /* 同軸 PKT／車頂 KPVT 都是 7.62×54R（不是 7.62×39）；NSVT 是 12.7×108。
-     傷害取塔科夫同口徑彈種（7.62×54R BT gzh 78／T-46M gzh 82／SP BT 92、12.7×108 B-32 182／BZT-44M 199），
-     穿深取同口徑已核實彈種的 RHA 等效。 */
+  /* 同軸 PKT = 7.62×54R（塔科夫 BT gzh 78／穿深 55 點 → 等效 5 級 → 12mm RHA）；
+     T-46M 是同口徑穿甲版（T-46M gzh 82／41 點 → 等效 4 級 → 9mm RHA）。 */
   pkt:       { dmg: 78,   penMM: 12 },
   pkt_t46m:  { dmg: 82,   penMM: 9 },
   /* 車載 NSVT 是 12.7×108 口徑（塔科夫：B-32 傷害 182／穿透 88；BZT-44M 傷害 199／穿透 80），
      穿深是現實 RHA 等效：B-32 約 20mm、BZT-44M 約 18mm。 */
   nsvt:      { dmg: 182,  penMM: 20 },
   nsvt_md:   { dmg: 199,  penMM: 18 },
-  kpvt:      { dmg: 78,   penMM: 12 },
-  kpvt_mdz:  { dmg: 92,   penMM: 4 },
+  /* 車頂 KPVT 是 14.5×114（КПВТМД／КПС-190）：塔科夫沒有此口徑，但單發能量遠高於 12.7×108
+     （КПС-190 約 250g／950m/s，對比 B-32 約 6.2g／840m/s），傷害不得低於 12.7×108。
+     依遊戲既有載具口徑梯度（30mm 350～450、73mm 400～500、100mm 600～700、125mm 700～1000）
+     與能量現實定在 12.7×108 之上、30mm 之下；穿深 32mm 為 КПС-190 的現實 RHA 等效。 */
+  kpvt:      { dmg: 350,  penMM: 32 },
+  kpvt_mdz:  { dmg: 220,  penMM: 4 },
   /* 30mm */
   '30mm_ap':   { dmg: 450, penMM: 40 },
   '30mm_apds': { dmg: 450, penMM: 65 },

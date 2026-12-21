@@ -112,10 +112,13 @@ const _VEHICLE_MAIN_AMMO = {
   '2a28':   [{ id: 'pg15v', type: 'heat' }, { id: 'og15v', type: 'he' }]
 };
 
-const _LEG_MULT = 5;
+/* 載具彈藥一律視為傳奇稀有度：載具傷害＝彈種基礎值 × 稀有度倍率（與玩家端同一條換算），
+   乘數直接取自 RARITY_MULT['傳奇']，不再寫死數字。 */
+const VEHICLE_AMMO_RARITY = '傳奇';
+const _LEG_MULT = (typeof RARITY_MULT !== 'undefined' && RARITY_MULT[VEHICLE_AMMO_RARITY]) || 5;
 /* rev-fix-vehicle-crit-delegate: 載具武器彈藥定義為傳奇，統一走公式 */
-const _VEHICLE_CRIT_RATE = (typeof calcCritRate === 'function') ? calcCritRate('傳奇', '傳奇') : 0.60;
-const _VEHICLE_CRIT_MULT = (typeof calcCritMult === 'function') ? calcCritMult('傳奇', '傳奇') : 7.5;
+const _VEHICLE_CRIT_RATE = (typeof calcCritRate === 'function') ? calcCritRate(VEHICLE_AMMO_RARITY, VEHICLE_AMMO_RARITY) : 0.60;
+const _VEHICLE_CRIT_MULT = (typeof calcCritMult === 'function') ? calcCritMult(VEHICLE_AMMO_RARITY, VEHICLE_AMMO_RARITY) : 7.5;
 
 /* rev-fix-splash: 載具濺射參數表
  * maxR 為「傷害歸零」的距離，比現實「保證殺傷半徑」長，代表破片飛散極限。

@@ -646,7 +646,7 @@ function renderTradeContent(){
       html += '<div class="mrc-trade-cell' + sel + ownedCls + '" data-tid="' + item.id + '" style="background:' + bg + ' !important">';
       html += '<div class="mrc-trade-cell-icon">' + _tradeItemIconHtml(item, 32) + '</div>';
       html += '<div class="mrc-trade-cell-name">' + item.name + '</div>';
-      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : ('🍲' + item.price)) + '</div>';
+      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : ('🍲' + fmtNum(item.price))) + '</div>';
       html += '</div>';
     }
   }
@@ -688,7 +688,7 @@ function renderTradeDetail(){
   } else {
     html += '<div></div>';
   }
-  html += '<div class="mrc-td-total">🍲 ' + total + '</div>';
+  html += '<div class="mrc-td-total">🍲 ' + fmtNum(total) + '</div>';
   html += '</div>';
   html += '<button class="mrc-td-buy" data-tid="' + item.id + '"' + (canAfford ? '' : ' disabled') + '>' + (canAfford ? '確認交易' : '食物不足') + '</button>';
   el.innerHTML = html;
