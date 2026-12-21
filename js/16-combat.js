@@ -1106,9 +1106,22 @@ window._renderBattleFX = function(ctx, owner, ctxTop){
   }
 };
 
+function _clearCombatAim(c,now){
+  if(!c) return;
+  const allies = Array.isArray(c.allies) ? c.allies : [];
+  const enemies = Array.isArray(c.enemies) ? c.enemies : [];
+  for(const unit of allies.concat(enemies)){
+    if(!unit) continue;
+    window._unitAimPointTrack(unit,null,now);
+    unit._attackTarget = null;
+    unit._weaponCompression = 0;
+  }
+}
+
 function _cleanup(){
 /* rev-arm45: 不清除 dead —— 舊版把倒地重置成 walk，玩家/守衛會「站著不動」。 */
 const oldCombat = window._combat;
+_clearCombatAim(oldCombat,performance.now());
 if(oldCombat && window.CoverSystem){
   const _allies = Array.isArray(oldCombat.allies) ? oldCombat.allies : [];
   const _enemies = Array.isArray(oldCombat.enemies) ? oldCombat.enemies : [];
@@ -3846,6 +3859,8 @@ function _resolve(win){
   if(!c || c.resolved) return;
   c.resolved = true;
   c.victory = win;
+  /* 解決當幀即退戒備，不再保留無法觸發交戰的遠處目標。 */
+  _clearCombatAim(c,performance.now());
 
   if(win){
     const ex = window._explore;

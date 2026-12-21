@@ -193,7 +193,7 @@ function calcConsumableHeal(item, medbayLv){
 }
 
 const MATERIALS={wood:{name:'木材'},metal:{name:'金屬廢料'},screws:{name:'螺絲'},cloth:{name:'布料'},gears:{name:'齒輪'},electronics:{name:'電子零件'}};
-const MATERIAL_ICON={wood:'wood',metal:'metal',screws:'screws',cloth:'cloth',gears:'gears',electronics:'electronics'};
+const MATERIAL_EMOJI={wood:'🪵', metal:'🔩', screws:'🔧', cloth:'🧵', gears:'⚙️', electronics:'💡'};
 
 const ITEM_WEIGHT = {
   aks74u:2.694,aks74un:2.735,ak74:3.3,ak74n:3.3,ak74m:3.605,akm:3.495,akms:3.495,akmn:3.495,

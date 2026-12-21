@@ -1837,13 +1837,14 @@ return;
   const dt = Math.min(0.1, Math.max(0, (now - (ex.lastTick || now)) / 1000));
   ex.lastTick = now;
 
+  const _btrOwnsSpeed = !!(b && b.active && b.phase !== 'wreck');
   const _inVehCombat = !!(window._combat && window._combat.active && window._combat.sceneType === 'vehicle');
   const _passengerSupport = !!(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot' && _passengerAutonomousActive(window._combat));
   const _liveContact = _combatHasLiveContact(window._combat);
   /* 發現不等於實際交火；射程、命中或未落地彈道才阻塞搜索。 */
   const _searchCombatBlocked = _liveContact && !_passengerSupport;
-  /* 搜刮與物資點都要求玩家親自到達；乘車與直接交戰都只暫停，不結算。 */
-  const _searchWorldBlocked = _searchCombatBlocked;
+  /* 搜刮要求玩家親自步行到達；支援會話不建立搜索動作，也不能讓搜索點鎖住車輛。 */
+  const _searchWorldBlocked = _searchCombatBlocked || _btrOwnsSpeed;
   if(_searchWorldBlocked){ ex._lootingUntil = 0; ex._searchEvent = null; }
   let ts = _getPlayerWalkSpeed();
   if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
@@ -1890,13 +1891,16 @@ return;
     }
   }
 
-  const _btrOwnsSpeed = !!(b && b.active && b.phase !== 'wreck');
-  if(_btrOwnsSpeed){ ex._currentSpeed = _computeTS(now); }
-  else { ex._currentSpeed = window.SceneModel.speedStep(ex._currentSpeed, ts, dt, window.SceneModel.vehicleDynamics(VEHICLES[window._activeVehicleId()])); }
-
-  let _delta = ex._currentSpeed * dt;
-  if(isFinite(_searchStopX))_delta=Math.min(_delta,Math.max(0,_searchStopX-ex.worldX));
-  ex.worldX += _delta;
+  let _delta = 0;
+  if(_btrOwnsSpeed){
+    /* 乘車世界位移只由 BTRSupport._updateWorldMotion 寫入，這裡不得再積分。 */
+    ex._currentSpeed = _computeTS(now);
+  } else {
+    ex._currentSpeed = window.SceneModel.speedStep(ex._currentSpeed, ts, dt, window.SceneModel.vehicleDynamics(VEHICLES[window._activeVehicleId()]));
+    _delta = ex._currentSpeed * dt;
+    if(isFinite(_searchStopX))_delta=Math.min(_delta,Math.max(0,_searchStopX-ex.worldX));
+    ex.worldX += _delta;
+  }
   if(window._combat && window._combat.allies){
     if(window._combat.allies[0]){
       window._combat.allies[0].worldX = ex.worldX;

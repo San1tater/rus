@@ -1341,11 +1341,6 @@ const BTRSupport = {
       return;
     }
 
-    if(this.active && window._isPlayerMounted() && !inSweep && window._explore && window._explore._lootingUntil > 0){
-      window._explore._lootingUntil = 0;
-      window._explore._corpseLootTriggered = false;
-    }
-
     /* 門與玩家動畫只讀相位時間；x／z／速度已在 driveStep 中完成，不在此重寫。 */
     if(phase === 'enter'){
       this.doorOpen = 0;
@@ -2040,12 +2035,22 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     const _vid = window._activeVehicleId();
     let _maxSpd = 80 / 3.6;
     if(typeof VEHICLES !== 'undefined' && VEHICLES[_vid] && VEHICLES[_vid].speedRoad) _maxSpd = VEHICLES[_vid].speedRoad / 3.6;
-    const driveElapsed = this._driveLastAt == null ? 0 : Math.max(0, (now - this._driveLastAt) / 1000);
+    /* 與 driveStep、探索共用幀長上限；背景恢復不把整段離屏時間一次灌入世界座標。 */
+    const driveElapsed = this._driveLastAt == null ? 0 : Math.min(.1, Math.max(0, (now - this._driveLastAt) / 1000));
     const metrics = (typeof computeScreenMetrics === 'function') ? computeScreenMetrics(this.width, this.height) : null;
     const ppm = (metrics && metrics.bgPixelsPerMeter > 0) ? metrics.bgPixelsPerMeter : (this.height * 0.58 / 1.7);
     const cameraSpeed = Math.max(0, this._vehicleSpeed || 0);
     const heroRatio = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : .25;
-    const cameraWorldX = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle.playerWorldX : ((window._explore && window._explore.worldX) || 0);
+    const boss = this.sessionOwner === 'boss' && window.BossModule && window.BossModule.battle;
+    const ex = window._explore;
+    let cameraWorldX = boss ? boss.playerWorldX : ((ex && ex.worldX) || 0);
+    /* 支援非殘骸相位由這裡唯一發佈玩家世界位移；探索循環不再積分同一段路程。 */
+    if(!boss && ex && typeof ex.worldX === 'number' && this.phase !== 'wreck'){
+      const forwardDelta = cameraSpeed * driveElapsed;
+      ex.worldX += forwardDelta;
+      if(window._combat && window._combat.allies && window._combat.allies[0]) window._combat.allies[0].worldX = ex.worldX;
+      cameraWorldX = ex.worldX;
+    }
     if(this.vehicleWorldZ == null){
       this.vehicleWorldZ = window.SceneModel.groundZFromOffset(this.yOffset || 0, ppm);
       this._vehicleZOrigin = this.vehicleWorldZ;
@@ -2082,8 +2087,8 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
     this._driveLastAt = now;
     this._driveLastX = this.x;
     this._driveLastYOffset = this.yOffset;
-    /* 普通行進由 driveStep 的 x 呈現；探索與車輛各有積分時鐘，
-       不得在每幀用另一循環重投影。出艙過渡才由探索相機統一校正。 */
+    /* 車體世界位移仍由自身速度與屏幕位移組成；步行相機只負責投影。
+       普通行進由 driveStep 的 x 呈現，出艙過渡才由探索相機統一校正。 */
   },
 
   _render(now){
@@ -2471,11 +2476,7 @@ _suspend(){
         if(typeof cb === 'function'){ try { cb(true); } catch(e){} }
       }
     } catch(e){}
-    if(!_inSweep && window._explore){
-      window._explore._lootingUntil = 0;
-      window._explore._corpseLootTriggered = false;
-      if(window._explore.mode === 'combat') window._explore.mode = 'walk';
-    }
+    if(!_inSweep && window._explore && window._explore.mode === 'combat') window._explore.mode = 'walk';
     if(!window._combat || !window._combat.active || window._combat.sceneType === 'vehicle'){
       window._combatActive = false;
     }
