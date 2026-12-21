@@ -1525,26 +1525,23 @@ function _tickAI(dt, now){
       /* 編組成員不進探索接近／撤退移動；下方實彈判定與開火保持不變。 */
     } else if(_coverBoundEnemy){
       /* 已到達者可在掩體後還擊；移動由共享槽位狀態機負責。 */
-    } else if(window.CoverSystem && window.CoverSystem.shouldAdvance(e) && e.worldX > p.worldX){
-      e.worldX = Math.max(p.worldX + 0.5, e.worldX - 1.4 * dt);
-    } else if(!_anyTarget142 && e.worldX > p.worldX){
-      /* 敵人沒發現玩家（不在 getEntityDetectableR(p) 內）→ 原地待命，不主動靠近 */
+    } else if(window.CoverSystem && window.CoverSystem.shouldAdvance(e)){
+      const _dir = e.worldX > p.worldX ? -1 : 1;
+      e.worldX = _dir < 0 ? Math.max(p.worldX + 0.5, e.worldX - 1.4 * dt) : Math.min(p.worldX - 0.5, e.worldX + 1.4 * dt);
+    } else if(!_anyTarget142){
+      /* 未進實際射程時，前方與後方都沿目標方向接近；只有超出發現半徑才待命。 */
       const _detectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(p) : 80;
       if(Math.abs(e.worldX - p.worldX) <= _detectR){
-        /* [v185b H25] 敌人不能越过任何我方单位（玩家或载员）。
-           找敌人前方（左侧）最近的我方单位 worldX，敌人世界坐标不能低于它 + 0.5m。
-           修「敌人穿过 firing 载员走到载员身后」。 */
-        let _minAllowedX = p.worldX + 0.5;
+        const _dir = e.worldX > p.worldX ? -1 : 1;
+        let _boundary = _dir < 0 ? p.worldX + 0.5 : p.worldX - 0.5;
         for(let _aiH25 = 1; _aiH25 < c.allies.length; _aiH25++){
           const _aH25 = c.allies[_aiH25];
-          if(_aH25.hp <= 0) continue;
-          if(_aH25._retreating) continue;
-          if(_aH25.worldX < e.worldX && (_aH25.worldX + 0.5) > _minAllowedX){
-            _minAllowedX = _aH25.worldX + 0.5;
-          }
+          if(_aH25.hp <= 0 || _aH25._retreating) continue;
+          if(_dir < 0 && _aH25.worldX < e.worldX) _boundary = Math.max(_boundary, _aH25.worldX + 0.5);
+          else if(_dir > 0 && _aH25.worldX > e.worldX) _boundary = Math.min(_boundary, _aH25.worldX - 0.5);
         }
-        e.worldX -= Math.min(8, 1.4 * dt);
-        if(e.worldX < _minAllowedX) e.worldX = _minAllowedX;
+        const _next = e.worldX + _dir * Math.min(8, 1.4 * dt);
+        e.worldX = _dir < 0 ? Math.max(_boundary, _next) : Math.min(_boundary, _next);
       }
     }
     if(_anyTarget142 && now >= e._nextFireAt) _enemyFire(e, now);
