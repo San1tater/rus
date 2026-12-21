@@ -417,7 +417,7 @@ function _renderBg(){
     return;
   }
   const t = document.querySelector('#zone1 .zone-title');
-  if(t) t.innerHTML = uiIcon('compass',12) + ' ' + _region.replace(/II$/,' II') + ' · ' + node.name;
+  if(t) t.textContent = '🧭 ' + _region.replace(/II$/,' II') + ' · ' + node.name;
   ex._bgDirty = false;
 }
 
@@ -1843,7 +1843,7 @@ return;
   /* 發現不等於實際交火；射程、命中或未落地彈道才阻塞搜索。 */
   const _searchCombatBlocked = _liveContact && !_passengerSupport;
   /* 搜刮與物資點都要求玩家親自到達；乘車與直接交戰都只暫停，不結算。 */
-  const _searchWorldBlocked = _btrActiveH || _searchCombatBlocked;
+  const _searchWorldBlocked = _searchCombatBlocked;
   if(_searchWorldBlocked){ ex._lootingUntil = 0; ex._searchEvent = null; }
   let ts = _getPlayerWalkSpeed();
   if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
@@ -1857,7 +1857,7 @@ return;
       else ts = (typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ? 0 : _walkSpeed;
     }
   }
-  const _searchStopX = _btrActiveH ? Infinity : _nextSearchStopX();
+  const _searchStopX = _searchWorldBlocked ? Infinity : _nextSearchStopX();
   if(isFinite(_searchStopX) && ex.worldX + Math.max(0,ex._currentSpeed)*dt >= _searchStopX) ts=0;
   /* 車速由載具相位機統一發佈。 */
   /* [v178 R3] 缺陷B：載具戰期間 ex.combatEvent 被鎖住，也要允許拼新地圖，
@@ -2019,7 +2019,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
         } else {
           /* 非戰鬥事件沒有發現距離；搜索點與空點都在實際抵達時處理。 */
           const _reach = Math.abs(_d);
-          if(!_btrActiveH && _reach <= 0.5 && _reach < _bestD){ _bestEv = _ev; _bestD = _reach; }
+          if(!_searchWorldBlocked && _reach <= 0.5 && _reach < _bestD){ _bestEv = _ev; _bestD = _reach; }
         }
       }
     }
@@ -2354,7 +2354,7 @@ window.renderExplore = function(){
     const ex = window._explore;
     const _needStart = (!ex.active) || (ex.region !== region);
     if(_needStart || !z1.querySelector('.scene')){
-      z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">' + uiIcon('compass',12) + ' ' + region.replace(/II$/,' II') + '</div>';
+      z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div>';
     }
     if(_needStart){
       try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
@@ -2369,7 +2369,7 @@ window.renderExplore = function(){
   } else if(!z1.querySelector('.scene')){
     const rgs2 = (typeof getActiveRegions === 'function') ? getActiveRegions() : ['廢棄工廠'];
     const region2 = state.activeRegion || rgs2[0] || '廢棄工廠';
-    z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">' + uiIcon('compass',12) + ' ' + region2.replace(/II$/,' II') + '</div>';
+    z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region2.replace(/II$/,' II') + '</div>';
     try { if(b._setupCanvas) b._setupCanvas(); } catch(e){ console.warn('[btr remount]', e); }
     requestAnimationFrame(function(){
       if(typeof renderExploreHeroCanvas === 'function') renderExploreHeroCanvas();
@@ -2400,7 +2400,7 @@ window.renderExplore = function(){
   if(z2 && typeof renderEquipZone === 'function') renderEquipZone(z2);
   const z3 = document.getElementById('zone3');
   if(z3){
-    z3.innerHTML = '<div class="z3-head"><div class="z3-title">' + uiIcon('log',12) + ' 日誌</div><div class="z3-btn" id="log-history-btn">檢視記錄</div></div><div class="logbox" id="logbox"></div>';
+    z3.innerHTML = '<div class="z3-head"><div class="z3-title">📜 日誌</div><div class="z3-btn" id="log-history-btn">檢視記錄</div></div><div class="logbox" id="logbox"></div>';
     renderZone3Log();
     const bb = document.getElementById('log-history-btn');
     if(bb && typeof openLogHistory === 'function') bb.onclick = function(){ openLogHistory(); };

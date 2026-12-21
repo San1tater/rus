@@ -11,7 +11,7 @@ function showBattleResult(bossDef,b,loot){
   /* outcome 是結算語義的唯一來源；不再讓另一個 victory 布林值覆蓋實際結果。 */
   const outcome=b&&b.resultData&&b.resultData.outcome;
   const cleared=outcome==='cleared';
-  const title=cleared?uiIcon('sword',12)+' 勝利':(outcome==='extracted'?'撤離完成':(outcome==='ammo'?'彈盡離場':uiIcon('skull',12)+' 失敗'));
+  const title=cleared?'⚔️ 勝利':(outcome==='extracted'?'撤離完成':(outcome==='ammo'?'彈盡離場':'💀 失敗'));
   body+='<div class="detail-title '+(cleared||outcome==='extracted'?'r-傳奇':'r-破舊')+'">'+title+'</div>';
   body+='<div class="detail-sub">'+bossDef.name+'</div>';
   body+=uiStatLine('造成傷害',Math.round(b.damageDealt));

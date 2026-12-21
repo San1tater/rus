@@ -33,19 +33,6 @@ window.slotLabel = function(s){
   if(!s) return '';
   return window.SLOT_LABELS[s] || s;
 };
-window.uiIcon = function(name,size){
-  const px = Math.max(1,Number(size) || 16);
-  return '<img class="ui-icon" src="icons/ui/' + name + '.svg" style="width:' + px + 'px;height:' + px + 'px;object-fit:contain" alt="">';
-};
-if(typeof document !== 'undefined' && !window._uiBrokenIconBound){
-  window._uiBrokenIconBound = true;
-  document.addEventListener('error', function(event){
-    const img = event.target;
-    if(!img || img.tagName !== 'IMG' || img.dataset.uiBroken) return;
-    img.dataset.uiBroken = '1';
-    img.src = 'icons/ui/broken.svg';
-  }, true);
-}
 
 /* ═══════════════════════════════════════════════════════════
  * 【術語鎖】本項目所有 *_DETECTABLE_R 一律讀作「該實體的可被發現半徑 R」。
