@@ -4,35 +4,35 @@
 const TK_MAG={aks74u:30,aks74un:30,ak74:30,ak74n:30,ak74m:30,akm:30,akms:30,akmn:30,ak103:30,ak104:30,ak105:30,ak12:30,asval:20,'9a91':20,sr3m:30,vss:10,svd:10,sv98:10,rpk16:95,rpd:100,pkm:100,pkp:100,ash12:20,pp19:30,pm:8,pb:8,mp443:17,aps:20,mp133:6,mp153:7,mp155:6,saiga12:8,toz106:2,ks23:3};
 
 const ARMOR={
-  ssh68:{name:'SSh-68',slot:'head',armor:60,level:2},
-  sssh94:{name:'SSh-94',slot:'head',armor:90,level:3},
-  kolpak:{name:'Kolpak-1S',slot:'head',armor:60,level:1,subArmor:[{level:1},{level:1}]},
-  '6b47':{name:'6B47',slot:'head',armor:90,level:3},
-  '6b47m':{name:'6B47M',slot:'head',armor:90,level:3},
-  altyn:{name:'Altyn',slot:'head',armor:900,level:5,subArmor:[{level:5},{level:5}]},
-  kiver:{name:'Kiver-M',slot:'head',armor:180,level:3,subArmor:[{level:3},{level:3}]},
-  maska:{name:'Maska-1SCh',slot:'head',armor:900,level:4,subArmor:[{level:4},{level:6}]},
-  zsh12m:{name:'ZSh-1-2M',slot:'head',armor:630,level:4,subArmor:[{level:4},{level:3}]},
-  balaclava:{name:'巴拉克拉法面罩',slot:'face',armor:5,level:1,detectableMult:.90},
-  gp7:{name:'GP-7 防毒面具',slot:'face',armor:5,level:1,detectableMult:.90},
-  ballglasses:{name:'彈道眼鏡',slot:'face',armor:10,level:1,subArmor:[{level:1}]},
-  paca:{name:'PACA 軟甲',slot:'top',armor:90,level:3},
-  '6b13':{name:'6B13',slot:'top',armor:120,level:4},
-  '6b13m':{name:'6B13-M',slot:'top',armor:120,level:4},
-  '6b23':{name:'6B23',slot:'top',armor:120,level:4},
-  '6b231':{name:'6B23-1',slot:'top',armor:120,level:4},
-  '6b232':{name:'6B23-2',slot:'top',armor:150,level:5},
-  zhuk6a:{name:'Zhuk-6a',slot:'top',armor:1080,level:6},
-  zhuk3:{name:'Zhuk-3',slot:'top',armor:90,level:3},
-  defender2:{name:'Defender 2',slot:'top',armor:150,level:5},
-  cargopants:{name:'工裝褲',slot:'pants',armor:10,level:1},
-  workboots:{name:'工作靴',slot:'shoes',armor:5,level:1},
-  tactboots:{name:'戰術靴',slot:'shoes',armor:5,level:1},
-  lowaz:{name:'Lowa Zephyr',slot:'shoes',armor:5,level:1},
-  haix:{name:'Haix 軍靴',slot:'shoes',armor:5,level:1},
-  belleville:{name:'Belleville 軍靴',slot:'shoes',armor:5,level:1},
-  '6b45':{name:'6B45',slot:'top',armor:1080,level:6},
-  redutm:{name:'Redut-M',slot:'top',armor:150,level:5},
+  ssh68:{name:'SSh-68',slot:'head',level:2},
+  sssh94:{name:'SSh-94',slot:'head',level:3},
+  kolpak:{name:'Kolpak-1S',slot:'head',level:1,subArmor:[{level:1},{level:1}]},
+  '6b47':{name:'6B47',slot:'head',level:3},
+  '6b47m':{name:'6B47M',slot:'head',level:3},
+  altyn:{name:'Altyn',slot:'head',level:5,subArmor:[{level:5},{level:5}]},
+  kiver:{name:'Kiver-M',slot:'head',level:3,subArmor:[{level:3},{level:3}]},
+  maska:{name:'Maska-1SCh',slot:'head',level:4,subArmor:[{level:4},{level:6}]},
+  zsh12m:{name:'ZSh-1-2M',slot:'head',level:4,subArmor:[{level:4},{level:3}]},
+  balaclava:{name:'巴拉克拉法面罩',slot:'face',level:1,detectableMult:.90},
+  gp7:{name:'GP-7 防毒面具',slot:'face',level:1,detectableMult:.90},
+  ballglasses:{name:'彈道眼鏡',slot:'face',level:1,subArmor:[{level:1}]},
+  paca:{name:'PACA 軟甲',slot:'top',level:3,coverageMult:1.5},
+  '6b13':{name:'6B13',slot:'top',level:4,coverageMult:2},
+  '6b13m':{name:'6B13-M',slot:'top',level:4,coverageMult:2},
+  '6b23':{name:'6B23',slot:'top',level:4,coverageMult:2},
+  '6b231':{name:'6B23-1',slot:'top',level:4,coverageMult:2},
+  '6b232':{name:'6B23-2',slot:'top',level:5,coverageMult:2},
+  zhuk6a:{name:'Zhuk-6a',slot:'top',level:6,coverageMult:1.5},
+  zhuk3:{name:'Zhuk-3',slot:'top',level:3,coverageMult:1.5},
+  defender2:{name:'Defender 2',slot:'top',level:5,coverageMult:2},
+  cargopants:{name:'工裝褲',slot:'pants',level:1},
+  workboots:{name:'工作靴',slot:'shoes',level:1},
+  tactboots:{name:'戰術靴',slot:'shoes',level:1},
+  lowaz:{name:'Lowa Zephyr',slot:'shoes',level:1},
+  haix:{name:'Haix 軍靴',slot:'shoes',level:1},
+  belleville:{name:'Belleville 軍靴',slot:'shoes',level:1},
+  '6b45':{name:'6B45',slot:'top',level:6,coverageMult:1.5},
+  redutm:{name:'Redut-M',slot:'top',level:5,coverageMult:2},
   bplarge:{name:'探險背包',slot:'backpack',armor:0,fixed:true},
 };
 
@@ -153,6 +153,37 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
 'pg26':  {name:'PG-26 破甲彈',   cal:'rpg72b', dmg:100, penMM:440, rarity:'庫存', caliberMM:72.5, speed:144, enemyOnly:true },
 'pg7v1': {name:'PG-7V1 破甲彈',  cal:'rpg93',  dmg:100, penMM:500, rarity:'精品', caliberMM:93,   speed:300, enemyOnly:true },
 'pg27':  {name:'PG-27V 串聯破甲彈', cal:'rpg105', dmg:100, penMM:750, rarity:'傳奇', caliberMM:105, speed:130, enemyOnly:true },
+}
+
+/* 現實同級指定彈以五發不穿透為基準；耐久＝該彈遊戲傷害 × 五發 × 覆蓋倍率。
+   只護要害為 1，連胃腹覆蓋為 1.5，另有護襠為 2；不按等級另造耐久倍率。 */
+const ARMOR_REFERENCE_AMMO={1:'9x18_ps',2:'9x19_pst',3:'7.62_ps',4:'7.62x54_ps',5:'7.62_bp',6:'7.62x54_bs'};
+const ARMOR_REFERENCE_SHOTS=5;
+function armorPartDurability(level){
+  const ammo=AMMO[ARMOR_REFERENCE_AMMO[level]];
+  return ammo?ammo.dmg*ARMOR_REFERENCE_SHOTS:0;
+}
+function armorItemDurability(id){
+  const def=ARMOR[id];
+  if(!def||def.slot==='backpack')return 0;
+  if(def.slot==='head'){
+    if(def.subArmor&&def.subArmor.length){
+      let total=0;
+      for(const part of def.subArmor)total+=armorPartDurability(part.level);
+      return total;
+    }
+    return armorPartDurability(def.level);
+  }
+  if(def.slot==='top')return Math.round(armorPartDurability(def.level)*(def.coverageMult||0));
+  if(def.slot==='face'&&def.subArmor&&def.subArmor.length){
+    let total=0;
+    for(const part of def.subArmor)total+=armorPartDurability(part.level);
+    return total;
+  }
+  return 0;
+}
+for(const _armorId in ARMOR){
+  if(_armorId!=='bplarge')ARMOR[_armorId].armor=armorItemDurability(_armorId);
 }
 
 /* ===== rev-rpg-tier: 稀有度 → 發射器／彈頭（1:1） =====
@@ -472,7 +503,7 @@ function fmtItemSpan(id, r, c){
   var d = (typeof itemDef === 'function') ? itemDef(id) : null;
   var nm = d ? d.name : id;
   var rc = (typeof rarityClass === 'function') ? rarityClass(r) : ('r-' + r);
-  return '<span class="' + rc + ' itm" data-iid="' + id + '" data-irar="' + r + '">' + nm + '×' + c + '</span>';
+  return '<span class="' + rc + ' itm" data-iid="' + id + '" data-irar="' + r + '">' + nm + '×' + fmtNum(c) + '</span>';
 }
 
 async function probeAssetVersion(force){

@@ -582,24 +582,24 @@ function offlineSettle(){
   var summary = '離線 ' + (elapsed/3600000).toFixed(1) + ' h。';
   if(buildingResults.radioCount > 0 || buildingResults.armoryCount > 0){
     var parts = [];
-    if(buildingResults.radioCount > 0) parts.push('無線電×' + buildingResults.radioCount);
-    if(buildingResults.armoryCount > 0) parts.push('軍械庫×' + buildingResults.armoryCount);
+    if(buildingResults.radioCount > 0) parts.push('無線電×' + fmtNum(buildingResults.radioCount));
+    if(buildingResults.armoryCount > 0) parts.push('軍械庫×' + fmtNum(buildingResults.armoryCount));
     summary += ' 建築產出：' + parts.join('、') + '。';
   }
   if(exploreResult && exploreResult.totalEvents > 0){
     var _ep = [];
-    if(exploreResult.wins + exploreResult.losses > 0) _ep.push('戰 ' + exploreResult.wins + '勝/' + exploreResult.losses + '敗');
-    if(exploreResult.searchCount > 0) _ep.push('搜 ' + exploreResult.searchCount + ' 次');
+    if(exploreResult.wins + exploreResult.losses > 0) _ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
+    if(exploreResult.searchCount > 0) _ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
     if(exploreResult.items.length > 0){
       var _cnt = 0;
       for(var _i = 0; _i < exploreResult.items.length; _i++) _cnt += exploreResult.items[_i].count;
-      _ep.push('獲 ' + _cnt + ' 件');
+      _ep.push('獲 ' + fmtNum(_cnt) + ' 件');
     }
-    if(exploreResult.exp > 0) _ep.push('經驗 +' + exploreResult.exp);
+    if(exploreResult.exp > 0) _ep.push('經驗 +' + fmtNum(exploreResult.exp));
 if(exploreResult.seals){
 var _rNameS = (typeof REGIONS !== 'undefined' && REGIONS[exploreResult.region]) ? REGIONS[exploreResult.region].name : exploreResult.region;
 for(var _skS in exploreResult.seals){
-_ep.push('<b class="win">' + _rNameS + ' 信物 ×' + exploreResult.seals[_skS] + '</b>');
+_ep.push('<b class="win">' + _rNameS + ' 信物 ×' + fmtNum(exploreResult.seals[_skS]) + '</b>');
 }
 }
     if(exploreResult.servant){
@@ -616,7 +616,7 @@ _ep.push('<b class="win">' + _rNameS + ' 信物 ×' + exploreResult.seals[_skS] 
     var info = exploreResult.extraSealInfo;
     var last = state.logs[state.logs.length - 1];
     if(last && last.type === 'offline'){
-      last.html += ' <span class="win">獲得 ' + info.name + ' 信物 ×' + info.count + '</span>';
+      last.html += ' <span class="win">獲得 ' + info.name + ' 信物 ×' + fmtNum(info.count) + '</span>';
     }
   }
   return 0;

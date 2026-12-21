@@ -18,7 +18,7 @@ function armorBreakdownText(id, rarity){
   const mult = RARITY_MULT[rarity] || 1;
   if(def.slot === 'head' && def.subArmor && def.subArmor.length){
     return def.subArmor.map(function(s){
-      const v = Math.round(10 * (s.level || 0) * mult);
+      const v = Math.round(armorPartDurability(s.level) * mult);
       const r = ROMAN_NUM[s.level] || '';
       return v + '（' + r + '級）';
     }).join('+');
@@ -130,6 +130,12 @@ function uiStatLine(label, value, opts){
   const style = opts.valueStyle ? ' style="' + escapeHtml(opts.valueStyle) + '"' : '';
   return '<div class="stat-line"><span class="k">' + escapeHtml(String(label)) + '</span><span class="v"' + style + '>' + content + '</span></div>';
 }
+function uiAmmoStatLine(def,count,countLabel){
+  if(!def) return '';
+  let text = '傷害 ' + fmtNum(def.dmg || 0) + ' · 穿深 ' + fmtNum(def.penMM || 0) + ' mm';
+  if(count !== null && count !== undefined) text += ' · ' + (countLabel || '庫存') + ' ' + fmtNum(count);
+  return text;
+}
 function uiEmptyHint(text, style){
   return '<div class="empty-hint"' + (style ? ' style="' + escapeHtml(style) + '"' : '') + '>' + escapeHtml(String(text)) + '</div>';
 }
@@ -144,7 +150,7 @@ function uiReportItems(label,items,opts){
 function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
 function uiCategoryHeader(key, label, count){
   const collapsed = uiCategoryCollapsed(key);
-  const amount = count === null || count === undefined ? '' : ' (' + count + ')';
+  const amount = count === null || count === undefined ? '' : ' (' + fmtNum(count) + ')';
   return '<div class="cat-header" data-ui-cat="' + escapeHtml(key) + '"><span>' + label + amount + '</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
 }
 function uiBindCategoryHeaders(bd, onChange){
@@ -197,7 +203,7 @@ function uiItemRow(opts){
   const name = opts.name != null ? opts.name : (def ? def.name : id);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
   const sub = opts.sub != null ? opts.sub : '';
-  const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + opts.count : '');
+  const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const className = 'item-row' + (opts.className ? ' ' + opts.className : '');
   const style = opts.style ? ' style="' + escapeHtml(opts.style) + '"' : '';
   return '<div class="' + className + '"' + attrText + style + '>'
@@ -306,7 +312,7 @@ function _ammoConfigHtml(slot){
   html += '<div class="st-pd-slot-lbl">' + label + '</div>';
   if(id){
     html += '<div class="st-pd-slot-icon" style="background:' + rarityBg(rarity) + '">' + itemIcon(id,60) + '</div>';
-    html += '<div class="st-pd-slot-wt">' + (count > 0 ? '×' + count : '缺貨') + '</div>';
+    html += '<div class="st-pd-slot-wt">' + (count > 0 ? '×' + fmtNum(count) : '缺貨') + '</div>';
   } else {
     html += '<div class="st-pd-slot-icon empty">＋</div>';
   }
@@ -338,11 +344,10 @@ function openTacticalAmmoPicker(slot){
   let body = '<div class="item-row" data-tactical-default="1"><div class="icon">↩</div><div class="info"><div class="nm">沿用上級後勤配置</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
   for(const it of list){
-    const stock = it.count > 0 ? '×' + it.count : '缺貨';
     body += '<div class="item-row" data-tactical-id="' + escapeHtml(it.id) + '">'
       + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id,40) + '</div>'
       + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + escapeHtml(it.def.name) + (it.isCurrent ? '（當前配置）' : '') + '</div>'
-      + '<div class="sub">' + stock + '</div></div></div>';
+      + '<div class="sub">' + uiAmmoStatLine(it.def,it.count) + '</div></div></div>';
   }
   const bd = openModal({title:'探索彈藥配置',body:body,onClose:function(){closeModal();openSlotDetail(slot);}});
   bd.querySelectorAll('.item-row').forEach(function(row){
@@ -439,7 +444,7 @@ function openSlotDetail(slot){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">🔀 合併重複物品 ' + merged.length + ' 項</div>';
         for(const it of merged){
           const name = itemEntryName(it);
-          rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px;display:flex;align-items:center;gap:5px">' + uiItemIconBadge(it.id,it.rar,20) + '<span>' + escapeHtml(name) + ' ×' + it.cnt + ' 已分解為材料</span></div>';
+          rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px;display:flex;align-items:center;gap:5px">' + uiItemIconBadge(it.id,it.rar,20) + '<span>' + escapeHtml(name) + ' ×' + fmtNum(it.cnt) + ' 已分解為材料</span></div>';
         }
       }
     }

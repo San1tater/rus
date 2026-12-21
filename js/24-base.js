@@ -624,7 +624,7 @@ function _openRadioDetail(){
   body += '<div class="detail-sub">Lv.' + lv + '</div>';
   body += '<div class="divider"></div>';
   body += uiStatLine('週期',Math.round(intervalMs / 1000) + ' s');
-  body += uiStatLine('產出','隨機材料 ×' + (3 * lv) + '～' + (8 * lv) + '（' + perHour + ' 次/h）');
+  body += uiStatLine('產出','隨機材料 ×' + fmtNum(3 * lv) + '～' + fmtNum(8 * lv) + '（' + fmtNum(perHour) + ' 次/h）');
   body += '<div class="divider"></div>';
   body += '<div style="font-size:11px;color:#7a6f60">可能產出：木材、金屬、螺絲、布料、齒輪、電子零件</div>';
   const ft = document.createElement('div');

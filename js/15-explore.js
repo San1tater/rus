@@ -1210,7 +1210,7 @@ function _lootCorpses(corpses){
   }
   for(const seal in sealsGot){
     if(typeof pushLog === 'function'){
-      pushLog('<span class="win">獲得 ' + (sealsRegion[seal] || seal) + ' 信物 ×' + sealsGot[seal] + '</span>', [], 'explore');
+      pushLog('<span class="win">獲得 ' + (sealsRegion[seal] || seal) + ' 信物 ×' + fmtNum(sealsGot[seal]) + '</span>', [], 'explore');
     }
   }
   return looted;

@@ -478,7 +478,7 @@ function _glAtgmTxt(vid){
   if(!gl) return '無';
   const mx = (GL_ATGM_MAX_CARRY[vid] && GL_ATGM_MAX_CARRY[vid][gl.id]) || 0;
   if(!mx) return '無';
-  return gl.name + ' ×' + mx;
+  return gl.name + ' ×' + fmtNum(mx);
 }
 function _glAtgmPenMM(vid){
   if(typeof VEHICLE_MAIN_AMMO_POOL === 'undefined') return 0;
@@ -1210,7 +1210,7 @@ window._showGLAtgmDetail = function(vid, returnFn){
   let body = '';
   body += '<div class="detail-title">' + gl.name + '</div>';
   body += '<div class="detail-sub">炮射導彈</div>';
-  body += uiStatLine('攜帶','×' + mx);
+  body += uiStatLine('攜帶','×' + fmtNum(mx));
   if(ammoDef){
     if(ammoDef.caliberMM) body += uiStatLine('口徑',ammoDef.caliberMM + ' mm');
     if(ammoDef.speed) body += uiStatLine('飛行速度',ammoDef.speed + ' m/s');
@@ -1235,7 +1235,7 @@ window._showAtgmDetail = function(ammoId, count, returnFn){
   let body = '';
   body += '<div class="detail-title">' + a.name + '</div>';
   body += '<div class="detail-sub">獨立反坦克導彈</div>';
-  if(typeof count === 'number' && count > 0) body += uiStatLine('攜帶','×' + count);
+  if(typeof count === 'number' && count > 0) body += uiStatLine('攜帶','×' + fmtNum(count));
   if(a.caliberMM) body += uiStatLine('口徑',a.caliberMM + ' mm');
   if(a.speed) body += uiStatLine('飛行速度',a.speed + ' m/s');
   if(a.penMM) body += uiStatLine('穿深',a.penMM + ' mm');

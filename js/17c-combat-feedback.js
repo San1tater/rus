@@ -118,7 +118,7 @@ function cfPublicSession(session){
   };
 }
 function cfCountText(counts){
-  return CF_CATEGORIES.filter(function(c){ return (counts[c.id] || 0) > 0; }).map(function(c){ return c.label + '×' + counts[c.id]; }).join(' · ');
+  return CF_CATEGORIES.filter(function(c){ return (counts[c.id] || 0) > 0; }).map(function(c){ return c.label + '×' + fmtNum(counts[c.id]); }).join(' · ');
 }
 function cfFinalize(session){
   if(!session || session.finalized) return;
@@ -324,7 +324,7 @@ function cfRenderGrid(){
   for(const category of CF_CATEGORIES){
     const btn = CF_STATE.buttons[category.id], count = session.counts[category.id] || 0;
     if(!btn) continue;
-    btn.querySelector('.cf-count').textContent = '×' + count;
+    btn.querySelector('.cf-count').textContent = '×' + fmtNum(count);
     if(count > 0){
       btn.hidden = false;
       /* 每次依固定大類順序重排；後獲得的大類不能插亂 2×2 的格位順序。 */
@@ -344,12 +344,12 @@ function cfSummaryRibbons(session, category){
     if(count <= 0) continue;
     const type = cat.id;
     body += '<div class="cf-stat-group" data-cat="' + cat.id + '">'
-      + '<div class="cf-ribbon cf-stat-ribbon cf-stat-category" data-type="' + type + '"><span class="cf-stat-icon">' + cfIcon(cat.id) + '</span><span class="cf-stat-label">' + cat.label + '</span><span class="cf-stat-count">×' + count + '</span></div>'
+      + '<div class="cf-ribbon cf-stat-ribbon cf-stat-category" data-type="' + type + '"><span class="cf-stat-icon">' + cfIcon(cat.id) + '</span><span class="cf-stat-label">' + cat.label + '</span><span class="cf-stat-count">×' + fmtNum(count) + '</span></div>'
       + '<div class="cf-stat-subtypes">';
     for(const subtype in CF_TYPES){
       const def = CF_TYPES[subtype], subCount = typeCounts[subtype] || 0;
       if(def.cat !== cat.id || subCount <= 0) continue;
-      body += '<div class="cf-ribbon cf-stat-ribbon cf-stat-subtype" data-type="' + subtype + '"><span class="cf-stat-icon">' + cfIcon(subtype) + '</span><span class="cf-stat-label">' + def.label + '</span><span class="cf-stat-count">×' + subCount + '</span></div>';
+      body += '<div class="cf-ribbon cf-stat-ribbon cf-stat-subtype" data-type="' + subtype + '"><span class="cf-stat-icon">' + cfIcon(subtype) + '</span><span class="cf-stat-label">' + def.label + '</span><span class="cf-stat-count">×' + fmtNum(subCount) + '</span></div>';
     }
     body += '</div></div>';
   }

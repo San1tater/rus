@@ -749,7 +749,7 @@ function _gsBlockEx(title, colKey, items, minCells, fallbackIcon, cellSize, font
             : ((typeof SEEDS !== 'undefined' && SEEDS[it.id]) ? seedImgHtml(it.id, Math.floor(cellSize * 0.7)) : ((typeof CROPS !== 'undefined' && CROPS[it.id]) ? cropImgHtml(it.id, Math.floor(cellSize * 0.7)) : (fallbackIcon || (it.def && it.def.icon) || '?')));
           html += '<div class="gs-cell filled" data-id="' + it.id + '" data-rar="' + it.rarity + '" style="background:' + rarityBg(it.rarity) + ';' + cellStyle + fontStyle + '">' +
             '<div class="gs-cell-icon">' + icon + '</div>' +
-            '<div class="gs-cell-cnt">' + it.count + '</div>' +
+            '<div class="gs-cell-cnt">' + fmtNum(it.count) + '</div>' +
             '</div>';
         } else {
           html += '<div class="gs-cell empty" style="' + cellStyle + '"></div>';
@@ -872,7 +872,7 @@ function openGardenStorageDetail(id, rarity){
   body += uiItemIconBadge(id,rarity,28,icon);
   body += '<span class="' + rarityClass(rarity) + '">' + nm + '</span>';
   body += '</div>';
-  body += '<div class="detail-sub">儲備 ×' + count + '</div>';
+  body += '<div class="detail-sub">儲備 ×' + fmtNum(count) + '</div>';
   if(isSeed){
     const cropDef = CROPS[def.cropId];
     const yieldBase = Math.max(1, Math.round(def.baseYield * (RARITY_MULT[rarity] || 1)));
@@ -880,7 +880,7 @@ function openGardenStorageDetail(id, rarity){
     body += uiStatLine('類型','種子');
     body += uiStatLine('對應作物',cropDef ? cropDef.icon + ' ' + cropDef.name : '—');
     body += uiStatLine('生長時間',Math.round(def.growMs / 1000) + ' s');
-    body += uiStatLine('收穫量','約 ' + yieldBase);
+    body += uiStatLine('收穫量','約 ' + fmtNum(yieldBase));
     body += uiStatLine('成熟後腐爛',Math.round(def.rotMs / 1000) + ' s');
     body += uiStatLine('收穫食物值',_fv + ' / 個',{valueStyle:'color:#4caf50'});
   } else {

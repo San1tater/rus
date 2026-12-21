@@ -120,7 +120,7 @@ function _gardenFarmExecute(srv, task, t, actor, isOffline){
     plot.crop = null;
     servantAddExp(srv, 5);
     const cropDef = CROPS[seed.cropId];
-    _log(_srvLbl + ' 收穫 ' + (cropDef ? fmtItemSpan(seed.cropId, c.rarity, count) : ('<span class="r-' + c.rarity + '">作物×' + count + '</span>')), 'harvest');
+    _log(_srvLbl + ' 收穫 ' + (cropDef ? fmtItemSpan(seed.cropId, c.rarity, count) : ('<span class="r-' + c.rarity + '">作物×' + fmtNum(count) + '</span>')), 'harvest');
     return { ok: true, harvest: true, cropKey: seed.cropId + '@' + c.rarity, cropCount: count };
   }
   if(task.type === 'plant'){

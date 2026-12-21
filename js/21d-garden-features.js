@@ -40,7 +40,7 @@ function openFoodPolicyPanel(){
       const plot = _gardenGetPlots()[i], name = plot && GARDEN_PLOT_TYPES[plot.type] ? GARDEN_PLOT_TYPES[plot.type].name : '';
       if(name) counts[name] = (counts[name] || 0) + 1;
     }
-    const plots = Object.keys(counts).map(function(name){ return name + (counts[name] > 1 ? ' ×' + counts[name] : ''); }).join('、');
+    const plots = Object.keys(counts).map(function(name){ return name + (counts[name] > 1 ? ' ×' + fmtNum(counts[name]) : ''); }).join('、');
     body += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #2a231c">';
     body += '<div style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:5px;background:' + rarityBg(srv.rarity) + ';flex:0 0 auto"><img style="width:26px;height:26px;object-fit:contain" src="' + _img + '" alt=""></div>';
     body += '<div style="flex:1;min-width:0">';
@@ -899,7 +899,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   let body = '<div class="item-row" data-amid=""><div class="icon">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
   for(const a of ammos){
     const d = AMMO[a];
-    body += '<div class="item-row" data-amid="' + a + '"><div class="icon" style="background:' + rarityBg(d.rarity) + '">' + itemIcon(a, 30) + '</div><div class="info"><div class="nm ' + rarityClass(d.rarity) + '">' + d.name + '</div><div class="sub">穿甲 ' + (d.penMM||0) + ' · 傷害 ' + (d.dmg||0) + '</div></div><div class="cnt">×' + invCount(a, d.rarity) + '</div></div>';
+    body += uiItemRow({id:a,rarity:d.rarity,sub:uiAmmoStatLine(d,invCount(a,d.rarity)),clickable:false,attrs:{'data-amid':a}});
   }
   const bd = openModal({ title: '選擇彈藥', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
   const rows = bd.querySelectorAll('.item-row[data-amid]');

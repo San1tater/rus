@@ -511,23 +511,23 @@ function _gardenMerchantLineMeta(lineKey){
 function _gardenMerchantCostStr(cfg, lineKey){
   if(!cfg) return '無';
   const parts = [];
-  if(lineKey === 'food' && cfg.cropValue) parts.push('🌾' + cfg.cropValue);
-  else if(lineKey === 'ammo' && cfg.foodCost) parts.push('🍲' + cfg.foodCost);
-  else if(lineKey === 'throw' && cfg.legend && cfg.foodCost) parts.push('🍲' + cfg.foodCost);
+  if(lineKey === 'food' && cfg.cropValue) parts.push('🌾' + fmtNum(cfg.cropValue));
+  else if(lineKey === 'ammo' && cfg.foodCost) parts.push('🍲' + fmtNum(cfg.foodCost));
+  else if(lineKey === 'throw' && cfg.legend && cfg.foodCost) parts.push('🍲' + fmtNum(cfg.foodCost));
   for(const k of ['metal','gears','electronics','cloth','screws']){
-    if(cfg[k]) parts.push(MATERIAL_EMOJI[k] + cfg[k]);
+    if(cfg[k]) parts.push(MATERIAL_EMOJI[k] + fmtNum(cfg[k]));
   }
   return parts.length ? parts.join(' ') : '無';
 }
 
 function _gardenMerchantProduceStr(cfg, lineKey){
   if(!cfg) return '無';
-  if(cfg.legend) return '💣 傳奇投擲物 ×' + cfg.count;
-  if(lineKey === 'ammo') return '🎖️ 傳奇彈藥 ×' + cfg.count;
-  if(lineKey === 'food' && cfg.cropValue) return '🍲' + cfg.cropValue;
+  if(cfg.legend) return '💣 傳奇投擲物 ×' + fmtNum(cfg.count);
+  if(lineKey === 'ammo') return '🎖️ 傳奇彈藥 ×' + fmtNum(cfg.count);
+  if(lineKey === 'food' && cfg.cropValue) return '🍲' + fmtNum(cfg.cropValue);
   if(cfg.count){
     const _icon = lineKey === 'throw' ? '💣' : '🌰';
-    return _icon + (cfg.rarities || []).join('/') + ' ×' + cfg.count;
+    return _icon + (cfg.rarities || []).join('/') + ' ×' + fmtNum(cfg.count);
   }
   return '無';
 }

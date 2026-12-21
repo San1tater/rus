@@ -2508,7 +2508,7 @@ window._openBTRSupportDetail = function(log,onReturn){
   const totalKills = log.btrTotalKills || 0;
   const totalLoot = loot.reduce(function(s, it){ return s + (it.count || 0); }, 0);
 
-  const summary = vehName + ' 火力支援 · 擊殺 ' + totalKills + ' 名 · 繳獲 ' + totalLoot + ' 件物資' + (exp > 0 ? ' · 經驗 +' + exp : '');
+  const summary = vehName + ' 火力支援 · 擊殺 ' + fmtNum(totalKills) + ' 名 · 繳獲 ' + fmtNum(totalLoot) + ' 件物資' + (exp > 0 ? ' · 經驗 +' + fmtNum(exp) : '');
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + summary + '</div>';
 
   if(Object.keys(kills).length){
@@ -2517,7 +2517,7 @@ window._openBTRSupportDetail = function(log,onReturn){
     if(!kc){
       for(const eid in kills){
         const eDef = (typeof ENEMIES !== 'undefined' && ENEMIES[eid]) || { name: eid };
-        body += uiStatLine(eDef.name,'×' + kills[eid]);
+        body += uiStatLine(eDef.name,'×' + fmtNum(kills[eid]));
       }
     }
   }
@@ -2540,7 +2540,7 @@ window._openBTRSupportDetail = function(log,onReturn){
         /* 獨立導彈的武器名已是實際彈種；主炮則補上本次炮射／彈藥名。 */
         const aName = parts[0] !== 'atgm' ? window._vehicleAmmoDisplayName(parts[0], parts[1]) : '';
         const disp = wName + (aName ? ' · ' + aName : '');
-        body += uiStatLine(disp,'×' + weaponKills[wk]);
+        body += uiStatLine(disp,'×' + fmtNum(weaponKills[wk]));
       }
     }
   }

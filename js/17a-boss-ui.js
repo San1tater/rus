@@ -155,7 +155,7 @@ function _openSweepDialog(bid, preserveCount){
   h += '<div class="divider"></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">';
   h += '<span style="font-size:11px;color:#e8a33d;font-weight:bold">掃蕩次數</span>';
-  h += '<span style="font-size:16px;font-weight:bold;color:#fff"><span id="sweep-count-val" style="color:#e8a33d">1</span><span style="color:#5a5040;font-size:13px"> / ' + sw.max + '</span></span>';
+  h += '<span style="font-size:16px;font-weight:bold;color:#fff"><span id="sweep-count-val" style="color:#e8a33d">1</span><span style="color:#5a5040;font-size:13px"> / ' + fmtNum(sw.max) + '</span></span>';
   h += '</div>';
   const initialCount = Math.max(1, Math.min(sw.max, parseInt(preserveCount, 10) || 1));
   h += '<input type="range" id="sweep-count" min="1" max="' + sw.max + '" value="' + initialCount + '" style="width:100%;accent-color:#e8a33d;margin:0 0 2px 0;">';
@@ -166,32 +166,31 @@ function _openSweepDialog(bid, preserveCount){
   h += '<div class="stat-line"><span class="k">彈藥等值</span><span class="v" id="sweep-total-ammo"></span></div>';
   h += '<div class="divider"></div>';
   h += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">預計獲得</div>';
-  h += '<div class="stat-line"><span class="k">載具經驗</span><span class="v" id="sweep-total-exp" style="color:#4caf50">+' + (sw.level * 100) + '</span></div>';
-  h += '<div class="stat-line"><span class="k">掉落</span><span class="v" id="sweep-total-loot" style="color:#4caf50">' + (1 * 2) + ' 件</span></div>';
+  h += '<div class="stat-line"><span class="k">載具經驗</span><span class="v" id="sweep-total-exp" style="color:#4caf50">+' + fmtNum(sw.level * 100) + '</span></div>';
+  h += '<div class="stat-line"><span class="k">掉落</span><span class="v" id="sweep-total-loot" style="color:#4caf50">' + fmtNum(2) + ' 件</span></div>';
 
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="sweep-go">掃蕩</button><button class="btn ghost" id="sweep-cancel">取消</button>';
   const bd = openModal({ title: '掃蕩 ' + b.name, body: h, footer: ft });
 
-  const _fmt = function(n){ return Math.floor(n); };
   const _renderTotals = function(c){
     const totalSeals = sw.perSeals * c;
     const totalLiq = sw.perLiquor * c;
     const totalAmmo = sw.perAmmo * c;
     const remSeals = sw.seals - totalSeals;
-    const remLiq = _fmt(sw.liquor) - totalLiq;
-    const remAmmo = _fmt(sw.ammo) - totalAmmo;
+    const remLiq = Math.floor(sw.liquor) - totalLiq;
+    const remAmmo = Math.floor(sw.ammo) - totalAmmo;
     const okSeals = remSeals >= 0;
     const okLiq = remLiq >= 0;
     const okAmmo = remAmmo >= 0;
     const _cls = function(ok){ return ok ? '#4caf50' : '#e05252'; };
-    bd.querySelector('#sweep-total-seals').innerHTML = '<span style="color:' + _cls(okSeals) + '">×' + totalSeals + '</span> <span style="color:#5a5040">→</span> 剩 <span style="color:' + _cls(okSeals) + '">' + remSeals + '</span>';
-    bd.querySelector('#sweep-total-liquor').innerHTML = '<span style="color:' + _cls(okLiq) + '">×' + totalLiq + '</span> <span style="color:#5a5040">→</span> 剩 <span style="color:' + _cls(okLiq) + '">' + remLiq + '</span>';
-    bd.querySelector('#sweep-total-ammo').innerHTML = '<span style="color:' + _cls(okAmmo) + '">×' + totalAmmo + '</span> <span style="color:#5a5040">→</span> 剩 <span style="color:' + _cls(okAmmo) + '">' + remAmmo + '</span>';
-    bd.querySelector('#sweep-total-exp').textContent = '+' + (sw.level * 100 * c);
-    bd.querySelector('#sweep-total-loot').textContent = (c * 2) + ' 件';
-    bd.querySelector('#sweep-count-val').textContent = c;
+    bd.querySelector('#sweep-total-seals').innerHTML = '<span style="color:' + _cls(okSeals) + '">×' + fmtNum(totalSeals) + '</span> <span style="color:#5a5040">→</span> 剩 <span style="color:' + _cls(okSeals) + '">' + fmtNum(remSeals) + '</span>';
+    bd.querySelector('#sweep-total-liquor').innerHTML = '<span style="color:' + _cls(okLiq) + '">×' + fmtNum(totalLiq) + '</span> <span style="color:#5a5040">→</span> 剩 <span style="color:' + _cls(okLiq) + '">' + fmtNum(remLiq) + '</span>';
+    bd.querySelector('#sweep-total-ammo').innerHTML = '<span style="color:' + _cls(okAmmo) + '">×' + fmtNum(totalAmmo) + '</span> <span style="color:#5a5040">→</span> 剩 <span style="color:' + _cls(okAmmo) + '">' + fmtNum(remAmmo) + '</span>';
+    bd.querySelector('#sweep-total-exp').textContent = '+' + fmtNum(sw.level * 100 * c);
+    bd.querySelector('#sweep-total-loot').textContent = fmtNum(c * 2) + ' 件';
+    bd.querySelector('#sweep-count-val').textContent = fmtNum(c);
   };
   _renderTotals(initialCount);
   const slider = bd.querySelector('#sweep-count');
@@ -284,8 +283,8 @@ function _executeSweep(bid, count){
   });
   if(typeof window._sweepLog === 'function'){
     var vn = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
-    window._sweepLog('<span class="pl">玩家</span> 發起掃蕩 <b>' + b.name + '</b> ×' + count);
-    window._sweepLog('預扣資源：信物×' + count + ' · 私酒等值 ' + (sw.perLiquor * count) + ' · 彈藥等值 ' + (sw.perAmmo * count));
+    window._sweepLog('<span class="pl">玩家</span> 發起掃蕩 <b>' + b.name + '</b> ×' + fmtNum(count));
+    window._sweepLog('預扣資源：信物×' + fmtNum(count) + ' · 私酒等值 ' + fmtNum(sw.perLiquor * count) + ' · 彈藥等值 ' + fmtNum(sw.perAmmo * count));
     window._sweepLog('<span class="run">' + vn + '</span> 出擊，前往接敵');
   }
 }
@@ -333,10 +332,10 @@ function _finishBatchSweep(bid, vid, level, count, allLoot, servantGained, expTa
   const vehName = (VEHICLES[vid] && VEHICLES[vid].name) || vid;
   const expTargetName = (VEHICLES[expTarget] && VEHICLES[expTarget].name) || expTarget;
   const totalExp = level * 100 * count;
-  pushLog('<span class="pl">玩家</span> 乘坐 <span class="pl">' + vehName + '</span> 掃蕩 <b>' + b.name + '</b> ×' + count +
+  pushLog('<span class="pl">玩家</span> 乘坐 <span class="pl">' + vehName + '</span> 掃蕩 <b>' + b.name + '</b> ×' + fmtNum(count) +
     (allLoot.length ? '，獲得 ' + allLoot.map(function(l){ return fmtItemSpan(l.id, l.rarity, l.count); }).join('、') : '，無戰利品') +
     (servantGained ? '，獲得僕人' : '') +
-    '，載具經驗 +' + totalExp + '（' + expTargetName + '）', [], 'combat');
+    '，載具經驗 +' + fmtNum(totalExp) + '（' + expTargetName + '）', [], 'combat');
   if(typeof save === 'function') save();
   _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, expTarget);
 }
@@ -348,9 +347,9 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   const expTargetName = (VEHICLES[expTarget] && VEHICLES[expTarget].name) || expTarget;
   const totalExp = level * 100 * count;
   let body = '';
-  body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + count + '</div>';
+  body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + fmtNum(count) + '</div>';
   body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
-  body += uiStatLine('載具經驗','+' + totalExp + ' → ' + expTargetName,{valueStyle:'color:#4caf50'});
+  body += uiStatLine('載具經驗','+' + fmtNum(totalExp) + ' → ' + expTargetName,{valueStyle:'color:#4caf50'});
   if(servantGained){
     const sdef = SERVANT_TYPES[servantGained.type];
     body += uiStatLine('獲得僕人','<span style="display:inline-flex;align-items:center;gap:6px">' + uiServantIconBadge(servantGained,24) + '<span>' + escapeHtml(sdef ? sdef.name : '?') + '</span></span>',{html:true});
@@ -466,7 +465,7 @@ function openAmmoPicker(slot, idx){
   available.sort(sortItemEntries);
   let body = '';
   for(const it of available){
-    const statLine = '傷害 ' + (it.def.dmg || 0) + ' · 穿深 ' + (it.def.penMM || 0) + ' mm · 庫存 ' + it.count;
+    const statLine = uiAmmoStatLine(it.def,it.count);
     body += uiItemRow({
       id:it.id,rarity:it.rarity,sub:statLine,clickable:false,
       attrs:{'data-amid':it.id,'data-rar':it.rarity}
@@ -551,12 +550,12 @@ function renderCombat(){
     if(_isSweep){
       const _sw = _sweepMaxCount(_bid);
       _can = _sw.max > 0;
-      _btnLabel = _can ? ('掃蕩 ×' + _sw.max) : (_sw.reason || '資源不足');
+      _btnLabel = _can ? '掃蕩' : (_sw.reason || '資源不足');
     } else {
       _can = _curTier === 2 ? _seals2 > 0 : _seals1 > 0;
       _btnLabel = _can ? '挑戰' : '信物不足';
     }
-    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + _seals1 + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + _seals2 : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
+    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + fmtNum(_seals1) + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + fmtNum(_seals2) : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
@@ -700,14 +699,14 @@ function buildBattleWeaponInfo(){
   const w = battle.weapon, wdef = w ? w.def : null;
   if(!wdef) return '無武器';
   if(wdef.slot === 'melee') return wdef.name + ' ｜ 近戰';
-  if(wdef.slot === 'throwable'){ var _sn = (typeof invCount === 'function') ? invCount(w.id, (state.player.equippedRarity && state.player.equippedRarity.throwable) || '一般') : 0; return wdef.name + ' ｜ 庫存 ' + _sn; } /* rev-grenade-stock-display */ /* rev-grenade-one */
+  if(wdef.slot === 'throwable'){ var _sn = (typeof invCount === 'function') ? invCount(w.id, (state.player.equippedRarity && state.player.equippedRarity.throwable) || '一般') : 0; return wdef.name + ' ｜ 庫存 ' + fmtNum(_sn); } /* rev-grenade-stock-display */ /* rev-grenade-one */
   const ammoTotal = battle.ammoRef ? battle.ammoRef.count : 0;
   let rarityIcon = '';
   if(battle.ammoRef){
     const rr = battle.ammoRef.rarity;
     rarityIcon = '<span class="' + rarityClass(rr) + '" style="font-size:13px;margin:0 5px;vertical-align:middle">' + (RARITY_ICON[rr] || '●') + '</span>';
   }
-  return wdef.name + ' ｜ ' + battle.ammoInMag + '/' + (wdef.mag || 0) + rarityIcon + '備彈 ' + ammoTotal + (battle.reloading ? '｜裝填中…' : '');
+  return wdef.name + ' ｜ ' + fmtNum(battle.ammoInMag) + '/' + fmtNum(wdef.mag || 0) + rarityIcon + '備彈 ' + fmtNum(ammoTotal) + (battle.reloading ? '｜裝填中…' : '');
 }
 
 var _bclPrev = null;
@@ -935,7 +934,8 @@ function autoSwitchOnNoAmmo(){
 }
 
 window._bossPlayerWeaponForTarget = function(){
-  return window._playerWeaponForTargets(battle, null, performance.now());
+  const selected = window._playerWeaponForTargets(battle, null, performance.now());
+  return selected ? selected.weapon : null;
 };
 
 function triggerReload(){
@@ -1554,7 +1554,7 @@ function startBossBattle(bid, opts){
     const _z3 = document.getElementById('zone3');
     if(_z3){
       _z3.innerHTML =
-        '<div class="z3-head"><div class="z3-title">🧹 掃蕩 ×' + battle.sweep.total + '</div></div>'
+        '<div class="z3-head"><div class="z3-title">🧹 掃蕩 ×' + fmtNum(battle.sweep.total) + '</div></div>'
       + '<div style="flex:0 0 auto;padding:6px 8px;border-bottom:1px solid #2a231c;background:#151210">'
       +   '<div id="sweep-live-phase" style="font-size:11px;color:#e8a33d;font-weight:bold">載具出擊</div>'
       +   '<div id="sweep-live-nums" style="font-size:10px;color:#a89a85;margin-top:2px;font-family:Menlo,Consolas,monospace">—</div>'
@@ -1726,7 +1726,7 @@ window._abandonSweep = function(reason){
   window._sweepLock = false;
   var bossName = (bid && typeof BOSSES !== 'undefined' && BOSSES[bid]) ? BOSSES[bid].name : (bid || '');
   if(typeof pushLog === 'function'){
-    pushLog('<span class="pl">玩家</span> <span class="lose">放棄掃蕩</span> <b>' + bossName + '</b>' + (total ? ' ×' + total : '') + '（已消耗資源不退還，無獎勵）', [], 'combat');
+    pushLog('<span class="pl">玩家</span> <span class="lose">放棄掃蕩</span> <b>' + bossName + '</b>' + (total ? ' ×' + fmtNum(total) : '') + '（已消耗資源不退還，無獎勵）', [], 'combat');
   }
   if(typeof save === 'function') save();
   return true;
@@ -1751,6 +1751,6 @@ window._completeSweepBattle = function(b){
   if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
   window._sweepLock = false;
-  if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b style="color:#4caf50">×' + total + '</b> 份獎勵');
+  if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b style="color:#4caf50">×' + fmtNum(total) + '</b> 份獎勵');
   if(typeof callback === 'function') callback();
 };

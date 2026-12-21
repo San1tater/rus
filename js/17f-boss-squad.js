@@ -515,7 +515,7 @@
     Contacts.init(b);
     if(typeof window._sweepLog==='function'){
       const main=actors.filter(a=>(a.routeId||'main')==='main').length,branch=actors.length-main;
-      window._sweepLog('發現主路敵人 ×'+main+(branch?'；其他路線敵人 ×'+branch:''));
+      window._sweepLog('發現主路敵人 ×'+fmtNum(main)+(branch?'；其他路線敵人 ×'+fmtNum(branch):''));
     }
     if(window.BossDoorways)window.BossDoorways.tick(b);
     mountSquadCanvas(b);selectActor(b,actors[0],false);
@@ -1118,7 +1118,7 @@
     const dist=Math.abs(b.bossWorldX-b.playerWorldX),tot=actorsOf(b).reduce(function(n,a){return n+a.maxHp+a.maxArmor;},0),cur=aliveActors(b).reduce(function(n,a){return n+Math.max(0,a.hp)+Math.max(0,a.armor||0);},0),pct=Math.round(cur/Math.max(1,tot)*100);
     const key=(b.sweepOut?'sweepOut':(ph||'idle')),ammoOut=!!(b.resultData&&b.resultData.outcome==='ammo'),txt={enter:'載具出擊',arrive:'準備登車',sink:'登車完成',center:'前往目標',support:'交戰中',sweepOut:ammoOut?'彈藥耗盡，正在返回':'編組已清除，正在返回',idle:'待命'}[key]||key;
     const lp=document.getElementById('sweep-live-phase');if(lp)lp.textContent=txt;
-    const nums=document.getElementById('sweep-live-nums');if(nums)nums.textContent='距離 '+window._fmtDistN(dist)+' m · '+Math.round(b._worldSpeed*3.6)+' km/h · ×'+b.sweep.total;
+    const nums=document.getElementById('sweep-live-nums');if(nums)nums.textContent='距離 '+window._fmtDistN(dist)+' m · '+Math.round(b._worldSpeed*3.6)+' km/h · ×'+fmtNum(b.sweep.total);
     const bar=document.getElementById('sweep-boss-bar');if(bar)bar.style.width=pct+'%';
     const bp=document.getElementById('sweep-boss-pct');if(bp)bp.textContent=pct+'%';
     if(b._lastPh!==key){b._lastPh=key;const evt={enter:'載具出擊，前往接應玩家',arrive:'車門開啟，準備登車',sink:'玩家登車完畢',center:'載具前往目標',support:'開始交戰，車載武器開火',sweepOut:ammoOut?'彈藥耗盡，載具正在返回':'編組已清除，載具正在返回'}[key];if(evt&&window._sweepLog)window._sweepLog(evt);}

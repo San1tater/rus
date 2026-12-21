@@ -227,13 +227,7 @@ function _stOcc(){
 }
 
 function _stFmtNum(n){
-  if(n == null || isNaN(n)) return '0';
-  const v = Math.floor(Math.abs(n));
-  const sign = n < 0 ? '-' : '';
-  if(v < 1000) return sign + v;
-  if(v < 1000000) return sign + (v < 10000 ? (v / 1000).toFixed(1) : Math.round(v / 1000)) + 'K';
-  if(v < 10000000) return sign + (v / 1000000).toFixed(1) + 'M';
-  return sign + Math.round(v / 1000000) + 'M';
+  return fmtNum(n);
 }
 
 function _stAtgmIconHtml(ammoId){
@@ -734,17 +728,18 @@ function _stOpenAtgmPicker(vid){
   const a = state.vehicleAmmo && state.vehicleAmmo[vid] && state.vehicleAmmo[vid].atgm;
   if(!a) return;
   const max = ld.atgm.rounds || 0, ammoId = ld.atgm.ammoId || '9m113';
-  const name = (typeof VEHICLE_ATGM_AMMO !== 'undefined' && VEHICLE_ATGM_AMMO[ammoId] && VEHICLE_ATGM_AMMO[ammoId].name) || ammoId;
+  const ammoDef = (typeof VEHICLE_ATGM_AMMO !== 'undefined') ? VEHICLE_ATGM_AMMO[ammoId] : null;
+  const name = (ammoDef && ammoDef.name) || ammoId;
   a.max = max;
   if(typeof a.current !== 'number' || a.current < 0) a.current = max;
   a.current = Math.min(max, Math.max(0, a.current));
-  const body = '<div class="st-ammo-cell"><div class="st-ammo-cell-hd">' + _stAtgmIconHtml(ammoId) + '<span class="nm">' + name + '</span><span class="cnt" id="st-atgm-cnt">' + a.current + ' / ' + max + '</span></div><input type="range" id="st-atgm-slider" class="st-main-slider" min="0" max="' + max + '" value="' + a.current + '"></div>'
+  const body = '<div class="st-ammo-cell"><div class="st-ammo-cell-hd">' + _stAtgmIconHtml(ammoId) + '<span class="nm">' + name + '</span><span class="cnt" id="st-atgm-cnt">' + fmtNum(a.current) + ' / ' + fmtNum(max) + '</span></div><div class="sub">' + uiAmmoStatLine(ammoDef) + '</div><input type="range" id="st-atgm-slider" class="st-main-slider" min="0" max="' + max + '" value="' + a.current + '"></div>'
     + '<button class="btn primary" id="st-atgm-confirm" style="width:100%;margin-top:6px">確認</button>';
   const bd = openModal({ title: '導彈預設', body: body, onClose: function(){ _stRefresh(); } });
   const slider = bd.querySelector('#st-atgm-slider');
   slider.oninput = function(){
     a.current = Math.max(0, Math.min(max, parseInt(this.value, 10) || 0));
-    bd.querySelector('#st-atgm-cnt').textContent = a.current + ' / ' + max;
+    bd.querySelector('#st-atgm-cnt').textContent = fmtNum(a.current) + ' / ' + fmtNum(max);
   };
   slider.onchange = function(){ save(); };
   bd.querySelector('#st-atgm-confirm').onclick = function(){ save();closeModal();_stRefresh(); };
@@ -783,12 +778,12 @@ function _stOpenMainAmmoPicker(vid, wid, onClose){
     const _validIdsR = defs.map(function(x){ return x.id; });
     let total = 0;
     for(const k in srcR){ if(_validIdsR.indexOf(k) >= 0) total += (srcR[k] || 0); }
-    let h = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">上限 ' + mr + ' 發 · 已配置 <span id="st-ammo-total" style="color:#e8a33d;font-weight:bold">' + total + '</span> 發</div>';
+    let h = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">上限 ' + fmtNum(mr) + ' 發 · 已配置 <span id="st-ammo-total" style="color:#e8a33d;font-weight:bold">' + fmtNum(total) + '</span> 發</div>';
     for(let i = 0; i < defs.length; i++){
       const d = defs[i];
       const srcS = a.presetBreakdown || a.breakdown;
       const cnt = (srcS && srcS[d.id]) || 0;
-      h += '<div class="st-ammo-cell"><div class="st-ammo-cell-hd"><img src="icons/vehicle-ammo/rounds/' + d.id + '.png' + assetSuffix('icons/vehicle-ammo/rounds/' + d.id + '.png') + '" alt=""><span class="nm">' + d.name + '</span><span class="cnt" id="st-ammo-cnt-' + d.id + '">' + cnt + '</span></div><input type="range" class="st-main-slider" data-ammo-id="' + d.id + '" min="0" max="' + mr + '" value="' + cnt + '"></div>';
+      h += '<div class="st-ammo-cell"><div class="st-ammo-cell-hd"><img src="icons/vehicle-ammo/rounds/' + d.id + '.png' + assetSuffix('icons/vehicle-ammo/rounds/' + d.id + '.png') + '" alt=""><span class="nm">' + d.name + '</span><span class="cnt" id="st-ammo-cnt-' + d.id + '">' + fmtNum(cnt) + '</span></div><div class="sub">' + uiAmmoStatLine(_getVehicleAmmoStats(wid,d.id)) + '</div><input type="range" class="st-main-slider" data-ammo-id="' + d.id + '" min="0" max="' + mr + '" value="' + cnt + '"></div>';
     }
     h += '<button class="btn primary" id="st-ammo-confirm" style="width:100%;margin-top:8px">確認</button>';
     return h;
@@ -816,11 +811,11 @@ function _stOpenMainAmmoPicker(vid, wid, onClose){
         if(v > c){ v = c; sl.value = c; }
         a.presetBreakdown[id] = v;
         const ce = bd.querySelector('#st-ammo-cnt-' + id);
-        if(ce) ce.textContent = v;
+        if(ce) ce.textContent = fmtNum(v);
         const te = bd.querySelector('#st-ammo-total');
         let nt = 0;
         for(const k2 in a.presetBreakdown){ if(_validIdsIn.indexOf(k2) >= 0) nt += (a.presetBreakdown[k2] || 0); }
-        if(te) te.textContent = nt;
+        if(te) te.textContent = fmtNum(nt);
       };
       sl.onchange = function(){ save(); };
     });
@@ -1238,7 +1233,8 @@ function _stPickEquip(idx, slot){
     const iw = _stCandW(slot, it);
     const dis = (bw + iw) > mw;
     let wl = iw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
-    if(it.count && (slot === 'ammoPouch' || slot === 'ammoBox' || it.isBox)) wl += ' ×' + it.count;
+    if(AMMO[it.id]) wl = uiAmmoStatLine(it.def,it.count) + ' · ' + wl;
+    else if(it.count && (slot === 'ammoPouch' || slot === 'ammoBox' || it.isBox)) wl += ' ×' + fmtNum(it.count);
     const _isArmorSlot = (slot === 'helmet' || slot === 'body');
     if(_isArmorSlot && it.armorVal) wl += ' · 甲' + it.armorVal;
     const _acStr = _isArmorSlot ? (_armorClassWithSub(it.def) || '') : '';
@@ -1357,9 +1353,9 @@ function _stPickGrenade(idx, gi){
     const gw = getItemWeight(it.id, it.rarity || '一般'); /* rev-weight-per-slot */
     const dis = ((bw + gw) > mw) || (it.count <= 0 && !(it.isCurrent && ci && ci.held)); /* rev-grenade-one */
     const _stockCol = it.count > 0 ? '#4caf50' : '#e05252';
-    const _stockTxt = it.count > 0 ? ('×' + it.count) : '缺貨';
+    const _stockTxt = it.count > 0 ? ('×' + fmtNum(it.count)) : '缺貨';
     const _curBadge = it.isCurrent ? ' <span style="color:#e8a33d;font-size:9px">（當前配置）</span>' : '';
-    const wl = gw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
+    const wl = uiAmmoStatLine(it.def) + ' · ' + gw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
     body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-gid="' + it.id + '" data-grid="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _curBadge + '</div><div class="sub">' + wl + ' · <span style="color:' + _stockCol + '">' + _stockTxt + '</span></div></div>' + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
   }
 
