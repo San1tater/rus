@@ -180,22 +180,6 @@ function _enemyTryFire(e, now){
   }
   return { ok: true, weapon: w, melee: false };
 }
-function _enemyWeaponForTarget(e,p){
-  const previous = e._activeWeapon, previousCompression = e._weaponCompression || 0, exhausted = e._exhaustedWeapons || {};
-  for(const w of [e.primaryWeapon,e.secondaryWeapon,e.melee]){
-    if(!w || !w.id || exhausted[w.id]) continue;
-    const def = (typeof WEAPONS !== 'undefined') ? WEAPONS[w.id] : null;
-    if(!def) continue;
-    e._activeWeapon = w;
-    const range = _rangeOfWeaponDef(def);
-    if(!window.canEngage(range,p,Math.abs(p.worldX-e.worldX))) continue;
-    if(def.slot === 'melee') return w;
-    if(_muzzleShotOption(e,p,{id:w.id,slot:(e.primaryWeapon===w?'primary':'secondary'),def:def})) return w;
-  }
-  e._activeWeapon = previous;
-  e._weaponCompression = previousCompression;
-  return null;
-}
 function _enemyCommitFire(e, w){
   /* 只有通過實際武器射程與掩體閘門、確定建立實彈時才消耗本發。 */
   if(w && typeof w.ammoInMag === "number") w.ammoInMag--;
@@ -1732,40 +1716,6 @@ function _getPW(slot){
   return null;
 }
 
-function _playerTargetForWeapon(p,w,alive){
-  const range = _rangeOfWeaponDef(w.def);
-  const candidates = [];
-  for(const target of alive){
-    if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p,target,range))) candidates.push(target);
-  }
-  candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
-  return candidates[0] || null;
-}
-function _playerWeaponForTargets(p,alive,now){
-  const c = window._combat, previousSlot = c._activeSlot || 'primary', previousEq = typeof heroAnim !== 'undefined' ? heroAnim.eqSlot : null, previousCompression = p._weaponCompression || 0;
-  function attempt(slot){
-    const w = _getPW(slot);if(!w) return null;
-    if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = slot;
-    const target = _playerTargetForWeapon(p,w,alive);if(!target) return null;
-    return _muzzleShotOption(p,target,w) ? {weapon:w,target:target} : null;
-  }
-  let selected = attempt(previousSlot);
-  if(!selected){
-    for(const slot of ['primary','secondary','melee']){
-      if(slot === previousSlot) continue;
-      selected = attempt(slot);
-      if(selected){_playSwitch(now,selected.weapon.slot !== 'melee');break;}
-    }
-  }
-  if(!selected){
-    c._activeSlot = previousSlot;
-    if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = previousEq;
-    p._weaponCompression = previousCompression;
-    selected = {weapon:_getPW(previousSlot),target:null};
-  }
-  return selected;
-}
-
 function _ensureMag(w){
   const c = window._combat;
   if(!c) return false;
@@ -1791,39 +1741,6 @@ function _exploreMuzzleWorldFromN(unit,mz){
   const ppm=sm.bgPixelsPerMeter||H*.34,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
   return{x:unit.worldX+(mz.x-centerN)*srw/(1-hr),y:(ground-mz.y)*H/ppm,z:z};
 }
-function _muzzleClearOfTarget(unit,target,w,useCompression){
-  if(!w||!w.def||w.def.slot==='melee') return {clear:true,compression:0};
-  const previous = unit._weaponCompression || 0;
-  if(!useCompression) unit._weaponCompression = 0;
-  let mz = null;
-  if(typeof battle !== 'undefined' && unit === battle) mz = getPlayerMuzzlePos();
-  else if(unit.isPlayer) mz = _getPlayerMuzzlePosFoot();
-  else if(unit.isPassenger) mz = _getPassengerMuzzlePos(unit);
-  else mz = _getEnemyMuzzlePos(unit,target);
-  const bossScene = window.BossModule && window.BossModule.battle && (unit === battle || unit.isSquadMember || (typeof currentTab !== 'undefined' && currentTab === 'combat'));
-  const world = mz ? (bossScene && window._bossMuzzleWorldFromN ? window._bossMuzzleWorldFromN(unit,mz) : _exploreMuzzleWorldFromN(unit,mz)) : null;
-  const result = world ? window._muzzleTargetClearance(_unitWorldX(unit),world.x,target) : null;
-  unit._weaponCompression = result && !useCompression ? result.compression : previous;
-  if(result) result.world = world;
-  return result || {clear:false,compression:0};
-}
-function _muzzleShotOption(unit,target,w){
-  if(!w||!w.def||w.def.slot==='melee') return true;
-  if(_muzzleClearOfTarget(unit,target,w).clear) return true;
-  if(w.def.type!=='手槍') return false;
-  unit._weaponCompression = 1;
-  return _muzzleClearOfTarget(unit,target,w,true).clear;
-}
-function _updateWeaponCompression(unit,target){
-  if(!unit) return;
-  if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-_unitWorldX(unit)) > 2){ unit._weaponCompression = 0; return; }
-  let w = null;
-  if(unit.isPlayer) w = _getPW();
-  else if(unit.isPassenger) w = unit.weapon;
-  else { const active = _pmActiveWeapon(unit), id = active && active.id, def = id && ((typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null); if(def) w = {id:id,slot:active.slot,def:def}; }
-  if(w) _muzzleClearOfTarget(unit,target,w);
-}
-
 function _exploreWorldToScreenPx(w,W,H){
   const c=window._combat;if(!c)return{x:0,y:0};const sm=c.sm||{screenRightWorld:2,bgPixelsPerMeter:H*.34},cameraX=(!c.sweep&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')?window._exploreViewX():((c.allies[0]&&c.allies[0].worldX)||0),hr=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=sm.screenRightWorld||2,ppm=sm.bgPixelsPerMeter||H*.34,z=w.z||0,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
   return{x:(hr+(w.x-cameraX)/srw*(1-hr))*W,y:(ground-w.y*ppm/H)*H};

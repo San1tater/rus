@@ -109,7 +109,7 @@ function openManualFeed(presetPolicy){
   function _renderBody(){
     const r = _calc();
     let body = '';
-    body += '<div class="stat-line"><span class="k">當前食物</span><span class="v">🍲 ' + Math.round(r.food) + '</span></div>';
+    body += '<div class="stat-line"><span class="k">當前食物</span><span class="v">' + uiIcon('food',12) + ' ' + Math.round(r.food) + '</span></div>';
     body += '<div class="stat-line"><span class="k">下次自動吃飯</span><span class="v" id="feed-meal-cd">' + _fmtNextMealCountdown() + '</span></div>';
     body += '<div style="margin:10px 0">';
     body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:4px">餵食策略</div>';
@@ -120,7 +120,7 @@ function openManualFeed(presetPolicy){
     body += '</select>';
     body += '</div>';
     body += '<div class="stat-line"><span class="k">符合條件</span><span class="v">' + r.eligible + ' 人</span></div>';
-    body += '<div class="stat-line"><span class="k">預計消耗</span><span class="v"' + (r.food < r.totalCost ? ' style="color:#e05252"' : '') + '>🍲 ' + r.totalCost + '</span></div>';
+    body += '<div class="stat-line"><span class="k">預計消耗</span><span class="v"' + (r.food < r.totalCost ? ' style="color:#e05252"' : '') + '>' + uiIcon('food',12) + ' ' + r.totalCost + '</span></div>';
     if(r.totalCost > 0 && r.food < r.totalCost){
       body += '<div style="font-size:11px;color:#e05252;margin-top:6px">食物不足（缺 ' + Math.round(r.totalCost - r.food) + '）</div>';
     }
@@ -391,7 +391,7 @@ function _gardenDistilleryTick(t){
   const isAny = (!curSeed && !curLegacy);
   let body = '';
   body += '<div class="item-row" data-crop-id="" style="' + (isAny ? 'border-color:#e8a33d;background:#2a1f10;' : '') + '">';
-  body += '<div class="icon" style="font-size:20px;color:#e8a33d">✦</div>';
+  body += '<div class="icon" style="font-size:20px;color:#e8a33d">' + uiIcon('star',20) + '</div>';
   body += '<div class="info"><div class="nm">（任意 · 按稀有度）</div><div class="sub">不指定作物</div></div>';
   body += '</div>';
 
@@ -487,7 +487,7 @@ function openDistilleryDetail(idx, returnFn){
     let h = '';
     if(kind === 'crop'){
       if(crop) h += cropImgHtml(crop.cropId, 42);
-      else h += '<span style="font-size:24px;color:#5a5040">✦</span>';
+      else h += '<span style="font-size:24px;color:#5a5040">' + uiIcon('star',24) + '</span>';
       h += '<div style="position:absolute;bottom:1px;right:2px;font-size:10px;font-weight:bold;color:#fff;background:rgba(0,0,0,.78);padding:0 3px;border-radius:3px;line-height:1.35">' + DISTILL_COST + '</div>';
     } else {
       h += '<img src="icons/garden/liquor.png' + assetSuffix('icons/garden/liquor.png') + '" style="width:42px;height:42px;object-fit:contain" alt="">';
@@ -690,7 +690,7 @@ function openCompostDetail(idx, returnFn){
   body += "<div style=\"display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold\">" + _cpIcon + "<span>堆肥區</span><button class=\"btn danger\" id=\"cp-del\" style=\"margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto\">拆除</button></div>";
   body += _gardenPlotOwnersHtml(idx, "farmer");
   body += "<div style=\"font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px\">堆肥值</div>";
-  body += "<div style=\"padding:10px;background:#1a1510;border:1px solid #2a231c;border-radius:5px;font-size:14px;color:#7ee07e;font-weight:bold;text-align:center\">💩 " + compostValue + "</div>";
+  body += "<div style=\"padding:10px;background:#1a1510;border:1px solid #2a231c;border-radius:5px;font-size:14px;color:#7ee07e;font-weight:bold;text-align:center\">" + uiIcon('compost',14) + " " + compostValue + "</div>";
   body += "<div style=\"font-size:10px;color:#7a6f60;margin-top:6px;line-height:1.5\">腐爛作物轉化為堆肥值（1 食物值 = 0.25 堆肥值）。每塊田施肥消耗 8 堆肥值。</div>";
   const _compostOnClose = (typeof returnFn === 'function') ? returnFn : closeModal;
   const bd = openModal({ title: "堆肥區", body: body, onClose: _compostOnClose });
@@ -748,7 +748,7 @@ function _gardenRepairConfirm(idx){
   ft.innerHTML = '<button class="btn primary" id="gp-rp-ok">修理</button><button class="btn ghost" id="gp-rp-cancel">取消</button>';
   const plot = _gardenGetPlots()[idx], plotName = plot && GARDEN_PLOT_TYPES[plot.type] ? GARDEN_PLOT_TYPES[plot.type].name : '設施';
   const body = '<div style="font-size:13px;color:#e8a33d;font-weight:bold">' + plotName + ' · 損壞</div>' +
-    '<div class="detail-sub">需要材料：🔩20 🪵10</div>';
+    '<div class="detail-sub">需要材料：' + uiIcon('metal',12) + '20 ' + uiIcon('wood',12) + '10</div>';
   openModal({ title: '修理', body: body, footer: ft });
   ft.querySelector('#gp-rp-cancel').onclick = closeModal;
   ft.querySelector('#gp-rp-ok').onclick = function(){ closeModal(); _gardenRepairPlot(idx); };
@@ -794,7 +794,7 @@ function slot(key, label, id, rar, locked, wt){
 const bg = id ? rarityBg(rar) : '';
 let h = '<div class="st-pd-slot' + (id ? ' filled' : '') + (locked ? ' fp26-locked' : '') + '" data-tw="' + key + '"' + (id ? ' style="border-color:' + bg + '"' : '') + '>';
 h += '<div class="st-pd-slot-lbl">' + esc(label) + '</div>';
-if(locked) h += '<div class="st-pd-slot-icon empty">🔒</div>';
+if(locked) h += '<div class="st-pd-slot-icon empty">' + uiIcon('lock',16) + '</div>';
 else if(id) h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
 else h += '<div class="st-pd-slot-icon empty">＋</div>';
 if(wt) h += '<div class="st-pd-slot-wt">' + wt + '</div>';
@@ -844,7 +844,7 @@ function _gardenTowerPickEquip(idx, slot){
   const list = (typeof window._equipCandidates === 'function') ? window._equipCandidates(slot) : [];
   let body = '';
   if(curId){
-    body += '<div class="item-row" data-act="unequip"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">不影響其它位置</div></div></div>';
+    body += '<div class="item-row" data-act="unequip"><div class="icon">' + uiIcon('close',12) + '</div><div class="info"><div class="nm">卸下</div><div class="sub">不影響其它位置</div></div></div>';
   }
   if(!list.length && !curId) body += '<div class="empty-hint">尚未擁有此類裝備</div>';
   for(const it of list){
@@ -896,7 +896,7 @@ function _gardenTowerPickAmmo(idx, wDef){
     if(ra !== 0) return ra;
     return AMMO[a].name.localeCompare(AMMO[b].name, 'zh-Hant');
   });
-  let body = '<div class="item-row" data-amid=""><div class="icon">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
+  let body = '<div class="item-row" data-amid=""><div class="icon">' + uiIcon('close',12) + '</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
   for(const a of ammos){
     const d = AMMO[a];
     body += '<div class="item-row" data-amid="' + a + '"><div class="icon" style="background:' + rarityBg(d.rarity) + '">' + itemIcon(a, 30) + '</div><div class="info"><div class="nm ' + rarityClass(d.rarity) + '">' + d.name + '</div><div class="sub">穿甲 ' + (d.penMM||0) + ' · 傷害 ' + (d.dmg||0) + '</div></div><div class="cnt">×' + invCount(a, d.rarity) + '</div></div>';

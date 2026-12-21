@@ -56,11 +56,11 @@ function servantExpNeed(lv){ return Math.max(10, lv * 40); }
 
 var GARDEN_PLOT_TYPES = {
   soil:    { name: '土地',   icon: '', imgIcon: 'soil', desc: '基礎土地，無增減' },
-  tower:   { name: '哨塔',   icon: '<span style="color:#e05252;font-weight:bold">✖</span>', desc: '自動防禦', bg: 'tower_bg' },
-  shed:    { name: '工棚',   icon: '🛖', desc: '容納一個監工', bg: 'shed_bg' },
-  compost: { name: '堆肥區', icon: '♻️', desc: '轉化腐爛食物', bg: 'compost_bg' },
-  fridge:  { name: '保鮮櫃', icon: '🧊', desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
-  distillery: { name: '蒸餾室', icon: '🍶', desc: '作物釀成私酒', bg: 'distillery_bg' },
+  tower:   { name: '哨塔',   icon:uiIcon('tower',22), desc: '自動防禦', bg: 'tower_bg' },
+  shed:    { name: '工棚',   icon:uiIcon('shed',22), desc: '容納一個監工', bg: 'shed_bg' },
+  compost: { name: '堆肥區', icon:uiIcon('compost',22), desc: '轉化腐爛食物', bg: 'compost_bg' },
+  fridge:  { name: '保鮮櫃', icon:uiIcon('fridge',22), desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
+  distillery: { name: '蒸餾室', icon:uiIcon('distillery',22), desc: '作物釀成私酒', bg: 'distillery_bg' },
   black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長 <span style="color:#4caf50">↑10%</span> ｜ 產量 <span style="color:#4caf50">↑30%</span>' },
   red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長 <span style="color:#e05252">↓25%</span> ｜ 產量 <span style="color:#4caf50">↑60%</span>' }
 };
@@ -113,9 +113,9 @@ const MERCHANT_AMMO_TABLE = {
 
 const MERCHANT_TRADE_ITEMS = [
   { category: '種子', items: [
-    { id: 'seed_stock',   name: '庫存種子包', desc: '庫存種子×2', price: 50,   rarity: '庫存', icon: '🌰', stackable: true },
-    { id: 'seed_premium', name: '精品種子包', desc: '精品種子×2', price: 200,  rarity: '精品', icon: '🌰', stackable: true },
-    { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', icon: '🌰', stackable: true }
+    { id: 'seed_stock',   name: '庫存種子包', desc: '庫存種子×2', price: 50,   rarity: '庫存', icon:uiIcon('seed',16), stackable: true },
+    { id: 'seed_premium', name: '精品種子包', desc: '精品種子×2', price: 200,  rarity: '精品', icon:uiIcon('seed',16), stackable: true },
+    { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', icon:uiIcon('seed',16), stackable: true }
   ]},
   { category: '特殊地塊', items: [
     { id: 'black_soil', name: '黑土地', desc: GARDEN_PLOT_TYPES.black_soil.desc, price: 10000, rarity: '傳奇', imgIcon: 'black_soil', oneTime: true },

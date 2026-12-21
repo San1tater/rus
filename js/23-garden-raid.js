@@ -1017,6 +1017,11 @@ function drawBullet(b){
       if(t < 0.15){ alpha = t / 0.15; scale = 0.6 + t / 0.15 * 0.7; offY = -t * 10; }
       else { alpha = Math.max(0, 1 - (t - 0.15) / 0.85); scale = 1.3 - (t - 0.15) * 0.4; offY = -10 - (t - 0.15) * 60; }
       ctx.save();
+      if(d.icon){
+        const icon = getHeroImg('icons/ui/' + d.icon + '.svg');
+        if(icon && icon.complete && icon.naturalWidth) ctx.drawImage(icon,d.x-8,d.y+offY-8,16,16);
+        ctx.restore();return;
+      }
       ctx.globalAlpha = alpha;
       const size = d.crit ? 20 : 15;
       ctx.font = 'bold ' + Math.round(size * scale) + 'px -apple-system, sans-serif';
@@ -1411,7 +1416,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
         toU.alive = false;
         // [v208] 移除 animName = 'idle' 的強制覆蓋，保留死亡動畫狀態機
         toU._deathStart = performance.now();
-        damageTexts.push({ x: toU.x, y: toU.y - CHAR_PX - 30, text: b.isEnemy ? '☠' : '✖', crit: false, isEnemy: b.isEnemy, startTime: Date.now() });
+        damageTexts.push({ x: toU.x, y: toU.y - CHAR_PX - 30, icon: b.isEnemy ? 'skull' : 'close', crit: false, isEnemy: b.isEnemy, startTime: Date.now() });
         /* rev-fix-raid-kill-vs-down: 守卫击杀敌人 →「擊殺」，敌人击杀守卫 →「被 X 用 Y 擊倒」 */
         if(window._raidActiveBattleEntry && b.fromU && b.toU){
           var _fromHtml, _wHtml, _toHtml, _logText;
@@ -1452,7 +1457,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
 
     function triggerSurrender(){
       window._raidSurrenderWorkers = true;
-      addLog('🚩 工作僕人投降', 'lose');
+      addLog(uiIcon('flag',12) + ' 工作僕人投降', 'lose');
       /* rev-fix-guard-corpse-in-raid: 不删除死亡守卫的 actor，保留尸体 */
       /* rev-fix-raid-no-force-end: 移除 8 秒強制結束 */
     }
@@ -1500,7 +1505,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
           e.targetY = e.y;
         }
       }
-      addLog('⚔️ 敵人開始破壞田地', 'kill');
+      addLog(uiIcon('sword',12) + ' 敵人開始破壞田地', 'kill');
     }
 
     function tickDestroyPhase(now, dt){
@@ -1737,7 +1742,7 @@ const hc = _hb;
         }
         if(!guardsAlive()){
           battleState = 'destroying';
-          addLog('💀 後院失守', 'lose');
+          addLog(uiIcon('skull',12) + ' 後院失守', 'lose');
           startDestroyPhase();
           return;
         }

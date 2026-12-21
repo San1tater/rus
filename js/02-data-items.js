@@ -193,7 +193,7 @@ function calcConsumableHeal(item, medbayLv){
 }
 
 const MATERIALS={wood:{name:'木材'},metal:{name:'金屬廢料'},screws:{name:'螺絲'},cloth:{name:'布料'},gears:{name:'齒輪'},electronics:{name:'電子零件'}};
-const MATERIAL_EMOJI={wood:'🪵', metal:'🔩', screws:'🔧', cloth:'🧵', gears:'⚙️', electronics:'💡'};
+const MATERIAL_ICON={wood:'wood',metal:'metal',screws:'screws',cloth:'cloth',gears:'gears',electronics:'electronics'};
 
 const ITEM_WEIGHT = {
   aks74u:2.694,aks74un:2.735,ak74:3.3,ak74n:3.3,ak74m:3.605,akm:3.495,akms:3.495,akmn:3.495,
@@ -218,8 +218,8 @@ const AMMO_UNIT_WEIGHT = {
   '9x39':0.017,'12ga':0.045,'12.7':0.068,'20/70':0.030,'23x75':0.08
 };
 const PANTS_SHOES_EMOJI = {
-  cargopants:'👖',
-  workboots:'🥾', tactboots:'🥾', lowaz:'🥾', haix:'🥾', belleville:'🥾',
+  cargopants:uiIcon('cargo-pants',16),
+  workboots:uiIcon('boots',16),tactboots:uiIcon('boots',16),lowaz:uiIcon('boots',16),haix:uiIcon('boots',16),belleville:uiIcon('boots',16),
 };
 const AMMO_ICON_BY_CAL = {
   '9x18':'918.png', '9x19':'919.png', '5.45':'545.png',
@@ -279,14 +279,14 @@ function cropFoodValue(cropId, rarity){
   return Math.max(1, Math.round(base * mult));
 }
 const CROPS = {
-  crop_potato: { name:'馬鈴薯', icon:'🥔', img:'crop_potato' },
-  crop_carrot: { name:'胡蘿蔔', icon:'🥕', img:'crop_carrot' },
-  crop_cabbage:{ name:'捲心菜', icon:'🥬', img:'crop_cabbage' },
-  crop_beet:   { name:'甜菜',   icon:'🍠', img:'crop_beet' },
-  crop_wheat:  { name:'小麥',   icon:'🌾', img:'crop_wheat' }
+  crop_potato: { name:'馬鈴薯', icon:uiIcon('potato',16), img:'crop_potato' },
+  crop_carrot: { name:'胡蘿蔔', icon:uiIcon('carrot',16), img:'crop_carrot' },
+  crop_cabbage:{ name:'捲心菜', icon:uiIcon('cabbage',16), img:'crop_cabbage' },
+  crop_beet:   { name:'甜菜',   icon:uiIcon('beet',16), img:'crop_beet' },
+  crop_wheat:  { name:'小麥',   icon:uiIcon('wheat',16), img:'crop_wheat' }
 };
 const GARDEN_EXTRAS = {
-  liquor: { name: '私酒', icon: '🍶', img: 'liquor', desc: '由蒸餾室釀造' }
+  liquor: { name: '私酒', icon:uiIcon('liquor',16), img: 'liquor', desc: '由蒸餾室釀造' }
 };
 function _gardenStorageKind(id){
   if(typeof SEEDS !== 'undefined' && SEEDS[id]) return 'seed';
@@ -424,7 +424,7 @@ function itemIcon(id,size){
     const _p = "icons/garden/crops/" + _img + ".png";
     return `<img src="${_p}${assetSuffix(_p)}" style="width:${s}px;height:${s}px;object-fit:contain" alt="">`;
   }
-  if(MATERIAL_EMOJI[id]) return `<span style="font-size:${Math.round(s*0.85)}px;line-height:1;display:inline-block">${MATERIAL_EMOJI[id]}</span>`;
+  if(MATERIAL_ICON[id]) return uiIcon(MATERIAL_ICON[id],s);
   const ammoDef=AMMO[id];
   if(ammoDef && ammoDef.cal){
     const f=AMMO_ICON_BY_CAL[ammoDef.cal];
@@ -438,7 +438,7 @@ function itemIcon(id,size){
 }
 function seedImgHtml(seedId, size){
   const s = (typeof SEEDS !== 'undefined') ? SEEDS[seedId] : null;
-  if(!s) return `<span style="font-size:${Math.round(size*0.85)}px;line-height:1;display:inline-block">🌰</span>`;
+  if(!s) return uiIcon('seed',Math.round(size*0.85));
   const img = s.img || seedId;
   const _p = "icons/garden/seeds/" + img + ".png";
   return `<img src="${_p}${assetSuffix(_p)}" style="width:${size}px;height:${size}px;object-fit:contain;display:block" alt="">`;

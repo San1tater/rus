@@ -2512,7 +2512,7 @@ window._openBTRSupportDetail = function(log,onReturn){
 
   if(Object.keys(kills).length){
     const kc = uiCategoryCollapsed('btr.__enemy_kills__');
-    body += uiCategoryHeader('btr.__enemy_kills__', '💀 敵人擊殺', totalKills);
+    body += uiCategoryHeader('btr.__enemy_kills__', uiIcon('skull',12)+' 敵人擊殺', totalKills);
     if(!kc){
       for(const eid in kills){
         const eDef = (typeof ENEMIES !== 'undefined' && ENEMIES[eid]) || { name: eid };
@@ -2523,7 +2523,7 @@ window._openBTRSupportDetail = function(log,onReturn){
   const weaponKills = log.btrWeaponKills || {};
   if(Object.keys(weaponKills).length){
     const wkc = uiCategoryCollapsed('btr.__weapon_kills__');
-    body += uiCategoryHeader('btr.__weapon_kills__', '🎯 武器表現', Object.keys(weaponKills).length);
+    body += uiCategoryHeader('btr.__weapon_kills__', uiIcon('target',12)+' 武器表現', Object.keys(weaponKills).length);
     if(!wkc){
       /* rev-report-order: 固定按車站配置序，不再用擊殺先後（for...in 插入序） */
       const _wkKeys = Object.keys(weaponKills).sort(function(a, b){

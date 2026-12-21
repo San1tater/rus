@@ -85,7 +85,7 @@ function openModal(opts){
       else _title = String(_title);
     }
     const hd = el('div', 'modal-hd');
-    hd.innerHTML = '<div>' + _title + '</div><div class="x">✕</div>';
+    hd.innerHTML = '<div>' + _title + '</div><div class="x">' + uiIcon('close',12) + '</div>';
     hd.querySelector('.x').onclick = function(){
       if(typeof onClose === 'function'){
         try { onClose(); } catch(e){ console.warn('[onClose]', e); }
@@ -145,7 +145,7 @@ function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
 function uiCategoryHeader(key, label, count){
   const collapsed = uiCategoryCollapsed(key);
   const amount = count === null || count === undefined ? '' : ' (' + count + ')';
-  return '<div class="cat-header" data-ui-cat="' + escapeHtml(key) + '"><span>' + escapeHtml(label) + amount + '</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
+  return '<div class="cat-header" data-ui-cat="' + escapeHtml(key) + '"><span>' + label + amount + '</span><span>' + (collapsed ? '▶' : '▼') + '</span></div>';
 }
 function uiBindCategoryHeaders(bd, onChange){
   if(!bd) return;
@@ -212,9 +212,9 @@ function uiItemRow(opts){
 /* 物品報告共用模型：合併、分類、排序、收合與詳情返回只實現一次。
    類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
 const UI_ITEM_GROUP_DEFS = [
-  {id:'weapon',label:'⚔️ 武器'},{id:'armor',label:'🛡️ 裝備'},{id:'ammo',label:'🔫 彈藥'},
-  {id:'consume',label:'💊 消耗品'},{id:'material',label:'🔧 材料'},{id:'seed',label:'🌰 種子'},
-  {id:'crop',label:'🌾 作物'},{id:'food',label:'🍲 食物'},{id:'liquor',label:'🍶 私酒'},{id:'misc',label:'📦 其他'}
+  {id:'weapon',label:uiIcon('weapon',12)+' 武器'},{id:'armor',label:uiIcon('armor',12)+' 裝備'},{id:'ammo',label:uiIcon('ammo',12)+' 彈藥'},
+  {id:'consume',label:uiIcon('consume',12)+' 消耗品'},{id:'material',label:uiIcon('material',12)+' 材料'},{id:'seed',label:uiIcon('seed',12)+' 種子'},
+  {id:'crop',label:uiIcon('crop',12)+' 作物'},{id:'food',label:uiIcon('food',12)+' 食物'},{id:'liquor',label:uiIcon('liquor',12)+' 私酒'},{id:'misc',label:uiIcon('misc',12)+' 其他'}
 ];
 function uiMergeItemEntries(items){
   const merged = {};
@@ -252,7 +252,7 @@ function uiItemGroups(items,opts){
       let iconHtml = it.iconHtml;
       if(iconHtml == null && it.imgSrc) iconHtml = '<img src="' + escapeHtml(it.imgSrc) + '" style="width:30px;height:30px;object-fit:contain" alt="">';
       if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
-      if(iconHtml == null && id === 'food') iconHtml = '🍲';
+      if(iconHtml == null && id === 'food') iconHtml = uiIcon('food',30);
       const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
       html += uiItemRow({
         id:id,rarity:it.rarity,name:itemEntryName(it),sub:it.sub != null ? it.sub : '',
@@ -426,7 +426,7 @@ function openSlotDetail(slot){
       rpt = '<div class="empty-hint">背包乾淨，無需整理</div>';
     } else {
       if(invalid.length){
-        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">🗑️ 移除無效物品 ' + invalid.length + ' 項</div>';
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">' + uiIcon('broom',12) + ' 移除無效物品 ' + invalid.length + ' 項</div>';
         /* 無效物品的內部 ID 不展示；類別與總數已足夠說明整理結果。 */
       }
       if(sync.removed.length){
@@ -436,7 +436,7 @@ function openSlotDetail(slot){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">同步修正資料 ' + sync.fixed.length + ' 項</div>';
       }
       if(merged.length){
-        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">🔀 合併重複物品 ' + merged.length + ' 項</div>';
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">' + uiIcon('material',12) + ' 合併重複物品 ' + merged.length + ' 項</div>';
         for(const it of merged){
           const name = itemEntryName(it);
           rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px;display:flex;align-items:center;gap:5px">' + uiItemIconBadge(it.id,it.rar,20) + '<span>' + escapeHtml(name) + ' ×' + it.cnt + ' 已分解為材料</span></div>';
@@ -655,7 +655,7 @@ function openInventory(){
   } else {
     const groups = { weapon:[], armor:[], ammo:[], consume:[], material:[], misc:[] };
     for(const it of list) groups[itemCat(it.id)].push(it);
-    const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:'🔧 材料', misc:'📦 其他' };
+    const names = { weapon:uiIcon('weapon',12)+' 武器', armor:uiIcon('armor',12)+' 裝備', ammo:uiIcon('ammo',12)+' 彈藥', consume:uiIcon('consume',12)+' 消耗品', material:uiIcon('material',12)+' 材料', misc:uiIcon('misc',12)+' 其他' };
     for(const g in groups){
       if(!groups[g].length) continue;
       const collapsed = uiCategoryCollapsed('inventory.' + g);
@@ -820,9 +820,9 @@ function _renderEquipZoneImpl(z2){
         if(typeof _radioGetStatus !== 'function') return;
         const _st = _radioGetStatus();
         let _txt, _cls;
-        if(_st.state === 'cooldown'){ _txt = '📻 ' + _st.remain + ' s'; _cls = 'radio-btn cooldown'; }
-        else if(_st.state === 'empty'){ _txt = '📻 用盡'; _cls = 'radio-btn empty'; }
-        else { _txt = '📻 ' + _st.uses; _cls = 'radio-btn ready'; }
+        if(_st.state === 'cooldown'){ _txt = uiIcon('radio',12) + ' ' + _st.remain + ' s'; _cls = 'radio-btn cooldown'; }
+        else if(_st.state === 'empty'){ _txt = uiIcon('radio',12) + ' 用盡'; _cls = 'radio-btn empty'; }
+        else { _txt = uiIcon('radio',12) + ' ' + _st.uses; _cls = 'radio-btn ready'; }
         _rb.textContent = _txt;
         _rb.className = _cls;
         _rb.setAttribute('data-state', _st.state);
@@ -912,7 +912,7 @@ function _renderEquipZoneImpl(z2){
       const _stealthIcon = _stealth
         ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-2a8 8 0 0 1 16 0v2"/><path d="M7 13a5 5 0 0 1 10 0"/><path d="M9 13h.01M15 13h.01"/></svg>'
         : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4-9 9H5.5v-4z"/><path d="m13 7 4 4M4 4l4 4M16 16l4 4"/></svg>';
-      html += '<div class="radio-btn mode-slot" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '潛行' : '戰鬥') + '</span></div>';
+      html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '潛行' : '戰鬥') + '</span></div>';
     }
 
     const _fmt = fmtNum;
@@ -920,13 +920,13 @@ function _renderEquipZoneImpl(z2){
     const _statFont = Math.max(9, fontSize);
     html += '<div class="player-stat-panel" style="left:' + colX[0] + 'px;top:' + rowY[0] + 'px;width:' + cellSize + 'px;height:' + statH + 'px;font-size:' + _statFont + 'px;text-align:right;display:flex;flex-direction:column;justify-content:space-around;padding:4px 6px">'
       + '<div class="row lv-row" style="justify-content:flex-end"><b class="lv-v">Lv.' + state.player.level + '</b></div>'
-      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>❤️</span><b class="hp-v">' + _fmt(state.player.hp) + '</b></span><b class="hp-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxHp) + '</b></div>'
-      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>🛡️</span><b class="ap-v">' + _fmt(state.player.armor) + '</b></span><b class="ap-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxArmor) + '</b></div>'
+      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>' + uiIcon('heart',12) + '</span><b class="hp-v">' + _fmt(state.player.hp) + '</b></span><b class="hp-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxHp) + '</b></div>'
+      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>' + uiIcon('shield',12) + '</span><b class="ap-v">' + _fmt(state.player.armor) + '</b></span><b class="ap-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxArmor) + '</b></div>'
       + '</div>';
 
     const wt = getTotalWeight();
     html += '<div class="weight-display" style="left:' + colX[0] + 'px;top:' + rowY[3] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + Math.max(9, fontSize) + 'px">'
-      + '<div>⚖️ <b style="color:' + getWeightColor(wt) + '">' + Math.round(wt) + ' kg</b></div>'
+      + '<div>' + uiIcon('weight',12) + ' <b style="color:' + getWeightColor(wt) + '">' + Math.round(wt) + ' kg</b></div>'
       + '<div><b id="speed-display">' + ((typeof window._calcSpeedDisplay === 'function') ? window._calcSpeedDisplay().toFixed(1) : '1.4') + ' m/s</b></div>'
       + '</div>';
 
@@ -935,7 +935,7 @@ function _renderEquipZoneImpl(z2){
       if(currentTab === 'combat'){
         const _mode = state.preferences.bossMode || 'challenge';
         const _label = _mode === 'challenge' ? '挑戰' : '掃蕩';
-        html += '<div class="radio-btn" id="radio-btn" data-mode="' + _mode + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">📻 ' + _label + '</div>';
+        html += '<div class="radio-btn' + (_mode === 'challenge' ? ' on' : '') + '" id="radio-btn" data-mode="' + _mode + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">' + uiIcon('radio',12) + ' ' + _label + '</div>';
       } else {
         const _st = (typeof _radioGetStatus === 'function') ? _radioGetStatus() : { state: 'empty', uses: 0 };
         let _radioLabel = '';
@@ -943,7 +943,7 @@ function _renderEquipZoneImpl(z2){
         if(_st.state === 'cooldown'){ _radioLabel = _st.remain + ' s'; _radioCls = 'cooldown'; }
         else if(_st.state === 'empty'){ _radioLabel = '用盡'; _radioCls = 'empty'; }
         else { _radioLabel = String(_st.uses); _radioCls = 'ready'; }
-        html += '<div class="radio-btn ' + _radioCls + '" id="radio-btn" data-state="' + _st.state + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">📻 ' + _radioLabel + '</div>';
+        html += '<div class="radio-btn ' + _radioCls + '" id="radio-btn" data-state="' + _st.state + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">' + uiIcon('radio',12) + ' ' + _radioLabel + '</div>';
       }
     }
 

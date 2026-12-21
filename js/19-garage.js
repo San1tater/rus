@@ -615,7 +615,7 @@ function _garageRenderHtml(){
   let h = '';
   h += '<div class="garage-main">';
   h += '<div class="garage-showcase" id="garage-showcase-img">';
-  h += '<div class="garage-global-exp">🌐 ' + _globalExpVal + '</div>';
+  h += '<div class="garage-global-exp">' + uiIcon('globe',12) + ' ' + _globalExpVal + '</div>';
   h += '<img src="icons/vehicles/' + cur.id + '.png' + assetSuffix('icons/vehicles/' + cur.id + '.png') + '" alt="">';
   h += '<div class="garage-vehicle-name-bar">' + cur.name + '</div>';
   h += '</div>';
@@ -702,8 +702,8 @@ function _renderGarageDockList(){
     h += '<div class="' + cls + '" data-vid="' + vid + '">';
     h += '<div class="gd-img"><img src="icons/vehicles/' + vid + '.png' + assetSuffix('icons/vehicles/' + vid + '.png') + '" alt=""></div>';
     h += '<div class="gd-name">' + v.name + '</div>';
-    if(isResearching) h += '<div class="gd-mark">🔬</div>';
-    else if(isCurrent) h += '<div class="gd-mark">✓</div>';
+    if(isResearching) h += '<div class="gd-mark">' + uiIcon('research',12) + '</div>';
+    else if(isCurrent) h += '<div class="gd-mark">' + uiIcon('check',12) + '</div>';
     h += '</div>';
   }
   listEl.innerHTML = h;
@@ -864,11 +864,11 @@ function _garageOpenTechTree(){
     const hasAllPrereq = (prereqs.length === 0) || prereqs.every(function(pid){ return g.ownedVehicles.indexOf(pid) >= 0; });
     let cls = 'wt-node';
     let mark = '';
-    if(owned && isCurrent){ cls += ' current'; mark = '✓'; }
-    else if(owned){ cls += ' owned'; mark = '✓'; }
-    else if(!hasAllPrereq){ cls += ' locked'; mark = '🔒'; }
-    else if(isResearch){ cls += ' researching'; mark = '🔬'; }
-    else if(v.researchCost){ cls += ' researchable'; mark = '🔬'; }
+    if(owned && isCurrent){ cls += ' current'; mark = uiIcon('check',12); }
+    else if(owned){ cls += ' owned'; mark = uiIcon('check',12); }
+    else if(!hasAllPrereq){ cls += ' locked'; mark = '' + uiIcon('lock',12) + ''; }
+    else if(isResearch){ cls += ' researching'; mark = '' + uiIcon('research',12) + ''; }
+    else if(v.researchCost){ cls += ' researchable'; mark = '' + uiIcon('research',12) + ''; }
     else { cls += ' locked'; mark = '?'; }
 
     nodesHtml += '<div class="' + cls + '" data-tech-node="' + n.vid + '" style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px">'
@@ -1086,7 +1086,7 @@ function _garageShowTechDetail(vid){
   const _showTransfer = !owned && hasAllPrereq && !!v.researchCost && _ge > 0 && _prog < _need && _maxT > 0;
   if(_showTransfer){
     body += '<div class="garage-transfer-row" id="garage-transfer-row" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:6px">';
-    body += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:#7a6f60;font-size:11px">🌐 全局經驗</span><span style="color:#a45ede;font-weight:bold;font-family:Menlo,Consolas,monospace;font-size:14px">' + _ge + '</span></div>';
+    body += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:#7a6f60;font-size:11px">' + uiIcon('globe',12) + ' 全局經驗</span><span style="color:#a45ede;font-weight:bold;font-family:Menlo,Consolas,monospace;font-size:14px">' + _ge + '</span></div>';
     body += '<div class="garage-transfer-slider-wrap">';
     body += '<div class="garage-transfer-slider-info"><span>轉入數量</span><span><b id="gt-x">0</b> / ' + _maxT + '</span></div>';
     body += '<input type="range" id="gt-slider" min="0" max="' + _maxT + '" value="0">';

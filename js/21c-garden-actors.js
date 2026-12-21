@@ -788,6 +788,9 @@ if(typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee && !GAME_ANIMS.g
 const GARDEN_CHAR_PX = 56;
 window.GARDEN_CHAR_PX = GARDEN_CHAR_PX;
 window._gardenActorCharPx = GARDEN_CHAR_PX;
+function _gardenActorStatusIcon(state){
+  return getHeroImg(state === 'surrender' ? 'icons/ui/surrender.svg' : 'icons/ui/sleep.svg');
+}
 
 function _gardenGetActorCanvas(){
   const p = document.getElementById('garden-page');
@@ -988,15 +991,12 @@ ctx.restore();
 ctx.restore();
 const _showIcon = !_isDown && ((a.state === 'lazy' || a.state === 'rest') || (a.state === 'surrender' && window._raidLiveActive));
 if(_showIcon){
-ctx.save();
-ctx.font = 'bold 13px -apple-system, sans-serif';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'bottom';
-ctx.shadowColor = '#000';
-ctx.shadowBlur = 3;
-ctx.fillStyle = '#e8a33d';
-ctx.fillText(a.state === 'surrender' ? '🙌' : '💤', a.x + GARDEN_CHAR_PX * 0.40, a.y - GARDEN_CHAR_PX * 1.15);
-ctx.restore();
+const statusIcon = _gardenActorStatusIcon(a.state);
+if(statusIcon && statusIcon.complete && statusIcon.naturalWidth){
+  ctx.save();ctx.shadowColor = '#000';ctx.shadowBlur = 3;
+  ctx.drawImage(statusIcon,a.x + GARDEN_CHAR_PX * 0.40,a.y - GARDEN_CHAR_PX * 1.15,16,16);
+  ctx.restore();
+}
 }
 }
 }
@@ -1323,14 +1323,14 @@ function _gardenDoOneMeal(g){
   if(totalLeaves) parts.push(totalLeaves + ' 名僕人離開');
   if(_merchantHas){
     const _mp = [];
-    if(merchantAccum.foodBatches > 0) _mp.push('🍲+' + merchantAccum.foodBatches);
-    if(_mSeed) _mp.push('🌰+' + _mSeed);
-    if(_mThrow) _mp.push('💣+' + _mThrow);
-    if(_mAmmo) _mp.push('🎖️+' + _mAmmo);
+    if(merchantAccum.foodBatches > 0) _mp.push(uiIcon('food',12) + '+' + merchantAccum.foodBatches);
+    if(_mSeed) _mp.push(uiIcon('seed',12) + '+' + _mSeed);
+    if(_mThrow) _mp.push(uiIcon('grenade',12) + '+' + _mThrow);
+    if(_mAmmo) _mp.push(uiIcon('medal',12) + '+' + _mAmmo);
     parts.push('產線 ' + _mp.join(' '));
   }
   const _liqTotal = Object.keys(liquorOut).reduce(function(s, k){ return s + liquorOut[k]; }, 0);
-  if(_liqTotal) parts.push('🍶+' + _liqTotal);
+  if(_liqTotal) parts.push(uiIcon('liquor',12) + '+' + _liqTotal);
   const summary = parts.length
     ? ('離線 ' + hours + ' h' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
     : ('離線 ' + hours + ' h' + _overtimeNote + '，後院無活動。');

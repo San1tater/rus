@@ -33,6 +33,19 @@ window.slotLabel = function(s){
   if(!s) return '';
   return window.SLOT_LABELS[s] || s;
 };
+window.uiIcon = function(name,size){
+  const px = Math.max(1,Number(size) || 16);
+  return '<img class="ui-icon" src="icons/ui/' + name + '.svg" style="width:' + px + 'px;height:' + px + 'px;object-fit:contain" alt="">';
+};
+if(typeof document !== 'undefined' && !window._uiBrokenIconBound){
+  window._uiBrokenIconBound = true;
+  document.addEventListener('error', function(event){
+    const img = event.target;
+    if(!img || img.tagName !== 'IMG' || img.dataset.uiBroken) return;
+    img.dataset.uiBroken = '1';
+    img.src = 'icons/ui/broken.svg';
+  }, true);
+}
 
 /* ═══════════════════════════════════════════════════════════
  * 【術語鎖】本項目所有 *_DETECTABLE_R 一律讀作「該實體的可被發現半徑 R」。
@@ -427,6 +440,98 @@ window._withUnitWeaponPose = function(unit,flip,slot,weaponId,fn){
   }
   R.setPose(pose);try{return fn();}finally{R.setPose(null);}
 };
+
+/* ===== 所有單位共用的武器選擇與槍口淨空 =====
+   目標盒、瞄準姿態與槍口世界座標由同一入口判定；模式只提供目標與裝備狀態。 */
+function _muzzleClearOfTarget(unit,target,w,useCompression){
+  if(!w||!w.def||w.def.slot==='melee') return {clear:true,compression:0};
+  const previous = unit._weaponCompression || 0;
+  if(!useCompression) unit._weaponCompression = 0;
+  let mz = null;
+  if(typeof battle !== 'undefined' && unit === battle) mz = getPlayerMuzzlePos();
+  else if(unit.isPlayer) mz = _getPlayerMuzzlePosFoot();
+  else if(unit.isPassenger) mz = _getPassengerMuzzlePos(unit);
+  else mz = _getEnemyMuzzlePos(unit,target);
+  const bossScene = window.BossModule && window.BossModule.battle && (unit === battle || unit.isSquadMember || (typeof currentTab !== 'undefined' && currentTab === 'combat'));
+  const world = mz ? (bossScene && window._bossMuzzleWorldFromN ? window._bossMuzzleWorldFromN(unit,mz) : _exploreMuzzleWorldFromN(unit,mz)) : null;
+  const result = world ? window._muzzleTargetClearance(_unitWorldX(unit),world.x,target) : null;
+  unit._weaponCompression = result && !useCompression ? result.compression : previous;
+  if(result) result.world = world;
+  return result || {clear:false,compression:0};
+}
+function _muzzleShotOption(unit,target,w){
+  if(!w||!w.def||w.def.slot==='melee') return true;
+  if(_muzzleClearOfTarget(unit,target,w).clear) return true;
+  if(w.def.type!=='手槍') return false;
+  unit._weaponCompression = 1;
+  return _muzzleClearOfTarget(unit,target,w,true).clear;
+}
+function _updateWeaponCompression(unit,target){
+  if(!unit) return;
+  if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-_unitWorldX(unit)) > 2){ unit._weaponCompression = 0; return; }
+  let w = null;
+  if(unit.isPlayer) w = _getPW();
+  else if(unit.isPassenger) w = unit.weapon;
+  else { const active = _pmActiveWeapon(unit), id = active && active.id, def = id && ((typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null); if(def) w = {id:id,slot:active.slot,def:def}; }
+  if(w) _muzzleClearOfTarget(unit,target,w);
+}
+function _playerTargetForWeapon(p,w,alive){
+  const range = _rangeOfWeaponDef(w.def), candidates = [];
+  for(const target of alive || []){
+    if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p,target,range))) candidates.push(target);
+  }
+  candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
+  return candidates[0] || null;
+}
+function _playerWeaponForTargets(p,alive,now){
+  const boss = typeof battle !== 'undefined' && p === battle, c = boss ? null : window._combat;
+  const previousSlot = boss ? p.weaponSlot : (c && c._activeSlot) || 'primary';
+  const previousWeapon = boss ? p.weapon : null, previousRange = boss ? p.playerWeaponRangeM : null;
+  const previousEq = !boss && typeof heroAnim !== 'undefined' ? heroAnim.eqSlot : null, previousCompression = p._weaponCompression || 0;
+  function attempt(slot){
+    let w;
+    if(boss){
+      if(!slotCanFire(slot)) return null;
+      w = equippedWeapon(slot);
+      p.weapon = w;p.weaponSlot = slot;p.playerWeaponRangeM = _rangeOfWeaponDef(w.def);
+      if(!isAimPartInRange()) return null;
+    } else {
+      w = _getPW(slot);if(!w) return null;
+      if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = slot;
+    }
+    const target = boss ? p.bossTarget : _playerTargetForWeapon(p,w,alive);
+    if(!target) return null;
+    return _muzzleShotOption(p,target,w) ? {weapon:w,target:target} : null;
+  }
+  let selected = null;
+  for(const slot of ['primary','secondary','melee']){
+    selected = attempt(slot);
+    if(selected){if(slot !== previousSlot){if(boss) switchBattleWeapon(slot);else _playSwitch(now,selected.weapon.slot !== 'melee');}break;}
+  }
+  if(!selected){
+    if(boss){p.weapon = previousWeapon;p.weaponSlot = previousSlot;p.playerWeaponRangeM = previousRange;}
+    else {c._activeSlot = previousSlot;if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = previousEq;}
+    p._weaponCompression = previousCompression;
+    selected = boss ? null : {weapon:_getPW(previousSlot),target:null};
+  }
+  return selected;
+}
+function _enemyWeaponForTarget(e,p){
+  const previous = e._activeWeapon, previousCompression = e._weaponCompression || 0, exhausted = e._exhaustedWeapons || {};
+  for(const w of [e.primaryWeapon,e.secondaryWeapon,e.melee]){
+    if(!w || !w.id || exhausted[w.id]) continue;
+    const def = (typeof WEAPONS !== 'undefined') ? WEAPONS[w.id] : null;
+    if(!def) continue;
+    e._activeWeapon = w;
+    const range = _rangeOfWeaponDef(def);
+    if(!window.canEngage(range,p,Math.abs(p.worldX-e.worldX))) continue;
+    if(def.slot === 'melee') return w;
+    if(_muzzleShotOption(e,p,{id:w.id,slot:(e.primaryWeapon===w?'primary':'secondary'),def:def})) return w;
+  }
+  e._activeWeapon = previous;
+  e._weaponCompression = previousCompression;
+  return null;
+}
 
 /* ===== 所有單位共用的攻擊朝向 =====
    攻擊時只認本次目標的世界座標；位移方向由各自的移動狀態機處理，

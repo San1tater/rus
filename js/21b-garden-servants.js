@@ -60,7 +60,7 @@ function _gardenPickServantForPlot(idx, type){
       const _inStn = _isServantInStation(s.id);
       const _img = 'icons/servants/' + s.type + '.png' + assetSuffix('icons/servants/' + s.type + '.png');
       const dis = alreadyHere || (isFull && !_isExclusiveList);
-      const _stnMark = _inStn ? ' 🚂工作中' : '';
+      const _stnMark = _inStn ? uiIcon('station',12)+'工作中' : '';
       body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-sid="' + s.id + '"' + (dis ? ' style="opacity:.4"' : '') + '>';
       body += '<div class="icon" style="background:' + rarityBg(s.rarity) + '"><img src="' + _img + '" style="width:100%;height:100%;object-fit:contain"></div>';
       body += '<div class="info"><div class="nm ' + rarityClass(s.rarity) + '">' + servantLabel(s) + _stnMark + '</div>';
@@ -726,8 +726,8 @@ var s = list[i], n = (s.assignedPlots || []).length, mx = _gpSlots(s);
 var ip = 'icons/servants/' + s.type + '.png';
 var sf = (typeof assetSuffix === 'function') ? assetSuffix(ip) : '';
 var mark = '';
-if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) mark = ' <span style="color:#39d7e6;font-size:9px">🚂車站中</span>';
-else if(n) mark = ' <span style="color:#b6f24a;font-size:9px">🌱工作中</span>';
+if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) mark = ' <span style="color:#39d7e6;font-size:9px">' + uiIcon('station',9) + '車站中</span>';
+else if(n) mark = ' <span style="color:#b6f24a;font-size:9px">' + uiIcon('garden',9) + '工作中</span>';
 h += '<div class="item-row" data-gp-pick="' + _gpEsc(s.id) + '">'
 + '<div class="icon" style="background:' + rarityBg(s.rarity) + '"><img src="' + ip + sf + '" style="width:100%;height:100%;object-fit:contain" alt=""></div>'
 + '<div class="info"><div class="nm ' + rarityClass(s.rarity) + '">' + _gpEsc(servantLabel(s)) + mark + '</div>'

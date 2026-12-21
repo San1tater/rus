@@ -365,7 +365,7 @@ function _renderControlCenterPage(page){
   const scrollTop = previous ? previous.scrollTop : 0;
   let html = '<div class="st-header"><div class="st-title">控制中心</div>'
     + '<div class="st-veh"><span class="skill-points">可用技能點：<b>' + getSkillPoints() + '</b></span>'
-    + '<div class="st-x" id="cc-close">✕</div></div></div>'
+    + '<div class="st-x" id="cc-close">' + uiIcon('close',12) + '</div></div></div>'
     + '<div class="st-body" id="cc-body-scroll">' + getControlCenterBody() + '</div>';
   page.innerHTML = html;
   const next = document.getElementById('cc-body-scroll');
@@ -413,8 +413,8 @@ function closeControlCenter(){
 function openPreference(){
   const p = state.preferences;
   let body = '';
-  body += rarityPolicyBlockHTML('exp', '🎯 探索模式彈藥', p.ammoExplore, true);
-  body += rarityPolicyBlockHTML('texp', '💣 探索模式手雷', p.throwableExplore, true);
+  body += rarityPolicyBlockHTML('exp', uiIcon('target',12) + ' 探索模式彈藥', p.ammoExplore, true);
+  body += rarityPolicyBlockHTML('texp', uiIcon('grenade',12) + ' 探索模式手雷', p.throwableExplore, true);
   const bd = openModal({title:'偏好設定', body});
   _bindPrefEvents(bd);
 }
@@ -725,8 +725,8 @@ function renderBase(){
   $$('.cell',z1).forEach(c=>{c.onclick=()=>onBuildCell(parseInt(c.dataset.i));});
   z2.innerHTML=
     '<div class="subnav">' +
-      '<div class="subnav-tab on" data-tab="stats">📊 統計</div>' +
-      '<div class="subnav-tab" data-tab="room">🚪 房間</div>' +
+      '<div class="subnav-tab on" data-tab="stats">' + uiIcon('log',12) + ' 統計</div>' +
+      '<div class="subnav-tab" data-tab="room">' + uiIcon('base',12) + ' 房間</div>' +
     '</div>' +
     '<div class="subnav-body" id="subnav-body">' +
       renderBaseStats() +
@@ -789,14 +789,14 @@ function renderRegionArea(z3){
   const _ra=z3.querySelector('.region-area');
   if(_ra) _regionScrollPos=_ra.scrollTop;
   ensureAtLeastOneRegion();
-  let html='<div class="z3-head"><div class="z3-title">🗺️ 探索區域</div></div>' +
+  let html='<div class="z3-head"><div class="z3-title">' + uiIcon('map',12) + ' 探索區域</div></div>' +
     '<div class="region-area">';
   const _baseKeys=['廢棄工廠','廢棄實驗室','郊區公路','輻射沼澤','廢土核心'];
   for(const baseName of _baseKeys){
     const r1=REGIONS[baseName];
     if(!r1)continue;
     if(r1.needUnlock && !state.unlockedRegions.includes(baseName)){
-      html+='<div class="reg-item locked" style="opacity:.45;cursor:not-allowed"><div class="ri"><div class="rn">🔒 '+r1.name+'</div><div class="rd" style="color:#e05252">'+(r1.unlockHint||'未解鎖')+'</div></div></div>';
+      html+='<div class="reg-item locked" style="opacity:.45;cursor:not-allowed"><div class="ri"><div class="rn">' + uiIcon('lock',12) + ' '+r1.name+'</div><div class="rd" style="color:#e05252">'+(r1.unlockHint||'未解鎖')+'</div></div></div>';
       continue;
     }
     const iiName=baseName+'II';
@@ -808,7 +808,7 @@ function renderRegionArea(z3){
       '<div class="ri"><div class="rn">'+r1.name+'</div></div>' +
       '<div class="tier-selector">' +
         '<div class="tier-btn '+(selTier===1?'on':'')+'" data-key="'+baseName+'" data-tier="1">I</div>' +
-        (t2Exists?'<div class="tier-btn '+(selTier===2?'on':'')+' '+(t2Unlocked?'':'locked')+'" data-key="'+baseName+'" data-tier="2">'+(t2Unlocked?'II':'🔒')+'</div>':'') +
+        (t2Exists?'<div class="tier-btn '+(selTier===2?'on':'')+' '+(t2Unlocked?'':'locked')+'" data-key="'+baseName+'" data-tier="2">'+(t2Unlocked?'II':uiIcon('lock',12))+'</div>':'') +
       '</div>' +
     '</div>';
   }
@@ -881,7 +881,7 @@ function onBuildCell(i){
     let costHtml='';
     for(const [k,v] of Object.entries(b.cost)){const have=materialEquivalent(k);const ok=have>=v;costHtml+='<span class="'+(ok?'cost-ok':'cost-no')+'">'+MATERIALS[k].name+' '+have+'/'+v+'</span>';}
     let prereqHtml = '';
-    if(needGarage) prereqHtml = '<div class="sub" style="color:#e05252">⚠ 需先建造車場</div>';
+    if(needGarage) prereqHtml = '<div class="sub" style="color:#e05252">' + uiIcon('warning',12) + ' 需先建造車場</div>';
     body+='<div class="item-row' + (needGarage ? ' disabled' : '') + '" data-bid="'+bid+'"' + (needGarage ? ' style="opacity:.5;cursor:not-allowed"' : '') + '><div class="icon">'+buildingIcon(bid)+'</div><div class="info"><div class="nm">'+b.name+'</div><div class="sub">'+b.desc+'</div><div class="sub">'+costHtml+'</div><div class="sub" style="color:#4caf50">效果：'+buildingBonusText(bid,1)+'</div>' + prereqHtml + '</div></div>';
   }
   if(taken.length){
@@ -1164,7 +1164,7 @@ function _wkCalcStats(baseId, draftMag, draftScope, draftGrip){
   }
 
   var html = '';
-  html += '<div class="wk-header"><div class="wk-title">🛠 工作台 · Lv.' + wbLv + '</div><div class="wk-x" id="wk-close">✕</div></div>';
+  html += '<div class="wk-header"><div class="wk-title">' + uiIcon('workbench',12) + ' 工作台 · Lv.' + wbLv + '</div><div class="wk-x" id="wk-close">' + uiIcon('close',12) + '</div></div>';
   html += '<div class="wk-main">';
 
   if(!s.selectedBaseId){
@@ -1419,7 +1419,7 @@ function _wkOpenWeaponPicker(){
         else { _styleAttr = 'border-left:3px solid ' + _c + ';'; }
         var _badge;
         if(_isBusy){ _badge = '<div class="cnt" style="color:#e8a33d;font-size:9px">改造中</div>'; }
-        else if(isCur){ _badge = '<div class="cnt">✓</div>'; }
+        else if(isCur){ _badge = '<div class="cnt">' + uiIcon('check',12) + '</div>'; }
         else { _badge = ''; }
         listHtml += '<div class="item-row' + (_isBusy ? ' disabled' : '') + '" data-rawid="' + c.rawId + '" data-busy="' + (_isBusy ? '1' : '0') + '" style="' + _styleAttr + '">'
           + '<div class="info"><div class="nm" style="color:' + _c + '">' + nm + '</div>'
@@ -1498,7 +1498,7 @@ function _wkOpenPicker(slot){
   for(var oi = 0; oi < options.length; oi++){
     var o = options[oi];
     var isSel = (o.val === cur);
-    html += '<div class="item-row" data-val="' + (o.val === null ? '__null__' : o.val) + '" style="' + (isSel ? 'border-color:#e8a33d;background:#2a1f10;' : '') + '"><div class="info"><div class="nm">' + o.label + '</div></div>' + (isSel ? '<div class="cnt">✓</div>' : '') + '</div>';
+    html += '<div class="item-row" data-val="' + (o.val === null ? '__null__' : o.val) + '" style="' + (isSel ? 'border-color:#e8a33d;background:#2a1f10;' : '') + '"><div class="info"><div class="nm">' + o.label + '</div></div>' + (isSel ? '<div class="cnt">' + uiIcon('check',12) + '</div>' : '') + '</div>';
   }
   var bodyEl = document.createElement('div');
   bodyEl.innerHTML = html;

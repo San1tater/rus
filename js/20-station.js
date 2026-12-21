@@ -248,7 +248,7 @@ function _stAtgmIconHtml(ammoId){
 
 function _stTalentBadges(srv){
   const tal = srv && srv.talents ? srv.talents : [];
-  const icons = { gunner_mastery: '🎯', commander_sense: '👁', driver_instinct: '🚗', strongman: '💪', bombardier: '💣', ammo_handler: '🎒' };
+  const icons = { gunner_mastery:uiIcon('target',16), commander_sense:uiIcon('eye',16), driver_instinct:uiIcon('car',16), strongman:uiIcon('strong',16), bombardier:uiIcon('grenade',16), ammo_handler:uiIcon('backpack',16) };
   const base = 'display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:4px;flex:0 0 auto;gap:2px;line-height:1;padding:2px 0';
   if(!tal.length){
     return '<span class="st-talent-badge st-talent-empty" style="' + base + ';background:#1a1510;border:1px solid #3a2f25;color:#3a2f25">·</span>';
@@ -434,7 +434,7 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   const _vname = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
 
   let html = '<div class="st-header">';
-  html += '<div class="st-title">🚂 車站 · ' + _vname + '</div>';
+  html += '<div class="st-title">' + uiIcon('station',12) + ' 車站 · ' + _vname + '</div>';
   html += '<div class="st-veh">';
   html += '<span style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;flex:0 0 auto"><span style="color:' + _hpCol + ';font-size:12px;font-weight:bold;font-family:monospace">' + _stFmtNum(_vh.hp) + '/' + _stFmtNum(_vh.max) + '</span>';
   if(_repairTxt) html += '<span style="color:#e05252;font-size:11px">' + _repairTxt + '</span>';
@@ -442,7 +442,7 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   html += '<button class="btn" id="st-repair-btn" style="background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">維修</button>';
   html += '<button class="btn" id="st-heal-btn" style="background:#4caf50;color:#fff;border-color:#4caf50;font-weight:bold">治療</button>';
   html += '</div>';
-  html += '<div class="st-x" id="st-close">✕</div></div>';
+  html += '<div class="st-x" id="st-close">' + uiIcon('close',12) + '</div>';
   html += '<div class="st-body" id="st-body-scroll">';
 
   html += '<div class="st-section"><div class="st-sec-title">車組／載員</div><div class="st-crew-grid">';
@@ -716,7 +716,7 @@ function _stPickBelt(vid, wid){
     body += '<div class="item-row" data-preset="' + k + '"' + (on ? ' style="border-color:#e8a33d;background:#2a1f10"' : '') + '>';
     body += '<div class="icon" style="background:transparent;border-color:transparent"><img src="icons/vehicle-ammo/belts/belt_' + pr.img + '.png' + assetSuffix('icons/vehicle-ammo/belts/belt_' + pr.img + '.png') + '" style="width:100%;height:100%;object-fit:contain" alt=""></div>';
     body += '<div class="info"><div class="nm">' + pr.name + '</div><div class="sub">' + _rowDesc + '</div></div>';
-    if(on) body += '<div style="color:#e8a33d;font-weight:bold;padding:0 6px">✓</div>';
+    if(on) body += '<div style="color:#e8a33d;font-weight:bold;padding:0 6px">' + uiIcon('check',12) + '</div>';
     body += '</div>';
   }
   const bd = openModal({ title: '彈鏈預設', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
@@ -934,13 +934,13 @@ function _stPickCrew(role){
   }
   avail.sort(_gpSrvCmp);
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇 ' + CREW_LABELS[role] + '</div>';
-  if(cur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
+  if(cur) body += '<div class="item-row" data-clear="1"><div class="icon">' + uiIcon('close',12) + '</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
   if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? ' 🌱工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + '</div></div></div>';
+    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? uiIcon('garden',12)+'工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + '</div></div></div>';
   }
   const bd = openModal({
     title: CREW_LABELS[role],
@@ -999,7 +999,7 @@ function _stPickPassenger(){
     const tal = (typeof getServantTalents === 'function') ? getServantTalents(sv) : [];
     const ts = tal.length ? ' · 天賦 ' + tal.length : '';
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? ' 🌱工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + ts + '</div></div></div>';
+    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? uiIcon('garden',12)+'工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + ts + '</div></div></div>';
   }
   const bd = openModal({ title: '添加載員', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
   const els = bd.querySelectorAll('.item-row');
@@ -1115,7 +1115,7 @@ body += '</div>';
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="st-swap">更換</button><button class="btn danger" id="st-remove">移除</button>';
-  const bd = openModal({ title: '載員詳情 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : ''), body: body, footer: ft, onClose: function(){ closeModal(); _stRefresh(); } });
+  const bd = openModal({ title: '載員詳情 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? uiIcon('warning',12) : ''), body: body, footer: ft, onClose: function(){ closeModal(); _stRefresh(); } });
 
   const ha = bd.querySelector('.st-pd-heal-area');
   if(ha) ha.onclick = function(){
@@ -1234,7 +1234,7 @@ function _stPickEquip(idx, slot){
   list.sort(sortItemEntries);
   let body = '';
   const hasCur = (slot === 'primaryWeapon' && p.primaryWeapon) || (slot === 'helmet' && p.helmet) || (slot === 'body' && p.body) || (slot === 'ammoPouch' && p.ammoPouch) || (slot === 'ammoBox' && p.ammoBox);
-  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（不影響其它位置）</div></div></div>';
+  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon">' + uiIcon('close',12) + '</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（不影響其它位置）</div></div></div>';
   if(hint) body += '<div class="empty-hint">' + hint + '</div>';
   else if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
   for(let li = 0; li < list.length; li++){
@@ -1251,9 +1251,9 @@ function _stPickEquip(idx, slot){
       + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div>'
       + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _acHtml + '</div>'
       + '<div class="sub">' + wl + '</div></div>'
-      + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
+      + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">' + uiIcon('close',12) + '</div>' : '') + '</div>';
   }
-  const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
+  const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? uiIcon('warning',12) : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.item-row:not(.disabled)');
   Array.from(rows).forEach(function(el, ri){
@@ -1354,7 +1354,7 @@ function _stPickGrenade(idx, gi){
   });
 
   let body = '';
-  if(cid) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（退回庫存）</div></div></div>';
+  if(cid) body += '<div class="item-row" data-clear="1"><div class="icon">' + uiIcon('close',12) + '</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（退回庫存）</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">庫存沒有手榴彈</div>';
   for(let li = 0; li < list.length; li++){
     const it = list[li];
@@ -1364,10 +1364,10 @@ function _stPickGrenade(idx, gi){
     const _stockTxt = it.count > 0 ? ('×' + it.count) : '缺貨';
     const _curBadge = it.isCurrent ? ' <span style="color:#e8a33d;font-size:9px">（當前配置）</span>' : '';
     const wl = gw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
-    body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-gid="' + it.id + '" data-grid="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _curBadge + '</div><div class="sub">' + wl + ' · <span style="color:' + _stockCol + '">' + _stockTxt + '</span></div></div>' + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
+    body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-gid="' + it.id + '" data-grid="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _curBadge + '</div><div class="sub">' + wl + ' · <span style="color:' + _stockCol + '">' + _stockTxt + '</span></div></div>' + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">' + uiIcon('close',12) + '</div>' : '') + '</div>';
   }
 
-  const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
+  const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? uiIcon('warning',12) : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.item-row:not(.disabled)');
   Array.from(rows).forEach(function(el, ri){
@@ -1535,7 +1535,7 @@ function _stSwapPassenger(idx){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    const _stnMark = _inGarden ? ' 🌱工作中' : '';
+    const _stnMark = _inGarden ? uiIcon('garden',12)+'工作中' : '';
     body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + _stnMark + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + '</div></div></div>';
   }
   const bd = openModal({ title: '更換載員', body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
