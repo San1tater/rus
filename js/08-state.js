@@ -944,8 +944,11 @@ function _sanitizeState(){
       if(!Array.isArray(order)){ removed.push('tacticalAmmoOrder.' + key); delete state.preferences.tacticalAmmoOrder[key]; continue; }
       const filtered = order.filter(function(aid){
         if(!aid) return false;
-        if(typeof AMMO !== 'undefined' && AMMO[aid]) return true;
-        if(typeof WEAPONS !== 'undefined' && WEAPONS[aid] && WEAPONS[aid].slot === 'throwable') return true;
+        /* rev-fix-sanitize-ammo-at: 後勤條目允許 '彈種@稀有度'；校驗必須先剝掉 @後綴，
+           否則所有帶稀有度的配置會在讀檔時被整條刪掉。 */
+        const pure = String(aid).split('@')[0];
+        if(typeof AMMO !== 'undefined' && AMMO[pure]) return true;
+        if(typeof WEAPONS !== 'undefined' && WEAPONS[pure] && WEAPONS[pure].slot === 'throwable') return true;
         return false;
       });
       if(!filtered.length){ removed.push('tacticalAmmoOrder.' + key); delete state.preferences.tacticalAmmoOrder[key]; continue; }

@@ -330,7 +330,16 @@ function uiItemCard(opts){
     if(!attrs['data-irar']) attrs['data-irar'] = rarity;
   }
   const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
-  const icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id, 44) : '');
+  let icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id, 44) : '');
+  /* rev-fix-card-icon-inline: itemIcon 會把 44px 寫進 inline style，把卡片圖標鎖死。
+     卡片圖標的尺寸一律由 CSS（圖標區）決定，這裡剝掉 inline 的寬高。 */
+  if(icon){
+    icon = icon.replace(/width:\s*\d+(?:\.\d+)?px\s*;\s*height:\s*\d+(?:\.\d+)?px\s*;?/g, '');
+  }
+  /* 所有卡片圖標都接內容感知縮放（透明留白不再吃掉顯示面積） */
+  if(icon && icon.indexOf('<img') >= 0 && icon.indexOf('_fitCardIcon') < 0){
+    icon = icon.replace(/<img\b/g, '<img onload="window._fitCardIcon&amp;&amp;window._fitCardIcon(this)"');
+  }
   const bg = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
   const name = opts.name != null ? opts.name : uiItemDisplayName(id, def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
@@ -350,11 +359,26 @@ function uiItemCard(opts){
   if(subHtml) flHtml += '<div class="ui-card-fsub">' + subHtml + '</div>';
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '') + (count ? ' has-cnt' : '');
+  /* 底部資訊區：主數值一行；次要欄位 + 存量同一行（存量靠右）。不再用絕對定位互壓。 */
+  let foot = '';
+  if(main) foot += '<span class="ui-card-f ui-card-dmg">' + escapeHtml(String(main.value)) + '</span>';
+  if(subHtml || count){
+    foot += '<div class="ui-card-fsub">' + subHtml
+      + (count ? '<span class="ui-card-cnt">' + escapeHtml(String(count)) + '</span>' : '') + '</div>';
+  }
   return '<div class="' + cls + '"' + attrText + (bg ? ' style="background:' + escapeHtml(bg) + '"' : '') + '>'
     + '<div class="ui-card-nm">' + nameHtml + '</div>'
     + '<div class="ui-card-ic">' + icon + '</div>'
-    + (flHtml ? '<div class="ui-card-fl">' + flHtml + '</div>' : '')
-    + (count ? '<div class="ui-card-cnt">' + escapeHtml(String(count)) + '</div>' : '')
+    + (foot ? '<div class="ui-card-fl">' + foot + '</div>' : '')
+    + '</div>';
+}
+
+/* 動作卡（卸下／清空／空槽）：與物品卡同一個容器與尺寸，文字說明保留，不再只有一個叉。 */
+function uiActionCard(label, iconText, attrs, className){
+  const attrText = Object.keys(attrs || {}).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
+  return '<div class="ui-card ui-card-action' + (className ? ' ' + className : '') + '"' + attrText + '>'
+    + '<div class="ui-card-nm">' + escapeHtml(String(label || '')) + '</div>'
+    + '<div class="ui-card-ic"><span class="ui-card-action-ic">' + escapeHtml(String(iconText || '')) + '</span></div>'
     + '</div>';
 }
 function uiItemRow(opts){
@@ -1137,7 +1161,17 @@ function _renderEquipZoneImpl(z2){
       const isFixed = def && def.fixed;
       let inner = '';
       if(def){
-        inner = '<img class="slot-img" src="' + window.getItemIconPath(id) + assetSuffix(window.getItemIconPath(id)) + '" alt=""><div class="lbl">' + slotLabel(key) + '</div>';
+        /* rev-unify-equip-doll: 探索裝備欄也用統一物品卡（同一套名稱／主數值／次要欄位／存量），
+           不再是「圖標 + 槽位名」的另一套寫法；槽位由位置表達，卡上顯示物品本身的資訊。 */
+        const _r = state.player.equippedRarity[key] || '一般';
+        const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, def, { rarity:_r }) : [];
+        const _cnt = (key === 'throwable' && typeof getThrowableCount === 'function') ? getThrowableCount() : null;
+        inner = uiItemCard({
+          id:id, rarity:_r, className:'ui-card-mini',
+          iconHtml:itemIcon(id, 44),
+          fields:_f,
+          countText:(_cnt != null && _cnt > 0) ? ('×' + fmtNum(_cnt)) : ''
+        });
       } else {
         inner = '<div class="nm">' + slotLabel(key) + '</div>';
       }

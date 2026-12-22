@@ -609,7 +609,13 @@ function cropStageImgHtml(cropId, stage, size){
   const _p = "icons/garden/" + folder + "/" + file + ".png";
   return `<img src="${_p}${assetSuffix(_p)}"${_fallback} style="width:${size}px;height:${size}px;object-fit:contain;display:block" alt="">`;
 }
-function buildingIcon(id){const _p="icons/buildings/"+id+".png";return `<img src="${_p}${assetSuffix(_p)}" alt="">`;}
+function buildingIcon(id){
+  const _p="icons/buildings/"+id+".png";
+  /* 商人圖標目前是佔位，使用者會直接在 GitHub 上傳同名新檔：
+     不帶內容雜湊後綴（service worker 對無雜湊的 PNG 請求走網路優先），替換後即生效。 */
+  const _suf = (id === 'merchant') ? '' : assetSuffix(_p);
+  return `<img src="${_p}${_suf}" alt="">`;
+}
 
 /* rev-fix-fmt-item-span: 正式定义，不再依赖 25-boot 底部兜底。
  * 所有 fmtItemSpan(...) 调用方（pushLog、_gardenLog、_gardenRaidLogBattle 等）都期望它一直存在。 */

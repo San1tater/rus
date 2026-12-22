@@ -737,41 +737,41 @@ function buyTradeItem(itemId, qty){
       count: 1
     });
     extraActions = [{ label: '立即套用', cls: 'primary', type: 'apply', soilType: item.id }];
-  } else if(item.id === 'ammo_supply_stock' || item.id === 'ammo_supply_premium' || item.id === 'ammo_supply_legend'){
-    const rarity = item.id === 'ammo_supply_stock' ? '庫存'
-                 : item.id === 'ammo_supply_premium' ? '精品' : '傳奇';
-    const count = item.id === 'ammo_supply_stock' ? 30
-                 : item.id === 'ammo_supply_premium' ? 40 : 50;
-    /* rev-enemy-only: 敵方專用彈頭不進補給池 */
-const ids = Object.keys(AMMO).filter(function(k){ return AMMO[k].rarity === rarity && !AMMO[k].enemyOnly; });
+  } else if(item.seedPack || item.ammoPack || item.itemIconId){
+    /* rev-merchant-datadriven: 發貨完全由商品資料決定，不再按 id 寫死分支。
+       seedPack:{rarity,count} 隨機種子；ammoPack:{rarity,count} 隨機彈藥；
+       itemIconId + grantRarity + grantCount 指定物品。 */
     const collected = {};
-    for(let q = 0; q < qty; q++){
-      if(!ids.length) break;
-      const aid = ids[Math.floor(Math.random() * ids.length)];
-      invAdd(aid, rarity, count);
-      if(!collected[aid]) collected[aid] = { id: aid, rarity: rarity, count: 0 };
-      collected[aid].count += count;
-    }
-    for(const k in collected) got.push(collected[k]);
-  } else if(item.id === 'f1'){
-    invAdd('f1', '傳奇', qty);
-    got.push({ id: 'f1', rarity: '傳奇', count: qty });
-  } else if(item.id === 'medkit'){
-    invAdd('ifak', '傳奇', qty);
-    got.push({ id: 'ifak', rarity: '傳奇', count: qty });
-  } else if(item.id === 'seed_stock' || item.id === 'seed_premium' || item.id === 'seed_legend'){
-    const rarity = item.id === 'seed_stock' ? '庫存' : item.id === 'seed_premium' ? '精品' : '傳奇';
-    const cnt = item.id === 'seed_legend' ? 1 : 2;
-    const ids = Object.keys(SEEDS);
-    const collected = {};
-    for(let q = 0; q < qty; q++){
-      for(let i = 0; i < cnt; i++){
-        const sid = ids[Math.floor(Math.random() * ids.length)];
-        gardenStorageAdd(sid, rarity, 1);
-        const key = sid + '@' + rarity;
-        if(!collected[key]) collected[key] = { id: sid, rarity: rarity, count: 0 };
-        collected[key].count += 1;
+    if(item.seedPack){
+      const rarity = item.seedPack.rarity, cnt = item.seedPack.count;
+      const ids = Object.keys(SEEDS);
+      for(let q = 0; q < qty; q++){
+        for(let i = 0; i < cnt; i++){
+          if(!ids.length) break;
+          const sid = ids[Math.floor(Math.random() * ids.length)];
+          gardenStorageAdd(sid, rarity, 1);
+          const key = sid + '@' + rarity;
+          if(!collected[key]) collected[key] = { id: sid, rarity: rarity, count: 0 };
+          collected[key].count += 1;
+        }
       }
+    } else if(item.ammoPack){
+      const rarity = item.ammoPack.rarity, count = item.ammoPack.count;
+      /* rev-enemy-only: 敵方專用彈頭不進補給池 */
+      const ids = Object.keys(AMMO).filter(function(k){ return AMMO[k].rarity === rarity && !AMMO[k].enemyOnly; });
+      for(let q = 0; q < qty; q++){
+        if(!ids.length) break;
+        const aid = ids[Math.floor(Math.random() * ids.length)];
+        invAdd(aid, rarity, count);
+        if(!collected[aid]) collected[aid] = { id: aid, rarity: rarity, count: 0 };
+        collected[aid].count += count;
+      }
+    } else {
+      const gid = item.itemIconId;
+      const gr = item.grantRarity || item.rarity || '一般';
+      const gc = (item.grantCount || 1) * qty;
+      invAdd(gid, gr, gc);
+      collected[gid + '@' + gr] = { id: gid, rarity: gr, count: gc };
     }
     for(const k in collected) got.push(collected[k]);
   }

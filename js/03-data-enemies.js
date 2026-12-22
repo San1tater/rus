@@ -224,7 +224,9 @@ function rollEnemyLoot(en, opts){
     if(Math.random() < primaryChance)L.push({id: _pwL.id, rarity: dropRarity(_pwL.rarity), count: 1});
     var _pwRemain = (_pwL.ammoInMag || 0) + (_pwL.magsLeft || 0) * (_pwL.magSize || 0);
     if(_pwRemain > 0 && _pwL.ammoId && Math.random() < remainingAmmoChance){
-      L.push({id: _pwL.ammoId, rarity: _getAmmoRarity(_pwL.ammoId), count: Math.max(1,Math.round(_pwRemain*rnd(.55,.95)))});
+      /* rev-fix-loot-ammo-rarity: 掉落彈藥的稀有度跟「攜帶它的敵人」走，不再讀彈種定義裡的固定檔位。
+         這樣同一款彈藥可由不同稀有度的敵人掉落不同稀有度，與物資點（區域稀有度分布）一致。 */
+      L.push({id: _pwL.ammoId, rarity: degrade ? dropRarity(rar) : rar, count: Math.max(1,Math.round(_pwRemain*rnd(.55,.95)))});
     }
   }
   if(en.secondaryWeapon){
@@ -232,7 +234,7 @@ function rollEnemyLoot(en, opts){
     if(Math.random() < secondaryChance)L.push({id: _swL.id, rarity: dropRarity(_swL.rarity), count: 1});
     var _swRemain = (_swL.ammoInMag || 0) + (_swL.magsLeft || 0) * (_swL.magSize || 0);
     if(_swRemain > 0 && _swL.ammoId && Math.random() < remainingAmmoChance){
-      L.push({id: _swL.ammoId, rarity: _getAmmoRarity(_swL.ammoId), count: Math.max(1,Math.round(_swRemain*rnd(.55,.95)))});
+      L.push({id: _swL.ammoId, rarity: degrade ? dropRarity(rar) : rar, count: Math.max(1,Math.round(_swRemain*rnd(.55,.95)))});
     }
   }
   /* 裝備欄位共用同一入池入口；Boss 的限定軍靴不再只存在於資料而無法掉落。 */

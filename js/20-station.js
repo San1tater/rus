@@ -1255,7 +1255,7 @@ function _stPickEquip(idx, slot){
   /* rev-unify-passenger-picker: 載員選擇彈窗也用統一物品卡（不再自己拼「重量 · 甲 · 穿深」長字串）。
      超重只降透明度（不可點），資訊欄位與全遊戲一致。 */
   body += '<div class="ui-cards ui-cards-3">';
-  if(hasCur) body += '<div class="ui-card ui-card-sq" data-clear="1" style="align-items:center;justify-content:center;color:#c8b89a;font-size:22px;line-height:1">✕</div>';
+  if(hasCur) body += uiActionCard('卸下', '✕', { 'data-clear': '1' });
   for(let li = 0; li < list.length; li++){
     const it = list[li];
     const iw = _stCandW(slot, it);

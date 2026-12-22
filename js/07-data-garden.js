@@ -112,21 +112,30 @@ const MERCHANT_AMMO_TABLE = {
 };
 
 const MERCHANT_TRADE_ITEMS = [
+  /* 商品目錄＝資料驅動：每檔稀有度（I 破舊／II 一般／III 庫存／IV 精品／V 傳奇）都有貨。
+     發貨方式寫在商品自己身上（seedPack／ammoPack／itemIconId+grantRarity+grantCount），
+     購買流程不再按 id 寫死分支。 */
   { category: '種子', items: [
-    { id: 'seed_stock',   name: '庫存種子包', desc: '庫存種子×2', price: 50,   rarity: '一般', icon: '🌰', stackable: true },
-    { id: 'seed_premium', name: '精品種子包', desc: '精品種子×2', price: 200,  rarity: '庫存', icon: '🌰', stackable: true },
-    { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', icon: '🌰', stackable: true }
+    { id: 'seed_worn',    name: '破舊種子包', desc: '破舊種子×3', price: 15,   rarity: '破舊', icon: '🌰', stackable: true, seedPack:{ rarity:'破舊', count:3 } },
+    { id: 'seed_stock',   name: '庫存種子包', desc: '庫存種子×2', price: 50,   rarity: '一般', icon: '🌰', stackable: true, seedPack:{ rarity:'庫存', count:2 } },
+    { id: 'seed_premium', name: '精品種子包', desc: '精品種子×2', price: 200,  rarity: '庫存', icon: '🌰', stackable: true, seedPack:{ rarity:'精品', count:2 } },
+    { id: 'seed_rare',    name: '稀有種子包', desc: '精品種子×3', price: 450,  rarity: '精品', icon: '🌰', stackable: true, seedPack:{ rarity:'精品', count:3 } },
+    { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', icon: '🌰', stackable: true, seedPack:{ rarity:'傳奇', count:1 } }
   ]},
   { category: '特殊地塊', items: [
     { id: 'black_soil', name: '黑土地', desc: GARDEN_PLOT_TYPES.black_soil.desc, price: 10000, rarity: '傳奇', imgIcon: 'black_soil', oneTime: true },
     { id: 'red_soil',   name: '紅土地', desc: GARDEN_PLOT_TYPES.red_soil.desc, price: 30000, rarity: '傳奇', imgIcon: 'red_soil',   oneTime: true }
   ]},
   { category: '補給', items: [
-    { id: 'ammo_supply_stock',   name: '庫存彈藥包', desc: '庫存彈藥×30', price: 100, rarity: '一般', imgIcon: 'ammo_pack', stackable: true },
-    { id: 'ammo_supply_premium', name: '精品彈藥包', desc: '精品彈藥×40', price: 300, rarity: '庫存', imgIcon: 'ammo_pack', stackable: true },
-    { id: 'ammo_supply_legend',  name: '傳奇彈藥包', desc: '傳奇彈藥×50', price: 800, rarity: '傳奇', imgIcon: 'ammo_pack', stackable: true },
-    { id: 'medkit',      name: '傳奇急救包', desc: '傳奇急救包×1', price: 800, rarity: '傳奇', itemIconId: 'ifak',      stackable: true },
-    { id: 'f1',          name: '傳奇手榴彈', desc: 'F-1 手榴彈×1（傳奇）', price: 2000, rarity: '傳奇', itemIconId: 'f1', stackable: true }
+    { id: 'ammo_supply_worn',    name: '破舊彈藥包', desc: '破舊彈藥×20', price: 30,  rarity: '破舊', imgIcon: 'ammo_pack', stackable: true, ammoPack:{ rarity:'破舊', count:20 } },
+    { id: 'ammo_supply_stock',   name: '庫存彈藥包', desc: '庫存彈藥×30', price: 100, rarity: '一般', imgIcon: 'ammo_pack', stackable: true, ammoPack:{ rarity:'庫存', count:30 } },
+    { id: 'ammo_supply_premium', name: '精品彈藥包', desc: '精品彈藥×40', price: 300, rarity: '庫存', imgIcon: 'ammo_pack', stackable: true, ammoPack:{ rarity:'精品', count:40 } },
+    { id: 'ammo_supply_rare',    name: '稀有彈藥包', desc: '精品彈藥×45', price: 500, rarity: '精品', imgIcon: 'ammo_pack', stackable: true, ammoPack:{ rarity:'精品', count:45 } },
+    { id: 'ammo_supply_legend',  name: '傳奇彈藥包', desc: '傳奇彈藥×50', price: 800, rarity: '傳奇', imgIcon: 'ammo_pack', stackable: true, ammoPack:{ rarity:'傳奇', count:50 } },
+    { id: 'bandage_pack', name: '繃帶', desc: '繃帶×2', price: 20, rarity: '破舊', itemIconId: 'bandage', grantRarity:'一般', grantCount:2, stackable: true },
+    { id: 'ai2_pack',     name: 'AI-2 急救包', desc: 'AI-2 急救包×1', price: 60, rarity: '一般', itemIconId: 'ai2', grantRarity:'一般', grantCount:1, stackable: true },
+    { id: 'medkit',      name: '傳奇急救包', desc: '傳奇急救包×1', price: 800, rarity: '傳奇', itemIconId: 'ifak', grantRarity:'傳奇', grantCount:1, stackable: true },
+    { id: 'f1',          name: '傳奇手榴彈', desc: 'F-1 手榴彈×1（傳奇）', price: 2000, rarity: '傳奇', itemIconId: 'f1', grantRarity:'傳奇', grantCount:1, stackable: true }
   ]}
 ];
 

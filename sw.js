@@ -265,6 +265,13 @@ async function resolveAsset(request) {
   const path = logicalPath(url);
   if (!path) return fetch(request);
   const requestedHash = url.searchParams.get('asset');
+  /* rev-sw-network-first-unpinned: 沒有內容雜湊的請求（例如使用者自行替換的同名圖標）
+     一律網路優先並更新快取；離線／網路失敗才回落到既有快取。
+     這樣「上傳同名新檔」不需要先重建清單也能被讀到。 */
+  if (!requestedHash) {
+    try { return await cacheNetworkAsset(request, path, null); }
+    catch (e) { /* 離線時繼續走下面的快取邏輯 */ }
+  }
   if (requestedHash && /^[0-9a-f]{64}$/.test(requestedHash)) {
     const exact = await storedBlob(requestedHash);
     if (exact) return exact;

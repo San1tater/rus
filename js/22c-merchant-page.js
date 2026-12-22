@@ -172,10 +172,16 @@
     const useTier = (tier && tiers.indexOf(tier) >= 0) ? tier : '';
 
     let html = '<div class="mch-wrap">';
-    /* 頂部：左邊好感等級、右邊關閉叉（與車站／控制中心同一位置與樣式） */
-    html += '<div class="mch-top">';
-    html += '<div class="mch-lv-lbl">好感 Lv.' + s.lv + '</div>';
-    html += '<span class="mch-top-sp"></span>';
+    /* 頂部：左邊 I–V 檔位篩選鈕（＝商人等級可售的稀有度檔），右邊關閉叉。
+       不再只寫「好感 Lv.N」——等級資訊由這排檔位鈕本身表達。 */
+    const TIER_LABEL = { '破舊':'I', '一般':'II', '庫存':'III', '精品':'IV', '傳奇':'V' };
+    html += '<div class="mch-top"><div class="mch-top-lv">';
+    for (const t of ['破舊','一般','庫存','精品','傳奇']) {
+      if (tiers.indexOf(t) < 0) continue;          /* 未解鎖檔位不顯示 */
+      const on = (useTier === t) ? ' on' : '';
+      html += '<button class="mch-tier' + on + '" data-mtier="' + t + '" aria-label="' + t + '">' + TIER_LABEL[t] + '</button>';
+    }
+    html += '</div><span class="mch-top-sp"></span>';
     if(window.PageShell) html += window.PageShell.closeBtn('mch-close');
     html += '</div>';
 
@@ -324,7 +330,7 @@
           exchange: { from: from, to: to, amount: 1 },
           name: MS.CURRENCY[from].icon + ' → ' + MS.CURRENCY[to].icon,
           desc: '以 ' + MS.CURRENCY[from].name + ' 兌換 ' + MS.CURRENCY[to].name + '（含手續費）',
-          icon: '⇄', rarity: '一般', price: cost, currency: from
+          icon: '⇄', rarity: '破舊', price: cost, currency: from
         });
       }
     }

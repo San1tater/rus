@@ -793,10 +793,10 @@ function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c
 function slot(key, label, id, rar, locked, wt, cnt){
 /* rev-unify-tower-slot: 哨塔配置與車站／倉庫／配置同一套物品卡，不再自己拼「穿深」一行。 */
 if(locked){
-return '<div class="ui-card ui-card-sq fp26-locked" data-tw="' + key + '" style="align-items:center;justify-content:center;color:#5a5040;font-size:20px">🔒</div>';
+return uiActionCard(label, '🔒', { 'data-tw': key }, 'fp26-locked');
 }
 if(!id){
-return '<div class="ui-card ui-card-sq" data-tw="' + key + '" style="border:1.5px dashed #3a2f25;background:#1a1510;align-items:center;justify-content:center;color:#5a5040;font-size:20px;line-height:1;cursor:pointer">＋</div>';
+return uiActionCard(label, '＋', { 'data-tw': key });
 }
 const _def = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : ((typeof itemDef === 'function') ? itemDef(id) : null);
 const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, _def, { rarity: rar }) : [];
@@ -918,11 +918,11 @@ function _gardenTowerPickAmmo(idx, wDef){
     return AMMO[a.id].name.localeCompare(AMMO[b.id].name, 'zh-Hant');
   });
   let body = '<div class="ui-cards">';
-  body += '<div class="ui-card ui-card-empty" data-amid=""><span class="ui-card-empty-x">✕</span></div>';
+  /* 清空選項與車站選擇器同款：有「卸下」文字，不是孤零零一個叉。 */
+  body += uiActionCard('卸下', '✕', { 'data-amid': '' });
   for(const it of ammos){
     body += uiItemCard({
       id:it.id, rarity:it.rarity, clickable:false, attrs:{'data-amid':it.id},
-      nameHtml:ammoShortName(it.id, AMMO[it.id]),
       fields:uiItemFields(it.id, AMMO[it.id], {}),
       count:it.count
     });

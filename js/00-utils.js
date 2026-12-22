@@ -134,6 +134,50 @@ window.getEntityDetectableR = function(entity){
   return 80;
 };
 
+/* rev-fix-icon-content-fit: 圖標內容感知縮放（全遊戲卡片共用）。
+   很多物品 PNG 四周有大片透明留白，直接 object-fit:contain 會讓武器看起來特別小。
+   這裡量出 alpha 內容框，再把圖標放大到「內容」剛好填滿圖標區 —— 只改顯示，不改素材。 */
+window._iconAlphaBox = window._iconAlphaBox || {};
+window._fitCardIcon = function(img){
+  if(!img || img._fitCardDone) return;
+  img._fitCardDone = true;
+  const run = function(){
+    try{
+      const w = img.clientWidth, h = img.clientHeight;
+      if(!w || !h) return;
+      const nw = img.naturalWidth, nh = img.naturalHeight;
+      if(!nw || !nh) return;
+      const key = img.currentSrc || img.src;
+      let box = window._iconAlphaBox[key];
+      if(!box){
+        const cv = document.createElement('canvas'); cv.width = nw; cv.height = nh;
+        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+        const data = cx.getImageData(0, 0, nw, nh).data;
+        let x0 = nw, y0 = nh, x1 = -1, y1 = -1;
+        for(let y = 0; y < nh; y++) for(let x = 0; x < nw; x++){
+          if(data[(y * nw + x) * 4 + 3] > 8){
+            if(x < x0) x0 = x; if(x > x1) x1 = x;
+            if(y < y0) y0 = y; if(y > y1) y1 = y;
+          }
+        }
+        if(x1 < 0) return;
+        box = { x0:x0, y0:y0, x1:x1, y1:y1 };
+        window._iconAlphaBox[key] = box;
+      }
+      const cw = box.x1 - box.x0 + 1, ch = box.y1 - box.y0 + 1;
+      if(cw <= 0 || ch <= 0) return;
+      const s = Math.min(w / nw, h / nh);            /* object-fit:contain 的縮放 */
+      const k = Math.min(w / (cw * s), h / (ch * s)); /* 內容再放大到填滿 */
+      if(k > 1.02 && isFinite(k) && k < 8){
+        img.style.transformOrigin = 'center center';
+        img.style.transform = 'scale(' + k.toFixed(3) + ')';
+      }
+    }catch(e){}
+  };
+  if(img.complete && img.naturalWidth) run();
+  else img.addEventListener('load', run, { once:true });
+};
+
 /* rev-fix-detect-bubble: 「已發現的敵人」收集器（探索世界）。
    氣泡＝發現指示器，距離門檻一律取敵人自身的可被發現半徑
    （ENEMY_DETECTABLE_R：稀有度越高越難被發現，精品 90m、傳奇 45m），
