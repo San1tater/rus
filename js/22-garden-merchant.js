@@ -614,11 +614,10 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
 
 /* ===== 交易系統 ===== */
 function _tradeItemIconHtml(item, size){
-  const _is = 'width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block';
-  if(item.imgIcon) return '<img src="icons/garden/' + item.imgIcon + '.png' + assetSuffix('icons/garden/' + item.imgIcon + '.png') + '" style="' + _is + '" alt="">';
-  /* 種子包一律用同一張包裝圖（不再按 id 寫死三個，否則新增的包會退成 emoji／錯圖）。 */
+  if(item.imgIcon) return itemIconImage('icons/garden/' + item.imgIcon + '.png',size);
+  /* 種子包與其他商品都走同一個圖標幾何入口。 */
   if(item.seedPack || item.category === '種子'){
-    return '<img src="icons/garden/seeds/seed_pack.png' + assetSuffix('icons/garden/seeds/seed_pack.png') + '" style="' + _is + '" alt="">';
+    return itemIconImage('icons/garden/seeds/seed_pack.png',size);
   }
   if(item.itemIconId) return itemIcon(item.itemIconId, size);
   return '<span style="font-size:22px;line-height:1;display:inline-block;max-width:100%;max-height:100%;overflow:hidden">' + (item.icon || '📦') + '</span>';

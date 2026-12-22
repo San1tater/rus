@@ -234,7 +234,7 @@ async function updateAssets(manifest, partial) {
 }
 
 async function cacheNetworkAsset(request, path, expectedHash) {
-  const response = await fetch(request);
+  const response = await fetch(request, { cache: 'no-store' });
   if (!response.ok) return response;
   const buffer = await response.clone().arrayBuffer();
   const actualHash = await sha256Hex(buffer);

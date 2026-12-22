@@ -555,8 +555,9 @@ window.getItemIconPath = function(id){
 
 function itemIconImage(path,size){
   const s=size||24,g=window.ITEM_ICON_GEOMETRY&&window.ITEM_ICON_GEOMETRY[path];
+  const suffix=assetSuffix(path),revision=path.indexOf('icons/consumables/')===0?((suffix?'&':'?')+'v=20261223-original'):'';
   const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
-  return `<img src="${path}${assetSuffix(path)}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+  return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
 }
 function itemIcon(id,size){
   const s=size||24;

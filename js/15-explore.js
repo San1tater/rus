@@ -63,10 +63,7 @@ window._renderStealthWorld = function(){
       for(let j = 0; j < ev.content.length; j++){
         const enemy = ev.content[j];
         if(!enemy || enemy.hp <= 0) continue;
-        if(typeof enemy._initWorldX !== 'number' || !isFinite(enemy._initWorldX)){
-          enemy.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
-          enemy._initWorldX = enemy.worldX;
-        }
+        window._ensureWorldEnemyPosition(enemy,ev,j);
         worldEnemies.push(enemy);
         const enemyR = getEntityDetectableR(enemy);
         if(distance > playerR && distance > enemyR) continue;
@@ -377,7 +374,7 @@ function _nextEvent(){
   return best;
 }
 
-/* 未搜索目標是連續世界中的實際到達點：交戰可以阻停搜索，但不能把玩家推過目標。 */
+/* 可搜索狀態中的下一個到達點；交戰中的位移由還擊與掩體狀態機決定。 */
 function _nextSearchStopX(){
   const ex=window._explore;
   if(!ex||!Array.isArray(ex.nodes))return Infinity;
@@ -1304,6 +1301,24 @@ function _stealthToll(ev){
   }
 }
 
+/* 整組戰鬥事件的接觸判定：逐個敵人讀實際位置與自身可被發現半徑。
+   第一個敵人的稀有度不得代表整組，否則同組其他敵人會延遲到更近才接戰。 */
+window._eventCombatContact = function(ev,ex,playerDetectR){
+  const out={canStart:false,canPlayer:false,noticed:false,distance:Infinity};
+  if(!ev||!ex||!ev.content)return out;
+  const pw=(typeof _getPW==='function')?_getPW():null;
+  const range=(pw&&pw.def&&typeof _rangeOfWeaponDef==='function')?_rangeOfWeaponDef(pw.def):0;
+  for(let i=0;i<ev.content.length;i++){
+    const en=ev.content[i];if(!en||en.hp<=0)continue;
+    window._ensureWorldEnemyPosition(en,ev,i);
+    const d=Math.abs(en.worldX-ex.worldX);
+    if(d<out.distance)out.distance=d;
+    if(d<=playerDetectR)out.noticed=true;
+    if(range>0&&window.canEngage(range,en,d))out.canPlayer=true;
+  }
+  out.canStart=out.noticed||out.canPlayer;
+  return out;
+};
 function _trigger(ev){
   var ex=window._explore;if(ev.cleared)return;
   if(ev.type==='combat'){
@@ -1443,10 +1458,7 @@ grenades: passengerGrenadeRefs(p)
       for(let _j = 0; _j < _e.content.length; _j++){
         const _en = _e.content[_j];
         if(!_en || _en.hp <= 0 || enemies.indexOf(_en) !== -1) continue;
-        if(typeof _en._initWorldX !== 'number' || !isFinite(_en._initWorldX)){
-          _en.worldX = _e.worldX + (_j - (_e.content.length - 1) / 2) * 1.5;
-          _en._initWorldX = _en.worldX;
-        }
+        window._ensureWorldEnemyPosition(_en,_e,_j);
         /* rev-fix-concealment-not-fire: 開戰收集＝玩家當前能接戰的敵人（武器射程 ∧ 敵人自身可被發現半徑），
            或近到已經會注意到玩家的敵人。玩家隱蔽（面罩）只用於「敵人多近才發現玩家」，
            絕不反過來縮短玩家能開火的距離。 */
@@ -1909,9 +1921,13 @@ return;
     if(_cc._hurtUntil && now < _cc._hurtUntil) ts = 0;
     else {
       const _walkSpeed = _getPlayerWalkSpeed();
-      const _coverSpeed = window.CoverSystem ? window.CoverSystem.playerSpeed(_cc, _cc.allies[0], _walkSpeed, dt) : null;
-      if(_coverSpeed !== null && _coverSpeed !== undefined) ts = _coverSpeed;
-      else ts = (typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ? 0 : _walkSpeed;
+      /* 共用站定判定優先於掩體推進速度：已進武器射程就停步射擊，
+         不得由 playerSpeed 把玩家繼續往前送並觸發移動禁射。 */
+      if(typeof window._playerShouldStandStill === 'function' && window._playerShouldStandStill()) ts=0;
+      else {
+        const _coverSpeed = window.CoverSystem ? window.CoverSystem.playerSpeed(_cc, _cc.allies[0], _walkSpeed, dt) : null;
+        ts = (_coverSpeed !== null && _coverSpeed !== undefined) ? _coverSpeed : _walkSpeed;
+      }
     }
   }
   const _searchStopX = _searchWorldBlocked ? Infinity : _nextSearchStopX();
@@ -2073,15 +2089,8 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
         if(_ev.cleared || (_supportEventScan && _ev.type === 'combat') || (_searching && _ev.type !== 'combat')) continue;
         const _d = _ev.worldX - ex.worldX;
         if(_ev.type === 'combat'){
-          const _distance = Math.abs(_d);
-          /* 左側近敵同樣接戰；左右範圍外只不建立本次 session，不搬動或清除事件。 */
-          /* rev-fix-concealment-not-fire: 觸發交戰除了「敵人發現玩家」之外，
-             也要包含「玩家已經能開火」的情況（否則戴隱蔽面罩會讓狙擊槍的射程被截短）。 */
-          const _firstE = _ev.content && _ev.content.find(function(x){ return x && x.hp > 0; });
-          const _pwT = (typeof _getPW === 'function') ? _getPW() : null;
-          const _pRangeT = (_pwT && _pwT.def && typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(_pwT.def) : 0;
-          const _canPlayerT = !!(_firstE && _pRangeT > 0 && typeof window.canEngage === 'function' && window.canEngage(_pRangeT, _firstE, _distance));
-          if((_distance <= pd || _canPlayerT) && _distance <= _maxRange && _distance < _bestD){ _bestEv = _ev; _bestD = _distance; }
+          const _contactT=window._eventCombatContact(_ev,ex,pd);
+          if(_contactT.canStart&&_contactT.distance<=_maxRange&&_contactT.distance<_bestD){_bestEv=_ev;_bestD=_contactT.distance;}
         } else {
           /* 非戰鬥事件沒有發現距離；搜索點與空點在實際抵達時處理。
              判定用「有向」距離：已抵達（±0.5m 內）或已經越過都算抵達 ——

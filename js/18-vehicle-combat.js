@@ -112,9 +112,10 @@ const _VEHICLE_MAIN_AMMO = {
   '2a28':   [{ id: 'pg15v', type: 'heat' }, { id: 'og15v', type: 'he' }]
 };
 
-/* 載具彈藥的基礎傷害、破片與爆炸直接使用彈種表，不乘稀有度。
-   這裡的既有暴擊參數只決定暴擊率／暴擊倍率，不再參與基礎傷害換算。 */
+/* 載具彈藥一律視為傳奇稀有度：基礎傷害、破片與爆炸都使用傳奇乘子。
+   乘數直接取自 RARITY_MULT['傳奇']，不另寫一套數值。 */
 const VEHICLE_AMMO_RARITY = '傳奇';
+const _LEG_MULT = (typeof RARITY_MULT !== 'undefined' && RARITY_MULT[VEHICLE_AMMO_RARITY]) || 5;
 const _VEHICLE_CRIT_RATE = (typeof calcCritRate === 'function') ? calcCritRate(VEHICLE_AMMO_RARITY, VEHICLE_AMMO_RARITY) : 0.60;
 const _VEHICLE_CRIT_MULT = (typeof calcCritMult === 'function') ? calcCritMult(VEHICLE_AMMO_RARITY, VEHICLE_AMMO_RARITY) : 7.5;
 
@@ -206,18 +207,18 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     if(enemy.isStructure){
       const effect=typeof window._bossConcreteDamage==='function'?window._bossConcreteDamage(enemy,{
         hitX:P.x,penMM:0,caliberMM:0,wid:wid,ammoId:usedAmmoId,blastKey:sp.fragKey,
-        /* 破片崩落：直接使用彈種定義，不乘稀有度。 */
-        fragments:spec.frags, fragEff:Math.round(spec.eff),
-        blastMult:1, directPenMM:0
+        /* 破片崩落：載具彈藥按傳奇檔計算，結構效果同乘。 */
+        fragments:spec.frags, fragEff:Math.round(spec.eff*_LEG_MULT),
+        blastMult:_LEG_MULT, directPenMM:0
       }):null;
       res={hpLost:effect?Math.max(0,effect.hpLost):0,armorLost:0};
       if(typeof window._bossSweepStructureHit==='function')window._bossSweepStructureHit(enemy);
     } else if(enemy.isBoss){
       /* Boss 走統一管線；破片暴擊已由引擎逐片擲，此處傳 false 避免雙重。 */
       res = window._applyExplosionToBox(enemy, P, {
-        fragments: spec.frags, fragEff: Math.round(spec.eff), pen: spec.pen, maxR: sp.maxR, crit: _crit,
+        fragments: spec.frags, fragEff: Math.round(spec.eff*_LEG_MULT), pen: spec.pen, maxR: sp.maxR, crit: _crit,
         chargeKg: _chgW,
-        blastMult: 1,
+        blastMult: _LEG_MULT,
         applyBlast: function(d){
           if(typeof battle !== 'undefined' && battle){ battle.bossHp = Math.max(0, Math.round(battle.bossHp - d)); battle.damageDealt += d; }
         },
@@ -230,9 +231,9 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
     } else {
       const proxy = { hp: enemy.hp, armor: enemy.armor || 0 },_actualHp0=proxy.hp,_actualArmor0=proxy.armor;
       res = window._applyExplosionToBox(enemy, P, {
-        fragments: spec.frags, fragEff: Math.round(spec.eff), pen: spec.pen, maxR: sp.maxR, crit: _crit,
+        fragments: spec.frags, fragEff: Math.round(spec.eff*_LEG_MULT), pen: spec.pen, maxR: sp.maxR, crit: _crit,
         chargeKg: _chgW,
-        blastMult: 1,
+        blastMult: _LEG_MULT,
         applyBlast: function(d){ proxy.hp = Math.max(0, Math.round(proxy.hp - d)); },
         applyBand: function(part, dmg, pen){
           return applyDamage(proxy, dmg, pen, { part: part, armorProvider: function(p){
@@ -669,7 +670,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
   }
   if(!stats){ _restoreShotAmmo(); return false; }
 
-  const baseDmg = Math.round(stats.dmg);
+  const baseDmg = Math.round(stats.dmg * _LEG_MULT);
   const penMM = stats.penMM || 0;
   const _ammoBallistic = _usedAmmoId && typeof VEHICLE_ATGM_AMMO !== 'undefined' ? VEHICLE_ATGM_AMMO[_usedAmmoId] : null;
   const _caliberMM = (_ammoBallistic && _ammoBallistic.caliberMM) ||
@@ -769,7 +770,7 @@ const _bulletRef = window._weaponFire({
               dmg:(typeof dmg==='number')?dmg:0, directPenMM:(typeof penMM==='number')?penMM:0,
               /* 直擊穿透（炮彈）的大孔洞 → 截面削弱；破片同時崩落 */
               fragments:(_spMainW&&_spMainW.frags)?_spMainW.frags:0,
-              fragEff:(_spMainW&&_spMainW.eff)?Math.round(_spMainW.eff):0
+              fragEff:(_spMainW&&_spMainW.eff)?Math.round(_spMainW.eff*_LEG_MULT):0
             }):null;
             _hpLost=effect?Math.max(0,effect.hpLost):0;_shown=_hpLost;
             _vehicleCombatFeedback(tgt.worldX,'-'+Math.round(_shown),'armor');
@@ -939,7 +940,7 @@ window._vehicleAmmoDisplayName = function(wid, ammoId){
 };
 window._vehicleAmmoDamageValue = function(wid, ammoId){
   const stats = _getVehicleAmmoStats(wid, ammoId);
-  return stats ? Math.round(stats.dmg) : 0;
+  return stats ? Math.round(stats.dmg * _LEG_MULT) : 0;
 };
 
 /* rev-gl-atgm: 识别 GL-ATGM ammoId */
@@ -1150,7 +1151,7 @@ function _vEnsureDamage(vid){
       ammoRackDamage: 0,
       parts: /* 部件耐久（整十整百）：機槍要靠持續命中才打壞履帶／發動機（十幾發以上），
          炮彈仍是幾發到一發。依現實：履帶是最大最耐打的部件，炮塔環與乘員最脆。
-         數值直接使用新版彈藥傷害，不乘稀有度；部位仍須經各自的材質與穿深判定。
+         數值使用新版彈藥傷害，並在載具戰鬥層套用傳奇稀有度乘子；部位仍須經各自的材質與穿深判定。
          rev-fix-parts-alias: 必須複製，不能共用同一個物件（否則所有車共用一份血量）。 */
          Object.assign({}, window._VEH_PART_DEFAULT_HP),
       members: { driver: 1, gunner: 1, commander: 1, player: 1 },

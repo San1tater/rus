@@ -134,6 +134,16 @@ window.getEntityDetectableR = function(entity){
   return 80;
 };
 
+/* 事件敵人的世界座標只有這一個初始化入口，索敵、氣泡與戰鬥名單共用。 */
+window._ensureWorldEnemyPosition = function(enemy,ev,index){
+  if(!enemy)return null;
+  if(typeof enemy._initWorldX!=='number'||!isFinite(enemy._initWorldX)){
+    var count=ev&&ev.content?ev.content.length:1,i=typeof index==='number'?index:0;
+    enemy.worldX=(ev&&typeof ev.worldX==='number'?ev.worldX:0)+(i-(count-1)/2)*1.5;
+    enemy._initWorldX=enemy.worldX;
+  }
+  return enemy.worldX;
+};
 /* rev-fix-detect-bubble: 「已發現的敵人」收集器（探索世界）。
    氣泡＝發現指示器，距離門檻一律取敵人自身的可被發現半徑
    （ENEMY_DETECTABLE_R：稀有度越高越難被發現，精品 90m、傳奇 45m），
@@ -156,10 +166,7 @@ window._collectSpottedEnemies = function(ex, px){
       for(var k = 0; k < ev.content.length; k++){
         var enemy = ev.content[k];
         if(!enemy || enemy.hp <= 0) continue;
-        if(typeof enemy._initWorldX !== 'number' || !isFinite(enemy._initWorldX)){
-          enemy.worldX = ev.worldX + (k - (ev.content.length - 1) / 2) * 1.5;
-          enemy._initWorldX = enemy.worldX;
-        }
+        window._ensureWorldEnemyPosition(enemy,ev,k);
         var R = window.getEntityDetectableR(enemy);
         if(Math.abs(enemy.worldX - base) > R) continue;
         out.push(enemy);
@@ -510,7 +517,9 @@ function _updateWeaponCompression(unit,target){
 function _playerTargetForWeapon(p,w,alive){
   const range = _rangeOfWeaponDef(w.def), candidates = [];
   for(const target of alive || []){
-    if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p,target,range))) candidates.push(target);
+    /* 射程內先建立攻擊目標；掩體是否擋住、能否穿透由實彈碰撞結算。
+       不得用縮短後的 coverRange 延遲選靶，否則 120m 武器會繼續前進。 */
+    if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX))) candidates.push(target);
   }
   candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
   return candidates[0] || null;

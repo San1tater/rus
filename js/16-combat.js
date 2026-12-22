@@ -1448,10 +1448,7 @@ function _syncWorldEnemies(now){
       for(let j = 0; j < ev.content.length; j++){
         const en = ev.content[j];
         if(!en || en.hp <= 0 || _activeSet.has(en)) continue;
-        if(typeof en._initWorldX !== 'number' || !isFinite(en._initWorldX)){
-          en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
-          en._initWorldX = en.worldX;
-        }
+        window._ensureWorldEnemyPosition(en,ev,j);
         /* rev-fix-concealment-not-fire: 玩家把敵人納入交戰名單，只看「敵人自己的可被發現半徑」，
            不看玩家自身的隱蔽半徑。隱蔽（面罩）只影響「敵人多近才發現玩家」，
            絕不反過來縮短玩家能開火的距離。 */
@@ -3990,7 +3987,6 @@ window._playerShouldStandStill = function(){
   if(c._playerSwitchEnd && _now < c._playerSwitchEnd) return true;
   if(c._hurtUntil && _now < c._hurtUntil) return true;
   if(window.CoverSystem){
-    if(window.CoverSystem.shouldAdvance(p)) return false;
     if(window.CoverSystem.isInCover(p)) return true;
   }
 

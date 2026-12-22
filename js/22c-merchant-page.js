@@ -55,6 +55,7 @@
 
   /* ── 商品 ── */
   function allItems() {
+    ensureMerchantGoodsRegistered();
     const out = [];
     if (typeof MERCHANT_TRADE_ITEMS !== 'undefined') {
       for (const cat of MERCHANT_TRADE_ITEMS) {
@@ -119,7 +120,7 @@
       const total = p * qty;
       const have = currencyCount(it.currency || cur);
       html += '<div class="mch-trade-head">';
-      html += '<div class="mch-trade-ic" style="background:' + rarityBg(rarityOf(it)) + '">' + (typeof _tradeItemIconHtml === 'function' ? _tradeItemIconHtml(it, 34) : '') + '</div>';
+      html += '<div class="mch-trade-ic ui-fit-box" style="background:' + rarityBg(rarityOf(it)) + '">' + (typeof _tradeItemIconHtml === 'function' ? uiFitIconMarkup(null,_tradeItemIconHtml(it, 34),34) : '') + '</div>';
       html += '<div class="mch-trade-info"><div class="mch-trade-name">' + escapeHtml(it.name || it.id) + '</div>';
       html += '<div class="mch-trade-desc">' + escapeHtml(it.desc || '') + '</div></div>';
       /* 稀有度已由商品卡底色表達，交易區不再多一條無意義的色條（mch-trade-rar 移除）。 */
@@ -196,7 +197,8 @@
         attrs:{'data-mt':it.id},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
-        fields:[[ (owned ? '已擁有' : curIcon + fmtNum(price(it)) ), '']],
+        main:{label:owned?'已擁有':'價格',value:(owned?'已擁有':curIcon+fmtNum(price(it)))},
+        fields:[],
         countText:''
       });
     }
@@ -315,7 +317,6 @@
       }
     }
   }
-  registerExchangeItems();
 
   function registerModParts() {
     const MS = G.MerchantShop;
@@ -341,7 +342,6 @@
       for (const mm of (w.mags || [])) add('mag', String(mm), mm + ' 發彈匣');
     }
   }
-  registerModParts();
 
   /* 逐項補給：隨機包之外，玩家可直接選擇彈種、消耗品與手榴彈。
      全部仍是普通商品，使用同一個 findTradeItem／buyTradeItem 流程。 */
@@ -385,9 +385,19 @@
       }
     }
   }
-  registerDirectSupplies();
+  /* 商品只註冊一次；若腳本順序錯置，模型出現後由 allItems/open 自動補上。 */
+  var merchantGoodsRegistered=false;
+  function ensureMerchantGoodsRegistered(){
+    if(merchantGoodsRegistered||!G.MerchantShop)return;
+    merchantGoodsRegistered=true;
+    registerExchangeItems();
+    registerModParts();
+    registerDirectSupplies();
+  }
+  ensureMerchantGoodsRegistered();
 
   function openMerchantPage() {
+    ensureMerchantGoodsRegistered();
     /* 關閉叉與車站／控制中心共用 .st-x 樣式，必須先確保這份樣式已注入。 */
     if (typeof _stEnsureStyles === 'function') _stEnsureStyles();
     if (typeof preloadStaticAssets === 'function') preloadStaticAssets(['garden', 'items']);
