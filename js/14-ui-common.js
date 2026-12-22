@@ -242,6 +242,8 @@ function uiItemDisplayName(id, def){
 function uiItemMainStat(id, def, opts){
   opts = opts || {};
   if(!def) return null;
+  /* 背包這類沒有戰鬥數值的裝備：卡片上不顯示任何主數值（不再出現沒意義的 0）。 */
+  if(def.slot === 'backpack') return null;
   const rar = opts.rarity || '一般';
   if(id && typeof AMMO !== 'undefined' && AMMO[id]){
     const ad = AMMO[id];
@@ -266,7 +268,7 @@ function uiItemMainStat(id, def, opts){
     /* 手機沒有懸停：主數值必須自帶單位，否則「30」到底是射程還是傷害分不出來。 */
     return { label:'射程', value:(r != null ? String(r) + ' m' : '—') };
   }
-  if(def.armor != null){
+  if(def.armor != null && def.armor > 0){
     const av = (typeof equipArmorValue === 'function') ? equipArmorValue(id, rar) : (def.armor || 0);
     return { label:'防護值', value:fmtNum(av) };
   }
@@ -282,6 +284,8 @@ function uiItemFields(id, def, opts){
   if(!def) return out;
   const rar = opts.rarity || '一般';
   const isArmor = def.slot === 'head' || def.slot === 'face' || def.slot === 'top' || def.slot === 'pants' || def.slot === 'shoes';
+  /* 背包沒有可比較的戰鬥數值：不顯示任何欄位。 */
+  if(def.slot === 'backpack') return out;
   if(id && typeof AMMO !== 'undefined' && AMMO[id]){
     const ad = AMMO[id];
     if(ad.penMM) out.push(['穿深', fmtNum(ad.penMM) + ' mm']);
@@ -1160,18 +1164,9 @@ function _renderEquipZoneImpl(z2){
       }
       const isFixed = def && def.fixed;
       let inner = '';
+      /* 裝備區（人偶位）是「槽位」層級，不是物品詳情卡：只放圖標＋槽位名，維持原樣。 */
       if(def){
-        /* rev-unify-equip-doll: 探索裝備欄也用統一物品卡（同一套名稱／主數值／次要欄位／存量），
-           不再是「圖標 + 槽位名」的另一套寫法；槽位由位置表達，卡上顯示物品本身的資訊。 */
-        const _r = state.player.equippedRarity[key] || '一般';
-        const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, def, { rarity:_r }) : [];
-        const _cnt = (key === 'throwable' && typeof getThrowableCount === 'function') ? getThrowableCount() : null;
-        inner = uiItemCard({
-          id:id, rarity:_r, className:'ui-card-mini',
-          iconHtml:itemIcon(id, 44),
-          fields:_f,
-          countText:(_cnt != null && _cnt > 0) ? ('×' + fmtNum(_cnt)) : ''
-        });
+        inner = '<img class="slot-img" src="' + window.getItemIconPath(id) + assetSuffix(window.getItemIconPath(id)) + '" alt=""><div class="lbl">' + slotLabel(key) + '</div>';
       } else {
         inner = '<div class="nm">' + slotLabel(key) + '</div>';
       }

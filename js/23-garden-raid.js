@@ -506,9 +506,15 @@ function sample(angle){
   u._aimWorldAngleOverride=(typeof angle==='number'&&isFinite(angle))?angle:null;
   return window._withUnitWeaponPose(u,flip,u.weaponSlot,wpId,function(){var m=R.muzzle(u.weaponSlot,wpId,an,fi,flip);return m?{x:px+sc*(m.x-200),y:py+sc*(m.y-515)}:null;});
 }
-if(!point||!target||typeof target.x!=='number'||typeof target.y!=='number'){
-  u._raidAimCache=null;return sample(null);
+if(!target||typeof target.x!=='number'||typeof target.y!=='number'){
+  /* rev-fix-guard-aim-idle: 沒有目標時保留最後一次朝向，不要瞬間回到平舉。 */
+  u._raidAimCache=null;
+  return sample((typeof u._aimWorldAngleOverride==='number'&&isFinite(u._aimWorldAngleOverride))?u._aimWorldAngleOverride:null);
 }
+/* rev-fix-guard-aim-screen: 後院是螢幕座標場景，敵人沒有 worldX 時 _unitAutoAimPoint 會回 null，
+   舊版因此直接 sample(null) → 守衛無論敵人在哪裡都平舉。
+   這裡給一個軀幹高度的預設瞄準點，讓後續的 atan2 旋轉照常運作。 */
+if(!point) point={x:target.x,y:0.85,z:0};
 var ppm=sc*386/((typeof PLAYER_HEIGHT_M==='number')?PLAYER_HEIGHT_M:1.7),shoulder=_unitShoulderReference(flip);
 var tx=target.x,ty=target.y-point.y*ppm,sx=px+ppm*shoulder.x,sy=py-ppm*shoulder.y;
 var rec=u._shotRecoil,key=[wpId,an,fi,flip,px,py,tx,ty,point.x,point.y,point.z||0,rec?rec.at:0].join('|'),cached=u._raidAimCache;

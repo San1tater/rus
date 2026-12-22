@@ -616,7 +616,8 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
 function _tradeItemIconHtml(item, size){
   const _is = 'width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block';
   if(item.imgIcon) return '<img src="icons/garden/' + item.imgIcon + '.png' + assetSuffix('icons/garden/' + item.imgIcon + '.png') + '" style="' + _is + '" alt="">';
-  if(item.id === 'seed_stock' || item.id === 'seed_premium' || item.id === 'seed_legend'){
+  /* 種子包一律用同一張包裝圖（不再按 id 寫死三個，否則新增的包會退成 emoji／錯圖）。 */
+  if(item.seedPack || item.category === '種子'){
     return '<img src="icons/garden/seeds/seed_pack.png' + assetSuffix('icons/garden/seeds/seed_pack.png') + '" style="' + _is + '" alt="">';
   }
   if(item.itemIconId) return itemIcon(item.itemIconId, size);

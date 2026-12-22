@@ -235,7 +235,7 @@ function _genMap(region, pi){
         e.content = [];
         for(let m = 0; m < n; m++){
           try {
-            const inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(pick(REGIONS[region].enemies), tier, _hpMult) : null;
+            const inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(pick(REGIONS[region].enemies), tier, _hpMult, region) : null;
             if(inst) e.content.push(inst);
           } catch(x){}
         }

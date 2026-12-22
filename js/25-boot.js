@@ -442,7 +442,7 @@ var _sealsGot = {};
       var eventEnemies = [];
       for(var ei = 0; ei < n; ei++){
         var eid = pick(R.enemies);
-        var inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(eid, regionTier) : null;
+        var inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(eid, regionTier, (R && R.enemyHpMult) || 1, region) : null;
         if(!inst) continue;
         eventScore += _enemyScore(inst);
         eventEnemies.push(inst);

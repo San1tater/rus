@@ -59,7 +59,7 @@ function _pickArmorBySlot(slot){
   return keys.length ? pick(keys) : null;
 }
 
-function generateEnemyInstance(e,t, tier, hpMult){
+function generateEnemyInstance(e,t, hpMult, region){
   var b=ENEMIES[e];
   if(!b) return null;
   var rarity = rollEnemyRarity(t||1);
@@ -117,7 +117,7 @@ rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rari
     var w = pickEnemyWeapon(e, rarity, t);
     var wd = WEAPONS[w];
     if(wd){
-      var ai = getAmmoByRarity(wd.cal, rarity) || getDefaultAmmo(wd.cal);
+      var ai = (getRegionAmmoId(region, wd.cal, rarity) || getAmmoByRarity(wd.cal, rarity) || getDefaultAmmo(wd.cal));
       primaryWeapon = {
         id: w, rarity: rarity, ammoId: ai,
         ammoInMag: wd.mag, magsLeft: 2, magSize: wd.mag,
@@ -130,7 +130,7 @@ rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rari
     /* rev-fix-enemy-3mags: 枪上 1 个弹匣 + 身上 2 个 */
     if(wd2){
       var _magSize2 = wd2.mag;
-      var ai2 = getAmmoByRarity(wd2.cal, rarity) || getDefaultAmmo(wd2.cal);
+      var ai2 = (getRegionAmmoId(region, wd2.cal, rarity) || getAmmoByRarity(wd2.cal, rarity) || getDefaultAmmo(wd2.cal));
       if(wd2.slot === 'secondary'){
         secondaryWeapon = {
           id: w2, rarity: rarity, ammoId: ai2,
@@ -148,7 +148,7 @@ rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rari
           var pd = WEAPONS[pi];
           if(pd){
             var _magSizeP = pd.mag;
-            var pai = getAmmoByRarity(pd.cal, rarity) || getDefaultAmmo(pd.cal);
+            var pai = (getRegionAmmoId(region, pd.cal, rarity) || getAmmoByRarity(pd.cal, rarity) || getDefaultAmmo(pd.cal));
             secondaryWeapon = {
               id: pi, rarity: rarity, ammoId: pai,
               ammoInMag: _magSizeP, magsLeft: 2, magSize: _magSizeP,
