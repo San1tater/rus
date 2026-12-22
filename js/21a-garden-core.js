@@ -82,7 +82,7 @@ function _openApplySpecificSoilDialog(idx){
     });
   }
   const bd = openModal({ title: '選擇土地類型', body: body });
-  const rows = bd.querySelectorAll('.item-row[data-tid]');
+  const rows = bd.querySelectorAll('.ui-card[data-tid], .item-row[data-tid]');
   Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
         _applySpecialSoil(row.getAttribute('data-tid'));

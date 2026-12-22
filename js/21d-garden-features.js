@@ -844,7 +844,7 @@ function _gardenTowerPickEquip(idx, slot){
   const list = (typeof window._equipCandidates === 'function') ? window._equipCandidates(slot) : [];
   let body = '';
   if(curId){
-    body += '<div class="item-row" data-act="unequip"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">不影響其它位置</div></div></div>';
+    body += '<div class="item-row" data-act="unequip"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
   }
   if(!list.length && !curId) body += '<div class="empty-hint">尚未擁有此類裝備</div>';
   for(const it of list){
@@ -871,7 +871,7 @@ function _gardenTowerPickEquip(idx, slot){
       save(); closeModal(); _gardenTowerOpen(idx);
     };
   }
-  const rows = bd.querySelectorAll('.item-row[data-eid]');
+  const rows = bd.querySelectorAll('.ui-card[data-eid], .item-row[data-eid]');
   Array.from(rows).forEach(function(el, i){
       el.onclick = function(){
         const eid = el.getAttribute('data-eid');

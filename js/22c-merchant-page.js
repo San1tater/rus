@@ -190,7 +190,7 @@
     html += '<div class="mch-side">';
     for (const f of FILTERS) {
       const on = (cat === f.id) ? ' on' : '';
-      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 22) + '</button>';
+      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 26) + '</button>';
     }
     html += '</div>';
     /* 中間：商品區 */
@@ -270,6 +270,8 @@
     q('[data-ex]').forEach(function (b) {
       b.onclick = function () { doExchange(b.getAttribute('data-ex'), b.getAttribute('data-ex2'), 1); refresh(); };
     });
+    const closeBtn = el.querySelector('#mch-close');
+    if(closeBtn) closeBtn.onclick = function(){ if(typeof closeMerchantPage === 'function') closeMerchantPage(); };
     const lvBtn = el.querySelector('#mch-lv-open');
     if (lvBtn) {
       lvBtn.onclick = function () { G._merchantLvPanel = !G._merchantLvPanel; refresh(); };

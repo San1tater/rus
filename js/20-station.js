@@ -1244,7 +1244,7 @@ function _stPickEquip(idx, slot){
   list.sort(sortItemEntries);
   let body = '';
   const hasCur = (slot === 'primaryWeapon' && p.primaryWeapon) || (slot === 'helmet' && p.helmet) || (slot === 'body' && p.body) || (slot === 'ammoPouch' && p.ammoPouch) || (slot === 'ammoBox' && p.ammoBox);
-  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（不影響其它位置）</div></div></div>';
+  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
   if(hint) body += '<div class="empty-hint">' + hint + '</div>';
   else if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
   for(let li = 0; li < list.length; li++){

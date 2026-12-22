@@ -69,7 +69,7 @@ function _gardenPickServantForPlot(idx, type){
     }
   }
   const bd = openModal({ title: '指派' + tDef.name, body: body });
-  const rows = bd.querySelectorAll('.item-row[data-sid]');
+  const rows = bd.querySelectorAll('.ui-card[data-sid], .item-row[data-sid]');
   Array.from(rows).forEach(function(row, i){
       row.onclick = function(){
         const sid = row.getAttribute('data-sid');

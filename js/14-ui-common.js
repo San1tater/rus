@@ -200,6 +200,20 @@ function uiServantIconBadge(srv,size){
   const src = 'icons/servants/' + type + '.png';
   return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity)) + ';flex:0 0 auto"><img src="' + src + assetSuffix(src) + '" style="width:100%;height:100%;object-fit:contain" alt=""></span>';
 }
+/* 彈藥簡稱（卡片用）：去掉口徑前綴；剩下的超過兩段時取彈種簡稱
+   （例：9×18mm PM PBM gzh → PBM；7.62×39mm MAI AP → MAI AP；23×75mmR Shrapnel-10 → Shrapnel-10）。 */
+function ammoShortName(id, def){
+  const nm = String((def && def.name) || id || '');
+  let t = nm.replace(/^[^\s]*mmR?\s*/,'').trim();
+  if(!t) t = String(id || '');
+  const parts = t.split(/\s+/);
+  if(parts.length > 2){
+    const sid = String(id || '').split('_').slice(1).join('_');
+    const seg = sid.split('_')[0];
+    if(seg) t = seg.toUpperCase();
+  }
+  return t;
+}
 /* 統一物品欄位：倉庫、配置、儲備、商人、詳情全部共用同一套欄位定義與詞彙。
    規則：
    · 彈藥的「傷害」一律顯示肉傷（對軟目標的毀傷），基礎傷害只存在於彈藥表本身；
@@ -218,16 +232,19 @@ function uiItemFields(id, def, opts){
   }
   if(id && typeof AMMO !== 'undefined' && AMMO[id]){
     const ad = AMMO[id];
-    if(ad.cal) out.push(['口徑', ad.cal]);
+    if(ad.cal) out.push([ad.cal, '']);
     const flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(id, ad.dmg) : ad.dmg;
-    out.push(['傷害', fmtNum(flesh)]);
-    if(ad.penMM) out.push(['穿深', fmtNum(ad.penMM) + ' mm']);
+    out.push(['', fmtNum(flesh)]);
+    if(ad.penMM) out.push(['', fmtNum(ad.penMM) + 'mm']);
     return out;
   }
   if(def.dmg != null) out.push(['傷害', fmtNum(def.dmg)]);
   if(!isArmor && def.penMM) out.push(['穿深', fmtNum(def.penMM) + ' mm']);
   if(def.mag) out.push(['彈匣', fmtNum(def.mag)]);
-  if(def.range) out.push(['射程', fmtNum(def.range) + ' m']);
+  if(def.range && typeof getDisplayStat === 'function'){
+    const r = getDisplayStat(id, (opts && opts.rarity) || '一般', 'range');
+    if(r != null) out.push(['射程', r + ' m']);
+  }
   return out;
 }
 function uiItemFieldsText(id, def, opts, sep){
@@ -254,9 +271,11 @@ function uiItemCard(opts){
   const name = opts.name != null ? opts.name : (def ? def.name : id);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
   const fields = opts.fields || uiItemFields(id, def, opts);
+  /* 欄位只放數值（不加中文字，否則卡片顯示不全）；欄位名在詳情頁看。 */
   let flHtml = '';
   for(const f of fields){
-    flHtml += '<span class="ui-card-f">' + escapeHtml(String(f[0])) + ' ' + escapeHtml(String(f[1])) + '</span>';
+    const v = (f[0] === '' || f[0] == null) ? f[1] : (f[1] === '' || f[1] == null ? f[0] : (f[0] + ' ' + f[1]));
+    flHtml += '<span class="ui-card-f">' + escapeHtml(String(v)) + '</span>';
   }
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '');
@@ -356,7 +375,7 @@ function uiBindItemGroups(bd,opts){
   opts = opts || {};
   if(!bd) return;
   uiBindCategoryHeaders(bd);
-  bd.querySelectorAll('.item-row[data-iid]').forEach(function(row){
+  bd.querySelectorAll('.ui-card[data-iid], .item-row[data-iid]').forEach(function(row){
     row.onclick = function(){
       const id = row.dataset.iid, rarity = row.dataset.irar || '一般';
       if(typeof opts.onItem === 'function') opts.onItem(id,rarity,row);
@@ -451,7 +470,7 @@ function openTacticalAmmoPicker(slot){
       const ad = (typeof AMMO !== 'undefined' && AMMO[it.id]) ? AMMO[it.id] : null;
       const flesh = (ad && typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(it.id, ad.dmg) : (ad ? ad.dmg : 0);
       const pen = ad ? (ad.penMM || 0) : 0;
-      const short = String(it.def && it.def.name || it.id).replace(/^[^\s]*mm\s*/,'');
+      const short = ammoShortName(it.id, it.def);
       body += uiItemCard({
         id:it.id, rarity:it.rarity, on:it.isCurrent,
         attrs:{'data-tactical-id':it.id,'data-tactical-rar':it.rarity},
@@ -510,7 +529,8 @@ function openSlotDetail(slot){
       if(def.modes) body += uiStatLine('射擊模式',_fireModeLabel(def));
     }
     if(slot === 'melee') body += uiStatLine('每輪攻擊',getMeleeHits(def.rpm) + ' 次');
-    if(def.armor != null) body += uiStatLine('護甲值',armorBreakdownText(id, rar));
+    /* 只有真正帶護甲值的部位才顯示（褲子／鞋子／部分面罩沒有護甲值，不再空掛一欄）。 */
+    if(def.armor != null && armorBreakdownText(id, rar)) body += uiStatLine('護甲值',armorBreakdownText(id, rar));
     if(def.detectableMult != null) body += uiStatLine('被發現距離',formatDetectableMult(getDisplayStat(id,rar,'detectableMult')));
     body += uiStatLine('重量',getItemWeight(id, rar).toFixed(2) + ' kg');
     if(def.explosive) body += uiStatLine('特性',slot === 'throwable' ? '爆炸群傷' : '爆炸（群傷）',{valueStyle:'color:#e05252'});

@@ -1368,9 +1368,8 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   color:#a89a85;display:flex;align-items:center;justify-content:center}
 .mch-cat.on{color:#e8a33d;border-color:#e8a33d;background:#241d16}
 .mch-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
-.mch-goods{flex:1;min-height:0;overflow-y:auto;display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;align-content:start;padding:2px}
-.mch-trade{flex:0 0 auto;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px;min-height:92px}
+.mch-goods{flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start;padding:2px}
+.mch-trade{flex:0 0 auto;width:100%;height:128px;overflow:hidden;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px}
 .mch-trade-empty{font-size:11px;color:#5a5040;text-align:center;padding:14px 0}
 .mch-trade-head{display:flex;align-items:center;gap:8px}
 .mch-trade-ic{width:34px;height:34px;flex:0 0 auto;border-radius:5px;display:flex;align-items:center;justify-content:center}
@@ -1422,7 +1421,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ui-card-nm{position:absolute;top:3px;left:5px;right:5px;font-size:11px;line-height:1.15;
-  text-align:left;color:#f4ecdc;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  text-align:left;color:#ffffff;text-shadow:0 1px 2px rgba(0,0,0,.75);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ui-card-ic{width:44px;height:44px;display:flex;align-items:center;justify-content:center;margin-top:8px}
 .ui-card-ic img{max-width:100%;max-height:100%;object-fit:contain}
 .ui-card-fl{position:absolute;left:6px;bottom:4px;right:52px;text-align:left;font-size:10px;
@@ -1436,3 +1435,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .st-pd-slot-f{position:absolute;left:4px;right:4px;bottom:16px;font-size:9px;line-height:1.2;
   color:#c8b89a;max-height:22px;overflow:hidden}
 .st-pd-slot-cnt{position:absolute;right:4px;bottom:2px;font-size:11px;font-weight:bold;color:#fff}
+
+/* 商人頁：關閉鈕 */
+.mch-close{position:absolute;top:6px;right:6px;z-index:5;width:28px;height:28px;border-radius:5px;
+  border:1px solid #2a231c;background:#151210;color:#c8b89a;font-size:14px;line-height:1}
