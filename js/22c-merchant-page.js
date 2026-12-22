@@ -107,7 +107,7 @@
     const MS = G.MerchantShop;
     const tid = G._merchantSelectedId;
     const it = tid ? (allItems().find(function (x) { return x.id === tid; }) || null) : null;
-    const cur = 'food';
+    const cur = it ? (it.currency || 'food') : 'food';
     const curName = (MS && MS.CURRENCY && MS.CURRENCY[cur]) ? MS.CURRENCY[cur].name : '食物';
     let html = '';
     if (!it) {
@@ -147,23 +147,7 @@
     return html;
   }
 
-  /* ── 等級面板（升級入口） ── */
-  function levelPanelHtml() {
-    const s = shop(), MS = G.MerchantShop;
-    const lv = s.lv;
-    let html = '<div class="mch-lv-panel">';
-    html += '<div class="mch-lv-row">Lv.<b>' + lv + '</b>／50　經驗 ' + fmtNum(s.xp) + '/' + fmtNum(xpNeed(lv)) + '</div>';
-    if (MS) {
-      html += '<div class="mch-lv-row">支付折扣 ' + Math.round(MS.LEVEL.discount(lv) * 100) + '% · 補貨速度 +' + Math.round((MS.LEVEL.restockSpeed(lv) - 1) * 100) + '%</div>';
-      html += '<div class="mch-lv-row">可售檔位：' + MS.LEVEL.unlockedRarities(lv).join('／') + '</div>';
-      html += '<div class="mch-lv-row mch-lv-next">下一檔：Lv.' + ((Math.floor((lv - 1) / 10) + 1) * 10 + 1) + '</div>';
-    }
-    html += '<div class="mch-lv-row">已解鎖改裝配件 ' + Object.keys(s.unlockedParts || {}).length + ' 項</div>';
-    html += '</div>';
-    return html;
-  }
-
-  /* ── 頁面 ── */
+    /* ── 頁面 ── */
   function pageHtml() {
     const s = shop(), MS = G.MerchantShop;
     const cat = G._merchantCat || 'all';
@@ -222,8 +206,6 @@
     html += '</div>';   /* mch-body 結束 */
     /* 底部：固定交易區（滿頁面寬度，是 mch-body 的兄弟節點，不是橫排裡的第三欄） */
     html += '<div class="mch-trade" id="mch-trade">' + tradePanelHtml() + '</div>';
-    /* 等級面板（點等級按鈕展開） */
-    if (G._merchantLvPanel) html += '<div class="mch-lv-wrap" id="mch-lv-wrap">' + levelPanelHtml() + '</div>';
     html += '</div>';
     return html;
   }
@@ -272,10 +254,6 @@
       b.onclick = function () { doExchange(b.getAttribute('data-ex'), b.getAttribute('data-ex2'), 1); refresh(); };
     });
     if(window.PageShell) window.PageShell.bindClose(el, 'mch-close', 'merchant');
-    const lvBtn = el.querySelector('#mch-lv-open');
-    if (lvBtn) {
-      lvBtn.onclick = function () { G._merchantLvPanel = !G._merchantLvPanel; refresh(); };
-    }
   }
 
   function refresh() {
@@ -364,6 +342,50 @@
     }
   }
   registerModParts();
+
+  /* 逐項補給：隨機包之外，玩家可直接選擇彈種、消耗品與手榴彈。
+     全部仍是普通商品，使用同一個 findTradeItem／buyTradeItem 流程。 */
+  function registerDirectSupplies() {
+    const MS = G.MerchantShop;
+    if (!MS) return;
+    const tiers = ['破舊','一般','庫存','精品','傳奇'];
+    if (typeof AMMO !== 'undefined') {
+      for (const id of Object.keys(AMMO)) {
+        const d = AMMO[id];
+        if (!d || !d.cal || d.enemyOnly) continue;
+        const rarity = tiers.indexOf(d.rarity) >= 0 ? d.rarity : '一般';
+        const tier = tiers.indexOf(rarity);
+        MS.register({
+          id:'supply_ammo_'+id, category:'彈藥', itemIconId:id,
+          name:(typeof ammoShortName==='function'?ammoShortName(id,d):d.name),
+          desc:d.name+'，每組 10 發', rarity:rarity, grantRarity:rarity, grantCount:10,
+          price:30+50*tier, currency:'food', stackable:true
+        });
+      }
+    }
+    if (typeof CONSUMABLES !== 'undefined') {
+      for (const id of Object.keys(CONSUMABLES)) {
+        const d=CONSUMABLES[id];if(!d)continue;
+        const heal=Number(d.heal)||0;
+        const rarity=heal<=30?'破舊':(heal<=70?'一般':(heal<=120?'庫存':(heal<=180?'精品':'傳奇')));
+        const tier=tiers.indexOf(rarity);
+        MS.register({id:'supply_consumable_'+id,category:'消耗品',itemIconId:id,
+          name:d.name,desc:d.name+'×1',rarity:rarity,grantRarity:rarity,grantCount:1,
+          price:Math.max(10,Math.round(heal*(tier+1))),currency:'food',stackable:true});
+      }
+    }
+    if (typeof WEAPONS !== 'undefined') {
+      const throwTier={f1:'一般',rgd5:'一般',rgo:'庫存',rgn:'庫存',vog17:'精品',vog25:'精品'};
+      for (const id of Object.keys(WEAPONS)) {
+        const d=WEAPONS[id];if(!d||d.slot!=='throwable'||d.enemyOnly)continue;
+        const rarity=throwTier[id]||'一般',tier=tiers.indexOf(rarity);
+        MS.register({id:'supply_throwable_'+id,category:'消耗品',itemIconId:id,
+          name:d.name,desc:d.name+'×1',rarity:rarity,grantRarity:rarity,grantCount:1,
+          price:120+100*Math.max(0,tier),currency:'food',stackable:true});
+      }
+    }
+  }
+  registerDirectSupplies();
 
   function openMerchantPage() {
     /* 關閉叉與車站／控制中心共用 .st-x 樣式，必須先確保這份樣式已注入。 */

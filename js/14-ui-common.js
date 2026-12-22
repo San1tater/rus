@@ -334,6 +334,11 @@ function uiItemFieldsText(id, def, opts, sep){
   const s = sep || ' · ';
   return f.map(function(x){ return escapeHtml(String(x[0])) + ' ' + escapeHtml(String(x[1])); }).join(s);
 }
+/* 卡片與槽位共用同一個圖標出口：移除 itemIcon 的固定 px，保留靜態幾何變數。 */
+function uiFitIconMarkup(id,iconHtml,size){
+  let icon=iconHtml!=null?String(iconHtml):(id?itemIcon(id,size||44):'');
+  return icon?icon.replace(/width:\s*\d+(?:\.\d+)?px\s*;\s*height:\s*\d+(?:\.\d+)?px\s*;?/g,''):'';
+}
 /* 統一物品卡：全遊戲的物品列表／選擇器都用它（手機為主，不靠懸停）。
    版式：名稱左上、圖標居中放大、欄位左下、存量右下、稀有度靠底色。 */
 function uiItemCard(opts){
@@ -342,39 +347,26 @@ function uiItemCard(opts){
   const rarity = opts.rarity || '一般';
   const def = id && typeof itemDef === 'function' ? itemDef(id) : null;
   const attrs = Object.assign({}, opts.attrs || {});
-  /* 類別標記供 CSS 做層級內的統一微調（眼鏡／面罩略收、頭盔護甲略放），不改素材。 */
+  /* data-cat 只標記物品層級；所有圖標共用同一套靜態幾何。 */
   if(def && def.slot && !attrs['data-cat']) attrs['data-cat'] = def.slot;
   if(opts.clickable !== false && id){
     if(!attrs['data-iid']) attrs['data-iid'] = id;
     if(!attrs['data-irar']) attrs['data-irar'] = rarity;
   }
   const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
-  let icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id, 44) : '');
-  /* rev-fix-card-icon-inline: itemIcon 會把 44px 寫進 inline style，把卡片圖標鎖死。
-     卡片圖標的尺寸一律由 CSS（圖標區）決定，這裡剝掉 inline 的寬高。 */
-  if(icon){
-    icon = icon.replace(/width:\s*\d+(?:\.\d+)?px\s*;\s*height:\s*\d+(?:\.\d+)?px\s*;?/g, '');
-  }
-  /* 所有卡片圖標都接內容感知縮放（透明留白不再吃掉顯示面積） */
-  /* 不再做「載入後再放大」的動態縮放：那會在打开仓库时看到明显的圖標跳變。
-     圖標尺寸由圖標區的 CSS 統一決定。 */
+  let icon = uiFitIconMarkup(id,opts.iconHtml,44);
   const bg = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
   const name = opts.name != null ? opts.name : uiItemDisplayName(id, def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
   /* 卡片欄位：只放數值（不加中文字），口徑不重複（圖標與詳情已有）。 */
   const main = opts.main || uiItemMainStat(id, def, opts);
   const _f = opts.fields || uiItemFields(id, def, opts);
-  let flHtml = '';
-  /* 主數值放大（每種物品只有一種排法：武器＝射程、投擲＝單發×破片數、彈藥＝傷害、護甲＝防護值）
-     主數值獨佔一行、不與存量共用寬度，也不再被截成「12…」；次要欄位才與存量同列。 */
-  if(main) flHtml += '<span class="ui-card-f ui-card-dmg" title="' + escapeHtml(String(main.label)) + '">' + escapeHtml(String(main.value)) + '</span>';
   let subHtml = '';
   for(let _i = 0; _i < _f.length; _i++){
     const f = _f[_i];
     const v = (f[1] === '' || f[1] == null) ? f[0] : f[1];
     subHtml += '<span class="ui-card-f">' + escapeHtml(String(v)) + '</span>';
   }
-  if(subHtml) flHtml += '<div class="ui-card-fsub">' + subHtml + '</div>';
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '') + (count ? ' has-cnt' : '');
   /* 底部資訊區：主數值一行；次要欄位 + 存量同一行（存量靠右）。不再用絕對定位互壓。 */
@@ -386,7 +378,7 @@ function uiItemCard(opts){
   }
   return '<div class="' + cls + '"' + attrText + (bg ? ' style="background:' + escapeHtml(bg) + '"' : '') + '>'
     + '<div class="ui-card-nm">' + nameHtml + '</div>'
-    + '<div class="ui-card-ic">' + icon + '</div>'
+    + '<div class="ui-card-ic ui-fit-box">' + icon + '</div>'
     + (foot ? '<div class="ui-card-fl">' + foot + '</div>' : '')
     + '</div>';
 }
@@ -411,7 +403,7 @@ function uiItemSlot(opts){
   const bg = id ? rarityBg(rar) : '';
   let inner = '<div class="st-pd-slot-lbl">' + escapeHtml(String(opts.label || '')) + '</div>';
   if(opts.locked) inner += '<div class="st-pd-slot-icon empty">🔒</div>';
-  else if(id) inner += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
+  else if(id) inner += '<div class="st-pd-slot-icon ui-fit-box" style="background:' + bg + '">' + uiFitIconMarkup(id,null,60) + '</div>';
   else inner += '<div class="st-pd-slot-icon empty">＋</div>';
   if(opts.countText) inner += '<div class="st-pd-slot-wt">' + escapeHtml(String(opts.countText)) + '</div>';
   return '<div class="st-pd-slot' + (id ? ' filled' : '') + (opts.locked ? ' fp26-locked' : '') + (opts.className ? ' ' + opts.className : '') + '"'

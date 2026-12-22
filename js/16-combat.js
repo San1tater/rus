@@ -1489,10 +1489,17 @@ function _aimWeaponId(unit){
   if(unit.weapon&&unit.weapon.id)return unit.weapon.id;
   var aw=_pmActiveWeapon(unit);return aw?aw.id:null;
 }
+function _combatAimTarget(unit,candidates){
+  /* _attackTarget 由實際射擊入口在瞄準就緒判定前設定。共用更新必須沿用
+     這個目標，不能另選最近敵人，再在開火時切回另一個目標。 */
+  const requested=unit&&unit._attackTarget;
+  if(requested&&requested.hp>0&&!requested._retreating&&Array.isArray(candidates)&&candidates.indexOf(requested)>=0)return requested;
+  return _nearestDiscoveredTarget(unit,candidates);
+}
 function _updateAimPoints(c,now){
   if(!c)return;
-  for(const unit of c.allies){var target=_nearestDiscoveredTarget(unit,c.enemies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
-  for(const unit of c.enemies){var target=_nearestDiscoveredTarget(unit,c.allies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
+  for(const unit of c.allies){var target=_combatAimTarget(unit,c.enemies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
+  for(const unit of c.enemies){var target=_combatAimTarget(unit,c.allies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
 }
 
 function _tickAI(dt, now){
@@ -1644,17 +1651,6 @@ function _autoFireFoot(now){
     }
     if(!_threw){
       const selection = _playerWeaponForTargets(p,alive,now), w = selection.weapon, target = selection.target;
-      /* rev-diag-fire-reason: 玩家開火異常排查用。
-         只在「有敵人、但這一幀沒有開火」時節流記錄原因，不改變任何判定。 */
-      if(!(w && w.def && target) && !window.__fireReasonAt) window.__fireReasonAt = 0;
-      if(!(w && w.def && target) && performance.now() - window.__fireReasonAt > 1200){
-        window.__fireReasonAt = performance.now();
-        try{ console.warn('[fire-reason] no-target-or-weapon', JSON.stringify({
-          hasWeapon: !!(w && w.def), hasTarget: !!target, alive: alive.length,
-          moving: _playerWorldMoving, mag: c._playerMag ? c._playerMag.inMag : null,
-          slot: c._activeSlot, mode: window._explore && window._explore.mode
-        })); }catch(e){}
-      }
       if(w && w.def && target){
         const cap = _skillPointCap(w.def,target,p);
         if(cap && (c._chainShots || 0) >= cap){

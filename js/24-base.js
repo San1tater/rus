@@ -422,57 +422,7 @@ function openPreference(){
    軍械庫
    ============================================================ */
 function _getArmoryProduction(){
-  const armoryLv = getBuildingLv('armory');
-  if(armoryLv <= 0) return null;
-  const genLv = getBuildingLv('generator');
-  const genMult = 1 + genLv * 0.2;
-  const intervalMs = 3 * 60 * 1000 / genMult;
-  let targetRarity = '一般';
-  if(armoryLv <= 10) targetRarity = '破舊';
-  else if(armoryLv <= 20) targetRarity = '一般';
-  else if(armoryLv <= 35) targetRarity = '庫存';
-  else targetRarity = '精品';
-  const _targetIdx = RARITY_ORDER.indexOf(targetRarity);
-  const pw = equippedWeapon('primary');
-  const sw = equippedWeapon('secondary');
-  const cals = [];
-  if(pw && pw.def.cal) cals.push(pw.def.cal);
-  if(sw && sw.def.cal && (!pw || sw.def.cal !== pw.def.cal)) cals.push(sw.def.cal);
-  if(!cals.length) cals.push('9x19');
-  const cntMult = Math.max(1, Math.ceil(armoryLv / 8));
-  const items = [];
-  for(const cal of cals){
-    const ammos = Object.keys(AMMO).filter(function(k){ return AMMO[k].cal === cal; });
-    if(!ammos.length) continue;
-    const _cands = [];
-    let _minDiff = 999;
-    for(const a of ammos){
-      const aIdx = RARITY_ORDER.indexOf(AMMO[a].rarity);
-      if(aIdx < 0) continue;
-      const d = Math.abs(aIdx - _targetIdx);
-      if(d < _minDiff){ _minDiff = d; _cands.length = 0; _cands.push(a); }
-      else if(d === _minDiff){ _cands.push(a); }
-    }
-    if(_cands.length){
-      const chosen = _cands[0];
-      const perPeriodMin = 3 * cntMult;
-      const perPeriodMax = 6 * cntMult;
-      const perHourMin = Math.round(3600000 / intervalMs * perPeriodMin);
-      const perHourMax = Math.round(3600000 / intervalMs * perPeriodMax);
-      items.push({
-        cal: cal,
-        ammoId: chosen,
-        name: AMMO[chosen].name,
-        rarity: targetRarity, /* 展示與實際入庫一致：稀有度跟建築等級走 */
-        perPeriodMin: perPeriodMin,
-        perPeriodMax: perPeriodMax,
-        perHourMin: perHourMin,
-        perHourMax: perHourMax,
-        intervalSec: Math.round(intervalMs / 1000)
-      });
-    }
-  }
-  return { armoryLv: armoryLv, targetRarity: targetRarity, items: items };
+  return typeof window.getArmoryProductionPlan==='function'?window.getArmoryProductionPlan():null;
 }
 
 function openArmoryInfo(){

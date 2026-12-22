@@ -628,6 +628,8 @@ function findTradeItem(id){
   for(const cat of MERCHANT_TRADE_ITEMS){
     for(const it of cat.items){ if(it.id === id) return it; }
   }
+  const registered=window.MerchantShop&&window.MerchantShop.ITEMS;
+  if(registered)for(const it of registered){if(it.id===id)return it;}
   return null;
 }
 
@@ -758,8 +760,8 @@ function buyTradeItem(itemId, qty){
       }
     } else if(item.ammoPack){
       const rarity = item.ammoPack.rarity, count = item.ammoPack.count;
-      /* rev-enemy-only: 敵方專用彈頭不進補給池 */
-      const ids = Object.keys(AMMO).filter(function(k){ return AMMO[k].rarity === rarity && !AMMO[k].enemyOnly; });
+      /* 稀有度是本次貨品檔位，不是彈種定義：所有玩家可用彈種都可入包。 */
+      const ids = Object.keys(AMMO).filter(function(k){ return AMMO[k] && AMMO[k].cal && !AMMO[k].enemyOnly; });
       for(let q = 0; q < qty; q++){
         if(!ids.length) break;
         const aid = ids[Math.floor(Math.random() * ids.length)];

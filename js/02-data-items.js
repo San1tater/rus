@@ -236,11 +236,9 @@ window.ammoFleshDamage = ammoFleshDamage;
    - 單發護板消耗與戰鬥結算同一條規則（見 09-damage.js applyDamage）：
      護板損耗＝基礎傷害 × 消耗穿深比例，比例＝min(總穿深, 護板等效) ÷ 總穿深；
      穿過去時只有打穿護板的那段穿深算在護板上，穿不過去時整發能量砸在護板上。
-   - 參考彈一律取「一般」檔：護板結構容量與彈藥稀有度無關（稀有度是戰鬥層的乘子）。
+   - 參考彈與實際彈藥的基礎傷害都不乘稀有度；稀有度只用於取得檔位、交易價值及既有暴擊參數。
    - 可承受發數依現實抗彈發數取整，耐久＝單發護板消耗 × 可承受發數，逐級單調遞增：
-     L1 270、L2 420、L3 560、L4 680、L5 810、L6 980（六級不再跳躍過大）。
-   - 彈藥數值本身不乘稀有度乘子；單發傷害＝基礎傷害 × 該彈種稀有度倍率，
-     因為戰鬥中實際造成的就是這個數字。 */
+     L1 270、L2 420、L3 560、L4 680、L5 810、L6 980（六級不再跳躍過大）。 */
 const ARMOR_REFERENCE_ROUNDS={
   /* 參考彈＝該級護甲在現實中對應的典型威脅（口徑逐級變大），
      可承受發數依現實抗彈發數取整（參考彈越重、單發毀傷越大，能扛的發數越少），
@@ -257,8 +255,7 @@ function armorRoundConsumption(round,mm){
   if(!round||!mm)return 0;
   const penetration=round.penMM||0;
   if(penetration<=0)return 0;
-  const mult=(typeof RARITY_MULT!=='undefined'&&RARITY_MULT[round.rarity])||1;
-  const dmg=Math.round(round.dmg*mult);
+  const dmg=Math.round(round.dmg);
   /* 與 09-damage.js applyDamage 同一條護板損耗規則：
      消耗穿深比例＝min(總穿深, 護板等效) ÷ 總穿深，再乘基礎傷害。
      穿不過去（總穿深 ≤ 護板等效）時彈藥全部能量砸在護板上 → 比例 1。 */
@@ -556,30 +553,29 @@ window.getItemIconPath = function(id){
   return 'icons/items/' + id + '.png';
 };
 
+function itemIconImage(path,size){
+  const s=size||24,g=window.ITEM_ICON_GEOMETRY&&window.ITEM_ICON_GEOMETRY[path];
+  const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
+  return `<img src="${path}${assetSuffix(path)}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+}
 function itemIcon(id,size){
   const s=size||24;
   if(!id) return "";
   if(typeof SEEDS!=="undefined" && SEEDS[id]){
     const _img = SEEDS[id].img || id;
-    const _p = "icons/garden/seeds/" + _img + ".png";
-    return `<img src="${_p}${assetSuffix(_p)}" style="width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+    return itemIconImage("icons/garden/seeds/" + _img + ".png",s);
   }
   if(typeof CROPS!=="undefined" && CROPS[id]){
     const _img = CROPS[id].img || id;
-    const _p = "icons/garden/crops/" + _img + ".png";
-    return `<img src="${_p}${assetSuffix(_p)}" style="width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+    return itemIconImage("icons/garden/crops/" + _img + ".png",s);
   }
   if(MATERIAL_EMOJI[id]) return `<span style="font-size:${Math.round(s*0.85)}px;line-height:1;display:inline-block">${MATERIAL_EMOJI[id]}</span>`;
   const ammoDef=AMMO[id];
   if(ammoDef && ammoDef.cal){
     const f=AMMO_ICON_BY_CAL[ammoDef.cal];
-    if(f){
-      const _p = "icons/ammo/" + f;
-      return `<img src="${_p}${assetSuffix(_p)}" style="width:${s}px;height:${s}px;object-fit:contain" alt="">`;
-    }
+    if(f)return itemIconImage("icons/ammo/" + f,s);
   }
-  const _p = window.getItemIconPath(id);
-  return `<img src="${_p}${assetSuffix(_p)}" style="width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+  return itemIconImage(window.getItemIconPath(id),s);
 }
 function seedImgHtml(seedId, size){
   const s = (typeof SEEDS !== 'undefined') ? SEEDS[seedId] : null;

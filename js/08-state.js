@@ -2006,6 +2006,39 @@ function pushLog(html, items, type, data){
 }
 
 // ===== 建築 tick / 製造 / 離線建築結算（rev-fix-position: 从 25-boot.js 移入） =====
+/* 軍械庫唯一生產計畫：預覽、線上 tick、離線結算不得各自選彈或改數量。
+   每個主／副武器口徑固定生產一款「定義檔位最接近目標」的彈；不是逐批隨機彈種。 */
+window.getArmoryProductionPlan = function(level){
+  const armoryLv=Math.max(0,Math.min(50,(typeof level==='number'?level:getBuildingLv('armory'))|0));
+  if(armoryLv<=0)return null;
+  const genLv=getBuildingLv('generator'),genMult=1+genLv*.2;
+  const intervalMs=3*60*1000/genMult;
+  const targetRarity=armoryLv<=10?'破舊':(armoryLv<=20?'一般':(armoryLv<=35?'庫存':'精品'));
+  const targetIdx=RARITY_ORDER.indexOf(targetRarity);
+  const pw=equippedWeapon('primary'),sw=equippedWeapon('secondary'),cals=[];
+  if(pw&&pw.def.cal)cals.push(pw.def.cal);
+  if(sw&&sw.def.cal&&(!pw||sw.def.cal!==pw.def.cal))cals.push(sw.def.cal);
+  if(!cals.length)cals.push('9x19');
+  const mult=Math.max(1,Math.ceil(armoryLv/5)),items=[];
+  for(const cal of cals){
+    const candidates=[];let minDiff=999;
+    for(const id of Object.keys(AMMO)){
+      if(!AMMO[id]||AMMO[id].cal!==cal)continue;
+      const idx=RARITY_ORDER.indexOf(AMMO[id].rarity);if(idx<0)continue;
+      const diff=Math.abs(idx-targetIdx);
+      if(diff<minDiff){minDiff=diff;candidates.length=0;candidates.push(id);}
+      else if(diff===minDiff)candidates.push(id);
+    }
+    if(!candidates.length)continue;
+    const ammoId=candidates[0],perPeriodMin=5*mult,perPeriodMax=10*mult;
+    items.push({cal:cal,ammoId:ammoId,name:AMMO[ammoId].name,rarity:targetRarity,
+      perPeriodMin:perPeriodMin,perPeriodMax:perPeriodMax,
+      perHourMin:Math.round(3600000/intervalMs*perPeriodMin),
+      perHourMax:Math.round(3600000/intervalMs*perPeriodMax),
+      intervalMs:intervalMs,intervalSec:Math.round(intervalMs/1000)});
+  }
+  return{armoryLv:armoryLv,targetRarity:targetRarity,intervalMs:intervalMs,items:items};
+};
 window.buildingTick = function(){
   var now = Date.now();
   /* rev-fix-auto-recover: 載員重傷 / 載具維修到期後自動恢復滿血。
@@ -2054,43 +2087,13 @@ window.buildingTick = function(){
   }
   var armoryLv = getBuildingLv("armory");
   if(armoryLv > 0){
-    var aLast = state.armoryLastTick || 0;
-    var aInt = 3 * 60 * 1000 / genMult;
-    if(now - aLast >= aInt){
-      var times = Math.floor((now - aLast) / aInt);
-      var tRar = "一般";
-      if(armoryLv <= 10) tRar = "破舊"; else if(armoryLv <= 20) tRar = "一般"; else if(armoryLv <= 35) tRar = "庫存"; else tRar = "精品";
-      var _ti = RARITY_ORDER.indexOf(tRar);
-      var pw = equippedWeapon("primary");
-      var sw = equippedWeapon("secondary");
-      var cals = [];
-      if(pw && pw.def.cal) cals.push(pw.def.cal);
-      if(sw && sw.def.cal && (!pw || sw.def.cal !== pw.def.cal)) cals.push(sw.def.cal);
-      if(!cals.length) cals.push("9x19");
-      for(var t=0; t<times; t++){
-        for(var ci=0; ci<cals.length; ci++){
-          var cal = cals[ci];
-          var ammos = Object.keys(AMMO).filter(function(k){ return AMMO[k].cal === cal; });
-          if(!ammos.length) continue;
-          var cands = [];
-          var minD = 999;
-          for(var ai=0; ai<ammos.length; ai++){
-            var aIdx = RARITY_ORDER.indexOf(AMMO[ammos[ai]].rarity);
-            if(aIdx < 0) continue;
-            var dd = Math.abs(aIdx - _ti);
-            if(dd < minD){ minD = dd; cands.length = 0; cands.push(ammos[ai]); }
-            else if(dd === minD){ cands.push(ammos[ai]); }
-          }
-          if(cands.length){
-            var chosen = cands[0];
-            var acnt = rndInt(5, 10) * Math.max(1, Math.ceil(armoryLv / 5));
-            /* rev-fix-armory-rarity: 產出稀有度＝建築等級對應的目標檔位（tRar），
-               不再寫死彈種定義裡的檔位（否則高等級軍械庫也只產低檔彈，梯度失效）。 */
-            invAdd(chosen, tRar, acnt);
-          }
-        }
+    var plan=window.getArmoryProductionPlan(armoryLv),aLast=state.armoryLastTick||0,aInt=plan.intervalMs;
+    if(now-aLast>=aInt){
+      var times=Math.floor((now-aLast)/aInt);
+      for(var t=0;t<times;t++)for(const item of plan.items){
+        invAdd(item.ammoId,item.rarity,rndInt(item.perPeriodMin,item.perPeriodMax));
       }
-      state.armoryLastTick = aLast + times * aInt;
+      state.armoryLastTick=aLast+times*aInt;
     }
   }
   /* rev-fix-craft-independent: 优先跑 processCrafting，任何异常不影响 */
@@ -2161,40 +2164,15 @@ function _offlineBuildingSettle(now, baseTime){
 
   const armoryLv = getBuildingLv('armory');
   if(armoryLv > 0){
-    const interval = 3 * 60 * 1000 / genMult;
-    const last = Math.max(state.armoryLastTick || 0, baseTime);
-    if(now - last >= interval){
-      const times = Math.floor((now - last) / interval);
-      let targetRarity = '一般';
-      if(armoryLv<=10)targetRarity='破舊'; else if(armoryLv<=20)targetRarity='一般'; else if(armoryLv<=35)targetRarity='庫存'; else targetRarity='精品';
-      const _targetIdx = RARITY_ORDER.indexOf(targetRarity);
-      const pw = equippedWeapon('primary'), sw = equippedWeapon('secondary');
-      const cals = [];
-      if(pw && pw.def.cal) cals.push(pw.def.cal);
-      if(sw && sw.def.cal && (!pw || sw.def.cal !== pw.def.cal)) cals.push(sw.def.cal);
-      if(!cals.length) cals.push('9x19');
-      for(let i = 0; i < times; i++){
-        for(const cal of cals){
-          const ammos = Object.keys(AMMO).filter(k => AMMO[k].cal === cal);
-          if(!ammos.length) continue;
-          const _cands = [];
-          let _minDiff = 999;
-          for(const a of ammos){
-            const aIdx = RARITY_ORDER.indexOf(AMMO[a].rarity);
-            if(aIdx < 0) continue;
-            const d = Math.abs(aIdx - _targetIdx);
-            if(d < _minDiff){ _minDiff = d; _cands.length = 0; _cands.push(a); }
-            else if(d === _minDiff){ _cands.push(a); }
-          }
-          if(_cands.length){
-            const chosen = _cands[0];
-            const cnt = rndInt(5, 10) * Math.max(1, Math.ceil(armoryLv / 5));
-            invAdd(chosen, AMMO[chosen].rarity, cnt);
-          }
-        }
+    const plan=window.getArmoryProductionPlan(armoryLv),interval=plan.intervalMs;
+    const last=Math.max(state.armoryLastTick||0,baseTime);
+    if(now-last>=interval){
+      const times=Math.floor((now-last)/interval);
+      for(let i=0;i<times;i++)for(const item of plan.items){
+        invAdd(item.ammoId,item.rarity,rndInt(item.perPeriodMin,item.perPeriodMax));
       }
-      armoryCount = times;
-      state.armoryLastTick = last + times * interval;
+      armoryCount=times;
+      state.armoryLastTick=last+times*interval;
     }
   }
   processCrafting();

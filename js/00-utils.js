@@ -134,51 +134,6 @@ window.getEntityDetectableR = function(entity){
   return 80;
 };
 
-/* rev-fix-icon-content-fit: 圖標內容感知縮放（全遊戲卡片共用）。
-   很多物品 PNG 四周有大片透明留白，直接 object-fit:contain 會讓武器看起來特別小。
-   這裡量出 alpha 內容框，再把圖標放大到「內容」剛好填滿圖標區 —— 只改顯示，不改素材。 */
-window._iconAlphaBox = window._iconAlphaBox || {};
-window._fitCardIcon = function(img){
-  if(!img || img._fitCardDone) return;
-  img._fitCardDone = true;
-  const run = function(){
-    try{
-      const w = img.clientWidth, h = img.clientHeight;
-      if(!w || !h) return;
-      const nw = img.naturalWidth, nh = img.naturalHeight;
-      if(!nw || !nh) return;
-      const key = img.currentSrc || img.src;
-      let box = window._iconAlphaBox[key];
-      if(!box){
-        const cv = document.createElement('canvas'); cv.width = nw; cv.height = nh;
-        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
-        const data = cx.getImageData(0, 0, nw, nh).data;
-        let x0 = nw, y0 = nh, x1 = -1, y1 = -1;
-        for(let y = 0; y < nh; y++) for(let x = 0; x < nw; x++){
-          if(data[(y * nw + x) * 4 + 3] > 8){
-            if(x < x0) x0 = x; if(x > x1) x1 = x;
-            if(y < y0) y0 = y; if(y > y1) y1 = y;
-          }
-        }
-        if(x1 < 0) return;
-        box = { x0:x0, y0:y0, x1:x1, y1:y1 };
-        window._iconAlphaBox[key] = box;
-      }
-      const cw = box.x1 - box.x0 + 1, ch = box.y1 - box.y0 + 1;
-      if(cw <= 0 || ch <= 0) return;
-      const s = Math.min(w / nw, h / nh);            /* object-fit:contain 的縮放 */
-      /* 內容再放大到填滿，但設上限：小圖標（眼鏡／手槍）不能被放大到失真或壓出卡片。 */
-      const k = Math.min(1.6, Math.min(w / (cw * s), h / (ch * s)));
-      if(k > 1.02 && isFinite(k)){
-        img.style.transformOrigin = 'center center';
-        img.style.transform = 'scale(' + k.toFixed(3) + ')';
-      }
-    }catch(e){}
-  };
-  if(img.complete && img.naturalWidth) run();
-  else img.addEventListener('load', run, { once:true });
-};
-
 /* rev-fix-detect-bubble: 「已發現的敵人」收集器（探索世界）。
    氣泡＝發現指示器，距離門檻一律取敵人自身的可被發現半徑
    （ENEMY_DETECTABLE_R：稀有度越高越難被發現，精品 90m、傳奇 45m），
@@ -441,12 +396,19 @@ window._unitAutoAimPoint = function(unit,target,weaponId){
   return{x:target.worldX,y:aimY,z:(typeof target._ballisticZ==='number'?target._ballisticZ:(typeof target.worldZ==='number'?target.worldZ:(target.z||0))),target:target};
 };
 function _unitPoseDead(unit){return !!(unit&&(unit.hp<=0||unit.playerHp<=0||unit.alive===false||unit._injuredDown||unit._deathStart||unit.animName==='dead'||unit.animName==='death'));}
+/* 重瞄起點只保存武器對準的基礎角度。後座是本次射擊的暫態偏移，
+   若把含後座的畫面角度寫回起點，同一幀多次查槍口／切換目標就會反覆累加。 */
+function _unitAimTransitionElevation(unit){
+  if(unit&&typeof unit._aimBaseElevation==='number'&&isFinite(unit._aimBaseElevation))return unit._aimBaseElevation;
+  if(unit&&typeof unit._aimVisualElevation==='number'&&isFinite(unit._aimVisualElevation))return unit._aimVisualElevation;
+  return window.READY_WEAPON_ELEVATION;
+}
 window._unitAimPointTrack = function(unit,point,now,forceReacquire){
   if(!unit)return false;now=_engageNow(now);
   if(_unitPoseDead(unit)){
     if(!unit._aimDeathHandled){
       if(unit._aimPoint||typeof unit._aimVisualElevation==='number'){
-        unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
+        unit._aimFromElevation=_unitAimTransitionElevation(unit);
         unit._aimStartAt=now;
       }
       unit._aimDeathHandled=true;
@@ -457,36 +419,20 @@ window._unitAimPointTrack = function(unit,point,now,forceReacquire){
   if(!point||!isFinite(point.x)||!isFinite(point.y)||(typeof point.z==='number'&&!isFinite(point.z))){
     /* 只有「原有瞄準點被清除」的那一幀啟動退戒備；後續空點更新不得重設時間。 */
     if(unit._aimPoint){
-      unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
+      unit._aimFromElevation=_unitAimTransitionElevation(unit);
       unit._aimStartAt=now;
     }
     unit._aimPoint=null;unit._aimTarget=null;unit._aimReadyAt=0;return false;
   }
-  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0};
-  /* rev-fix-aim-target-identity: 目標是否改變，不能用物件參照判斷。
-     某些路徑每幀都產生新的目標代理物件，參照必然不同 → 每幀都 reacquire →
-     姿態永遠停在過渡起點（槍口被推到極端仰角）、開火就緒時間也不斷被重置（開幾槍就中斷）。
-     這裡改用「穩定身份」比較：有 id 看 id，沒有 id 看是否站在同一個世界座標。 */
-  const _sameTgt = function(a,b){
-    if(a===b) return true;
-    if(!a||!b) return false;
-    const aid=a.eid||a.id||a.srvId, bid=b.eid||b.id||b.srvId;
-    if(aid&&bid) return aid===bid;
-    if(typeof a.worldX==='number'&&typeof b.worldX==='number') return Math.abs(a.worldX-b.worldX)<0.001;
-    return true; /* 無法區分的代理目標：視為同一個，避免每幀重瞄 */
-  };
-  var reacquire=!!forceReacquire||!old||!_sameTgt(oldTarget,newTarget);
+  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0},reacquire=!!forceReacquire||!old||oldTarget!==newTarget;
   if(!reacquire){
     var before=window._unitAimPointElevation(unit,old),after=window._unitAimPointElevation(unit,next),angleLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEG),depthLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEPTH_M);
     if(!isFinite(angleLimit)||angleLimit<=0)angleLimit=6;if(!isFinite(depthLimit)||depthLimit<=0)depthLimit=1;
     var ux=_unitWorldX(unit);reacquire=Math.abs(_engageAngleDelta(after,before))>=angleLimit||Math.abs((next.z||0)-(old.z||0))>=depthLimit||((old.x<ux)!==(next.x<ux));
   }
   if(reacquire){
-    unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
-    /* rev-fix-aim-readiness-reset: 只有「換目標」才重算開火就緒時間。
-       同一目標的小幅修正（角度／深度／左右越過）只更新姿態；
-       否則敵人每移動一點就把玩家鎖回 800ms 不能開火，並伴隨槍支反覆上抬再恢復。 */
-    if(!old || oldTarget !== newTarget) unit._aimStartAt=now;
+    unit._aimFromElevation=_unitAimTransitionElevation(unit);
+    unit._aimStartAt=now;
   }
   unit._aimPoint=next;unit._aimTarget=newTarget;unit._aimReadyAt=unit._aimStartAt+_engageAimDuration();return true;
 };
@@ -498,23 +444,6 @@ window._unitAimPointElevation = function(unit,point,flip){
   if(!unit||!point)return window.READY_WEAPON_ELEVATION;
   /* 目標高度以向上為正；畫布旋轉以向下為正，兩者必須反號換算。 */
   var shoulder=_unitShoulderReference(flip),ux=_unitWorldX(unit)+shoulder.x,uz=_unitWorldZ(unit),dx=Math.abs(point.x-ux),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-shoulder.y,distance)/(Math.PI/180);
-  /* rev-diag-aim-extreme: 仰角打滿（甚至朝斜後方）屬於異常輸入，必須留下當時的實際座標。
-     這裡不改變計算結果，只在異常時做一次節流記錄，供定位根因。 */
-  if(Math.abs(angle) > 45){
-    var _n = Date.now();
-    if(!unit._aimExtremeLogAt || _n - unit._aimExtremeLogAt > 1500){
-      unit._aimExtremeLogAt = _n;
-      try{
-        console.warn('[aim-extreme]', JSON.stringify({
-          elev: Math.round(angle), dist: Math.round(distance*100)/100,
-          point: { x: point.x, y: point.y, z: point.z || 0 },
-          unitX: _unitWorldX(unit), unitZ: _unitWorldZ(unit), shoulder: shoulder,
-          targetX: point.target && point.target.worldX, targetHp: point.target && point.target.hp,
-          scene: (window._combat && window._combat.sceneType) || (typeof currentTab !== 'undefined' ? currentTab : '')
-        }));
-      }catch(e){}
-    }
-  }
   return Math.max(-65,Math.min(65,angle));
 };
 window._unitWeaponPose = function(unit,flip,weaponId,now){
@@ -527,6 +456,8 @@ window._unitWeaponPose = function(unit,flip,weaponId,now){
     progress=Math.max(0,Math.min(1,(now-(unit._aimStartAt||now))/_engageAimDuration()));
     elevation=from+(targetElevation-from)*_engageEase(progress);
     if(point){depth=((point.z||0)-_unitWorldZ(unit))*window.PUPPET_DEPTH_PX_PER_M;}
+    /* 對準進度與後座分層保存：重瞄只讀 base，顯示角度仍完整包含後座。 */
+    unit._aimBaseElevation=elevation;
     var rec=unit._shotRecoil;
     if(rec&&rec.mrad>0){var rt=Math.max(0,Math.min(1,(now-rec.at)/(rec.resetMs||unit._chainResetMs||600)));recoilDeg=Math.min(18,rec.mrad*.0572958*window.RECOIL_VISUAL_GAIN)*(1-_engageEase(rt));elevation-=recoilDeg;}
     unit._aimVisualElevation=elevation;
@@ -578,20 +509,11 @@ function _updateWeaponCompression(unit,target){
 }
 function _playerTargetForWeapon(p,w,alive){
   const range = _rangeOfWeaponDef(w.def), candidates = [];
-  /* rev-fix-sticky-target: 黏著當前目標，避免連射中斷。
-     舊版每幀重選「最近敵人」：敵人交錯逼近時目標反覆切換 → 每次切換重置瞄準（800ms）
-     → 玩家「開一發／三發就中斷」。現在當前目標仍活著且可接戰就繼續打它。 */
-  const locked = p && p._lockedTarget;
-  if(locked && locked.hp > 0 && (alive || []).indexOf(locked) >= 0
-     && window.canEngage(range,locked,Math.abs(locked.worldX-p.worldX))
-     && (!window.CoverSystem || window.CoverSystem.canFireAt(p,locked,range))) return locked;
   for(const target of alive || []){
     if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p,target,range))) candidates.push(target);
   }
   candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
-  const chosen = candidates[0] || null;
-  if(p) p._lockedTarget = chosen;
-  return chosen;
+  return candidates[0] || null;
 }
 /* 選定槽位：戰鬥中手動點選的槽位優先（且該槽仍裝備武器），否則取
    主武器 → 副武器 → 近戰 中第一個裝備了武器的格子。
