@@ -884,11 +884,17 @@ function onBuildCell(i){
     for(const [k,v] of Object.entries(b.cost)){const have=materialEquivalent(k);const ok=have>=v;costHtml+='<span class="'+(ok?'cost-ok':'cost-no')+'">'+MATERIALS[k].name+' '+have+'/'+v+'</span>';}
     let prereqHtml = '';
     if(needGarage) prereqHtml = '<div class="sub" style="color:#e05252">⚠ 需先建造車場</div>';
-    body+='<div class="item-row' + (needGarage ? ' disabled' : '') + '" data-bid="'+bid+'"' + (needGarage ? ' style="opacity:.5;cursor:not-allowed"' : '') + '><div class="icon">'+buildingIcon(bid)+'</div><div class="info"><div class="nm">'+b.name+'</div><div class="sub">'+b.desc+'</div><div class="sub">'+costHtml+'</div><div class="sub" style="color:#4caf50">效果：'+buildingBonusText(bid,1)+'</div>' + prereqHtml + '</div></div>';
+    body+=uiItemRow({
+      id:null, nameHtml:escapeHtml(b.name), className:needGarage ? 'disabled' : '',
+      attrs:{'data-bid':bid},
+      iconHtml:buildingIcon(bid),
+      fields:[[escapeHtml(b.desc),''],[costHtml,''],['效果：'+escapeHtml(buildingBonusText(bid,1)),'']],
+      extraHtml:prereqHtml
+    });
   }
   if(taken.length){
     body+='<div class="divider"></div><div style="color:#5a5040;font-size:10px;margin:4px 0 6px">已建造（不可重複）</div>';
-    for(const bid of taken){const b=BUILDINGS[bid];body+='<div class="item-row" style="opacity:.35;background:#151210;cursor:not-allowed;border-color:#241d16"><div class="icon" style="filter:grayscale(1)">'+buildingIcon(bid)+'</div><div class="info"><div class="nm" style="color:#7a6f60">'+b.name+'</div><div class="sub">已建造</div></div></div>';}
+    for(const bid of taken){const b=BUILDINGS[bid];body+=uiItemRow({ id:null, nameHtml:escapeHtml(b.name), className:'muted', iconHtml:'<span style="filter:grayscale(1)">'+buildingIcon(bid)+'</span>', fields:[['已建造','']] });}
   }
   const bd=openModal({title:'建造設施',body});
   $$('.item-row[data-bid]',bd).forEach(r=>{

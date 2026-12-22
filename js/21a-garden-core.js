@@ -447,7 +447,7 @@ function openGardenPlotPicker(idx, returnFn){
     row.className = 'item-row';
     row.setAttribute('data-type', key);
     const _iconHtml = _getPlotTypeIconHtml(key, 28);
-    row.innerHTML = '<div class="icon" style="font-size:20px">' + _iconHtml + '</div><div class="info"><div class="nm">' + t.name + '</div><div class="sub">' + t.desc + '</div></div>';
+    row.innerHTML = uiItemRow({ id:null, nameHtml:escapeHtml(t.name), sub:escapeHtml(t.desc), iconHtml:'<span style="font-size:20px">' + _iconHtml + '</span>' });
     body.appendChild(row);
   }
   const _pickerOnClose = (typeof returnFn === 'function') ? returnFn : closeModal;

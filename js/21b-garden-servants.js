@@ -61,11 +61,13 @@ function _gardenPickServantForPlot(idx, type){
       const _img = 'icons/servants/' + s.type + '.png' + assetSuffix('icons/servants/' + s.type + '.png');
       const dis = alreadyHere || (isFull && !_isExclusiveList);
       const _stnMark = _inStn ? ' 🚂工作中' : '';
-      body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-sid="' + s.id + '"' + (dis ? ' style="opacity:.4"' : '') + '>';
-      body += '<div class="icon" style="background:' + rarityBg(s.rarity) + '"><img src="' + _img + '" style="width:100%;height:100%;object-fit:contain"></div>';
-      body += '<div class="info"><div class="nm ' + rarityClass(s.rarity) + '">' + servantLabel(s) + _stnMark + '</div>';
-      body += '<div class="sub">Lv.' + s.lv + ' · ' + cur + '/' + maxSlots + ' 格' + (alreadyHere ? ' · 已在此地塊' : (isFull ? ' · 已滿' : '')) + '</div></div>';
-      body += '</div>';
+      body += uiItemRow({
+        id:null, rarity:s.rarity, className:dis ? 'disabled' : '',
+        attrs:{'data-sid':s.id},
+        iconHtml:'<img src="' + _img + '" style="width:100%;height:100%;object-fit:contain" alt="">',
+        nameHtml:escapeHtml(servantLabel(s)) + _stnMark,
+        fields:[['Lv.' + s.lv + ' · ' + cur + '/' + maxSlots + ' 格' + (alreadyHere ? ' · 已在此地塊' : (isFull ? ' · 已滿' : '')),'']]
+      });
     }
   }
   const bd = openModal({ title: '指派' + tDef.name, body: body });

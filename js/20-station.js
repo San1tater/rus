@@ -713,7 +713,7 @@ function _stPickBelt(vid, wid){
     const on = (k === cur);
     const _rowDesc = (_descMap && _descMap[k]) || pr.desc;
     body += '<div class="item-row" data-preset="' + k + '"' + (on ? ' style="border-color:#e8a33d;background:#2a1f10"' : '') + '>';
-    body += '<div class="icon" style="background:transparent;border-color:transparent"><img src="icons/vehicle-ammo/belts/belt_' + pr.img + '.png' + assetSuffix('icons/vehicle-ammo/belts/belt_' + pr.img + '.png') + '" style="width:100%;height:100%;object-fit:contain" alt=""></div>';
+    body += uiItemRow({ id:null, iconHtml:'<img src="icons/vehicle-ammo/belts/belt_' + pr.img + '.png' + assetSuffix('icons/vehicle-ammo/belts/belt_' + pr.img + '.png') + '" style="width:100%;height:100%;object-fit:contain" alt="">' });
     body += '<div class="info"><div class="nm">' + pr.name + '</div><div class="sub">' + _rowDesc + '</div></div>';
     if(on) body += '<div style="color:#e8a33d;font-weight:bold;padding:0 6px">✓</div>';
     body += '</div>';
@@ -934,7 +934,7 @@ function _stPickCrew(role){
   }
   avail.sort(_gpSrvCmp);
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">選擇 ' + CREW_LABELS[role] + '</div>';
-  if(cur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
+  if(cur) body += '<div class="item-row" data-clear="1"><div class="icon empty">✕</div><div class="info"><div class="nm">解除</div><div class="sub">清空當前位置</div></div></div>';
   if(!avail.length) body += uiEmptyHint('沒有可用僕人');
   for(let j = 0; j < avail.length; j++){
     const sv = avail[j];
@@ -1244,7 +1244,7 @@ function _stPickEquip(idx, slot){
   list.sort(sortItemEntries);
   let body = '';
   const hasCur = (slot === 'primaryWeapon' && p.primaryWeapon) || (slot === 'helmet' && p.helmet) || (slot === 'body' && p.body) || (slot === 'ammoPouch' && p.ammoPouch) || (slot === 'ammoBox' && p.ammoBox);
-  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
+  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon empty">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
   if(hint) body += '<div class="empty-hint">' + hint + '</div>';
   else if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
   for(let li = 0; li < list.length; li++){
@@ -1258,11 +1258,13 @@ function _stPickEquip(idx, slot){
     if(_isArmorSlot && it.armorVal) wl += ' · 甲' + it.armorVal;
     const _acStr = _isArmorSlot ? (_armorClassWithSub(it.def) || '') : '';
     const _acHtml = _acStr ? ' <span class="armor-class">' + _acStr + '</span>' : '';
-    body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-eid="' + it.id + '" data-rid="' + it.rarity + '">'
-      + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div>'
-      + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _acHtml + '</div>'
-      + '<div class="sub">' + wl + '</div></div>'
-      + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
+    body += uiItemRow({
+      id:it.id, rarity:it.rarity, className:dis ? 'disabled' : '',
+      attrs:{'data-eid':it.id,'data-rid':it.rarity},
+      nameHtml:escapeHtml(it.def.name) + _acHtml,
+      fields:[[wl,'']],
+      countText:dis ? '✕' : ''
+    });
   }
   const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
@@ -1365,7 +1367,7 @@ function _stPickGrenade(idx, gi){
   });
 
   let body = '';
-  if(cid) body += '<div class="item-row" data-clear="1"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（退回庫存）</div></div></div>';
+  if(cid) body += '<div class="item-row" data-clear="1"><div class="icon empty">✕</div><div class="info"><div class="nm">卸下</div><div class="sub">清空此欄（退回庫存）</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">庫存沒有手榴彈</div>';
   for(let li = 0; li < list.length; li++){
     const it = list[li];
@@ -1375,7 +1377,13 @@ function _stPickGrenade(idx, gi){
     const _stockTxt = it.count > 0 ? ('×' + fmtNum(it.count)) : '缺貨';
     const _curBadge = it.isCurrent ? ' <span style="color:#e8a33d;font-size:9px">（當前配置）</span>' : '';
     const wl = uiAmmoStatLine(it.def) + ' · ' + gw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
-    body += '<div class="item-row' + (dis ? ' disabled' : '') + '" data-gid="' + it.id + '" data-grid="' + it.rarity + '"><div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id, 40) + '</div><div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + it.def.name + _curBadge + '</div><div class="sub">' + wl + ' · <span style="color:' + _stockCol + '">' + _stockTxt + '</span></div></div>' + (dis ? '<div class="cnt" style="color:#e05252;font-weight:bold">✕</div>' : '') + '</div>';
+    body += uiItemRow({
+      id:it.id, rarity:it.rarity, className:dis ? 'disabled' : '',
+      attrs:{'data-gid':it.id,'data-grid':it.rarity},
+      nameHtml:escapeHtml(it.def.name) + _curBadge,
+      fields:[[wl,''],[_stockTxt,'']],
+      countText:dis ? '✕' : ''
+    });
   }
 
   const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');

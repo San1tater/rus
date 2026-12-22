@@ -790,14 +790,19 @@ const ammoId = canAmmo ? cfg.ammoId : null;
 const ammoDef = (ammoId && typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
 const ammoRar = ammoDef ? ammoDef.rarity : '';
 function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-function slot(key, label, id, rar, locked, wt){
+function slot(key, label, id, rar, locked, wt, cnt){
 const bg = id ? rarityBg(rar) : '';
 let h = '<div class="st-pd-slot' + (id ? ' filled' : '') + (locked ? ' fp26-locked' : '') + '" data-tw="' + key + '"' + (id ? ' style="border-color:' + bg + '"' : '') + '>';
 h += '<div class="st-pd-slot-lbl">' + esc(label) + '</div>';
 if(locked) h += '<div class="st-pd-slot-icon empty">🔒</div>';
 else if(id) h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
 else h += '<div class="st-pd-slot-icon empty">＋</div>';
-if(wt) h += '<div class="st-pd-slot-wt">' + wt + '</div>';
+/* 彈藥類槽位：與車站一致 —— 統一欄位（傷害／穿深）＋存量角標 */
+if(id && typeof AMMO !== 'undefined' && AMMO[id] && typeof uiItemFields === 'function'){
+const _f = uiItemFields(id, AMMO[id], {});
+h += '<div class="st-pd-slot-f">' + _f.map(function(x){ return esc(String(x[0]) === '' ? String(x[1]) : (String(x[0]) + ' ' + String(x[1]))); }).join(' · ') + '</div>';
+h += '<div class="st-pd-slot-cnt">×' + fmtNum(cnt || 0) + '</div>';
+} else if(wt) h += '<div class="st-pd-slot-wt">' + wt + '</div>';
 h += '</div>';
 return h;
 }
@@ -844,7 +849,7 @@ function _gardenTowerPickEquip(idx, slot){
   const list = (typeof window._equipCandidates === 'function') ? window._equipCandidates(slot) : [];
   let body = '';
   if(curId){
-    body += '<div class="item-row" data-act="unequip"><div class="icon">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
+    body += '<div class="item-row" data-act="unequip"><div class="icon empty">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
   }
   if(!list.length && !curId) body += '<div class="empty-hint">尚未擁有此類裝備</div>';
   for(const it of list){
@@ -898,7 +903,7 @@ function _gardenTowerPickAmmo(idx, wDef){
     if(ra !== 0) return ra;
     return AMMO[a].name.localeCompare(AMMO[b].name, 'zh-Hant');
   });
-  let body = '<div class="item-row" data-amid=""><div class="icon">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
+  let body = '<div class="item-row" data-amid=""><div class="icon empty">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
   for(const a of ammos){
     const d = AMMO[a];
     body += uiItemRow({id:a,rarity:d.rarity,sub:uiAmmoStatLine(d,invCount(a,d.rarity)),clickable:false,attrs:{'data-amid':a}});

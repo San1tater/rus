@@ -144,10 +144,12 @@ function _ammoFleshValue(def){
   }
   return Math.round(def.dmg || 0);   /* 載具彈藥等無構型係數者 → 基礎值（載具部分不變） */
 }
+/* 彈藥小字：全遊戲只有這一個實作 —— 一律走 uiItemFields（同一套欄位）與
+   ammoShortName（同一套簡稱），不再有第二套「傷害／穿深」寫法。 */
 function uiAmmoStatLine(def,count,countLabel){
   if(!def) return '';
-  /* 顯示對軟目標的毀傷（肉傷）＝基礎傷害 × 彈種構型係數；基礎傷害不對外顯示。 */
-  let text = '傷害 ' + fmtNum(_ammoFleshValue(def)) + ' · 穿深 ' + fmtNum(def.penMM || 0) + ' mm';
+  const id = (typeof AMMO !== 'undefined') ? (Object.keys(AMMO).find(function(k){ return AMMO[k] === def; }) || '') : '';
+  let text = uiItemFieldsText(id, def, { rarity: def.rarity }, ' · ');
   if(count !== null && count !== undefined) text += ' · ' + (countLabel || '庫存') + ' ' + fmtNum(count);
   return text;
 }
@@ -274,7 +276,8 @@ function uiItemCard(opts){
   /* 欄位只放數值（不加中文字，否則卡片顯示不全）；欄位名在詳情頁看。 */
   let flHtml = '';
   for(const f of fields){
-    const v = (f[0] === '' || f[0] == null) ? f[1] : (f[1] === '' || f[1] == null ? f[0] : (f[0] + ' ' + f[1]));
+    /* 卡片上不放中文字（會擠掉版面）：有值取值，無值取標籤 */
+    const v = (f[1] === '' || f[1] == null) ? f[0] : f[1];
     flHtml += '<span class="ui-card-f">' + escapeHtml(String(v)) + '</span>';
   }
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
@@ -415,8 +418,7 @@ function _ammoConfigHtml(slot){
       label = '投擲';
     } else {
       const _d = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : (typeof itemDef === 'function' ? itemDef(id) : null);
-      const _nm = String((_d && _d.name) || id).replace(/^[^\s]*mm\s*/,'');
-      label = _nm || '彈藥';
+      label = ammoShortName(id, _d) || '彈藥';
     }
   }
   let html = '<div id="m-ammo-config" class="st-pd-slot' + (id ? ' filled' : '') + '" role="button" tabindex="0" aria-label="探索彈藥配置" style="margin-left:auto;flex:0 0 auto' + (id ? ';border-color:' + rarityBg(rarity) : '') + '">';
