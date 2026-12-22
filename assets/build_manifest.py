@@ -51,10 +51,6 @@ for directory in (ROOT / "icons", ROOT / "images"):
         if not path.is_file() or path.suffix.lower() != ".png":
             continue
         logical = path.relative_to(ROOT).as_posix()
-        # 商人圖標是佔位，使用者會直接上傳同名新檔；不納入內容雜湊清單，
-        # 否則清單裡的舊雜湊會讓新檔被判定為版本不符（409）而讀不到。
-        if logical == "icons/buildings/merchant.png":
-            continue
         data = path.read_bytes()
         if data[:8] != b"\x89PNG\r\n\x1a\n":
             raise SystemExit(f"Not a PNG: {logical}")

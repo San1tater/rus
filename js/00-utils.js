@@ -470,7 +470,10 @@ window._unitAimPointTrack = function(unit,point,now,forceReacquire){
   }
   if(reacquire){
     unit._aimFromElevation=typeof unit._aimVisualElevation==='number'?unit._aimVisualElevation:window.READY_WEAPON_ELEVATION;
-    unit._aimStartAt=now;
+    /* rev-fix-aim-readiness-reset: 只有「換目標」才重算開火就緒時間。
+       同一目標的小幅修正（角度／深度／左右越過）只更新姿態；
+       否則敵人每移動一點就把玩家鎖回 800ms 不能開火，並伴隨槍支反覆上抬再恢復。 */
+    if(!old || oldTarget !== newTarget) unit._aimStartAt=now;
   }
   unit._aimPoint=next;unit._aimTarget=newTarget;unit._aimReadyAt=unit._aimStartAt+_engageAimDuration();return true;
 };

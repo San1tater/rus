@@ -327,6 +327,7 @@ function preloadStaticAssets(groups, collector){
 window.preloadStaticAssets = preloadStaticAssets;
 
 const heroAnim = { name:'walk', frame:0, lastUpdate:0, forcedEnd:0, eqSlot:null };
+window.heroAnim = heroAnim; /* 動畫狀態偵錯句柄（讀取不改邏輯） */
 const battleHeroAnim = { name:'idle', frame:0, lastUpdate:0, forcedEnd:0 };
 /* rev-eqslot: 哪些動畫「擁有」eqSlot / healItem。
    原本各處守衛寫死 name !== 'heal_melee' 就清 eqSlot，
