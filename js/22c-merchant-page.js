@@ -152,12 +152,11 @@
     const s = shop(), MS = G.MerchantShop;
     const lv = s.lv;
     let html = '<div class="mch-lv-panel">';
-    html += '<div class="mch-lv-row">商人等級 <b>Lv.' + lv + '</b> / 50</div>';
-    html += '<div class="mch-lv-row">好感度 ' + fmtNum(s.xp) + ' / ' + fmtNum(xpNeed(lv)) + '</div>';
+    html += '<div class="mch-lv-row">Lv.<b>' + lv + '</b>／50　經驗 ' + fmtNum(s.xp) + '/' + fmtNum(xpNeed(lv)) + '</div>';
     if (MS) {
       html += '<div class="mch-lv-row">支付折扣 ' + Math.round(MS.LEVEL.discount(lv) * 100) + '% · 補貨速度 +' + Math.round((MS.LEVEL.restockSpeed(lv) - 1) * 100) + '%</div>';
       html += '<div class="mch-lv-row">可售檔位：' + MS.LEVEL.unlockedRarities(lv).join('／') + '</div>';
-      html += '<div class="mch-lv-row mch-lv-next">下一檔解鎖：Lv.' + ((Math.floor((lv - 1) / 10) + 1) * 10 + 1) + '</div>';
+      html += '<div class="mch-lv-row mch-lv-next">下一檔：Lv.' + ((Math.floor((lv - 1) / 10) + 1) * 10 + 1) + '</div>';
     }
     html += '<div class="mch-lv-row">已解鎖改裝配件 ' + Object.keys(s.unlockedParts || {}).length + ' 項</div>';
     html += '</div>';

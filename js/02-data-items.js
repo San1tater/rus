@@ -512,6 +512,8 @@ window.getItemIconPath = function(id){
   if(!id) return '';
   /* rev-fix-id-suffix: 清理误加的 .png 后缀 */
   id = String(id).replace(/\.png$/i, '');
+  /* 後勤配置條目可能是 '彈種@稀有度' → 圖標路徑必須用純 id，否則拼出 404。 */
+  if(id.indexOf('@') >= 0) id = id.split('@')[0];
   if(typeof SEEDS !== 'undefined' && SEEDS[id]){
     var _img = SEEDS[id].img || id;
     return 'icons/garden/seeds/' + _img + '.png';

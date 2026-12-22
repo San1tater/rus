@@ -856,8 +856,10 @@ function _sanitizeState(){
     for(const k in state.preferences.ammoOrder){
       const order = state.preferences.ammoOrder[k];
       if(!Array.isArray(order)){ delete state.preferences.ammoOrder[k]; continue; }
-      const filtered = order.filter(function(aid){
-        if(!aid) return false;
+      const filtered = order.filter(function(entry){
+        if(!entry) return false;
+        /* 條目格式：'彈種' 或 '彈種@稀有度'（彈藥配置矩陣寫的是後者）。 */
+        const aid = String(entry).split('@')[0];
         if(typeof AMMO !== 'undefined' && AMMO[aid]) return true;
         if(typeof WEAPONS !== 'undefined' && WEAPONS[aid] && WEAPONS[aid].slot === 'throwable') return true;
         return false;

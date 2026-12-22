@@ -929,8 +929,9 @@ function openMerchantDetail(i){
   }
   const ft=el('div','modal-ft');
   const isMax=lv>=50;
-  ft.innerHTML='<button class="btn" id="m-shop" style="background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">進入商店</button>'
-    +(isMax?'<button class="btn" disabled>最高級</button>':'<button class="btn primary" id="m-up">升級</button>');
+  /* 按鈕順序沿用既有設定：升級按鈕永遠在最左邊（與其他建築的詳情彈窗一致）。 */
+  ft.innerHTML=(isMax?'<button class="btn" disabled>最高級</button>':'<button class="btn primary" id="m-up">升級</button>')
+    +'<button class="btn" id="m-shop" style="background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">進入商店</button>';
   openModal({title:'商人',body:body,footer:ft});
   const shopBtn=ft.querySelector('#m-shop');
   if(shopBtn) shopBtn.onclick=function(){ closeModal(); if(typeof openMerchantPage==='function') openMerchantPage(); };
