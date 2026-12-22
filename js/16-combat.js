@@ -3801,7 +3801,17 @@ window._renderEnemyDistanceFrames = function(enemies, px, viewX, sm){
   const layers = {left:document.getElementById('combat-frames-left'),right:document.getElementById('combat-frames')};
   if(!layers.left && !layers.right) return;
   const groups = {left:[],right:[]}, cameraX = typeof viewX === 'number' ? viewX : px;
-  for(const e of enemies || []){
+  /* rev-fix-detect-bubble: 氣泡只表達「已發現的敵人」——
+     併入探索世界裡位於自身可被發現半徑內的敵人（精品 90m、傳奇 45m…），
+     不再只吃交戰名單（交戰名單受玩家自身隱蔽半徑限制，會讓氣泡晚很多才出現）。 */
+  const _pool = [], _seen = new Set();
+  const _push = function(e){ if(e && !_seen.has(e)){ _seen.add(e); _pool.push(e); } };
+  for(const e of enemies || []) _push(e);
+  const _ex = window._explore;
+  if(_ex && _ex.active && typeof window._collectSpottedEnemies === 'function'){
+    for(const e of window._collectSpottedEnemies(_ex, px)) _push(e);
+  }
+  for(const e of _pool){
     if(!e || e.hp <= 0 || e.isBoss || typeof e.worldX !== 'number') continue;
     const d = Math.abs(e.worldX - px);
     const detectR = typeof getEntityDetectableR === 'function' ? getEntityDetectableR(e) :

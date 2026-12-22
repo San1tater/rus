@@ -1142,6 +1142,8 @@ function _vAmmoRackMax(){
 }
 window._vAmmoRackMax = _vAmmoRackMax;
 
+/* 部位耐久預設值（單一真相源：車站顯示、載具戰鬥、存檔初始化都讀這裡）。 */
+window._VEH_PART_DEFAULT_HP = { engine: 8000, tracks: 12000, turret: 4000 };
 function _vEnsureDamage(vid){
   if(!state.vehicleDamage) state.vehicleDamage = {};
   let d = state.vehicleDamage[vid];
@@ -1153,7 +1155,7 @@ function _vEnsureDamage(vid){
          數值已按新版彈藥傷害重算（載具彈藥在戰鬥層統一視為傳奇檔，傷害 ×5）：
          同軸 PKT 每發 410 → 炮塔 9.8 發、發動機 19.5 發、履帶 29.3 發；
          30mm AP 每發 3025 → 炮塔 1.3 發、履帶 4.0 發；125mm HE 每發 12160 → 一發解決。 */
-         { engine: 8000, tracks: 12000, turret: 4000 },
+         window._VEH_PART_DEFAULT_HP,
       members: { driver: 1, gunner: 1, commander: 1, player: 1 },
       weapons: {},
       disabled: false,

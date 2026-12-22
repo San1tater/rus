@@ -134,6 +134,42 @@ window.getEntityDetectableR = function(entity){
   return 80;
 };
 
+/* rev-fix-detect-bubble: 「已發現的敵人」收集器（探索世界）。
+   氣泡＝發現指示器，距離門檻一律取敵人自身的可被發現半徑
+   （ENEMY_DETECTABLE_R：稀有度越高越難被發現，精品 90m、傳奇 45m），
+   不再被玩家自身的隱蔽半徑截短 —— 玩家穿傳奇面罩時原本會把 90m 的敵人壓到 40m 才出現氣泡。
+   交火（可射擊／可接戰）仍由 canEngage 與武器射程把關，發現與交火是兩件事。 */
+var _spottedCache = { ex: null, px: NaN, t: 0, list: [] };
+window._collectSpottedEnemies = function(ex, px){
+  var out = [];
+  if(!ex || !Array.isArray(ex.nodes)) return out;
+  var base = (typeof px === 'number' && isFinite(px)) ? px : ex.worldX;
+  /* 每幀都掃整張地圖太浪費：位移小於 0.5m 或 250ms 內直接沿用上一次結果。 */
+  var _now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if(_spottedCache.ex === ex && Math.abs(base - _spottedCache.px) < 0.5 && (_now - _spottedCache.t) < 250) return _spottedCache.list;
+  for(var i = 0; i < ex.nodes.length; i++){
+    var node = ex.nodes[i];
+    if(!node || !Array.isArray(node.events)) continue;
+    for(var j = 0; j < node.events.length; j++){
+      var ev = node.events[j];
+      if(!ev || ev.type !== 'combat' || ev.cleared || !ev.content || !ev.content.length) continue;
+      for(var k = 0; k < ev.content.length; k++){
+        var enemy = ev.content[k];
+        if(!enemy || enemy.hp <= 0) continue;
+        if(typeof enemy._initWorldX !== 'number' || !isFinite(enemy._initWorldX)){
+          enemy.worldX = ev.worldX + (k - (ev.content.length - 1) / 2) * 1.5;
+          enemy._initWorldX = enemy.worldX;
+        }
+        var R = window.getEntityDetectableR(enemy);
+        if(Math.abs(enemy.worldX - base) > R) continue;
+        out.push(enemy);
+      }
+    }
+  }
+  _spottedCache = { ex: ex, px: base, t: _now, list: out };
+  return out;
+};
+
 /* rev142: 統一交戰判定——目標須在「自身的可被發現距離」內、且在自己的射程內 */
 /* 車站與車載彈藥的讀取入口；支援快照規則在下方唯一實現。 */
 /* rev-fix-charlayer-common: 角色 layer 任意角點 → canvas 歸一化座標

@@ -74,7 +74,24 @@
     }, { passive: true });
   }
 
+  /* 共用關閉叉：與車站／控制中心同一顆（同一位置、同一樣式）。
+     各全屏頁一律呼叫它，不要再各自寫一個 ✕。 */
+  function closeBtn(id){
+    return '<div class="st-x" id="' + id + '" role="button" aria-label="關閉">✕</div>';
+  }
+  function bindClose(el, id, after){
+    if(!el) return;
+    var x = el.querySelector('#' + id);
+    if(!x) return;
+    x.onclick = function(){
+      close(id);
+      if(typeof after === 'function') after();
+    };
+  }
+
   G.PageShell = {
+    closeBtn: closeBtn,
+    bindClose: bindClose,
     register: reg,
     get: get,
     open: open,

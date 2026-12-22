@@ -915,7 +915,7 @@ function _gardenTowerPickAmmo(idx, wDef){
     return AMMO[a.id].name.localeCompare(AMMO[b.id].name, 'zh-Hant');
   });
   let body = '<div class="ui-cards">';
-  body += uiItemRow({id:null, iconHtml:'<span style="font-size:20px">✕</span>', nameHtml:'未指定', fields:[['不射擊','']], clickable:false, attrs:{'data-amid':''}});
+  body += '<div class="ui-card ui-card-empty" data-amid=""><span class="ui-card-empty-x">✕</span></div>';
   for(const it of ammos){
     body += uiItemCard({
       id:it.id, rarity:it.rarity, clickable:false, attrs:{'data-amid':it.id},

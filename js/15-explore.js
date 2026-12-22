@@ -89,6 +89,28 @@ window._renderStealthWorld = function(){
   window._ensureCombatFrameLayers();
   window._renderEnemyDistanceFrames(worldEnemies, ex.worldX, cameraX, sm);
 };
+
+/* rev-fix-detect-bubble: 探索（非隱蔽）模式也要有「已發現敵人」的距離氣泡。
+   戰鬥進行中由戰鬥層統一渲染（同一份來源），這裡只在非戰鬥時補上，
+   否則玩家要等交戰開始（受自身隱蔽半徑限制）才看得到遠處的敵人。 */
+window._renderExploreEnemyIndicator = function(){
+  const ex = window._explore;
+  const _clear = function(){
+    const a = document.getElementById('combat-frames'); if(a) a.innerHTML = '';
+    const b = document.getElementById('combat-frames-left'); if(b) b.innerHTML = '';
+  };
+  if(!ex || !ex.active) return;
+  if(typeof currentTab !== 'undefined' && currentTab !== 'explore'){ _clear(); return; }
+  if(typeof window._isStealthMode === 'function' && window._isStealthMode()) return;
+  const c = window._combat;
+  if(c && c.active && !c.resolved) return;
+  const z1 = document.getElementById('zone1');
+  if(!z1) return;
+  if(typeof window._ensureCombatFrameLayers === 'function') window._ensureCombatFrameLayers();
+  if(typeof computeScreenMetrics !== 'function') return;
+  const sm = computeScreenMetrics(_viewW(z1), _viewH(z1));
+  window._renderEnemyDistanceFrames([], ex.worldX, window._exploreViewX(ex), sm);
+};
 function _clearWorldEnemyCombatState(){
   const ex = window._explore, now = performance.now();
   if(!ex || !Array.isArray(ex.nodes)) return;
@@ -379,6 +401,17 @@ function _nextSearchStopX(){
   return stop;
 }
 
+/* rev-fix-support-search: 支援會話＝步戰會話裡有存活且未撤退的載員（不依賴特定技能）。 */
+function _hasLivingPassenger(c){
+  if(!c || !c.active || c.resolved) return false;
+  const allies = c.allies || [];
+  for(let i = 1; i < allies.length; i++){
+    const a = allies[i];
+    if(!a || !a.isPassenger || a.hp <= 0 || a._retreating) continue;
+    return true;
+  }
+  return false;
+}
 function _combatHasLiveContact(c){
   if(!c || !c.active || c.resolved) return false;
   if(c.sceneType !== 'foot') return true;
@@ -1846,12 +1879,22 @@ return;
   const _btrOwnsSpeed = !!(b && b.active && b.phase !== 'wreck');
   const _inVehCombat = !!(window._combat && window._combat.active && window._combat.sceneType === 'vehicle');
   const _passengerSupport = !!(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot' && _passengerAutonomousActive(window._combat));
+  /* rev-fix-support-search: 載員支援會話＝步戰中且有存活載員在場（不只是「自主清掃」技能）。
+     舊判定要求 playerAutonomous 技能，沒有該技能的玩家在載員支援時
+     會被 _liveContact 判定為「正在交火」，物資點搜索被整段封鎖 → 走過不搜集。 */
+  const _supportSession = !!(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot' && _hasLivingPassenger(window._combat));
   const _liveContact = _combatHasLiveContact(window._combat);
-  /* 發現不等於實際交火；射程、命中或未落地彈道才阻塞搜索。 */
-  const _searchCombatBlocked = _liveContact && !_passengerSupport;
+  /* 發現不等於實際交火；射程、命中或未落地彈道才阻塞搜索。
+     rev-fix-support-search: 載員在場時（支援會話），玩家可以照常搜刮物資點——
+     交火由載員分擔，搜索只要求玩家本人走到物資點。 */
+  const _searchCombatBlocked = _liveContact && !_passengerSupport && !_supportSession;
   /* 搜刮要求玩家親自步行到達；支援會話不建立搜索動作，也不能讓搜索點鎖住車輛。 */
   const _searchWorldBlocked = _searchCombatBlocked || _btrOwnsSpeed;
   if(_searchWorldBlocked){ ex._lootingUntil = 0; ex._searchEvent = null; }
+  /* rev-fix-support-search: 搜索期間玩家受傷＝放棄搜索（與既有註解一致，此前未實作）。 */
+  if(ex._searchEvent && window._combat && window._combat.active && !window._combat.resolved && window._combat._hurtUntil && now < window._combat._hurtUntil){
+    _cancelLootPending();
+  }
   let ts = _getPlayerWalkSpeed();
   if(ex._lootingUntil > 0 && now < ex._lootingUntil && !_inVehCombat) ts = 0;
   else if(window._combat && window._combat.active && window._combat.sceneType === 'foot'){
@@ -2006,7 +2049,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
   const _searching = ex._lootingUntil > 0 && now < ex._lootingUntil;
   const _normalEventScan = !ex.combatEvent && (ex.mode === 'walk' || ex.mode === 'vehicle') && !(window._combat && window._combat.active);
   /* 自主清掃或尚未形成實際接觸的 session 只讀取非戰鬥事件。 */
-  const _supportEventScan = _passengerSupport || ((ex.mode === 'walk' || ex.mode === 'combat' || ex.mode === 'vehicle') && !!(window._combat && window._combat.active) && !_liveContact);
+  const _supportEventScan = _passengerSupport || _supportSession || ((ex.mode === 'walk' || ex.mode === 'combat' || ex.mode === 'vehicle') && !!(window._combat && window._combat.active) && !_liveContact);
   if(_normalEventScan || _supportEventScan){
     const pd = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
     const _isVMode = (ex.mode === 'vehicle');
@@ -2047,6 +2090,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     }
   }
   window._renderStealthWorld();
+  window._renderExploreEnemyIndicator();
   if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){
     ex._lastSaveAt = now;
     _syncExploreWorld();

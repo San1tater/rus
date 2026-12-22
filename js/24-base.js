@@ -920,8 +920,11 @@ function openMerchantDetail(i){
   const upCost={wood:60*lv,metal:60*lv,cloth:20*lv};
   let body='<div class="detail-title">🏪 商人 Lv.'+lv+'</div>'
 
-  if(MS) body+=uiStatLine('當前效果','可售：'+MS.LEVEL.unlockedRarities(lv).join('／')+' · 折扣 '+Math.round(MS.LEVEL.discount(lv)*100)+'% · 補貨 +'+Math.round((MS.LEVEL.restockSpeed(lv)-1)*100)+'%');
-  if(MS) body+=uiStatLine('升級後','可售：'+MS.LEVEL.unlockedRarities(Math.min(50,lv+1)).join('／')+' · 折扣 '+Math.round(MS.LEVEL.discount(Math.min(50,lv+1))*100)+'%');
+  if(MS){
+    const _topRar = function(l){ const _u = MS.LEVEL.unlockedRarities(l); return _u.length ? _u[_u.length-1] : '一般'; };
+    body+=uiStatLine('當前效果','最高可售 ' + _topRar(lv) + ' · 折扣 ' + Math.round(MS.LEVEL.discount(lv)*100) + '%');
+    if(lv < 50) body+=uiStatLine('升級後','最高可售 ' + _topRar(Math.min(50,lv+1)));
+  }
   body+='<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
   for(const k in upCost){
     const v=upCost[k],have=materialEquivalent(k),ok=have>=v;
@@ -1715,3 +1718,11 @@ function closeWorkbenchPage(){
 
 window.openWorkbenchPage = openWorkbenchPage;
 window.closeWorkbenchPage = closeWorkbenchPage;
+
+/* rev-fix-pageshell: 全屏頁一律註冊到 page-shell，
+   分頁切換時由 PageShell.closeAllExcept 統一關閉（此前控制中心／工作台沒註冊，
+   點底部導航不會退出頁面 —— 每次新增頁面都要補一份清單的坑就此消除）。 */
+if(window.PageShell){
+  window.PageShell.register('control', { open: openControlCenter, close: closeControlCenter, scrollKey: 'control' });
+  window.PageShell.register('workbench', { open: openWorkbenchPage, close: closeWorkbenchPage, scrollKey: 'workbench' });
+}

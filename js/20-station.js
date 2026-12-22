@@ -91,6 +91,9 @@ function _stEnsureStyles(){
     '.st-pd-slot-icon.empty{font-size:14px;color:#3a2f25;background:#0e0c0a}',
     '.st-pd-slot-lbl{position:absolute;top:2px;left:3px;z-index:10;pointer-events:none;font-size:9px;color:#fff;background:rgba(0,0,0,.75);padding:0 3px;border-radius:2px;line-height:1.3;font-weight:bold}',
     '.st-pd-slot-wt{position:absolute;bottom:2px;right:3px;z-index:10;pointer-events:none;font-size:9px;color:#fff;font-weight:bold;background:rgba(0,0,0,.75);padding:0 3px;border-radius:2px;line-height:1.3}',
+    '.st-pd-slot-nm{right:3px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold}',
+    '.st-pd-slot-f{position:absolute;bottom:2px;left:3px;z-index:10;pointer-events:none;font-size:9px;color:#fff;background:rgba(0,0,0,.75);padding:0 3px;border-radius:2px;line-height:1.3;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.st-pd-slot-cnt{position:absolute;bottom:2px;right:3px;z-index:10;pointer-events:none;font-size:9px;color:#fff;font-weight:bold;background:rgba(0,0,0,.75);padding:0 3px;border-radius:2px;line-height:1.3}',
     '.st-pd-grenade{position:relative;background:#1a1510;border:1.5px solid #3a2f25;border-radius:6px;display:flex;align-items:center;justify-content:center;width:72px;height:72px;cursor:pointer;box-sizing:border-box;overflow:hidden;padding:0}',
     '.st-pd-grenade.filled{border-color:#5a4410}',
     '.st-pd-grenade-icon{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;overflow:hidden}',
@@ -109,6 +112,7 @@ function _stEnsureStyles(){
     ,'.st-passenger-card.over-cap::after,.st-crew-card.over-cap::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px)),linear-gradient(to top left,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px))}'
   ,
 '.st-pd-grenade.oos{filter:grayscale(1);opacity:0.45}',
+'.ui-card.oos{filter:grayscale(1);opacity:0.45}',
 '.st-pd-grenade.oos::after{content:" ";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px)),linear-gradient(to top left,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px))}'
 ].join('');
   document.head.appendChild(st);
@@ -293,14 +297,14 @@ function _stCard(p, srv, pi, cap, canDeploy){
   const wtCol = over ? '#e05252' : '#fff';
   const _cantGo = (hp <= 0 || over) ? ' cant-go' : '';
   const _overCls = _overCap ? ' over-cap' : '';
-  /* 統一卡片：名稱左上、圖標居中、欄位左下（生命／重量） */
-  let h = uiItemCard({
-    id:null, rarity:srv.rarity, className:'st-passenger-card' + _cantGo + _overCls,
-    attrs:{'data-passenger':pi},
-    iconHtml:'<img src="icons/servants/' + srv.type + '.png' + assetSuffix('icons/servants/' + srv.type + '.png') + '" alt="">',
-    nameHtml:'<span class="' + rarityClass(srv.rarity) + '">' + servantLabel(srv) + '</span>',
-    fields:[['生命', _stFmtNum(hp) + '/' + _stFmtNum(maxHp)], ['', w.toFixed(1) + '/' + mw + ' kg']]
-  });
+  /* 載員是「人」不是物品：維持原本的人形版面（立照 + 姓名 + 生命／重量） */
+  let h = '<div class="st-passenger-card' + _cantGo + _overCls + '" data-passenger="' + pi + '" style="border-color:' + bgc + '">';
+  h += '<div class="st-pass-ico" style="background:' + bgc + '"><img src="icons/servants/' + srv.type + '.png' + assetSuffix('icons/servants/' + srv.type + '.png') + '"></div>';
+  h += '<div class="st-pass-info">';
+  h += '<div class="st-pass-name ' + rarityClass(srv.rarity) + '">' + servantLabel(srv) + '</div>';
+  h += '<div class="st-pass-stat" style="color:' + hpCol + '">生命 ' + _stFmtNum(hp) + '/' + _stFmtNum(maxHp) + '</div>';
+  h += '<div class="st-pass-stat" style="color:' + wtCol + '">' + w.toFixed(1) + '/' + mw + ' kg</div>';
+  h += '</div></div>';
   return h;
 }
 
@@ -313,41 +317,32 @@ function _stEmptyCardAt(pi, isExtra){
 }
 
 function _stSlotHtml(slot, label, id, rar, cnt){
-  let w = 0;
-  if(id){
-    if(slot === 'primaryWeapon'){ if(AMMO[id]) w = calcAmmoBoxWeight(id); else w = getItemWeight(id, rar); }
-    else if(slot === 'helmet' || slot === 'body') w = getItemWeight(id, rar);
-    else if(slot === 'ammoPouch'){ const c = (AMMO[id] || {}).cal || '5.45'; w = 0.5 + (AMMO_UNIT_WEIGHT[c] || 0.01) * (cnt || 0); }
-    else if(slot === 'ammoBox') w = calcAmmoBoxWeight(id);
+  /* rev-unify-passenger-slot: 載員裝備直接用全遊戲統一的物品卡（正方形卡片 ui-card-sq）：
+     名稱左上、圖標居中放大、主數值＋次要欄位左下、存量右下、稀有度靠底色。
+     舊版是車站自己寫的一套方槽（彈藥槽才有欄位，而且欄位樣式根本沒定義，文字压在图标上）。 */
+  if(!id){
+    return '<div class="ui-card ui-card-sq st-pd-slot-empty" data-slot="' + slot + '" style="border:1.5px dashed #3a2f25;background:#1a1510;align-items:center;justify-content:center;color:#5a5040;font-size:20px;line-height:1;cursor:pointer">＋</div>';
   }
-  const bg = id ? rarityBg(rar) : '#241d16';
-  let h = '<div class="st-pd-slot' + (id ? ' filled' : '') + '" data-slot="' + slot + '"' + (id ? ' style="border-color:' + bg + '"' : '') + '>';
-  h += '<div class="st-pd-slot-lbl">' + label + '</div>';
-  if(id){
-    /* 彈藥類槽位（彈掛／彈藥箱）走統一物品卡：同一套欄位（傷害／穿深）＋存量角標。 */
-    const _isAmmo = (typeof AMMO !== 'undefined' && AMMO[id]) ? true : false;
-    if(_isAmmo){
-      const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, AMMO[id], {}) : [];
-      h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
-      h += '<div class="st-pd-slot-f">' + _f.map(function(x){ return escapeHtml(String(x[0])) + ' ' + escapeHtml(String(x[1])); }).join(' · ') + '</div>';
-      h += '<div class="st-pd-slot-cnt">×' + fmtNum(cnt || 0) + '</div>';
-    } else {
-      h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
-      h += '<div class="st-pd-slot-wt">' + w.toFixed(1) + ' kg</div>';
-    }
-  } else {
-    h += '<div class="st-pd-slot-icon empty">＋</div>';
-  }
-  h += '</div>';
-  return h;
+  const _def = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : ((typeof itemDef === 'function') ? itemDef(id) : null);
+  const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, _def, { rarity: rar }) : [];
+  return uiItemCard({
+    id: id, rarity: rar || '一般',
+    className: 'ui-card-sq',
+    attrs: { 'data-slot': slot },
+    iconHtml: itemIcon(id, 44),
+    fields: _f,
+    countText: cnt ? ('×' + fmtNum(cnt)) : ''
+  });
 }
 
 function _stVehicleHealth(vid){
   const d = state.vehicleDamage && state.vehicleDamage[vid];
-  if(!d) return { hp: 2600, max: 2600, pct: 100, repairing: false, destroyed: false };
-  /* rev-fix-veh-hp-max: gun 已从 parts 移到 weapons，但 sum 仍含 gun（0~400）
-   * maxParts 必须含 gun 400 → 800+1000+400+400 = 2600 */
-  const maxParts = 2600;
+  /* 部位耐久改過（引擎／履帶／炮塔）之後，總血量必須跟著算，
+     不能再寫死 2600（否則畫面顯示與實際部位耐久對不上）。 */
+  const _partsMax = (typeof window._VEH_PART_DEFAULT_HP === 'object')
+    ? window._VEH_PART_DEFAULT_HP : { engine: 8000, tracks: 12000, turret: 4000 };
+  const maxParts = _partsMax.engine + _partsMax.tracks + _partsMax.turret + 400;
+  if(!d) return { hp: maxParts, max: maxParts, pct: 100, repairing: false, destroyed: false };
   if(d.destroyed) return { hp: 0, max: maxParts, pct: 0, repairing: false, destroyed: true };
   if(d.repairUntil && d.repairUntil > Date.now()){
     return { hp: 0, max: maxParts, pct: 0, repairing: true, repairUntil: d.repairUntil, destroyed: false };
@@ -362,6 +357,7 @@ function _stVehicleHealth(vid){
   }
   const sum = (d.parts.engine || 0) + (d.parts.tracks || 0) + (d.parts.turret || 0)
             + (_gunMax > 0 ? Math.round(400 * _gunHp / _gunMax) : 400);
+  /* 上限對齊新的部位耐久（舊存檔的部位血量偏低時也要能顯示正確比例） */
   return { hp: Math.round(sum), max: maxParts, pct: Math.round(sum / maxParts * 100), repairing: false, destroyed: false };
 }
 
@@ -459,13 +455,12 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
       if(srv2.injuredUntil && srv2.injuredUntil > Date.now()) hp2 = 0;
       const hpCol2 = hp2 <= 0 ? '#e05252' : '#fff';
       const _isInjured = srv2.injuredUntil && srv2.injuredUntil > Date.now();
-      html += uiItemCard({
-        id:null, rarity:srv2.rarity, className:'st-passenger-card occupied' + (_isInjured ? ' cant-go' : ''),
-        attrs:{'data-crew':r2},
-        iconHtml:'<img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '" alt="">',
-        nameHtml:'<span class="' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</span>',
-        fields:[['生命', _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2)]]
-      });
+      html += '<div class="st-passenger-card occupied' + (_isInjured ? ' cant-go' : '') + '" data-crew="' + r2 + '" style="border-color:' + cbg + '">';
+      html += '<div class="st-pass-ico" style="background:' + cbg + '"><img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '"></div>';
+      html += '<div class="st-pass-info">';
+      html += '<div class="st-pass-name ' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</div>';
+      html += '<div class="st-pass-stat" style="color:' + hpCol2 + '">生命 ' + _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2) + '</div>';
+      html += '</div></div>';
     } else {
       html += '<div class="st-passenger-card" data-crew="' + r2 + '"><div class="st-pass-ico" style="color:#3a2f25;font-size:22px">＋</div><div class="st-pass-info"><div style="color:#5a5040;font-size:11px">空缺</div></div></div>';
     }
@@ -1116,12 +1111,20 @@ const gw = gid ? getItemWeight(gid, gr || '一般') : 0; /* rev-weight-per-slot 
 const bg = gid ? rarityBg(gr) : '';
 const _held1 = !!(gi && gi.held); /* rev-grenade-one */
 const _oos141 = !!(gid && !_held1);
-body += '<div class="st-pd-grenade' + (gid ? ' filled' : '') + (_oos141 ? ' oos' : '') + '" data-grenade="' + g + '"' + (gid ? ' style="border-color:' + bg + '"' : '') + '>';
-body += '<div class="st-pd-grenade-lbl">#' + (g + 1) + '</div>';
-if(gid) body += '<div class="st-pd-grenade-icon" style="background:' + bg + '">' + itemIcon(gid, 60) + '</div><div class="st-pd-grenade-wt">' + gw.toFixed(1) + ' kg</div>';
-else body += '<div class="st-pd-grenade-icon empty">＋</div>';
-body += '</div>';
-}
+/* rev-unify-passenger-grenade: 手榴彈框也用統一物品卡（與裝備槽同一套顯示規則）。 */
+if(gid){
+  const _gdef = (typeof itemDef === 'function') ? itemDef(gid) : null;
+  const _gf = (typeof uiItemFields === 'function') ? uiItemFields(gid, _gdef, { rarity: gr }) : [];
+  body += uiItemCard({
+    id: gid, rarity: gr || '一般',
+    className: 'ui-card-sq' + (_oos141 ? ' oos' : ''),
+    attrs: { 'data-grenade': g },
+    iconHtml: itemIcon(gid, 44),
+    fields: _gf
+  });
+} else {
+  body += '<div class="ui-card ui-card-sq" data-grenade="' + g + '" style="border:1.5px dashed #3a2f25;background:#1a1510;align-items:center;justify-content:center;color:#5a5040;font-size:20px;line-height:1;cursor:pointer">＋</div>';
+}}
   body += '</div>';
 
   const ft = document.createElement('div');

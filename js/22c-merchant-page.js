@@ -172,16 +172,11 @@
     const useTier = (tier && tiers.indexOf(tier) >= 0) ? tier : '';
 
     let html = '<div class="mch-wrap">';
-    /* 頂部：等級標籤（可切檔，篩選當前等級的貨品）＋ 等級資訊 */
+    /* 頂部：左邊好感等級、右邊關閉叉（沒有其他東西） */
     html += '<div class="mch-top">';
-    html += '<div class="mch-top-lv">';
-    for (const t of tiers) {
-      const on = (useTier === t) ? ' on' : '';
-      html += '<button class="mch-tier' + on + '" data-mtier="' + escapeHtml(t) + '" style="background:' + rarityBg(t) + '" title="' + escapeHtml(t) + '">'
-        + SVG('<circle cx="8" cy="8" r="4"/>', 14) + '<span>' + escapeHtml(t) + '</span></button>';
-    }
-    html += '</div>';
-    html += '<button class="btn mch-lv-btn" id="mch-lv-open">Lv.' + s.lv + ' 好感</button>';
+    if(window.PageShell) html += window.PageShell.closeBtn('mch-close');
+    html += '<div class="mch-lv-lbl">好感 Lv.' + s.lv + '</div>';
+    html += '<span class="mch-top-sp"></span>';
     html += '</div>';
 
     html += '<div class="mch-body">';
@@ -189,7 +184,7 @@
     html += '<div class="mch-side">';
     for (const f of FILTERS) {
       const on = (cat === f.id) ? ' on' : '';
-      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 26) + '</button>';
+      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 32) + '</button>';
     }
     html += '</div>';
     /* 中間：商品區 */
@@ -206,19 +201,19 @@
       const MS2 = MS;
       const curIcon = (MS2 && MS2.CURRENCY[it.currency || 'food']) ? MS2.CURRENCY[it.currency || 'food'].icon : '🍲';
       html += uiItemCard({
-        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id),
+        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq',
         attrs:{'data-mt':it.id},
         nameHtml:escapeHtml(it.name || it.id),
-        iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 44) : '',
+        iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
         fields:[[ (owned ? '已擁有' : curIcon + fmtNum(price(it)) ), '']],
         countText:''
       });
     }
     if (!any) html += '<div class="empty-hint">沒有可選項</div>';
     html += '</div>';
-    /* 底部：固定交易區 */
-    html += '<div class="mch-trade" id="mch-trade">' + tradePanelHtml() + '</div>';
     html += '</div>';
+    /* 底部：固定交易區（滿頁面寬度，不受左側分類欄影響） */
+    html += '<div class="mch-trade" id="mch-trade">' + tradePanelHtml() + '</div>';
     html += '</div>';
     /* 等級面板（點等級按鈕展開） */
     if (G._merchantLvPanel) html += '<div class="mch-lv-wrap" id="mch-lv-wrap">' + levelPanelHtml() + '</div>';
@@ -269,8 +264,7 @@
     q('[data-ex]').forEach(function (b) {
       b.onclick = function () { doExchange(b.getAttribute('data-ex'), b.getAttribute('data-ex2'), 1); refresh(); };
     });
-    const closeBtn = el.querySelector('#mch-close');
-    if(closeBtn) closeBtn.onclick = function(){ if(typeof closeMerchantPage === 'function') closeMerchantPage(); };
+    if(window.PageShell) window.PageShell.bindClose(el, 'mch-close');
     const lvBtn = el.querySelector('#mch-lv-open');
     if (lvBtn) {
       lvBtn.onclick = function () { G._merchantLvPanel = !G._merchantLvPanel; refresh(); };
