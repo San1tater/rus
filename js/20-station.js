@@ -1104,20 +1104,13 @@ const gw = gid ? getItemWeight(gid, gr || '一般') : 0; /* rev-weight-per-slot 
 const bg = gid ? rarityBg(gr) : '';
 const _held1 = !!(gi && gi.held); /* rev-grenade-one */
 const _oos141 = !!(gid && !_held1);
-/* rev-unify-passenger-grenade: 手榴彈框也用統一物品卡（與裝備槽同一套顯示規則）。 */
-if(gid){
-  const _gdef = (typeof itemDef === 'function') ? itemDef(gid) : null;
-  const _gf = (typeof uiItemFields === 'function') ? uiItemFields(gid, _gdef, { rarity: gr }) : [];
-  body += uiItemCard({
-    id: gid, rarity: gr || '一般',
-    className: 'ui-card-sq' + (_oos141 ? ' oos' : ''),
-    attrs: { 'data-grenade': g },
-    iconHtml: itemIcon(gid, 44),
-    fields: _gf
-  });
-} else {
-  body += '<div class="ui-card ui-card-sq" data-grenade="' + g + '" style="border:1.5px dashed #3a2f25;background:#1a1510;align-items:center;justify-content:center;color:#5a5040;font-size:20px;line-height:1;cursor:pointer">＋</div>';
-}}
+/* 載員手榴彈＝統一槽位層級；沒有庫存（held=false）時灰階並標「無庫存」，不再留白或顯示錯誤數值。 */
+body += uiItemSlot({
+  id: gid, rarity: gr || '一般', label: '#' + (g + 1),
+  className: _oos141 ? 'oos' : '',
+  attrs: { 'data-grenade': g },
+  countText: gid ? (_held1 ? '×1' : '無庫存') : ''
+});}
   body += '</div>';
 
   const ft = document.createElement('div');

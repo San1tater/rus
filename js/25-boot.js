@@ -114,7 +114,8 @@ function initializeMainTabSwipe(){
        * （workbench 內部有 _wkScrollBound 處理隊列橫向滾動，不能讓主 swipe 攔截後再切 tab） */
       if(tgt.closest('#joystick') || tgt.closest('#fire-btn') || tgt.closest('#heal-btn') ||
          tgt.closest('#modal-layer') || tgt.closest('#workbench-page') ||
-         tgt.closest('#station-page') || tgt.closest('#garage-page') || tgt.closest('#skill-page')){
+         tgt.closest('#station-page') || tgt.closest('#garage-page') || tgt.closest('#skill-page') ||
+         tgt.closest('#merchant-page')){
         active = false; return;
       }
     }

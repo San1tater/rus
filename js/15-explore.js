@@ -1447,8 +1447,15 @@ grenades: passengerGrenadeRefs(p)
           _en.worldX = _e.worldX + (_j - (_e.content.length - 1) / 2) * 1.5;
           _en._initWorldX = _en.worldX;
         }
-        /* 雙向只讀玩家目前可發現的實際敵人位置；範圍外不搬動、不清除。 */
-        if(!_isDiscovered(_en, _en.worldX, isV, allies[0], ex, ex.worldX, true)) continue;
+        /* rev-fix-concealment-not-fire: 開戰收集＝玩家當前能接戰的敵人（武器射程 ∧ 敵人自身可被發現半徑），
+           或近到已經會注意到玩家的敵人。玩家隱蔽（面罩）只用於「敵人多近才發現玩家」，
+           絕不反過來縮短玩家能開火的距離。 */
+        const _distC = Math.abs(_en.worldX - ex.worldX);
+        const _pdC = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
+        const _pwC = (typeof _getPW === 'function') ? _getPW() : null;
+        const _pRangeC = (_pwC && _pwC.def && typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(_pwC.def) : 0;
+        const _canEngC = (_pRangeC > 0 && typeof window.canEngage === 'function') ? window.canEngage(_pRangeC, _en, _distC) : false;
+        if(!(_distC <= _pdC || _canEngC)) continue;
         window._setEnemyEvent(_en, _e);
         enemies.push(_en);
       }
@@ -2068,7 +2075,13 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
         if(_ev.type === 'combat'){
           const _distance = Math.abs(_d);
           /* 左側近敵同樣接戰；左右範圍外只不建立本次 session，不搬動或清除事件。 */
-          if(_distance <= pd && _distance <= _maxRange && _distance < _bestD){ _bestEv = _ev; _bestD = _distance; }
+          /* rev-fix-concealment-not-fire: 觸發交戰除了「敵人發現玩家」之外，
+             也要包含「玩家已經能開火」的情況（否則戴隱蔽面罩會讓狙擊槍的射程被截短）。 */
+          const _firstE = _ev.content && _ev.content.find(function(x){ return x && x.hp > 0; });
+          const _pwT = (typeof _getPW === 'function') ? _getPW() : null;
+          const _pRangeT = (_pwT && _pwT.def && typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(_pwT.def) : 0;
+          const _canPlayerT = !!(_firstE && _pRangeT > 0 && typeof window.canEngage === 'function' && window.canEngage(_pRangeT, _firstE, _distance));
+          if((_distance <= pd || _canPlayerT) && _distance <= _maxRange && _distance < _bestD){ _bestEv = _ev; _bestD = _distance; }
         } else {
           /* 非戰鬥事件沒有發現距離；搜索點與空點在實際抵達時處理。
              判定用「有向」距離：已抵達（±0.5m 內）或已經越過都算抵達 ——

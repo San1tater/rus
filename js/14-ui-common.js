@@ -206,10 +206,21 @@ function uiServantIconBadge(srv,size){
    （例：9×18mm PM PBM gzh → PBM；7.62×39mm MAI AP → MAI AP；23×75mmR Shrapnel-10 → Shrapnel-10）。 */
 function ammoShortName(id, def){
   const nm = String((def && def.name) || id || '');
-  /* 口徑前綴一律剝掉：9×18mm／7.62×54mmR／23×75mmR（公制）＋ 12/70、20/70（霰彈鉛徑）。
-     之前只剝公制，20/70 Devastator 這類名字會把口徑留在卡片上。 */
+  /* 口徑前綴一律剝掉：9×18mm／7.62×54mmR／23×75mmR（公制）＋ 12/70、20/70（霰彈鉛徑）。 */
   let t = nm.replace(/^(?:[^\s]*mmR?|\d+\/\d+|\d+\s*ga)\s+/i, '').trim();
   if(!t) t = String(id || '');
+  /* 霰彈統一術語與語序：鹿彈一律寫 Buckshot；粒徑放在彈種後面，不許出現在開頭。 */
+  if(/鹿彈|buckshot|express|magnum|devastator|slug/i.test(t)){
+    const sizeM = t.match(/(\d+(?:\.\d+)?)\s*mm/i);
+    const size = sizeM ? sizeM[1] + 'mm' : '';
+    let kind = '';
+    if(/鹿彈|buckshot/i.test(t)) kind = 'Buckshot';
+    else if(/express/i.test(t)) kind = 'Express';
+    else if(/magnum/i.test(t)) kind = 'Magnum';
+    else if(/devastator/i.test(t)) kind = 'Devastator';
+    else if(/slug/i.test(t)) kind = 'Slug';
+    if(kind) return kind + (size ? ' ' + size : '');
+  }
   const parts = t.split(/\s+/);
   if(parts.length > 2){
     const sid = String(id || '').split('_').slice(1).join('_');
@@ -329,6 +340,8 @@ function uiItemCard(opts){
   const rarity = opts.rarity || '一般';
   const def = id && typeof itemDef === 'function' ? itemDef(id) : null;
   const attrs = Object.assign({}, opts.attrs || {});
+  /* 類別標記供 CSS 做層級內的統一微調（眼鏡／面罩略收、頭盔護甲略放），不改素材。 */
+  if(def && def.slot && !attrs['data-cat']) attrs['data-cat'] = def.slot;
   if(opts.clickable !== false && id){
     if(!attrs['data-iid']) attrs['data-iid'] = id;
     if(!attrs['data-irar']) attrs['data-irar'] = rarity;
@@ -341,9 +354,8 @@ function uiItemCard(opts){
     icon = icon.replace(/width:\s*\d+(?:\.\d+)?px\s*;\s*height:\s*\d+(?:\.\d+)?px\s*;?/g, '');
   }
   /* 所有卡片圖標都接內容感知縮放（透明留白不再吃掉顯示面積） */
-  if(icon && icon.indexOf('<img') >= 0 && icon.indexOf('_fitCardIcon') < 0){
-    icon = icon.replace(/<img\b/g, '<img onload="window._fitCardIcon&amp;&amp;window._fitCardIcon(this)"');
-  }
+  /* 不再做「載入後再放大」的動態縮放：那會在打开仓库时看到明显的圖標跳變。
+     圖標尺寸由圖標區的 CSS 統一決定。 */
   const bg = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
   const name = opts.name != null ? opts.name : uiItemDisplayName(id, def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
@@ -400,7 +412,7 @@ function uiItemSlot(opts){
   else if(id) inner += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
   else inner += '<div class="st-pd-slot-icon empty">＋</div>';
   if(opts.countText) inner += '<div class="st-pd-slot-wt">' + escapeHtml(String(opts.countText)) + '</div>';
-  return '<div class="st-pd-slot' + (id ? ' filled' : '') + (opts.locked ? ' fp26-locked' : '') + '"'
+  return '<div class="st-pd-slot' + (id ? ' filled' : '') + (opts.locked ? ' fp26-locked' : '') + (opts.className ? ' ' + opts.className : '') + '"'
     + attrText + (id ? ' style="border-color:' + bg + '"' : '') + '>' + inner + '</div>';
 }
 function uiItemRow(opts){
@@ -1238,9 +1250,16 @@ function _renderEquipZoneImpl(z2){
 
     $$('.slot[data-slot]', z2).forEach(function(e){ e.onclick = function(){ openSlotDetail(e.dataset.slot); }; });
     const _stealthBtn = z2.querySelector('[data-stealth-toggle]');
-    if(_stealthBtn) _stealthBtn.onclick = function(){
-      if(typeof window._setStealthMode === 'function') window._setStealthMode(!state.preferences.stealthMode);
-    };
+    if(_stealthBtn){
+      /* 載具支援期間按鈕禁用：不能在此時切潛行。 */
+      const _veh = !!(window.BTRSupport && window.BTRSupport.active);
+      _stealthBtn.classList.toggle('disabled', _veh);
+      _stealthBtn.style.opacity = _veh ? '.4' : '';
+      _stealthBtn.onclick = function(){
+        if(window.BTRSupport && window.BTRSupport.active) return;
+        if(typeof window._setStealthMode === 'function') window._setStealthMode(!state.preferences.stealthMode);
+      };
+    }
 
     const _rb = z2.querySelector('#radio-btn');
     if(_rb){

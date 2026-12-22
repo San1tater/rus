@@ -1452,7 +1452,10 @@ function _syncWorldEnemies(now){
           en.worldX = ev.worldX + (j - (ev.content.length - 1) / 2) * 1.5;
           en._initWorldX = en.worldX;
         }
-        let discovered = _isDiscovered(en, en.worldX, isV, _p, ex, ex.worldX, true);
+        /* rev-fix-concealment-not-fire: 玩家把敵人納入交戰名單，只看「敵人自己的可被發現半徑」，
+           不看玩家自身的隱蔽半徑。隱蔽（面罩）只影響「敵人多近才發現玩家」，
+           絕不反過來縮短玩家能開火的距離。 */
+        let discovered = Math.abs(en.worldX - ex.worldX) <= (typeof window.getEntityDetectableR === 'function' ? window.getEntityDetectableR(en) : 80);
         if(!discovered && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerAutonomous', 'ally')){
           for(let ai = 1; ai < c.allies.length; ai++){
             const a = c.allies[ai];

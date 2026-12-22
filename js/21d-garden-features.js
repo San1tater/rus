@@ -807,7 +807,10 @@ body += '<div class="st-pd-section-title">防護 + 彈藥</div>';
 body += '<div class="st-pd-row">';
 body += slot('head', '頭盔', cfg.eq.head, cfg.eqRarity.head || '一般', false, '');
 body += slot('top', '防彈衣', cfg.eq.top, cfg.eqRarity.top || '一般', false, '');
-body += slot('ammo', '彈藥', ammoId, ammoRar, !canAmmo, '');
+/* 守衛彈藥右下角＝該彈種的庫存總數（跨稀有度合計），與其他槽位同一規則。 */
+let _ammoStock = 0;
+if(ammoId){ for(const _k in state.inventory){ const _pp = String(_k).split('@'); if(_pp[0] === ammoId) _ammoStock += state.inventory[_k] || 0; } }
+body += slot('ammo', '彈藥', ammoId, ammoRar, !canAmmo, '', _ammoStock);
 body += '</div>';
 body += '<div class="st-pd-section-title">武器（主 / 副擇一）</div>';
 body += '<div class="st-pd-row">';
