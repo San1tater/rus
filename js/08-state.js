@@ -2084,7 +2084,9 @@ window.buildingTick = function(){
           if(cands.length){
             var chosen = cands[0];
             var acnt = rndInt(5, 10) * Math.max(1, Math.ceil(armoryLv / 5));
-            invAdd(chosen, AMMO[chosen].rarity, acnt);
+            /* rev-fix-armory-rarity: 產出稀有度＝建築等級對應的目標檔位（tRar），
+               不再寫死彈種定義裡的檔位（否則高等級軍械庫也只產低檔彈，梯度失效）。 */
+            invAdd(chosen, tRar, acnt);
           }
         }
       }

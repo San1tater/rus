@@ -977,7 +977,17 @@ if(window._raidLiveActive&&a.type==='guard'&&_cu&&window._raidGuardAimProjection
 if(_cu && _cu.alive && window._raidLiveActive){
 const _bw = 34, _bh = 4;
 const _bx = a.x - _bw / 2;
-const _by = a.y - GARDEN_CHAR_PX * 1.26 - 26;
+/* rev-fix-guard-bars: 血條剛好在姓名條上方；其上方再補一條藍色護甲條。
+   舊版把血條放到 a.y - GARDEN_CHAR_PX*1.26 - 26，明顯高於姓名條。 */
+const _nameTop = a.y - GARDEN_CHAR_PX - 25;
+const _by = _nameTop - 7;
+const _ay = _by - 6;
+const _armorMax = _cu.maxArmor || 0;
+if(_armorMax > 0){
+ctx.fillStyle = 'rgba(0,0,0,.75)';ctx.fillRect(_bx - 1, _ay - 1, _bw + 2, _bh + 2);
+ctx.fillStyle = '#101a2a';ctx.fillRect(_bx, _ay, _bw, _bh);
+ctx.fillStyle = '#2196f3';ctx.fillRect(_bx, _ay, _bw * Math.max(0, Math.min(1, (_cu.armor || 0) / _armorMax)), _bh);
+}
 ctx.fillStyle = 'rgba(0,0,0,.75)';
 ctx.fillRect(_bx - 1, _by - 1, _bw + 2, _bh + 2);
 ctx.fillStyle = '#1a1010';

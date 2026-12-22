@@ -806,7 +806,7 @@ body += _gardenPlotOwnersHtml(idx, 'guard');
 body += '<div class="st-pd-section-title">防護 + 彈藥</div>';
 body += '<div class="st-pd-row">';
 body += slot('head', '頭盔', cfg.eq.head, cfg.eqRarity.head || '一般', false, '');
-body += slot('top', '防彈衣', cfg.eq.top, cfg.eqRarity.top || '一般', false, '');
+body += slot('top', '護甲', cfg.eq.top, cfg.eqRarity.top || '一般', false, '');
 /* 守衛彈藥右下角＝該彈種的庫存總數（跨稀有度合計），與其他槽位同一規則。 */
 let _ammoStock = 0;
 if(ammoId){ for(const _k in state.inventory){ const _pp = String(_k).split('@'); if(_pp[0] === ammoId) _ammoStock += state.inventory[_k] || 0; } }
@@ -844,20 +844,15 @@ function _gardenTowerPickEquip(idx, slot){
   const list = (typeof window._equipCandidates === 'function') ? window._equipCandidates(slot) : [];
   let body = '';
   if(curId){
-    body += '<div class="item-row" data-act="unequip"><div class="icon empty">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
+    body += uiActionCard('卸下', '✕', { 'data-act': 'unequip' });
   }
   if(!list.length && !curId) body += '<div class="empty-hint">尚未擁有此類裝備</div>';
   for(const it of list){
-    const _ac = (it.def.armor != null && it.def.level) ? _armorClassWithSub(it.def) : '';
-    const _acHtml = _ac ? ' <span class="armor-class">' + _ac + '</span>' : '';
+    /* 欄位一律走統一實現：主數值＝防護值、次要＝重量，不再自己拼「甲xxx」。 */
     const _now = (curId === it.id && (cfg.eqRarity[slot] || '一般') === it.rarity);
-    const _weight = getItemWeight(it.id,it.rarity).toFixed(1) + ' kg';
-    const _armorVal = it.def.armor != null ? equipArmorValue(it.id,it.rarity) : 0;
-    const _sub = _weight + (_armorVal > 0 ? ' · 甲' + _armorVal : '');
     body += uiItemCard({
       id:it.id, rarity:it.rarity, attrs:{'data-eid':it.id,'data-erar':it.rarity},
-      nameHtml:escapeHtml(it.def.name) + _acHtml,
-      fields:[[_sub,'']],
+      fields: (typeof uiItemFields === 'function') ? uiItemFields(it.id, it.def, { rarity: it.rarity }) : [],
       countText:_now ? '使用中' : ''
     });
   }

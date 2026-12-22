@@ -318,7 +318,9 @@ function uiItemFields(id, def, opts){
     return out;
   }
   if(def.heal != null){
-    if(def.dmg != null) out.push(['傷害', fmtNum(def.dmg)]);
+    /* 消耗品小字＝重量（與武器／裝備同一套次要欄位）。 */
+    const w = (typeof getItemWeight === 'function') ? getItemWeight(id, rar) : 0;
+    out.push(['重量', w.toFixed(1) + ' kg']);
     return out;
   }
   if(def.dmg != null) out.push(['傷害', fmtNum(def.dmg)]);
@@ -954,16 +956,21 @@ function openInventory(){
     body += '<div class="empty-hint">倉庫空空如也</div>';
   } else {
     const groups = { weapon:[], armor:[], ammo:[], consume:[], material:[], misc:[] };
-    for(const it of list) groups[itemCat(it.id)].push(it);
+    for(const it of list){
+      /* rev-fix-inventory-cat: 種子／作物等類別沒有對應分組時退回 misc，
+         不再對 undefined 調 push；分組計數只算真正會渲染的條目（有 def）。 */
+      const g = groups[itemCat(it.id)] || groups.misc;
+      g.push(it);
+    }
     const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:'🔧 材料', misc:'📦 其他' };
     for(const g in groups){
-      if(!groups[g].length) continue;
+      const _items = groups[g].filter(function(it){ return !!it.def; });
+      if(!_items.length) continue;
       const collapsed = uiCategoryCollapsed('inventory.' + g);
-      body += uiCategoryHeader('inventory.' + g, names[g], groups[g].length);
+      body += uiCategoryHeader('inventory.' + g, names[g], _items.length);
       if(!collapsed){
         body += '<div class="ui-cards">';
-        for(const it of groups[g]){
-          if(!it.def) continue;
+        for(const it of _items){
           const ac = _armorClassWithSub(it.def);
           /* 欄位統一由 uiItemFields 產生（彈藥顯示肉傷，不再自建一套）。 */
           body += uiItemCard({

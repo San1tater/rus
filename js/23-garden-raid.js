@@ -1128,7 +1128,14 @@ function drawBullet(b){
   {
     const _wDefP12 = fromU.isGuard ? fromU.weaponDef : ((fromU.weaponId && typeof WEAPONS !== "undefined") ? WEAPONS[fromU.weaponId] : null);
     const _wTypeP12 = _wDefP12 ? _wDefP12.type : null;
-    if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid");
+    /* rev-fix-raid-muzzle-angle: 槍口特效帶上實際射擊方向與武器姿態角，
+       不再只有位置而沒有旋轉（這是守衛槍口焰不跟武器轉的原因）。 */
+    if(window.MuzzleFX){
+      const _flipR = (typeof window._unitFaceTarget === 'function') ? window._unitFaceTarget(fromU, false) : false;
+      const _angR = (typeof window._unitWeaponPose === 'function') ? window._unitWeaponPose(fromU, _flipR, _wid).worldAngle : 0;
+      const _dirR = (typeof window._unitShotDirection === 'function') ? window._unitShotDirection(fromU, toU) : null;
+      window.MuzzleFX.spawn(sx, sy, _wTypeP12 === "機槍" ? 1.2 : 1.0, isEnemy, "raid", _dirR, null, _angR);
+    }
   }
   return true;
 }

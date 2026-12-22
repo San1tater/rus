@@ -1755,15 +1755,8 @@ if(window.BossModule && window.BossModule.battle && window.BossModule.battle.swe
 /* rev-combatfix: 觸發戰鬥（敵人進入被發現距離）或受擊 -> 打斷，CD 重置，不消耗 */
 var _cH = window._combat;
 var _hurtH = !!(_cH && _cH._hurtUntil && now < _cH._hurtUntil);
-var _engageH = false;
-if(_cH && _cH.active && !_cH.resolved && _cH.sceneType === 'foot' && _cH.allies && _cH.allies[0]){
-var _pH = _cH.allies[0];
-var _rH = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(_pH) : 80;
-for(var _eiH = 0; _eiH < _cH.enemies.length; _eiH++){
-var _enH = _cH.enemies[_eiH];
-if(_enH && _enH.hp > 0 && Math.abs(_enH.worldX - _pH.worldX) <= _rH && !(window.CoverSystem && window.CoverSystem.isInCover(_pH))){ _engageH = true; break; }
-}
-}
+/* rev-fix-heal-engage: 治療中的打斷判定同樣用 live contact，不用玩家被發現半徑。 */
+var _engageH = (typeof _combatHasLiveContact === 'function') ? _combatHasLiveContact(_cH) : false;
 if(_hurtH || _engageH){
 window._exHealInterrupt(now, _hurtH);
 /* fallthrough 到下方正常移動 / 戰鬥邏輯 */
@@ -1851,20 +1844,12 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
     return;
   }
 
-  /* 治療：玩家被發現半徑內無敵人 + 不滿血 + 有醫療品 → 治療 2s */
-  const _playerRH = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
-  let _inEngageH = false;
-  if(window._combat && window._combat.active && !window._combat.resolved && window._combat.sceneType === 'foot'){
-    const _c = window._combat;
-    const _p = _c.allies[0];
-    if(_p){
-      for(let _ei = 0; _ei < _c.enemies.length; _ei++){
-        const _en = _c.enemies[_ei];
-        if(_en.hp <= 0) continue;
-        if(Math.abs(_en.worldX - _p.worldX) <= _playerRH && !(window.CoverSystem && window.CoverSystem.isInCover(_p))){ _inEngageH = true; break; }
-      }
-    }
-  }
+  /* 治療：只有「實際沒有交火」時才治療。
+     rev-fix-heal-engage: 舊版用「玩家自身被發現半徑」判定是否有敵人接戰 ——
+     戴隱蔽面罩後該半徑縮到 40m，40m 外的敵人正在射擊玩家也算「無接戰」，
+     於是戰鬥中反覆進入治療：開火被中斷、播放抬手治療動畫（就是玩家看到的「開幾槍就抬槍」）。
+     現在改用與戰鬥一致的 live contact：有人能打到玩家／玩家能打到敵人／有未落地彈道，就不治療。 */
+  const _inEngageH = (typeof _combatHasLiveContact === 'function') ? _combatHasLiveContact(window._combat) : false;
   const _btrActiveH = window._isPlayerMounted();
   const _healMode = (ex.mode === 'walk' || ex.mode === 'combat') && !_btrActiveH;
   if(_healMode && !_inEngageH && now >= (ex._healBlockedUntil || 0) && state.player.hp > 0 && state.player.hp < state.player.maxHp){

@@ -611,10 +611,9 @@ function cropStageImgHtml(cropId, stage, size){
 }
 function buildingIcon(id){
   const _p="icons/buildings/"+id+".png";
-  /* 商人圖標目前是佔位，使用者會直接在 GitHub 上傳同名新檔：
-     不帶內容雜湊後綴（service worker 對無雜湊的 PNG 請求走網路優先），替換後即生效。 */
-  const _suf = (id === 'merchant') ? '' : assetSuffix(_p);
-  return `<img src="${_p}${_suf}" alt="">`;
+  /* 一律帶內容雜湊後綴：同名檔被替換後，service worker 會比對雜湊不一致並接受新版本，
+     不帶後綴反而會一直命中舊快取。 */
+  return `<img src="${_p}${assetSuffix(_p)}" alt="">`;
 }
 
 /* rev-fix-fmt-item-span: 正式定义，不再依赖 25-boot 底部兜底。

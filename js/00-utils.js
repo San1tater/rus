@@ -462,7 +462,20 @@ window._unitAimPointTrack = function(unit,point,now,forceReacquire){
     }
     unit._aimPoint=null;unit._aimTarget=null;unit._aimReadyAt=0;return false;
   }
-  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0},reacquire=!!forceReacquire||!old||oldTarget!==newTarget;
+  var old=unit._aimPoint,oldTarget=unit._aimTarget||null,newTarget=point.target||null,next={x:point.x,y:point.y,z:point.z||0};
+  /* rev-fix-aim-target-identity: 目標是否改變，不能用物件參照判斷。
+     某些路徑每幀都產生新的目標代理物件，參照必然不同 → 每幀都 reacquire →
+     姿態永遠停在過渡起點（槍口被推到極端仰角）、開火就緒時間也不斷被重置（開幾槍就中斷）。
+     這裡改用「穩定身份」比較：有 id 看 id，沒有 id 看是否站在同一個世界座標。 */
+  const _sameTgt = function(a,b){
+    if(a===b) return true;
+    if(!a||!b) return false;
+    const aid=a.eid||a.id||a.srvId, bid=b.eid||b.id||b.srvId;
+    if(aid&&bid) return aid===bid;
+    if(typeof a.worldX==='number'&&typeof b.worldX==='number') return Math.abs(a.worldX-b.worldX)<0.001;
+    return true; /* 無法區分的代理目標：視為同一個，避免每幀重瞄 */
+  };
+  var reacquire=!!forceReacquire||!old||!_sameTgt(oldTarget,newTarget);
   if(!reacquire){
     var before=window._unitAimPointElevation(unit,old),after=window._unitAimPointElevation(unit,next),angleLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEG),depthLimit=Number(window.ENGAGE_AIM_REACQUIRE_DEPTH_M);
     if(!isFinite(angleLimit)||angleLimit<=0)angleLimit=6;if(!isFinite(depthLimit)||depthLimit<=0)depthLimit=1;
@@ -485,6 +498,23 @@ window._unitAimPointElevation = function(unit,point,flip){
   if(!unit||!point)return window.READY_WEAPON_ELEVATION;
   /* 目標高度以向上為正；畫布旋轉以向下為正，兩者必須反號換算。 */
   var shoulder=_unitShoulderReference(flip),ux=_unitWorldX(unit)+shoulder.x,uz=_unitWorldZ(unit),dx=Math.abs(point.x-ux),dz=Math.abs((point.z||0)-uz),distance=Math.max(.05,Math.hypot(dx,dz)),angle=-Math.atan2(point.y-shoulder.y,distance)/(Math.PI/180);
+  /* rev-diag-aim-extreme: 仰角打滿（甚至朝斜後方）屬於異常輸入，必須留下當時的實際座標。
+     這裡不改變計算結果，只在異常時做一次節流記錄，供定位根因。 */
+  if(Math.abs(angle) > 45){
+    var _n = Date.now();
+    if(!unit._aimExtremeLogAt || _n - unit._aimExtremeLogAt > 1500){
+      unit._aimExtremeLogAt = _n;
+      try{
+        console.warn('[aim-extreme]', JSON.stringify({
+          elev: Math.round(angle), dist: Math.round(distance*100)/100,
+          point: { x: point.x, y: point.y, z: point.z || 0 },
+          unitX: _unitWorldX(unit), unitZ: _unitWorldZ(unit), shoulder: shoulder,
+          targetX: point.target && point.target.worldX, targetHp: point.target && point.target.hp,
+          scene: (window._combat && window._combat.sceneType) || (typeof currentTab !== 'undefined' ? currentTab : '')
+        }));
+      }catch(e){}
+    }
+  }
   return Math.max(-65,Math.min(65,angle));
 };
 window._unitWeaponPose = function(unit,flip,weaponId,now){
@@ -548,11 +578,20 @@ function _updateWeaponCompression(unit,target){
 }
 function _playerTargetForWeapon(p,w,alive){
   const range = _rangeOfWeaponDef(w.def), candidates = [];
+  /* rev-fix-sticky-target: 黏著當前目標，避免連射中斷。
+     舊版每幀重選「最近敵人」：敵人交錯逼近時目標反覆切換 → 每次切換重置瞄準（800ms）
+     → 玩家「開一發／三發就中斷」。現在當前目標仍活著且可接戰就繼續打它。 */
+  const locked = p && p._lockedTarget;
+  if(locked && locked.hp > 0 && (alive || []).indexOf(locked) >= 0
+     && window.canEngage(range,locked,Math.abs(locked.worldX-p.worldX))
+     && (!window.CoverSystem || window.CoverSystem.canFireAt(p,locked,range))) return locked;
   for(const target of alive || []){
     if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(p,target,range))) candidates.push(target);
   }
   candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
-  return candidates[0] || null;
+  const chosen = candidates[0] || null;
+  if(p) p._lockedTarget = chosen;
+  return chosen;
 }
 /* 選定槽位：戰鬥中手動點選的槽位優先（且該槽仍裝備武器），否則取
    主武器 → 副武器 → 近戰 中第一個裝備了武器的格子。

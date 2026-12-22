@@ -1433,28 +1433,28 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
    方圖被高度上限收住並居中，不會被固定方框壓小。 */
 .ui-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px}
 .ui-cards-3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.ui-card{position:relative;display:flex;flex-direction:column;align-items:stretch;
+.ui-card{position:relative;display:flex;flex-direction:column;align-items:stretch;container-type:inline-size;
   padding:4px 6px 5px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
   box-sizing:border-box;aspect-ratio:1/1;min-height:0;cursor:pointer;overflow:hidden}
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ui-card.disabled{opacity:.45;filter:grayscale(1)}
-.ui-card-nm{position:relative;z-index:2;flex:0 0 28px;height:28px;font-size:11px;line-height:1.25;font-weight:700;text-align:left;color:#ffffff;
+.ui-card-nm{position:relative;z-index:2;flex:0 0 28px;height:28px;font-size:11px;font-size:11cqw;line-height:1.25;font-weight:700;text-align:left;color:#ffffff;
   text-shadow:0 1px 2px rgba(0,0,0,.85);overflow:hidden;padding:0;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* 圖標區：從名稱下方一直延伸到卡片底部（數值疊在它上面），圖標在區內水平＋垂直居中。
    這樣圖標能用到整張卡片的高度，不再被名稱與數值擠成一小塊；武器也一樣限制在區內。 */
 .ui-card-ic{position:absolute;left:4px;right:4px;top:26px;bottom:4px;display:flex;align-items:center;justify-content:center}
 .ui-card-ic img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
-.ui-card-fl{position:absolute;left:6px;right:6px;bottom:4px;z-index:2;text-align:left;font-size:10px;line-height:1.3;color:#c8b89a;
+.ui-card-fl{position:absolute;left:6px;right:6px;bottom:4px;z-index:2;text-align:left;font-size:10px;font-size:10cqw;line-height:1.3;color:#c8b89a;
   text-shadow:0 1px 2px rgba(0,0,0,.9)}
 .ui-card-f{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ui-card-dmg{font-size:12px;font-weight:700;color:#ffffff;line-height:1.15;overflow:visible;text-overflow:clip}
+.ui-card-dmg{font-size:12px;font-size:12cqw;font-weight:700;color:#ffffff;line-height:1.15;overflow:visible;text-overflow:clip}
 .ui-card-fsub{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
 .ui-card[data-cat="face"] .ui-card-ic img{transform:scale(.85)}
 .ui-card[data-cat="head"] .ui-card-ic img,.ui-card[data-cat="top"] .ui-card-ic img{transform:scale(1.08)}
 .ui-card-fsub .ui-card-f{flex:1 1 auto;min-width:0}
-.ui-card-cnt{flex:0 0 auto;margin-left:auto;font-size:12px;font-weight:bold;color:#fff}
+.ui-card-cnt{flex:0 0 auto;margin-left:auto;font-size:12px;font-size:12cqw;font-weight:bold;color:#fff}
 /* 動作卡（卸下／清空）：與物品卡同尺寸，圖標文字垂直居中 */
 .ui-card-action{align-items:stretch;border-style:dashed;color:#c8b89a}
 .ui-card-action .ui-card-ic{align-items:center;justify-content:center}

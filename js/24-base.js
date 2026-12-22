@@ -463,7 +463,7 @@ function _getArmoryProduction(){
         cal: cal,
         ammoId: chosen,
         name: AMMO[chosen].name,
-        rarity: AMMO[chosen].rarity,
+        rarity: targetRarity, /* 展示與實際入庫一致：稀有度跟建築等級走 */
         perPeriodMin: perPeriodMin,
         perPeriodMax: perPeriodMax,
         perHourMin: perHourMin,
@@ -918,17 +918,20 @@ function openMerchantDetail(i){
   const MS=(typeof window.MerchantShop!=='undefined')?window.MerchantShop:null;
   const lv=(state.merchantShop&&state.merchantShop.lv)||1;
   const upCost={wood:60*lv,metal:60*lv,cloth:20*lv};
-  let body='<div class="detail-title">🏪 商人 Lv.'+lv+'</div>'
+  let body='<div class="detail-title">'+buildingIcon('merchant')+' 商人 Lv.'+lv+'</div>'
 
   if(MS){
     const _topRar = function(l){ const _u = MS.LEVEL.unlockedRarities(l); return _u.length ? _u[_u.length-1] : '一般'; };
     body+=uiStatLine('當前效果','最高可售 ' + _topRar(lv) + ' · 折扣 ' + Math.round(MS.LEVEL.discount(lv)*100) + '%');
     if(lv < 50) body+=uiStatLine('升級後','最高可售 ' + _topRar(Math.min(50,lv+1)));
   }
-  body+='<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
-  for(const k in upCost){
-    const v=upCost[k],have=materialEquivalent(k),ok=have>=v;
-    body+=uiStatLine(MATERIALS[k].name,have+'/'+v,{valueStyle:ok?'color:#4caf50':'color:#e05252'});
+  /* 最高級建築不再顯示升級需求（與其他建築的 _isMax 邏輯一致）。 */
+  if(lv < 50){
+    body+='<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
+    for(const k in upCost){
+      const v=upCost[k],have=materialEquivalent(k),ok=have>=v;
+      body+=uiStatLine(MATERIALS[k].name,have+'/'+v,{valueStyle:ok?'color:#4caf50':'color:#e05252'});
+    }
   }
   const ft=el('div','modal-ft');
   const isMax=lv>=50;

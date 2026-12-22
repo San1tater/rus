@@ -1644,6 +1644,17 @@ function _autoFireFoot(now){
     }
     if(!_threw){
       const selection = _playerWeaponForTargets(p,alive,now), w = selection.weapon, target = selection.target;
+      /* rev-diag-fire-reason: 玩家開火異常排查用。
+         只在「有敵人、但這一幀沒有開火」時節流記錄原因，不改變任何判定。 */
+      if(!(w && w.def && target) && !window.__fireReasonAt) window.__fireReasonAt = 0;
+      if(!(w && w.def && target) && performance.now() - window.__fireReasonAt > 1200){
+        window.__fireReasonAt = performance.now();
+        try{ console.warn('[fire-reason] no-target-or-weapon', JSON.stringify({
+          hasWeapon: !!(w && w.def), hasTarget: !!target, alive: alive.length,
+          moving: _playerWorldMoving, mag: c._playerMag ? c._playerMag.inMag : null,
+          slot: c._activeSlot, mode: window._explore && window._explore.mode
+        })); }catch(e){}
+      }
       if(w && w.def && target){
         const cap = _skillPointCap(w.def,target,p);
         if(cap && (c._chainShots || 0) >= cap){
