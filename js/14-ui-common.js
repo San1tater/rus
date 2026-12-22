@@ -814,6 +814,7 @@ function openInventory(){
       const collapsed = uiCategoryCollapsed('inventory.' + g);
       body += uiCategoryHeader('inventory.' + g, names[g], groups[g].length);
       if(!collapsed){
+        body += '<div class="ui-cards">';
         for(const it of groups[g]){
           if(!it.def) continue;
           const ac = _armorClassWithSub(it.def);
@@ -823,6 +824,7 @@ function openInventory(){
             nameHtml:escapeHtml(it.def.name) + (ac ? ' <span class="armor-class">' + ac + '</span>' : '')
           });
         }
+        body += '</div>';
       }
     }
   }

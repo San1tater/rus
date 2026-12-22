@@ -1442,3 +1442,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 
 /* 槽位圖標：與正方形圖片同樣的縮放規則（填滿方框、不拉伸） */
 .st-pd-slot-icon img{width:100%;height:100%;object-fit:contain}
+
+/* 空態圖標（解除/卸下的叉、空槽的 ＋）：不要黑底框 */
+.item-row .icon.empty{background:transparent !important;border-color:transparent !important;color:#7a6f60}
