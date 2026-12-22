@@ -216,6 +216,13 @@ function ammoShortName(id, def){
   }
   return t;
 }
+/* 統一顯示名稱：全專案只有這一個規則 —— 彈藥用簡稱（口徑由圖標與詳情欄位承載），
+   其他物品用全名。卡片、清單、詳情標題一律走它。 */
+function uiItemDisplayName(id, def){
+  const d = def || (id && typeof itemDef === 'function' ? itemDef(id) : null);
+  if(id && typeof AMMO !== 'undefined' && AMMO[id]) return ammoShortName(id, AMMO[id]);
+  return (d && d.name) || id || '';
+}
 /* 統一物品欄位：倉庫、配置、儲備、商人、詳情全部共用同一套欄位定義與詞彙。
    規則：
    · 彈藥的「傷害」一律顯示肉傷（對軟目標的毀傷），基礎傷害只存在於彈藥表本身；
@@ -270,15 +277,18 @@ function uiItemCard(opts){
   const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
   const icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id, 44) : '');
   const bg = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
-  const name = opts.name != null ? opts.name : (def ? def.name : id);
+  const name = opts.name != null ? opts.name : uiItemDisplayName(id, def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
-  const fields = opts.fields || uiItemFields(id, def, opts);
-  /* 欄位只放數值（不加中文字，否則卡片顯示不全）；欄位名在詳情頁看。 */
+  /* 卡片欄位：只放數值（不加中文字），口徑不重複（圖標與詳情已有）。 */
+  const _f = opts.fields || uiItemFields(id, def, opts);
   let flHtml = '';
-  for(const f of fields){
-    /* 卡片上不放中文字（會擠掉版面）：有值取值，無值取標籤 */
+  for(let _i = 0; _i < _f.length; _i++){
+    const f = _f[_i];
+    if(f[0] === '口徑' || f[0] === '口徑 ') continue;    /* 口徑由圖標與詳情承載 */
     const v = (f[1] === '' || f[1] == null) ? f[0] : f[1];
-    flHtml += '<span class="ui-card-f">' + escapeHtml(String(v)) + '</span>';
+    /* 彈藥的第二個欄位是傷害 → 放大顯示（沿用之前的樣式） */
+    const isDmg = (f[0] === '傷害') || (f[0] === '' && _i === 1);
+    flHtml += '<span class="ui-card-f' + (isDmg ? ' ui-card-dmg' : '') + '">' + escapeHtml(String(v)) + '</span>';
   }
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '');
@@ -388,29 +398,40 @@ function uiBindItemGroups(bd,opts){
 }
 
 /* ============== 裝備詳情 / 比較 ============== */
+/* 後勤配置條目格式：'彈種' 或 '彈種@稀有度'（彈藥配置矩陣寫的是後者）。 */
+function _tacticalParse(entry){
+  const p = String(entry || '').split('@');
+  return { id:p[0] || '', rarity:p[1] || null };
+}
 function _tacticalSelection(slot){
   const wid = state.player.equipped[slot], orders = state.preferences.tacticalAmmoOrder || {};
-  return { weaponId:wid, id:((wid && orders[slot + ':' + wid]) || [])[0] || '' };
+  const raw = ((wid && orders[slot + ':' + wid]) || [])[0] || '';
+  return { weaponId:wid, id:raw, entry:_tacticalParse(raw) };
 }
-function _tacticalStock(slot,id){
-  if(!id) return 0;
-  if(slot !== 'throwable') return invCount(id,AMMO[id].rarity);
+function _tacticalStock(slot,entry){
+  const e = (typeof entry === 'string') ? _tacticalParse(entry) : (entry || {});
+  if(!e.id) return 0;
+  if(e.rarity) return invCount(e.id, e.rarity);
+  if(slot !== 'throwable') return (AMMO[e.id] ? invCount(e.id, AMMO[e.id].rarity) : 0);
   let count = 0;
-  for(const rarity of RARITY_ORDER) count += invCount(id,rarity);
+  for(const rarity of RARITY_ORDER) count += invCount(e.id,rarity);
   return count;
 }
-function _tacticalRarity(slot,id){
-  if(!id) return '一般';
-  if(slot !== 'throwable') return AMMO[id].rarity;
-  for(const rarity of RARITY_ORDER) if(invCount(id,rarity) > 0) return rarity;
+function _tacticalRarity(slot,entry){
+  const e = (typeof entry === 'string') ? _tacticalParse(entry) : (entry || {});
+  if(!e.id) return '一般';
+  if(e.rarity) return e.rarity;
+  if(slot !== 'throwable') return (AMMO[e.id] ? AMMO[e.id].rarity : '一般');
+  for(const rarity of RARITY_ORDER) if(invCount(e.id,rarity) > 0) return rarity;
   return state.player.equippedRarity.throwable || '一般';
 }
 function _ammoConfigHtml(slot){
   if(!isEffective('logisticsTactical') || ['primary','secondary','throwable'].indexOf(slot) < 0) return '';
   const selection = _tacticalSelection(slot), def = selection.weaponId && itemDef(selection.weaponId);
   if(!def) return '';
+  const _selEntry = selection.entry;
   if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
-  const id = selection.id, rarity = _tacticalRarity(slot,id), count = _tacticalStock(slot,id);
+  const id = selection.id, rarity = _tacticalRarity(slot,_selEntry), count = _tacticalStock(slot,_selEntry);
   /* 標籤寫有資訊量的：已選彈藥就顯示該彈種（短名），不寫「彈藥」這種空話。 */
   let label = '後勤';
   if(id){
@@ -484,6 +505,9 @@ function openTacticalAmmoPicker(slot){
     body += '</div>';
   }
   const bd = openModal({title:'探索彈藥配置',body:body,onClose:function(){closeModal();openSlotDetail(slot);}});
+  bd.querySelectorAll('[data-tactical-default]').forEach(function(row){
+    row.onclick = function(){ save(); closeModal(); openSlotDetail(slot); };
+  });
   bd.querySelectorAll('[data-tactical-id]').forEach(function(row){
     row.onclick = function(){
       const orders = state.preferences.tacticalAmmoOrder = state.preferences.tacticalAmmoOrder || {};
