@@ -791,21 +791,10 @@ const ammoDef = (ammoId && typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
 const ammoRar = ammoDef ? ammoDef.rarity : '';
 function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function slot(key, label, id, rar, locked, wt, cnt){
-/* rev-unify-tower-slot: 哨塔配置與車站／倉庫／配置同一套物品卡，不再自己拼「穿深」一行。 */
-if(locked){
-return uiActionCard(label, '🔒', { 'data-tw': key }, 'fp26-locked');
-}
-if(!id){
-return uiActionCard(label, '＋', { 'data-tw': key });
-}
-const _def = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : ((typeof itemDef === 'function') ? itemDef(id) : null);
-const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, _def, { rarity: rar }) : [];
-return uiItemCard({
-id: id, rarity: rar || '一般',
-className: 'ui-card-sq',
+/* 哨塔配置＝統一槽位層級（與主武器詳情彈藥槽同款），與車站載員完全一致。 */
+return uiItemSlot({
+id: id, rarity: rar || '一般', label: label, locked: locked,
 attrs: { 'data-tw': key },
-iconHtml: itemIcon(id, 44),
-fields: _f,
 countText: cnt ? ('×' + fmtNum(cnt)) : ''
 });
 }

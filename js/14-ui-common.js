@@ -385,6 +385,24 @@ function uiActionCard(label, iconText, attrs, className){
     + '<div class="ui-card-ic"><span class="ui-card-action-ic">' + escapeHtml(String(iconText || '')) + '</span></div>'
     + '</div>';
 }
+/* 統一「槽位」層級（與主武器詳情裡的彈藥槽同一款）：小方格、槽位名左上、圖標居中、存量右下。
+   這是 uiItemCard（列表／商人用詳情卡）的姊妹層級 —— 同一套邏輯、兩種層級，
+   車站載員、哨塔守衛、後院配置都從這裡出，不要再各寫一套。 */
+function uiItemSlot(opts){
+  opts = opts || {};
+  const id = opts.id || '';
+  const rar = opts.rarity || '一般';
+  const attrs = Object.assign({}, opts.attrs || {});
+  const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
+  const bg = id ? rarityBg(rar) : '';
+  let inner = '<div class="st-pd-slot-lbl">' + escapeHtml(String(opts.label || '')) + '</div>';
+  if(opts.locked) inner += '<div class="st-pd-slot-icon empty">🔒</div>';
+  else if(id) inner += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
+  else inner += '<div class="st-pd-slot-icon empty">＋</div>';
+  if(opts.countText) inner += '<div class="st-pd-slot-wt">' + escapeHtml(String(opts.countText)) + '</div>';
+  return '<div class="st-pd-slot' + (id ? ' filled' : '') + (opts.locked ? ' fp26-locked' : '') + '"'
+    + attrText + (id ? ' style="border-color:' + bg + '"' : '') + '>' + inner + '</div>';
+}
 function uiItemRow(opts){
   opts = opts || {};
   const id = opts.id || '';

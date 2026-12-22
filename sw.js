@@ -239,10 +239,23 @@ async function cacheNetworkAsset(request, path, expectedHash) {
   const buffer = await response.clone().arrayBuffer();
   const actualHash = await sha256Hex(buffer);
   if (expectedHash && actualHash !== expectedHash) {
-    return new Response('Installed asset is missing and the origin returned a different version.', {
-      status: 409,
-      headers: { 'Content-Type': 'text/plain' }
-    });
+    /* rev-sw-accept-replaced: 同名檔案被使用者替換後，內容雜湊必然改變。
+       舊版直接 409，導致所有消耗品圖標讀不到。改為接受網路版本、更新該路徑的覆寫記錄，
+       之後同一檔案就走新內容（離線時仍能讀到）。 */
+    if (path) {
+      await mutateOverrides(async function(overrides) {
+        await putBlob(actualHash, buffer);
+        overrides[path] = {
+          sha256: actualHash,
+          bytes: buffer.byteLength,
+          group: 'runtime',
+          revision: new URL(request.url).searchParams.get('v')
+        };
+      });
+    } else {
+      await putBlob(actualHash, buffer);
+    }
+    return storedBlob(actualHash);
   }
   if (!expectedHash && path) {
     await mutateOverrides(async function(overrides) {

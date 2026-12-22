@@ -317,21 +317,11 @@ function _stEmptyCardAt(pi, isExtra){
 }
 
 function _stSlotHtml(slot, label, id, rar, cnt){
-  /* rev-unify-passenger-slot: 載員裝備直接用全遊戲統一的物品卡（正方形卡片 ui-card-sq）：
-     名稱左上、圖標居中放大、主數值＋次要欄位左下、存量右下、稀有度靠底色。
-     舊版是車站自己寫的一套方槽（彈藥槽才有欄位，而且欄位樣式根本沒定義，文字压在图标上）。 */
-  if(!id){
-    return '<div class="ui-card ui-card-sq st-pd-slot-empty" data-slot="' + slot + '" style="border:1.5px dashed #3a2f25;background:#1a1510;align-items:center;justify-content:center;color:#5a5040;font-size:20px;line-height:1;cursor:pointer">＋</div>';
-  }
-  const _def = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : ((typeof itemDef === 'function') ? itemDef(id) : null);
-  const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, _def, { rarity: rar }) : [];
-  return uiItemCard({
-    id: id, rarity: rar || '一般',
-    className: 'ui-card-sq',
-    attrs: { 'data-slot': slot },
-    iconHtml: itemIcon(id, 44),
-    fields: _f,
-    countText: cnt ? ('×' + fmtNum(cnt)) : ''
+  /* 載員裝備槽＝統一槽位層級（與主武器詳情彈藥槽同款），不再使用詳情卡。 */
+  return uiItemSlot({
+    id:id, rarity:rar || '一般', label:label,
+    attrs:{ 'data-slot':slot },
+    countText:cnt ? ('×' + fmtNum(cnt)) : ''
   });
 }
 

@@ -417,14 +417,10 @@ function getAvailableAmmoForSlot(slot){
 }
 
 function getAmmoShortName(id, slot){
-  if(slot === 'throwable'){
-    const d = WEAPONS[id];
-    return d ? d.name.substring(0, 6) : '?';
-  }
-  const d = AMMO[id];
-  if(!d) return '?';
-  const parts = d.name.split(' ');
-  return parts.length > 1 ? parts[parts.length - 1] : d.name;
+  /* 彈藥簡稱只有一套（14-ui-common 的 ammoShortName）：口徑由圖標承載，
+     不再取「最後一個單詞」（那會把 9×18mm PM PBM gzh 顯示成 gzh）。 */
+  const d = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : ((typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null);
+  return (typeof ammoShortName === 'function') ? ammoShortName(id, d) : (d ? d.name : '?');
 }
 
 function renderAmmoOrderRow(slot, label){
@@ -463,16 +459,18 @@ function openAmmoPicker(slot, idx){
     return;
   }
   available.sort(sortItemEntries);
-  let body = '';
+  /* rev-unify-boss-ammo: Boss 戰彈藥準備也改用統一物品卡（與探索後勤配置同款），不再是舊式單列列表。 */
+  let body = '<div class="ui-cards ui-cards-3">';
   for(const it of available){
-    const statLine = uiAmmoStatLine(it.def,it.count);
-    body += uiItemRow({
-      id:it.id,rarity:it.rarity,sub:statLine,clickable:false,
-      attrs:{'data-amid':it.id,'data-rar':it.rarity}
+    body += uiItemCard({
+      id:it.id, rarity:it.rarity,
+      attrs:{'data-amid':it.id,'data-rar':it.rarity},
+      count:it.count > 0 ? it.count : null
     });
   }
+  body += '</div>';
   const bd = openModal({ title: '選擇彈種（優先級 ' + (idx + 1) + '）', body: body });
-  bd.querySelectorAll('.item-row').forEach(function(row){
+  bd.querySelectorAll('.ui-card').forEach(function(row){
     row.onclick = function(){
       const aid = row.dataset.amid;
       let order = getAmmoOrder(slot).slice();

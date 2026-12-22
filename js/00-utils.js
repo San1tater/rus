@@ -167,8 +167,9 @@ window._fitCardIcon = function(img){
       const cw = box.x1 - box.x0 + 1, ch = box.y1 - box.y0 + 1;
       if(cw <= 0 || ch <= 0) return;
       const s = Math.min(w / nw, h / nh);            /* object-fit:contain 的縮放 */
-      const k = Math.min(w / (cw * s), h / (ch * s)); /* 內容再放大到填滿 */
-      if(k > 1.02 && isFinite(k) && k < 8){
+      /* 內容再放大到填滿，但設上限：小圖標（眼鏡／手槍）不能被放大到失真或壓出卡片。 */
+      const k = Math.min(1.6, Math.min(w / (cw * s), h / (ch * s)));
+      if(k > 1.02 && isFinite(k)){
         img.style.transformOrigin = 'center center';
         img.style.transform = 'scale(' + k.toFixed(3) + ')';
       }
