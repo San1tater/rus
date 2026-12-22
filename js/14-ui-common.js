@@ -200,6 +200,42 @@ function uiServantIconBadge(srv,size){
   const src = 'icons/servants/' + type + '.png';
   return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity)) + ';flex:0 0 auto"><img src="' + src + assetSuffix(src) + '" style="width:100%;height:100%;object-fit:contain" alt=""></span>';
 }
+/* 統一物品欄位：倉庫、配置、儲備、商人、詳情全部共用同一套欄位定義與詞彙。
+   規則：
+   · 彈藥的「傷害」一律顯示肉傷（對軟目標的毀傷），基礎傷害只存在於彈藥表本身；
+   · 稀有度只用底色表達，不另印文字；
+   · 欄位一律是「名稱 + 值」的結構化資料，讓列表與矩陣可以排版同一種資訊。 */
+function uiItemFields(id, def, opts){
+  opts = opts || {};
+  const out = [];
+  if(!def) return out;
+  const isArmor = def.slot === 'head' || def.slot === 'face' || def.slot === 'top' || def.slot === 'pants' || def.slot === 'shoes';
+  if(def.slot === 'throwable'){
+    out.push(['破片數', fmtNum(def.fragments || 1)]);
+    out.push(['每片傷害', fmtNum(def.fragmentDamage || def.dmg || 0)]);
+    if(def.penMM) out.push(['穿深', fmtNum(def.penMM) + ' mm']);
+    return out;
+  }
+  if(id && typeof AMMO !== 'undefined' && AMMO[id]){
+    const ad = AMMO[id];
+    if(ad.cal) out.push(['口徑', ad.cal]);
+    const flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(id, ad.dmg) : ad.dmg;
+    out.push(['傷害', fmtNum(flesh)]);
+    if(ad.penMM) out.push(['穿深', fmtNum(ad.penMM) + ' mm']);
+    return out;
+  }
+  if(def.dmg != null) out.push(['傷害', fmtNum(def.dmg)]);
+  if(!isArmor && def.penMM) out.push(['穿深', fmtNum(def.penMM) + ' mm']);
+  if(def.mag) out.push(['彈匣', fmtNum(def.mag)]);
+  if(def.range) out.push(['射程', fmtNum(def.range) + ' m']);
+  return out;
+}
+function uiItemFieldsText(id, def, opts, sep){
+  const f = (opts && opts.fields) || uiItemFields(id, def, opts);
+  if(!f.length) return '';
+  const s = sep || ' · ';
+  return f.map(function(x){ return escapeHtml(String(x[0])) + ' ' + escapeHtml(String(x[1])); }).join(s);
+}
 function uiItemRow(opts){
   opts = opts || {};
   const id = opts.id || '';
@@ -217,7 +253,7 @@ function uiItemRow(opts){
   const iconStyle = background ? ' style="background:' + escapeHtml(background) + '"' : '';
   const name = opts.name != null ? opts.name : (def ? def.name : id);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
-  const sub = opts.sub != null ? opts.sub : '';
+  const sub = opts.sub != null ? opts.sub : uiItemFieldsText(id, def, opts);
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const className = 'item-row' + (opts.className ? ' ' + opts.className : '');
   const style = opts.style ? ' style="' + escapeHtml(opts.style) + '"' : '';
@@ -322,7 +358,17 @@ function _ammoConfigHtml(slot){
   if(!def) return '';
   if(typeof _stEnsureStyles === 'function') _stEnsureStyles();
   const id = selection.id, rarity = _tacticalRarity(slot,id), count = _tacticalStock(slot,id);
-  const label = id ? (slot === 'throwable' ? '投擲' : '彈藥') : '後勤';
+  /* 標籤寫有資訊量的：已選彈藥就顯示該彈種（短名），不寫「彈藥」這種空話。 */
+  let label = '後勤';
+  if(id){
+    if(slot === 'throwable'){
+      label = '投擲';
+    } else {
+      const _d = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : (typeof itemDef === 'function' ? itemDef(id) : null);
+      const _nm = String((_d && _d.name) || id).replace(/^[^\s]*mm\s*/,'');
+      label = _nm || '彈藥';
+    }
+  }
   let html = '<div id="m-ammo-config" class="st-pd-slot' + (id ? ' filled' : '') + '" role="button" tabindex="0" aria-label="探索彈藥配置" style="margin-left:auto;flex:0 0 auto' + (id ? ';border-color:' + rarityBg(rarity) : '') + '">';
   html += '<div class="st-pd-slot-lbl">' + label + '</div>';
   if(id){
@@ -358,18 +404,39 @@ function openTacticalAmmoPicker(slot){
   });
   let body = '<div class="item-row" data-tactical-default="1"><div class="icon">↩</div><div class="info"><div class="nm">沿用上級後勤配置</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
-  for(const it of list){
-    body += '<div class="item-row" data-tactical-id="' + escapeHtml(it.id) + '">'
-      + '<div class="icon" style="background:' + rarityBg(it.rarity) + '">' + itemIcon(it.id,40) + '</div>'
-      + '<div class="info"><div class="nm ' + rarityClass(it.rarity) + '">' + escapeHtml(it.def.name) + (it.isCurrent ? '（當前配置）' : '') + '</div>'
-      + '<div class="sub">' + uiAmmoStatLine(it.def,it.count) + '</div></div></div>';
+  /* 密集格子：每格＝一個（彈種 × 稀有度）選項，格內直接給出傷害／穿深／庫存，
+     不依賴懸停（主機為手機）；數量沿用既有數字角標，稀有度由底色表達。 */
+  const _RORDER = ['破舊','一般','庫存','精品','傳奇','具名'];
+  const _sorted = list.slice().sort(function(a,b){
+    const ra=_RORDER.indexOf(a.rarity), rb=_RORDER.indexOf(b.rarity);
+    if(ra!==rb) return ra-rb;
+    return String(a.def&&a.def.name||'').localeCompare(String(b.def&&b.def.name||''));
+  });
+  if(_sorted.length){
+    body += '<div class="ammo-mx">';
+    for(const it of _sorted){
+      const ad = (typeof AMMO !== 'undefined' && AMMO[it.id]) ? AMMO[it.id] : null;
+      const flesh = (ad && typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(it.id, ad.dmg) : (ad ? ad.dmg : 0);
+      const pen = ad ? (ad.penMM || 0) : 0;
+      const short = String(it.def && it.def.name || it.id).replace(/^[^\s]*mm\s*/,'');
+      body += '<div class="ammo-mx-cell' + (it.isCurrent ? ' on' : '') + '" data-tactical-id="' + escapeHtml(it.id) + '"'
+        + ' data-tactical-rar="' + escapeHtml(it.rarity) + '" style="background:' + escapeHtml(rarityBg(it.rarity)) + '">'
+        + (it.count > 0 ? '<span class="cnt">×' + fmtNum(it.count) + '</span>' : '')
+        + '<div class="amx-ic">' + itemIcon(it.id,28) + '</div>'
+        + '<div class="amx-nm">' + escapeHtml(short) + '</div>'
+        + '<div class="amx-d">' + fmtNum(flesh) + '</div>'
+        + '<div class="amx-p">' + fmtNum(pen) + ' mm</div>'
+        + '</div>';
+    }
+    body += '</div>';
   }
   const bd = openModal({title:'探索彈藥配置',body:body,onClose:function(){closeModal();openSlotDetail(slot);}});
-  bd.querySelectorAll('.item-row').forEach(function(row){
+  bd.querySelectorAll('[data-tactical-id]').forEach(function(row){
     row.onclick = function(){
       const orders = state.preferences.tacticalAmmoOrder = state.preferences.tacticalAmmoOrder || {};
       const key = slot + ':' + selection.weaponId, id = row.getAttribute('data-tactical-id');
-      if(id) orders[key] = [id]; else delete orders[key];
+      const rar = row.getAttribute('data-tactical-rar');
+      if(id) orders[key] = rar ? [id + '@' + rar] : [id]; else delete orders[key];
       save();
       closeModal();
       openSlotDetail(slot);
@@ -695,15 +762,9 @@ function openInventory(){
         for(const it of groups[g]){
           if(!it.def) continue;
           const ac = _armorClassWithSub(it.def);
-          const dVal = (it.def.dmg != null) ? Math.round(it.def.dmg) : null;
-          const isArmorDef = it.def.slot === 'head' || it.def.slot === 'face' || it.def.slot === 'top' || it.def.slot === 'pants' || it.def.slot === 'shoes';
-          const subParts = [];
-          if(it.def.cal) subParts.push(it.def.cal);
-          if(!isArmorDef && it.def.penMM) subParts.push('穿深 ' + fmtNum(it.def.penMM) + ' mm');
-          if(dVal != null) subParts.push('傷害 ' + dVal);
-          const sub = subParts.join(' · ');
+          /* 欄位統一由 uiItemFields 產生（彈藥顯示肉傷，不再自建一套）。 */
           body += uiItemRow({
-            id:it.id,rarity:it.rarity,sub:sub,count:it.count,
+            id:it.id,rarity:it.rarity,count:it.count,
             nameHtml:escapeHtml(it.def.name) + (ac ? ' <span class="armor-class">' + ac + '</span>' : '')
           });
         }

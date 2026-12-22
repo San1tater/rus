@@ -204,11 +204,16 @@ function _genMap(region, pi){
       }
       if(t === 'combat'){
         const tier = region.endsWith('II') ? 2 : 1;
-        const n = (window._enemyCountForRegion ? window._enemyCountForRegion(region) : (1 + Math.floor(Math.random() * 3)));
+        let n = (window._enemyCountForRegion ? window._enemyCountForRegion(region) : (1 + Math.floor(Math.random() * 3)));
+        /* 區域血量倍率接入（原本只定義未使用 → 難度梯度失效）；
+           區域人數上限 maxEnemies 同理。 */
+        const _regDef = REGIONS[region] || {};
+        if(_regDef.maxEnemies && n > _regDef.maxEnemies) n = _regDef.maxEnemies;
+        const _hpMult = (typeof _regDef.enemyHpMult === 'number' && _regDef.enemyHpMult > 0) ? _regDef.enemyHpMult : 1;
         e.content = [];
         for(let m = 0; m < n; m++){
           try {
-            const inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(pick(REGIONS[region].enemies), tier) : null;
+            const inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(pick(REGIONS[region].enemies), tier, _hpMult) : null;
             if(inst) e.content.push(inst);
           } catch(x){}
         }

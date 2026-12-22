@@ -213,6 +213,12 @@ function _openGarageInfoModal(idx, opts){
 /* ============== 頁面 ============== */
 function openGaragePage(){
   if(typeof preloadStaticAssets === 'function') preloadStaticAssets('vehicle');
+  /* 全屏頁面統一走 page-shell.mount：容器建立、內容、class=on、下一幀綁定。 */
+  if(window.PageShell){
+    const _p = window.PageShell.mount('garage-page', _garageRenderHtml(), _garageBind);
+    window.PageShell.bindScroll('garage-page', _p);
+    return;
+  }
   let p = document.getElementById('garage-page');
   if(!p){
     p = document.createElement('div');
@@ -232,6 +238,10 @@ function closeGaragePage(){
   }
 }
 
+/* 註冊到 page-shell：切換分頁時統一關閉。 */
+if(window.PageShell){
+  window.PageShell.register('garage', { open:openGaragePage, close:closeGaragePage, scrollKey:'garage' });
+}
 function _garageGetResearchInfo(){
   const g = _garageInitState();
   const target = g.researchTarget;

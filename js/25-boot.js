@@ -77,12 +77,17 @@ if(BossModule.isActive()){
     const _prevTab = currentTab;
     const _nextTab = t.dataset.tab;
     if(_prevTab === 'garden' && _nextTab !== 'garden'){
-      if(typeof closeGarden === 'function') closeGarden();
     }
-    if(typeof closeGaragePage === 'function'){ closeGaragePage(); }
-    if(typeof closeStationPage === 'function'){ closeStationPage(); }
-    if(typeof closeControlCenter === 'function'){ closeControlCenter(); }
-    if(typeof closeWorkbenchPage === 'function'){ closeWorkbenchPage(); }
+    /* 關閉其他全屏頁面統一走 page-shell 註冊表：新增頁面不必再改這份清單。 */
+    if(window.PageShell){
+      window.PageShell.closeAllExcept(_nextTab);
+    } else {
+      if(typeof closeGarden === 'function') closeGarden();
+      if(typeof closeGaragePage === 'function'){ closeGaragePage(); }
+      if(typeof closeStationPage === 'function'){ closeStationPage(); }
+      if(typeof closeControlCenter === 'function'){ closeControlCenter(); }
+      if(typeof closeWorkbenchPage === 'function'){ closeWorkbenchPage(); }
+    }
     currentTab = _nextTab;
     /* 所有主頁簽在路由入口統一切換特效場景；後院不走 renderCurrentTab，不能漏激活。 */
     if(window.SceneFX) SceneFX.activate(currentTab);

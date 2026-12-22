@@ -1450,6 +1450,10 @@ function openStationPage(){
   p.classList.add('on');
 }
 
+/* 註冊到 page-shell：切換分頁時統一關閉。 */
+if(window.PageShell){
+  window.PageShell.register('station', { open:openStationPage, close:closeStationPage, scrollKey:'station' });
+}
 function closeStationPage(){
   const p = document.getElementById('station-page');
   if(p) p.classList.remove('on');

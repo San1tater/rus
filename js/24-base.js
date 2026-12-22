@@ -717,6 +717,7 @@ function renderBase(){
   for(let i=0;i<12;i++){
     const slot=state.base.slots[i];
     if(i===0)html+='<div class="cell core" data-i="'+i+'"><div class="cico">'+buildingIcon('control')+'</div><div class="cnm">控制中心</div></div>';
+    else if(i===1)html+='<div class="cell built merchant-cell" data-i="'+i+'"><div class="cico">🏪</div><div class="cnm">商人</div></div>';
     else if(slot){const b=BUILDINGS[slot.id]||{name:'未知'};html+='<div class="cell built" data-i="'+i+'"><div class="cico">'+buildingIcon(slot.id)+'</div><div class="cnm">'+b.name+'</div><div class="clv">Lv.'+slot.lv+'</div></div>';}
     else html+='<div class="cell" data-i="'+i+'"><div class="cico">＋</div><div class="cnm">空地</div></div>';
   }
@@ -831,6 +832,8 @@ function renderRegionArea(z3){
 
 function onBuildCell(i){
   if(i===0){openControlCenter();return;}
+  /* 商人：固定位、預設提供、不可拆除（不進建築升級流程）。 */
+  if(i===1){ if(typeof openMerchantPage === 'function') openMerchantPage(); return; }
   const slot=state.base.slots[i];
   if(slot){
     if(slot.id==='garage'){ if(typeof _openGarageInfoModal === 'function') _openGarageInfoModal(i); return; }
@@ -1029,6 +1032,11 @@ function _wkGetCandidates(){
     if(p.length < 4) return { mag:null, scope:null, grip:null };
     var rules = WEAPON_MOD_RULES[p[0]] || {};
     var valid = rules.scopes || [];
+    /* 改裝配件需先在商人處解鎖（未解鎖者不出現在選項裡）。 */
+    if(typeof window.merchantShopModel === 'function'){
+      const _un = (window.merchantShopModel.unlockedParts) ? window.merchantShopModel.unlockedParts() : null;
+      if(_un) valid = valid.filter(function(sc){ return _un['mod_scope_' + sc]; });
+    }
     var sc = p[2], long = null;
     if(sc !== 'x'){
       if(valid.indexOf(sc) >= 0) long = sc;

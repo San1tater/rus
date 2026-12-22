@@ -468,6 +468,10 @@ function load(){
     for(var _bst = 1; _bst < state.base.slots.length; _bst++){
       if(state.base.slots[_bst] && state.base.slots[_bst].id === 'storage') state.base.slots[_bst] = null;
     }
+    /* rev-merchant-slot: 商人固定在控制中心旁（slot 1），預設提供、不可拆除；
+       舊存檔該位置若是其他建築 → 直接拆掉換成商人，不做補償。 */
+    if(!state.base.slots[1] || state.base.slots[1].id !== 'merchant') state.base.slots[1] = {id:'merchant', lv:1};
+    if(!state.merchantShop || typeof state.merchantShop !== 'object') state.merchantShop = { lv:1, xp:0, stock:{}, unlockedParts:{}, lastTick:0 };
     /* rev-fix-building-lv-cap: load 時立即 clamp，避免超 50 的值在 _sanitizeState 前被讀 */
     for(var _bli = 0; _bli < state.base.slots.length; _bli++){
       var _bls = state.base.slots[_bli];
@@ -1240,7 +1244,9 @@ function _calcAttackDamage(atk){
   var wRar = atk.weaponRarity || "一般";
   var baseDmg, fleshDmg;
   if(ammoDef){
-    baseDmg = Math.round(ammoDef.dmg * (RARITY_MULT[aRar] || 1));
+    /* 彈藥稀有度＝取得檔位（掉落率／交易價值），不再放大傷害：
+       同一款彈的檔位差異應由「穿深 vs 肉傷」的取捨表達，而不是乘子碾平一切。 */
+    baseDmg = Math.round(ammoDef.dmg);
     /* 肉傷＝基礎傷害 × 彈種構型係數（對軟目標用；見 02-data-items.js 肉傷機制） */
     fleshDmg = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(atk.ammoId, baseDmg) : baseDmg;
   } else {
@@ -1670,12 +1676,15 @@ function pickAmmoByPreferenceOrOrder(cal, context){
     var key = s + ':' + wid;
     var order = Array.isArray(allOrders[key]) ? allOrders[key] : (bossManual && Array.isArray(allOrders[s]) ? allOrders[s] : []);
     for(var j = 0; j < order.length; j++){
-      var aid = order[j];
+      var entry = order[j];
+      var ep = String(entry).split('@');
+      var aid = ep[0], wantRar = ep[1] || null;
       var d = AMMO[aid];
       if(!d || d.cal !== cal) continue;
-      if(bossManual && combatExclude.indexOf(d.rarity) !== -1) continue;
-      var cnt = invCount(aid, d.rarity);
-      if(cnt > 0) return {id:aid, rarity:d.rarity, count:cnt, def:d};
+      var rar = wantRar || d.rarity;
+      if(bossManual && combatExclude.indexOf(rar) !== -1) continue;
+      var cnt = invCount(aid, rar);
+      if(cnt > 0) return {id:aid, rarity:rar, count:cnt, def:d};
     }
   }
   /* 未配置、配置不適用或指定彈藥用罄，都回到原本的後勤策略。 */
@@ -1705,28 +1714,48 @@ function pickThrowableByPreferenceOrOrder(context){
   }
   return pickThrowableByPreference(context);
 }
+/* 自動選彈：候選是庫存裡的（彈種 × 稀有度）組合。
+   優先級：稀有度（後勤策略指定的優先檔 → 後備方向）→ 同稀有度時庫存量多的優先
+   → 庫存量相同時取列表排序靠後的。 */
 function pickAmmoByPreference(cal, context){
-  var l = getAmmoByCal(cal);
-  if(!l.length) return null;
   var ctx = _skillLogisticsPolicy(context, false);
   var ex = ctx.exclude || [];
-  var filtered = l.filter(function(a){ return ex.indexOf(a.rarity) === -1; });
-  if(!filtered.length) return null;
   var pri = ctx.priority || '一般';
-  if(ex.indexOf(pri) === -1){
-    var primary = filtered.filter(function(a){ return a.rarity === pri; });
-    if(primary.length) return pick(primary);
-  }
   var fb = ctx.fallback || 'desc';
   var order = (fb === 'asc')
     ? ['破舊','一般','庫存','精品','傳奇']
     : ['傳奇','精品','庫存','一般','破舊'];
-  for(var i = 0; i < order.length; i++){
-    var rar = order[i];
-    var s = filtered.filter(function(a){ return a.rarity === rar; });
-    if(s.length) return pick(s);
+  /* 候選（列表順序：稀有度由高到低、同檔按名稱） */
+  var cands = [];
+  var inv = state.inventory || {};
+  for(var k in inv){
+    var p = k.split('@'), id = p[0], rar = p[1];
+    var d = AMMO[id];
+    if(!d || d.cal !== cal) continue;
+    if(ex.indexOf(rar) !== -1) continue;
+    var cnt = inv[k] || 0;
+    if(cnt > 0) cands.push({id:id,rarity:rar,count:cnt,def:d});
   }
-  return pick(filtered);
+  if(!cands.length) return null;
+  cands.sort(function(a,b){
+    var ra = RARITY_ORDER.indexOf(a.rarity), rb = RARITY_ORDER.indexOf(b.rarity);
+    if(ra !== rb) return rb - ra;
+    return String(a.def.name||a.id).localeCompare(String(b.def.name||b.id));
+  });
+  var seq = [];
+  if(ex.indexOf(pri) === -1) seq.push(pri);
+  for(var i = 0; i < order.length; i++) if(order[i] !== pri) seq.push(order[i]);
+  for(var s = 0; s < seq.length; s++){
+    var group = cands.filter(function(c){ return c.rarity === seq[s]; });
+    if(!group.length) continue;
+    /* 同稀有度：庫存量多的優先；數量相同 → 列表裡靠後的優先 */
+    var best = group[0];
+    for(var j = 1; j < group.length; j++){
+      if(group[j].count >= best.count) best = group[j];
+    }
+    return best;
+  }
+  return cands[0];
 }
 function pickThrowableByPreference(context){
   var ctx = _skillLogisticsPolicy(context, true);

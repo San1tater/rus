@@ -950,6 +950,10 @@ function openGarden(){
 }
 
 
+/* 註冊到 page-shell：切換分頁時統一關閉。 */
+if(window.PageShell){
+  window.PageShell.register('garden', { open:openGarden, close:closeGarden, scrollKey:'garden' });
+}
 function closeGarden(){
   const p = document.getElementById('garden-page');
   if(p) p.classList.remove('on');

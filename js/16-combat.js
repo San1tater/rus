@@ -2483,7 +2483,7 @@ if(w){
         let dmgE2;
         if(w.ammoId && AMMO[w.ammoId]){
           const _ammoDefE2 = AMMO[w.ammoId];
-          dmgE2 = Math.round(_ammoDefE2.dmg * (RARITY_MULT[_ammoDefE2.rarity] || 1));
+          dmgE2 = Math.round(_ammoDefE2.dmg);
         } else {
           dmgE2 = (w.dmg != null ? w.dmg : (e.dmg != null ? e.dmg : 10));
         }
@@ -2639,7 +2639,7 @@ if(w){
       let dmg;
       if(w.ammoId && AMMO[w.ammoId]){
         const _ammoDefE = AMMO[w.ammoId];
-        dmg = Math.round(_ammoDefE.dmg * (RARITY_MULT[_ammoDefE.rarity] || 1));
+        dmg = Math.round(_ammoDefE.dmg);
       } else {
         dmg = (w.dmg != null ? w.dmg : (e.dmg != null ? e.dmg : 10));
       }

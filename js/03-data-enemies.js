@@ -59,7 +59,7 @@ function _pickArmorBySlot(slot){
   return keys.length ? pick(keys) : null;
 }
 
-function generateEnemyInstance(e,t){
+function generateEnemyInstance(e,t, tier, hpMult){
   var b=ENEMIES[e];
   if(!b) return null;
   var rarity = rollEnemyRarity(t||1);
@@ -165,6 +165,9 @@ rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rari
     var gRar = rollRarity();
     grenade = { id: gid, count: 1, rarity: gRar };
   }
+
+  /* 區域血量倍率：難度梯度靠它成立（enemyHpMult）。 */
+  if(typeof hpMult === 'number' && hpMult > 0 && hpMult !== 1) hp = Math.max(1, Math.round(hp * hpMult));
 
   return {
     eid: e,

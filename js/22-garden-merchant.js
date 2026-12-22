@@ -650,7 +650,8 @@ function renderTradeContent(){
       html += '<div class="mrc-trade-cell' + sel + ownedCls + '" data-tid="' + item.id + '" style="background:' + bg + ' !important">';
       html += '<div class="mrc-trade-cell-icon">' + _tradeItemIconHtml(item, 32) + '</div>';
       html += '<div class="mrc-trade-cell-name">' + item.name + '</div>';
-      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : ('🍲' + fmtNum(item.price))) + '</div>';
+      const _up = (window.MerchantShop) ? window.MerchantShop.priceOf(item, (window.merchantShopModel ? window.merchantShopModel.level() : 1)) : item.price;
+      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : ('🍲' + fmtNum(_up))) + '</div>';
       html += '</div>';
     }
   }
@@ -673,7 +674,8 @@ function renderTradeDetail(){
   const food = g.food || 0;
   const owned = _isTradeOwned(item);
   const qty = item.stackable ? (window._tradeQty || 1) : 1;
-  const total = item.price * qty;
+  const _up2 = (window.MerchantShop) ? window.MerchantShop.priceOf(item, (window.merchantShopModel ? window.merchantShopModel.level() : 1)) : item.price;
+  const total = _up2 * qty;
   const canAfford = food >= total;
   const bg = rarityBg(item.rarity || '一般');
   let html = '';
@@ -716,9 +718,13 @@ function buyTradeItem(itemId, qty){
   if(!item) return;
   if(_isTradeOwned(item)) return;
   const g = _gardenMerchantInit();
-  const total = item.price * qty;
+  /* 等級折扣：價格以 MerchantShop.priceOf（含等級折扣）為準。 */
+  const _unit = (window.MerchantShop) ? window.MerchantShop.priceOf(item, (window.merchantShopModel ? window.merchantShopModel.level() : 1)) : item.price;
+  const total = _unit * qty;
   if((g.food || 0) < total) return;
   g.food -= total;
+  /* 好感度：交易額的一部分換算成商人等級。 */
+  if(window.merchantShopModel && typeof window.merchantShopModel.addXp === 'function') window.merchantShopModel.addXp(total / 10);
   const got = [];
   let extraActions = null;
   if(item.oneTime){
@@ -847,7 +853,12 @@ function _refreshMerchantView(){
 
 /* ===== 商人主渲染 ===== */
 function renderGardenMerchant(box){
-  if(!window._merchantMainTab) window._merchantMainTab = 'lines';
+  /* 商人已獨立成全屏頁（控制中心旁）：後院不再另開一套商人，避免兩份庫存／兩份價格。 */
+  if(typeof openMerchantPage === 'function'){
+    if(typeof closeGarden === 'function') closeGarden();
+    openMerchantPage();
+    return;
+  }dow._merchantMainTab = 'lines';
   const curTab = window._merchantMainTab;
   const _prevScroll = { _box: box ? box.scrollTop : 0 };
   if(box){
