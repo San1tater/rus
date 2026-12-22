@@ -686,7 +686,10 @@ function _stOpenRepairDialog(vid, onComplete, onReturn){
       d.repairUntil = 0;
       d.destroyed = false;
       d.disabled = false;
-      d.parts = { engine: 800, tracks: 1000, turret: 400 };
+      d.parts = Object.assign({}, (typeof window._VEH_PART_DEFAULT_HP === 'object')
+        ? window._VEH_PART_DEFAULT_HP : { engine: 8000, tracks: 12000, turret: 4000 });
+      /* rev-fix-repair-parts: 維修後必須回到現行部位耐久（8000/12000/4000），
+         不能寫死舊值 800/1000/400（那正是維修後仍顯示 2600/24400 的原因）。 */
       if(d.weapons){ for(const _wid in d.weapons){ d.weapons[_wid].hp = d.weapons[_wid].max; } }
       d.arenaRadarHp = 40; /* rev-bmp3a-radar: 維修一併修復雷達 */
       d.members = { driver: 1, gunner: 1, commander: 1, player: 1 };
@@ -1249,31 +1252,29 @@ function _stPickEquip(idx, slot){
   list.sort(sortItemEntries);
   let body = '';
   const hasCur = (slot === 'primaryWeapon' && p.primaryWeapon) || (slot === 'helmet' && p.helmet) || (slot === 'body' && p.body) || (slot === 'ammoPouch' && p.ammoPouch) || (slot === 'ammoBox' && p.ammoBox);
-  if(hasCur) body += '<div class="item-row" data-clear="1"><div class="icon empty">✕</div><div class="info"><div class="nm">卸下</div></div></div>';
-  if(hint) body += '<div class="empty-hint">' + hint + '</div>';
-  else if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
+  /* rev-unify-passenger-picker: 載員選擇彈窗也用統一物品卡（不再自己拼「重量 · 甲 · 穿深」長字串）。
+     超重只降透明度（不可點），資訊欄位與全遊戲一致。 */
+  body += '<div class="ui-cards ui-cards-3">';
+  if(hasCur) body += '<div class="ui-card ui-card-sq" data-clear="1" style="align-items:center;justify-content:center;color:#c8b89a;font-size:22px;line-height:1">✕</div>';
   for(let li = 0; li < list.length; li++){
     const it = list[li];
     const iw = _stCandW(slot, it);
     const dis = (bw + iw) > mw;
-    let wl = iw.toFixed(1) + ' kg' + (dis ? ' · 超重' : '');
-    if(AMMO[it.id]) wl = uiAmmoStatLine(it.def,it.count) + ' · ' + wl;
-    else if(it.count && (slot === 'ammoPouch' || slot === 'ammoBox' || it.isBox)) wl += ' ×' + fmtNum(it.count);
-    const _isArmorSlot = (slot === 'helmet' || slot === 'body');
-    if(_isArmorSlot && it.armorVal) wl += ' · 甲' + it.armorVal;
-    const _acStr = _isArmorSlot ? (_armorClassWithSub(it.def) || '') : '';
-    const _acHtml = _acStr ? ' <span class="armor-class">' + _acStr + '</span>' : '';
-    body += uiItemRow({
-      id:it.id, rarity:it.rarity, className:dis ? 'disabled' : '',
+    const _def = (typeof AMMO !== 'undefined' && AMMO[it.id]) ? AMMO[it.id] : it.def;
+    const _f = (typeof uiItemFields === 'function') ? uiItemFields(it.id, _def, { rarity: it.rarity }) : [];
+    body += uiItemCard({
+      id:it.id, rarity:it.rarity, className:'ui-card-sq' + (dis ? ' disabled' : ''),
       attrs:{'data-eid':it.id,'data-rid':it.rarity},
-      nameHtml:escapeHtml(it.def.name) + _acHtml,
-      fields:[[wl,'']],
-      countText:dis ? '✕' : ''
+      fields:_f,
+      countText:it.count ? ('×' + fmtNum(it.count)) : ''
     });
   }
+  body += '</div>';
+  if(hint) body += '<div class="empty-hint">' + hint + '</div>';
+  else if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
   const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
-  const rows = bd.querySelectorAll('.item-row:not(.disabled)');
+  const rows = bd.querySelectorAll('.ui-card:not(.disabled)');
   Array.from(rows).forEach(function(el, ri){
       el.onclick = function(){
         if(el.getAttribute('data-clear')){

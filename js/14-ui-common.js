@@ -206,7 +206,9 @@ function uiServantIconBadge(srv,size){
    （例：9×18mm PM PBM gzh → PBM；7.62×39mm MAI AP → MAI AP；23×75mmR Shrapnel-10 → Shrapnel-10）。 */
 function ammoShortName(id, def){
   const nm = String((def && def.name) || id || '');
-  let t = nm.replace(/^[^\s]*mmR?\s*/,'').trim();
+  /* 口徑前綴一律剝掉：9×18mm／7.62×54mmR／23×75mmR（公制）＋ 12/70、20/70（霰彈鉛徑）。
+     之前只剝公制，20/70 Devastator 這類名字會把口徑留在卡片上。 */
+  let t = nm.replace(/^(?:[^\s]*mmR?|\d+\/\d+|\d+\s*ga)\s+/i, '').trim();
   if(!t) t = String(id || '');
   const parts = t.split(/\s+/);
   if(parts.length > 2){
@@ -247,9 +249,17 @@ function uiItemMainStat(id, def, opts){
     return { label:'傷害', value:fmtNum(flesh) };
   }
   if(def.slot === 'throwable'){
+    /* rev-fix-throw-stat: 主數值＝單發傷害 × 破片數（不是總傷），與使用者指定一致。 */
     const per = Math.round(def.fragmentDamage || def.dmg || 0);
     const frags = Math.max(1, def.fragments || 1);
-    return { label:'傷害', value:fmtNum(per * frags) };
+    return { label:'傷害', value:fmtNum(per) + '×' + fmtNum(frags) };
+  }
+  if(def.detectableMult != null){
+    /* rev-fix-stealth-stat: 隱蔽裝備（巴拉克拉瓦／防毒面具…）大字直接給隱蔽加成，
+       不再只顯示防護值；加成隨稀有度，與實際生效的 getItemDetectableMult 同一條式子。 */
+    const mult = (typeof window.getItemDetectableMult === 'function') ? window.getItemDetectableMult(def, rar) : def.detectableMult;
+    const pct = Math.round((1 - mult) * 100);
+    return { label:'隱蔽', value:(pct > 0 ? '−' + pct : '+' + Math.abs(pct)) + '%' };
   }
   if(def.slot === 'primary' || def.slot === 'secondary' || def.slot === 'melee'){
     const r = (typeof getDisplayStat === 'function') ? getDisplayStat(id, rar, 'range') : (def.range != null ? Math.round(def.range * 100) + ' m' : null);
@@ -287,7 +297,9 @@ function uiItemFields(id, def, opts){
     return out;
   }
   if(isArmor){
-    if(def.level != null) out.push(['等級', 'Lv.' + def.level]);
+    /* rev-fix-armor-fields: 小字＝重量；防護等級已由名稱旁的等級標示承載，不再重複印 Lv.N。 */
+    const w = (typeof getItemWeight === 'function') ? getItemWeight(id, rar) : 0;
+    out.push(['重量', w.toFixed(1) + ' kg']);
     return out;
   }
   if(def.heal != null){
@@ -326,15 +338,18 @@ function uiItemCard(opts){
   const main = opts.main || uiItemMainStat(id, def, opts);
   const _f = opts.fields || uiItemFields(id, def, opts);
   let flHtml = '';
-  /* 主數值放大（每種物品只有一種排法：武器＝射程、投擲＝傷害×破片數、彈藥＝傷害、護甲＝防護值） */
+  /* 主數值放大（每種物品只有一種排法：武器＝射程、投擲＝單發×破片數、彈藥＝傷害、護甲＝防護值）
+     主數值獨佔一行、不與存量共用寬度，也不再被截成「12…」；次要欄位才與存量同列。 */
   if(main) flHtml += '<span class="ui-card-f ui-card-dmg" title="' + escapeHtml(String(main.label)) + '">' + escapeHtml(String(main.value)) + '</span>';
+  let subHtml = '';
   for(let _i = 0; _i < _f.length; _i++){
     const f = _f[_i];
     const v = (f[1] === '' || f[1] == null) ? f[0] : f[1];
-    flHtml += '<span class="ui-card-f">' + escapeHtml(String(v)) + '</span>';
+    subHtml += '<span class="ui-card-f">' + escapeHtml(String(v)) + '</span>';
   }
+  if(subHtml) flHtml += '<div class="ui-card-fsub">' + subHtml + '</div>';
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
-  const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '');
+  const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '') + (count ? ' has-cnt' : '');
   return '<div class="' + cls + '"' + attrText + (bg ? ' style="background:' + escapeHtml(bg) + '"' : '') + '>'
     + '<div class="ui-card-nm">' + nameHtml + '</div>'
     + '<div class="ui-card-ic">' + icon + '</div>'
@@ -449,7 +464,10 @@ function _tacticalParse(entry){
 function _tacticalSelection(slot){
   const wid = state.player.equipped[slot], orders = state.preferences.tacticalAmmoOrder || {};
   const raw = ((wid && orders[slot + ':' + wid]) || [])[0] || '';
-  return { weaponId:wid, id:raw, entry:_tacticalParse(raw) };
+  /* rev-fix-tactical-at: id 一律回傳純彈種 id（'@稀有度' 只留在 entry 裡）。
+     之前把整串 'id@稀有度' 當 id 用 → itemDef 查不到 → 憑空生成數值全 0、名字帶 @ 的假物品、圖標 404。 */
+  const entry = _tacticalParse(raw);
+  return { weaponId:wid, id:entry.id, entry:entry, raw:raw };
 }
 function _tacticalStock(slot,entry){
   const e = (typeof entry === 'string') ? _tacticalParse(entry) : (entry || {});
@@ -523,39 +541,25 @@ function openTacticalAmmoPicker(slot){
   let body = '<div class="item-row" data-tactical-default="1"><div class="icon">↩</div><div class="info"><div class="nm">沿用上級後勤配置</div></div></div>';
   if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
   /* 密集格子：每格＝一個（彈種 × 稀有度）選項，格內直接給出傷害／穿深／庫存，
-     不依賴懸停（主機為手機）；數量沿用既有數字角標，稀有度由底色表達。 */
-  const _RORDER = ['破舊','一般','庫存','精品','傳奇','具名'];
-  /* 排序與自動選彈同一套優先級：稀有度 → 同稀有度時庫存量多的優先 → 相同則維持原列表順序。 */
+     不依賴懸停（主機為手機）；數量沿用既有數字角標，稀有度由底色表達。
+     rev-fix-ammo-picker-sort: 排序＝當前選中 → 稀有度由高到低（傳奇在前）→ 同稀有度庫存多者在前。
+     不再輸出 I–V 欄標題（這是平鋪格子，不是矩陣，多了只會誤導）。 */
+  const _RORDER = ['具名','傳奇','精品','庫存','一般','破舊'];
   const _sorted = list.slice().sort(function(a,b){
+    if(a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
     const ra=_RORDER.indexOf(a.rarity), rb=_RORDER.indexOf(b.rarity);
     if(ra!==rb) return ra-rb;
     if((a.count||0)!==(b.count||0)) return (b.count||0)-(a.count||0);
     return 0;
   });
   if(_sorted.length){
-    /* 欄標題：稀有度用羅馬數字 I–V（底色仍是稀有度色，文字不再寫稀有度名） */
-    const _RN = ['I','II','III','IV','V'];
-    const _tiers = [];
-    for(const _t of ['破舊','一般','庫存','精品','傳奇','具名']){
-      if(_sorted.some(function(it){ return it.rarity === _t; })) _tiers.push(_t);
-    }
-    body += '<div class="amx-head">';
-    for(const _t of _tiers){
-      body += '<div class="amx-head-c" style="background:' + rarityBg(_t) + '">'
-        + escapeHtml(_RN[Math.max(0, ['破舊','一般','庫存','精品','傳奇','具名'].indexOf(_t))]) + '</div>';
-    }
-    body += '</div>';
     body += '<div class="ui-cards ui-cards-3">';
     for(const it of _sorted){
-      const ad = (typeof AMMO !== 'undefined' && AMMO[it.id]) ? AMMO[it.id] : null;
-      const flesh = (ad && typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(it.id, ad.dmg) : (ad ? ad.dmg : 0);
-      const pen = ad ? (ad.penMM || 0) : 0;
-      const short = ammoShortName(it.id, it.def);
+      /* 欄位完全交給統一渲染器：彈藥＝肉傷／穿深，投擲物＝單發×破片數／破片穿甲。
+         舊版在這裡自己算 flesh/pen，投擲物查不到 AMMO → 全部顯示 0。 */
       body += uiItemCard({
         id:it.id, rarity:it.rarity, on:it.isCurrent,
         attrs:{'data-tactical-id':it.id,'data-tactical-rar':it.rarity},
-        nameHtml:escapeHtml(short),
-        fields:[['傷害',fmtNum(flesh)],['穿深',fmtNum(pen)+' mm']],
         count:it.count > 0 ? it.count : null
       });
     }

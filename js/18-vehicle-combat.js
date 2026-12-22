@@ -1154,8 +1154,9 @@ function _vEnsureDamage(vid){
          炮彈仍是幾發到一發。依現實：履帶是最大最耐打的部件，炮塔環與乘員最脆。
          數值已按新版彈藥傷害重算（載具彈藥在戰鬥層統一視為傳奇檔，傷害 ×5）：
          同軸 PKT 每發 410 → 炮塔 9.8 發、發動機 19.5 發、履帶 29.3 發；
-         30mm AP 每發 3025 → 炮塔 1.3 發、履帶 4.0 發；125mm HE 每發 12160 → 一發解決。 */
-         window._VEH_PART_DEFAULT_HP,
+         30mm AP 每發 3025 → 炮塔 1.3 發、履帶 4.0 發；125mm HE 每發 12160 → 一發解決。
+         rev-fix-parts-alias: 必須複製，不能共用同一個物件（否則所有車共用一份血量）。 */
+         Object.assign({}, window._VEH_PART_DEFAULT_HP),
       members: { driver: 1, gunner: 1, commander: 1, player: 1 },
       weapons: {},
       disabled: false,
@@ -1940,7 +1941,8 @@ window._radioBTRTrigger = function(){
   if(state.vehicleDamage && state.vehicleDamage[vid]){
     const d = state.vehicleDamage[vid];
     d.members = { driver: 1, gunner: 1, commander: 1, player: 1 };
-    d.parts = { engine: 6000, tracks: 8000, turret: 2500 };
+    d.parts = Object.assign({}, (typeof window._VEH_PART_DEFAULT_HP === 'object')
+      ? window._VEH_PART_DEFAULT_HP : { engine: 8000, tracks: 12000, turret: 4000 }); /* rev-fix-repair-parts */
     if(d.weapons){ for(const _wid in d.weapons){ d.weapons[_wid].hp = d.weapons[_wid].max; } }
     d.ammoRackDamage = 0;
     /* rev-arena-radar-reset: 雷達隨出車／維修修復 —— 與同區塊 ammoRackDamage=0 同一慣例。

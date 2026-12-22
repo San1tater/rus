@@ -154,6 +154,9 @@ const AMMO=/* rev-enemy-only: 敵方專用彈頭 —— 不進商人補給池、
   '20x70_devastator':{name:'20/70 Devastator',cal:'20x70',dmg:56,penMM:1,rarity:'傳奇',pellets:1},
   '23x75_shrapnel25':{name:'23×75mmR Shrapnel-25',cal:'23x75',dmg:21,penMM:1,rarity:'庫存',pellets:8},
   '23x75_shrapnel10':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:19,penMM:1,rarity:'精品',pellets:8},
+  /* 23x75_shrapnel10_legend 與 23x75_shrapnel10 是同一款彈（只差一個稀有度欄位）。
+     稀有度現在由區域分布獨立擲出，不再需要「一彈種綁一稀有度」的重複 id：
+     此 id 只為舊存檔相容保留，不進任何地區掉落池，避免同一款彈在池裡出現兩次。 */
   '23x75_shrapnel10_legend':{name:'23×75mmR Shrapnel-10',cal:'23x75',dmg:19,penMM:1,rarity:'傳奇',pellets:8},
   '23x75_barrikada':{name:'23×75mmR Barrikada',cal:'23x75',dmg:117,penMM:11,rarity:'傳奇',pellets:1},
 

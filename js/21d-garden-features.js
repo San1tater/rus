@@ -791,20 +791,23 @@ const ammoDef = (ammoId && typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
 const ammoRar = ammoDef ? ammoDef.rarity : '';
 function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function slot(key, label, id, rar, locked, wt, cnt){
-const bg = id ? rarityBg(rar) : '';
-let h = '<div class="st-pd-slot' + (id ? ' filled' : '') + (locked ? ' fp26-locked' : '') + '" data-tw="' + key + '"' + (id ? ' style="border-color:' + bg + '"' : '') + '>';
-h += '<div class="st-pd-slot-lbl">' + esc(label) + '</div>';
-if(locked) h += '<div class="st-pd-slot-icon empty">🔒</div>';
-else if(id) h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
-else h += '<div class="st-pd-slot-icon empty">＋</div>';
-/* 彈藥類槽位：與車站一致 —— 統一欄位（傷害／穿深）＋存量角標 */
-if(id && typeof AMMO !== 'undefined' && AMMO[id] && typeof uiItemFields === 'function'){
-const _f = uiItemFields(id, AMMO[id], {});
-h += '<div class="st-pd-slot-f">' + _f.map(function(x){ return esc(String(x[0]) === '' ? String(x[1]) : (String(x[0]) + ' ' + String(x[1]))); }).join(' · ') + '</div>';
-h += '<div class="st-pd-slot-cnt">×' + fmtNum(cnt || 0) + '</div>';
-} else if(wt) h += '<div class="st-pd-slot-wt">' + wt + '</div>';
-h += '</div>';
-return h;
+/* rev-unify-tower-slot: 哨塔配置與車站／倉庫／配置同一套物品卡，不再自己拼「穿深」一行。 */
+if(locked){
+return '<div class="ui-card ui-card-sq fp26-locked" data-tw="' + key + '" style="align-items:center;justify-content:center;color:#5a5040;font-size:20px">🔒</div>';
+}
+if(!id){
+return '<div class="ui-card ui-card-sq" data-tw="' + key + '" style="border:1.5px dashed #3a2f25;background:#1a1510;align-items:center;justify-content:center;color:#5a5040;font-size:20px;line-height:1;cursor:pointer">＋</div>';
+}
+const _def = (typeof AMMO !== 'undefined' && AMMO[id]) ? AMMO[id] : ((typeof itemDef === 'function') ? itemDef(id) : null);
+const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, _def, { rarity: rar }) : [];
+return uiItemCard({
+id: id, rarity: rar || '一般',
+className: 'ui-card-sq',
+attrs: { 'data-tw': key },
+iconHtml: itemIcon(id, 44),
+fields: _f,
+countText: cnt ? ('×' + fmtNum(cnt)) : ''
+});
 }
 let body = '';
 body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold">'

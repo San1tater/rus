@@ -1419,14 +1419,19 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   box-sizing:border-box;min-height:100px;cursor:pointer;overflow:hidden}
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
-.ui-card-nm{font-size:11px;line-height:1.2;font-weight:700;text-align:left;color:#ffffff;
-  text-shadow:0 1px 2px rgba(0,0,0,.85);min-height:26px;max-height:26px;overflow:hidden;padding:4px 5px 0}
+.ui-card.disabled{opacity:.45;filter:grayscale(1)}
+.ui-card-nm{font-size:11px;line-height:1.25;font-weight:700;text-align:left;color:#ffffff;
+  text-shadow:0 1px 2px rgba(0,0,0,.85);min-height:32px;max-height:32px;overflow:hidden;padding:3px 5px 0;
+  box-sizing:border-box;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ui-card-ic{width:100%;display:flex;align-items:center;justify-content:center;margin:2px auto 0}
 .ui-card-ic img{width:100%;height:auto;max-height:52px;object-fit:contain}
-.ui-card-fl{position:absolute;left:6px;bottom:4px;right:52px;text-align:left;font-size:10px;
-  line-height:1.3;color:#c8b89a;max-height:30px;overflow:hidden}
+.ui-card-fl{position:absolute;left:6px;bottom:4px;right:6px;text-align:left;font-size:10px;
+  line-height:1.3;color:#c8b89a;max-height:34px;overflow:hidden}
 .ui-card-f{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ui-card-dmg{font-size:15px;font-weight:700;color:#ffffff;line-height:1.1}
+/* 主數值獨佔一行：不與存量共用寬度、不截斷（否則 120 m 會變成 12…） */
+.ui-card-dmg{font-size:15px;font-weight:700;color:#ffffff;line-height:1.1;overflow:visible;text-overflow:clip}
+.ui-card-fsub{display:block}
+.ui-card.has-cnt .ui-card-fsub{padding-right:52px}
 .ui-card-cnt{position:absolute;right:6px;bottom:4px;font-size:12px;font-weight:bold;color:#fff}
 .ui-cards .item-row{flex-direction:column}
 
@@ -1456,9 +1461,10 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-tier{border:1px solid rgba(255,255,255,.28) !important}
 .mch-tier.on{border:1px solid #e8a33d !important;outline:none}
 
-/* 商品卡：正方形（圖標是方形的，長方形排布會變形） */
+/* 商品卡：正方形（圖標是方形的，長方形排布會變形）。
+   圖標區必須用滿卡片寬度：武器是寬圖，44px 的固定方框會把它壓成指甲蓋大小。 */
 .ui-card-sq{aspect-ratio:1/1;min-height:0;padding:16px 4px 18px}
-.ui-card-sq .ui-card-ic{width:44px;height:44px;margin:6px auto 0}
+.ui-card-sq .ui-card-ic{width:100%;height:44px;margin:6px auto 0}
 .ui-card-sq .ui-card-ic img{width:100%;height:100%;object-fit:contain}
 /* 商人頁：頁面本身不捲動（只有商品區內捲） */
 #merchant-page{overflow:hidden !important}

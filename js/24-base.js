@@ -717,7 +717,7 @@ function renderBase(){
   for(let i=0;i<12;i++){
     const slot=state.base.slots[i];
     if(i===0)html+='<div class="cell core" data-i="'+i+'"><div class="cico">'+buildingIcon('control')+'</div><div class="cnm">控制中心</div></div>';
-    else if(i===1){const _mlv=(state.merchantShop&&state.merchantShop.lv)||1;html+='<div class="cell built merchant-cell" data-i="'+i+'"><div class="cico">🏪</div><div class="cnm">商人</div><div class="clv">Lv.'+_mlv+'</div></div>';}
+    else if(i===1){const _mlv=(state.merchantShop&&state.merchantShop.lv)||1;html+='<div class="cell built merchant-cell" data-i="'+i+'"><div class="cico">'+buildingIcon('merchant')+'</div><div class="cnm">商人</div><div class="clv">Lv.'+_mlv+'</div></div>';}
     else if(slot){const b=BUILDINGS[slot.id]||{name:'未知'};html+='<div class="cell built" data-i="'+i+'"><div class="cico">'+buildingIcon(slot.id)+'</div><div class="cnm">'+b.name+'</div><div class="clv">Lv.'+slot.lv+'</div></div>';}
     else html+='<div class="cell" data-i="'+i+'"><div class="cico">＋</div><div class="cnm">空地</div></div>';
   }

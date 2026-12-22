@@ -79,12 +79,14 @@
   function closeBtn(id){
     return '<div class="st-x" id="' + id + '" role="button" aria-label="關閉">✕</div>';
   }
-  function bindClose(el, id, after){
+  function bindClose(el, id, pageId, after){
     if(!el) return;
     var x = el.querySelector('#' + id);
     if(!x) return;
+    /* pageId＝註冊在 PageShell 的頁面鍵（如 'merchant'）；不傳則沿用舊行為。
+       舊版把按鈕 id 當頁面 id 去 close → 查無此頁 → 點叉毫無反應。 */
     x.onclick = function(){
-      close(id);
+      close(pageId || id);
       if(typeof after === 'function') after();
     };
   }

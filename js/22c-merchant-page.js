@@ -172,11 +172,11 @@
     const useTier = (tier && tiers.indexOf(tier) >= 0) ? tier : '';
 
     let html = '<div class="mch-wrap">';
-    /* 頂部：左邊好感等級、右邊關閉叉（沒有其他東西） */
+    /* 頂部：左邊好感等級、右邊關閉叉（與車站／控制中心同一位置與樣式） */
     html += '<div class="mch-top">';
-    if(window.PageShell) html += window.PageShell.closeBtn('mch-close');
     html += '<div class="mch-lv-lbl">好感 Lv.' + s.lv + '</div>';
     html += '<span class="mch-top-sp"></span>';
+    if(window.PageShell) html += window.PageShell.closeBtn('mch-close');
     html += '</div>';
 
     html += '<div class="mch-body">';
@@ -196,7 +196,6 @@
       if (!unlocked(it)) continue;                       /* 未解鎖檔位不顯示 */
       if (useTier && rarityOf(it) !== useTier) continue; /* 檔位篩選 */
       any = true;
-      const sel = (G._merchantSelectedId === it.id) ? ' on' : '';
       const owned = (typeof _isTradeOwned === 'function') ? _isTradeOwned(it) : false;
       const MS2 = MS;
       const curIcon = (MS2 && MS2.CURRENCY[it.currency || 'food']) ? MS2.CURRENCY[it.currency || 'food'].icon : '🍲';
@@ -212,9 +211,9 @@
     if (!any) html += '<div class="empty-hint">沒有可選項</div>';
     html += '</div>';
     html += '</div>';
-    /* 底部：固定交易區（滿頁面寬度，不受左側分類欄影響） */
+    html += '</div>';   /* mch-body 結束 */
+    /* 底部：固定交易區（滿頁面寬度，是 mch-body 的兄弟節點，不是橫排裡的第三欄） */
     html += '<div class="mch-trade" id="mch-trade">' + tradePanelHtml() + '</div>';
-    html += '</div>';
     /* 等級面板（點等級按鈕展開） */
     if (G._merchantLvPanel) html += '<div class="mch-lv-wrap" id="mch-lv-wrap">' + levelPanelHtml() + '</div>';
     html += '</div>';
@@ -264,7 +263,7 @@
     q('[data-ex]').forEach(function (b) {
       b.onclick = function () { doExchange(b.getAttribute('data-ex'), b.getAttribute('data-ex2'), 1); refresh(); };
     });
-    if(window.PageShell) window.PageShell.bindClose(el, 'mch-close');
+    if(window.PageShell) window.PageShell.bindClose(el, 'mch-close', 'merchant');
     const lvBtn = el.querySelector('#mch-lv-open');
     if (lvBtn) {
       lvBtn.onclick = function () { G._merchantLvPanel = !G._merchantLvPanel; refresh(); };
@@ -359,6 +358,8 @@
   registerModParts();
 
   function openMerchantPage() {
+    /* 關閉叉與車站／控制中心共用 .st-x 樣式，必須先確保這份樣式已注入。 */
+    if (typeof _stEnsureStyles === 'function') _stEnsureStyles();
     if (typeof preloadStaticAssets === 'function') preloadStaticAssets(['garden', 'items']);
     tickRestock();
     if (G.PageShell) {
