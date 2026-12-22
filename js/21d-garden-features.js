@@ -897,19 +897,36 @@ function _gardenTowerPickAmmo(idx, wDef){
   const plot = plots[idx];
   if(!plot) return;
   const cfg = _gardenTowerInit(plot);
-  const ammos = Object.keys(AMMO).filter(function(a){ return AMMO[a].cal === wDef.cal && invCount(a, AMMO[a].rarity) > 0; });
-  ammos.sort(function(a, b){
-    const ra = RARITY_ORDER.indexOf(AMMO[b].rarity) - RARITY_ORDER.indexOf(AMMO[a].rarity);
-    if(ra !== 0) return ra;
-    return AMMO[a].name.localeCompare(AMMO[b].name, 'zh-Hant');
-  });
-  let body = '<div class="item-row" data-amid=""><div class="icon empty">✕</div><div class="info"><div class="nm">未指定</div><div class="sub">不射擊</div></div></div>';
-  for(const a of ammos){
-    const d = AMMO[a];
-    body += uiItemRow({id:a,rarity:d.rarity,sub:uiAmmoStatLine(d,invCount(a,d.rarity)),clickable:false,attrs:{'data-amid':a}});
+  /* 候選＝庫存裡該口徑的（彈種 × 稀有度）；排序與自動選彈同一套：
+     稀有度 → 同稀有度庫存多的 → 相同維持原序。 */
+  const ammos = [];
+  for(const _k in state.inventory){
+    const _p = String(_k).split('@'), _a = _p[0], _r = _p[1];
+    if(!AMMO[_a] || AMMO[_a].cal !== wDef.cal) continue;
+    const _c = state.inventory[_k] || 0;
+    if(_c <= 0) continue;
+    ammos.push({ id:_a, rarity:_r || AMMO[_a].rarity, count:_c });
   }
+  const _ro = RARITY_ORDER;
+  ammos.sort(function(a, b){
+    const ra = _ro.indexOf(a.rarity), rb = _ro.indexOf(b.rarity);
+    if(ra !== rb) return rb - ra;
+    if(a.count !== b.count) return b.count - a.count;
+    return AMMO[a.id].name.localeCompare(AMMO[b.id].name, 'zh-Hant');
+  });
+  let body = '<div class="ui-cards">';
+  body += uiItemRow({id:null, iconHtml:'<span style="font-size:20px">✕</span>', nameHtml:'未指定', fields:[['不射擊','']], clickable:false, attrs:{'data-amid':''}});
+  for(const it of ammos){
+    body += uiItemCard({
+      id:it.id, rarity:it.rarity, clickable:false, attrs:{'data-amid':it.id},
+      nameHtml:ammoShortName(it.id, AMMO[it.id]),
+      fields:uiItemFields(it.id, AMMO[it.id], {}),
+      count:it.count
+    });
+  }
+  body += '</div>';
   const bd = openModal({ title: '選擇彈藥', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
-  const rows = bd.querySelectorAll('.item-row[data-amid]');
+  const rows = bd.querySelectorAll('.ui-card[data-amid], .item-row[data-amid]');
   Array.from(rows).forEach(function(el, i){
       el.onclick = function(){
         const aid = el.getAttribute('data-amid');

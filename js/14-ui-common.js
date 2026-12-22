@@ -219,9 +219,11 @@ function ammoShortName(id, def){
 /* 統一顯示名稱：全專案只有這一個規則 —— 彈藥用簡稱（口徑由圖標與詳情欄位承載），
    其他物品用全名。卡片、清單、詳情標題一律走它。 */
 function uiItemDisplayName(id, def){
-  const d = def || (id && typeof itemDef === 'function' ? itemDef(id) : null);
-  if(id && typeof AMMO !== 'undefined' && AMMO[id]) return ammoShortName(id, AMMO[id]);
-  return (d && d.name) || id || '';
+  /* id 可能帶 '@稀有度'（清單／倉庫的鍵）→ 一律取純 id */
+  const _id = String(id || '').split('@')[0];
+  const d = def || (_id && typeof itemDef === 'function' ? itemDef(_id) : null);
+  if(_id && typeof AMMO !== 'undefined' && AMMO[_id]) return ammoShortName(_id, AMMO[_id]);
+  return (d && d.name) || _id || '';
 }
 /* 統一物品欄位：倉庫、配置、儲備、商人、詳情全部共用同一套欄位定義與詞彙。
    規則：
@@ -240,11 +242,11 @@ function uiItemFields(id, def, opts){
     return out;
   }
   if(id && typeof AMMO !== 'undefined' && AMMO[id]){
+    /* 彈藥欄位：口徑不放進來（圖標與詳情已經有），卡片只放傷害與穿深 */
     const ad = AMMO[id];
-    if(ad.cal) out.push([ad.cal, '']);
     const flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(id, ad.dmg) : ad.dmg;
-    out.push(['', fmtNum(flesh)]);
-    if(ad.penMM) out.push(['', fmtNum(ad.penMM) + 'mm']);
+    out.push(['傷害', fmtNum(flesh)]);
+    if(ad.penMM) out.push(['穿深', fmtNum(ad.penMM) + ' mm']);
     return out;
   }
   if(def.dmg != null) out.push(['傷害', fmtNum(def.dmg)]);
@@ -287,7 +289,7 @@ function uiItemCard(opts){
     if(f[0] === '口徑' || f[0] === '口徑 ') continue;    /* 口徑由圖標與詳情承載 */
     const v = (f[1] === '' || f[1] == null) ? f[0] : f[1];
     /* 彈藥的第二個欄位是傷害 → 放大顯示（沿用之前的樣式） */
-    const isDmg = (f[0] === '傷害') || (f[0] === '' && _i === 1);
+    const isDmg = (f[0] === '傷害');
     flHtml += '<span class="ui-card-f' + (isDmg ? ' ui-card-dmg' : '') + '">' + escapeHtml(String(v)) + '</span>';
   }
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');

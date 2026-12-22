@@ -293,13 +293,14 @@ function _stCard(p, srv, pi, cap, canDeploy){
   const wtCol = over ? '#e05252' : '#fff';
   const _cantGo = (hp <= 0 || over) ? ' cant-go' : '';
   const _overCls = _overCap ? ' over-cap' : '';
-  let h = '<div class="st-passenger-card' + _cantGo + _overCls + '" data-passenger="' + pi + '" style="border-color:' + bgc + '">';
-  h += '<div class="st-pass-ico" style="background:' + bgc + '"><img src="icons/servants/' + srv.type + '.png' + assetSuffix('icons/servants/' + srv.type + '.png') + '"></div>';
-  h += '<div class="st-pass-info">';
-  h += '<div class="st-pass-name ' + rarityClass(srv.rarity) + '">' + servantLabel(srv) + '</div>';
-  h += '<div class="st-pass-stat" style="color:' + hpCol + '">生命 ' + _stFmtNum(hp) + '/' + _stFmtNum(maxHp) + '</div>';
-  h += '<div class="st-pass-stat" style="color:' + wtCol + '">' + w.toFixed(1) + '/' + mw + ' kg</div>';
-  h += '</div></div>';
+  /* 統一卡片：名稱左上、圖標居中、欄位左下（生命／重量） */
+  let h = uiItemCard({
+    id:null, rarity:srv.rarity, className:'st-passenger-card' + _cantGo + _overCls,
+    attrs:{'data-passenger':pi},
+    iconHtml:'<img src="icons/servants/' + srv.type + '.png' + assetSuffix('icons/servants/' + srv.type + '.png') + '" alt="">',
+    nameHtml:'<span class="' + rarityClass(srv.rarity) + '">' + servantLabel(srv) + '</span>',
+    fields:[['生命', _stFmtNum(hp) + '/' + _stFmtNum(maxHp)], ['', w.toFixed(1) + '/' + mw + ' kg']]
+  });
   return h;
 }
 
@@ -458,12 +459,13 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
       if(srv2.injuredUntil && srv2.injuredUntil > Date.now()) hp2 = 0;
       const hpCol2 = hp2 <= 0 ? '#e05252' : '#fff';
       const _isInjured = srv2.injuredUntil && srv2.injuredUntil > Date.now();
-      html += '<div class="st-passenger-card occupied' + (_isInjured ? ' cant-go' : '') + '" data-crew="' + r2 + '" style="border-color:' + cbg + '">';
-      html += '<div class="st-pass-ico" style="background:' + cbg + '"><img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '"></div>';
-      html += '<div class="st-pass-info">';
-      html += '<div class="st-pass-name ' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</div>';
-      html += '<div class="st-pass-stat" style="color:' + hpCol2 + '">生命 ' + _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2) + '</div>';
-      html += '</div></div>';
+      html += uiItemCard({
+        id:null, rarity:srv2.rarity, className:'st-passenger-card occupied' + (_isInjured ? ' cant-go' : ''),
+        attrs:{'data-crew':r2},
+        iconHtml:'<img src="icons/servants/' + srv2.type + '.png' + assetSuffix('icons/servants/' + srv2.type + '.png') + '" alt="">',
+        nameHtml:'<span class="' + rarityClass(srv2.rarity) + '">' + servantLabel(srv2) + '</span>',
+        fields:[['生命', _stFmtNum(hp2) + '/' + _stFmtNum(maxHp2)]]
+      });
     } else {
       html += '<div class="st-passenger-card" data-crew="' + r2 + '"><div class="st-pass-ico" style="color:#3a2f25;font-size:22px">＋</div><div class="st-pass-info"><div style="color:#5a5040;font-size:11px">空缺</div></div></div>';
     }

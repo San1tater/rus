@@ -919,7 +919,7 @@ function openMerchantDetail(i){
   const lv=(state.merchantShop&&state.merchantShop.lv)||1;
   const upCost={wood:60*lv,metal:60*lv,cloth:20*lv};
   let body='<div class="detail-title">🏪 商人 Lv.'+lv+'</div>'
-    + '<div class="detail-sub">好感等級：每 10 級解鎖一檔稀有度（Lv1 一般、11 庫存、21 精品、31 傳奇、41 具名）</div>';
+
   if(MS) body+=uiStatLine('當前效果','可售：'+MS.LEVEL.unlockedRarities(lv).join('／')+' · 折扣 '+Math.round(MS.LEVEL.discount(lv)*100)+'% · 補貨 +'+Math.round((MS.LEVEL.restockSpeed(lv)-1)*100)+'%');
   if(MS) body+=uiStatLine('升級後','可售：'+MS.LEVEL.unlockedRarities(Math.min(50,lv+1)).join('／')+' · 折扣 '+Math.round(MS.LEVEL.discount(Math.min(50,lv+1))*100)+'%');
   body+='<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
