@@ -854,13 +854,14 @@ function _gardenTowerPickEquip(idx, slot){
     const _weight = getItemWeight(it.id,it.rarity).toFixed(1) + ' kg';
     const _armorVal = it.def.armor != null ? equipArmorValue(it.id,it.rarity) : 0;
     const _sub = _weight + (_armorVal > 0 ? ' · 甲' + _armorVal : '');
-    body += uiItemRow({
-      id:null, rarity:it.rarity, attrs:{'data-eid':it.id,'data-erar':it.rarity},
+    body += uiItemCard({
+      id:it.id, rarity:it.rarity, attrs:{'data-eid':it.id,'data-erar':it.rarity},
       nameHtml:escapeHtml(it.def.name) + _acHtml,
-      sub:escapeHtml(_sub),
+      fields:[[_sub,'']],
       countText:_now ? '使用中' : ''
     });
   }
+  body = '<div class="ui-cards">' + body + '</div>';
   const bd = openModal({ title: '選擇裝備（' + window.slotLabel(slot) + '）', body: body, onClose: function(){ _gardenTowerOpen(idx); } });
   const un = bd.querySelector('[data-act="unequip"]');
   if(un){

@@ -1412,3 +1412,27 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ammo-mx-cell .cnt,.mch-cell .mch-cell-pr{position:absolute;right:6px;bottom:4px;font-size:11px;font-weight:bold;color:#fff}
 .mch-cell .mch-cell-pr{color:#fff}
 .ammo-mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;padding:6px 2px}
+
+/* ===== 統一物品卡（全遊戲物品列表／選擇器共用） ===== */
+.ui-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:2px}
+.ui-cards-3{grid-template-columns:repeat(3,1fr)}
+.ui-card{position:relative;display:flex;flex-direction:column;align-items:center;
+  padding:20px 6px 22px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
+  box-sizing:border-box;min-height:96px;cursor:pointer;overflow:hidden}
+.ui-card:active{transform:scale(.97)}
+.ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
+.ui-card-nm{position:absolute;top:3px;left:5px;right:5px;font-size:11px;line-height:1.15;
+  text-align:left;color:#f4ecdc;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ui-card-ic{width:44px;height:44px;display:flex;align-items:center;justify-content:center;margin-top:8px}
+.ui-card-ic img{max-width:100%;max-height:100%;object-fit:contain}
+.ui-card-fl{position:absolute;left:6px;bottom:4px;right:52px;text-align:left;font-size:10px;
+  line-height:1.25;color:#c8b89a;max-height:28px;overflow:hidden}
+.ui-card-f{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ui-card-cnt{position:absolute;right:6px;bottom:4px;font-size:12px;font-weight:bold;color:#fff}
+.ui-cards .item-row{flex-direction:column}
+
+/* 車站裝備槽：彈藥槽位顯示統一欄位與存量角標 */
+.st-pd-slot{position:relative}
+.st-pd-slot-f{position:absolute;left:4px;right:4px;bottom:16px;font-size:9px;line-height:1.2;
+  color:#c8b89a;max-height:22px;overflow:hidden}
+.st-pd-slot-cnt{position:absolute;right:4px;bottom:2px;font-size:11px;font-weight:bold;color:#fff}

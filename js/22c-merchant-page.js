@@ -16,11 +16,12 @@
     { id: '特殊地塊', name: '地塊', svg: '<path d="M2 11l4-4 3 3 3-4 4 5v3H2z" fill="currentColor"/>' },
     { id: '彈藥', name: '彈藥', svg: '<path d="M3 8h10v3H3z" fill="currentColor"/><path d="M13 9l3-2v6l-3-2z" fill="currentColor"/>' },
     { id: '消耗品', name: '消耗品', svg: '<path d="M6 2h4v3l2 2v7H4V7l2-2z" fill="currentColor"/>' },
-    { id: '配件', name: '配件', svg: '<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/>' }
+    { id: '配件', name: '配件', svg: '<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/>' },
+    { id: '交換', name: '交換', svg: '<path d="M2 5h9l-2-2M14 11H5l2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' }
   ];
   var RARITY_ORDER = ['破舊', '一般', '庫存', '精品', '傳奇', '具名'];
   var SVG = function (inner, size) {
-    return '<svg class="mch-ic-svg" viewBox="0 0 16 16" width="' + (size || 16) + '" height="' + (size || 16) + '" fill="currentColor">' + inner + '</svg>';
+    return '<svg class="mch-ic-svg" viewBox="0 0 16 16" width="' + (size || 20) + '" height="' + (size || 16) + '" fill="currentColor">' + inner + '</svg>';
   };
 
   /* ── 狀態 ── */
@@ -143,19 +144,6 @@
           + (have < total ? curName + '不足' : '確認交易') + '</button>';
       }
     }
-    /* 兌換收在交易區內（不另佔版面） */
-    if (MS) {
-      html += '<div class="mch-ex-row">';
-      for (const from in MS.CURRENCY) {
-        for (const to in MS.CURRENCY) {
-          if (from === to) continue;
-          const cost = exchangeCost(from, to, 1);
-          html += '<button class="btn mch-ex-b" data-ex="' + from + '" data-ex2="' + to + '">'
-            + MS.CURRENCY[from].icon + '→' + MS.CURRENCY[to].icon + '（耗 ' + fmtNum(cost) + '）</button>';
-        }
-      }
-      html += '</div>';
-    }
     return html;
   }
 
@@ -202,7 +190,7 @@
     html += '<div class="mch-side">';
     for (const f of FILTERS) {
       const on = (cat === f.id) ? ' on' : '';
-      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 18) + '</button>';
+      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 22) + '</button>';
     }
     html += '</div>';
     /* 中間：商品區 */
@@ -218,11 +206,14 @@
       const owned = (typeof _isTradeOwned === 'function') ? _isTradeOwned(it) : false;
       const MS2 = MS;
       const curIcon = (MS2 && MS2.CURRENCY[it.currency || 'food']) ? MS2.CURRENCY[it.currency || 'food'].icon : '🍲';
-      html += '<div class="mch-cell' + sel + (owned ? ' owned' : '') + '" data-mt="' + escapeHtml(it.id) + '" style="background:' + rarityBg(rarityOf(it)) + '">';
-      html += '<div class="mch-cell-nm">' + escapeHtml(it.name || it.id) + '</div>';
-      html += '<div class="mch-cell-ic">' + (typeof _tradeItemIconHtml === 'function' ? _tradeItemIconHtml(it, 40) : '') + '</div>';
-      html += '<div class="mch-cell-pr">' + (owned ? '✓ 已擁有' : (curIcon + fmtNum(price(it)))) + '</div>';
-      html += '</div>';
+      html += uiItemCard({
+        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id),
+        attrs:{'data-mt':it.id},
+        nameHtml:escapeHtml(it.name || it.id),
+        iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 44) : '',
+        fields:[[ (owned ? '已擁有' : curIcon + fmtNum(price(it)) ), '']],
+        countText:''
+      });
     }
     if (!any) html += '<div class="empty-hint">沒有可選項</div>';
     html += '</div>';
@@ -270,7 +261,8 @@
         const id = buy.getAttribute('data-tid');
         const MS = G.MerchantShop;
         const it = MS && MS.ITEMS ? MS.ITEMS.find(function (x) { return x.id === id; }) : null;
-        if (it && it.modPart) { unlockPart(id); }
+        if (it && it.exchange) { doExchange(it.exchange.from, it.exchange.to, it.exchange.amount || 1); }
+        else if (it && it.modPart) { unlockPart(id); }
         else if (typeof buyTradeItem === 'function') { buyTradeItem(id, G._merchantQty || 1); }
         refresh();
       };
@@ -326,6 +318,25 @@
   }
 
   /* ── 改裝配件註冊（來源：武器的 mags/scopes/grips） ── */
+  function registerExchangeItems() {
+    const MS = G.MerchantShop;
+    if (!MS) return;
+    for (const from in MS.CURRENCY) {
+      for (const to in MS.CURRENCY) {
+        if (from === to) continue;
+        const cost = MS.exchangeCost(from, to, 1);
+        MS.register({
+          id: 'ex_' + from + '_' + to, category: '交換',
+          exchange: { from: from, to: to, amount: 1 },
+          name: MS.CURRENCY[from].icon + ' → ' + MS.CURRENCY[to].icon,
+          desc: '以 ' + MS.CURRENCY[from].name + ' 兌換 ' + MS.CURRENCY[to].name + '（含手續費）',
+          icon: '⇄', rarity: '一般', price: cost, currency: from
+        });
+      }
+    }
+  }
+  registerExchangeItems();
+
   function registerModParts() {
     const MS = G.MerchantShop;
     if (!MS) return;

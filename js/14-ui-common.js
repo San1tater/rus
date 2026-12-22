@@ -236,6 +236,37 @@ function uiItemFieldsText(id, def, opts, sep){
   const s = sep || ' · ';
   return f.map(function(x){ return escapeHtml(String(x[0])) + ' ' + escapeHtml(String(x[1])); }).join(s);
 }
+/* 統一物品卡：全遊戲的物品列表／選擇器都用它（手機為主，不靠懸停）。
+   版式：名稱左上、圖標居中放大、欄位左下、存量右下、稀有度靠底色。 */
+function uiItemCard(opts){
+  opts = opts || {};
+  const id = opts.id || '';
+  const rarity = opts.rarity || '一般';
+  const def = id && typeof itemDef === 'function' ? itemDef(id) : null;
+  const attrs = Object.assign({}, opts.attrs || {});
+  if(opts.clickable !== false && id){
+    if(!attrs['data-iid']) attrs['data-iid'] = id;
+    if(!attrs['data-irar']) attrs['data-irar'] = rarity;
+  }
+  const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
+  const icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id, 44) : '');
+  const bg = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
+  const name = opts.name != null ? opts.name : (def ? def.name : id);
+  const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
+  const fields = opts.fields || uiItemFields(id, def, opts);
+  let flHtml = '';
+  for(const f of fields){
+    flHtml += '<span class="ui-card-f">' + escapeHtml(String(f[0])) + ' ' + escapeHtml(String(f[1])) + '</span>';
+  }
+  const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
+  const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '');
+  return '<div class="' + cls + '"' + attrText + (bg ? ' style="background:' + escapeHtml(bg) + '"' : '') + '>'
+    + '<div class="ui-card-nm">' + nameHtml + '</div>'
+    + '<div class="ui-card-ic">' + icon + '</div>'
+    + (flHtml ? '<div class="ui-card-fl">' + flHtml + '</div>' : '')
+    + (count ? '<div class="ui-card-cnt">' + escapeHtml(String(count)) + '</div>' : '')
+    + '</div>';
+}
 function uiItemRow(opts){
   opts = opts || {};
   const id = opts.id || '';
@@ -407,26 +438,27 @@ function openTacticalAmmoPicker(slot){
   /* 密集格子：每格＝一個（彈種 × 稀有度）選項，格內直接給出傷害／穿深／庫存，
      不依賴懸停（主機為手機）；數量沿用既有數字角標，稀有度由底色表達。 */
   const _RORDER = ['破舊','一般','庫存','精品','傳奇','具名'];
+  /* 排序與自動選彈同一套優先級：稀有度 → 同稀有度時庫存量多的優先 → 相同則維持原列表順序。 */
   const _sorted = list.slice().sort(function(a,b){
     const ra=_RORDER.indexOf(a.rarity), rb=_RORDER.indexOf(b.rarity);
     if(ra!==rb) return ra-rb;
-    return String(a.def&&a.def.name||'').localeCompare(String(b.def&&b.def.name||''));
+    if((a.count||0)!==(b.count||0)) return (b.count||0)-(a.count||0);
+    return 0;
   });
   if(_sorted.length){
-    body += '<div class="ammo-mx">';
+    body += '<div class="ui-cards ui-cards-3">';
     for(const it of _sorted){
       const ad = (typeof AMMO !== 'undefined' && AMMO[it.id]) ? AMMO[it.id] : null;
       const flesh = (ad && typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(it.id, ad.dmg) : (ad ? ad.dmg : 0);
       const pen = ad ? (ad.penMM || 0) : 0;
       const short = String(it.def && it.def.name || it.id).replace(/^[^\s]*mm\s*/,'');
-      body += '<div class="ammo-mx-cell' + (it.isCurrent ? ' on' : '') + '" data-tactical-id="' + escapeHtml(it.id) + '"'
-        + ' data-tactical-rar="' + escapeHtml(it.rarity) + '" style="background:' + escapeHtml(rarityBg(it.rarity)) + '">'
-        + (it.count > 0 ? '<span class="cnt">×' + fmtNum(it.count) + '</span>' : '')
-        + '<div class="amx-ic">' + itemIcon(it.id,28) + '</div>'
-        + '<div class="amx-nm">' + escapeHtml(short) + '</div>'
-        + '<div class="amx-d">' + fmtNum(flesh) + '</div>'
-        + '<div class="amx-p">' + fmtNum(pen) + ' mm</div>'
-        + '</div>';
+      body += uiItemCard({
+        id:it.id, rarity:it.rarity, on:it.isCurrent,
+        attrs:{'data-tactical-id':it.id,'data-tactical-rar':it.rarity},
+        nameHtml:escapeHtml(short),
+        fields:[['傷害',fmtNum(flesh)],['穿深',fmtNum(pen)+' mm']],
+        count:it.count > 0 ? it.count : null
+      });
     }
     body += '</div>';
   }
@@ -580,18 +612,19 @@ function openSlotPicker(slot, returnFn){
       if(it.def.detectableMult != null) _extra.push(formatDetectableMult(getDisplayStat(it.id,it.rarity,'detectableMult')));
       const _sub = [_w].concat(_extra).filter(function(x){return !!x;}).join(' · ');
       const _now = (state.player.equipped[slot] === it.id && (state.player.equippedRarity[slot] || '一般') === it.rarity);
-      body += uiItemRow({
+      body += uiItemCard({
         id:it.id,rarity:it.rarity,
         nameHtml:escapeHtml(it.def.name) + _acHtml,
-        sub:_sub,
+        fields:[[_sub,'']],
         count:slot === 'throwable' ? it.count : null,
         countText:slot === 'throwable' ? null : (_now ? '使用中' : '')
       });
     }
+    body = '<div class="ui-cards">' + body + '</div>';
   }
   const _onClose = (typeof returnFn === 'function') ? returnFn : closeModal;
   const bd = openModal({ title: '選擇 ' + window.slotLabel(slot) + ' 裝備', body: body, onClose: _onClose });
-  bd.querySelectorAll('.item-row').forEach(function(row){
+  bd.querySelectorAll('.ui-card').forEach(function(row){
     row.onclick = function(){
       const iid = row.dataset.iid, irar = row.dataset.irar;
       closeModal();
@@ -763,7 +796,7 @@ function openInventory(){
           if(!it.def) continue;
           const ac = _armorClassWithSub(it.def);
           /* 欄位統一由 uiItemFields 產生（彈藥顯示肉傷，不再自建一套）。 */
-          body += uiItemRow({
+          body += uiItemCard({
             id:it.id,rarity:it.rarity,count:it.count,
             nameHtml:escapeHtml(it.def.name) + (ac ? ' <span class="armor-class">' + ac + '</span>' : '')
           });
@@ -775,7 +808,7 @@ function openInventory(){
   if(_inventoryScrollPos > 0) bd.scrollTop = _inventoryScrollPos;
   bd.onscroll = function(){ _inventoryScrollPos = bd.scrollTop; };
   uiBindCategoryHeaders(bd, openInventory);
-  bd.querySelectorAll('.item-row').forEach(function(row){
+  bd.querySelectorAll('.ui-card').forEach(function(row){
     row.onclick = function(){ openItemDetail(row.dataset.iid, row.dataset.irar, openInventory); };
   });
 }

@@ -717,7 +717,7 @@ function renderBase(){
   for(let i=0;i<12;i++){
     const slot=state.base.slots[i];
     if(i===0)html+='<div class="cell core" data-i="'+i+'"><div class="cico">'+buildingIcon('control')+'</div><div class="cnm">控制中心</div></div>';
-    else if(i===1)html+='<div class="cell built merchant-cell" data-i="'+i+'"><div class="cico">🏪</div><div class="cnm">商人</div></div>';
+    else if(i===1){const _mlv=(state.merchantShop&&state.merchantShop.lv)||1;html+='<div class="cell built merchant-cell" data-i="'+i+'"><div class="cico">🏪</div><div class="cnm">商人</div><div class="clv">Lv.'+_mlv+'</div></div>';}
     else if(slot){const b=BUILDINGS[slot.id]||{name:'未知'};html+='<div class="cell built" data-i="'+i+'"><div class="cico">'+buildingIcon(slot.id)+'</div><div class="cnm">'+b.name+'</div><div class="clv">Lv.'+slot.lv+'</div></div>';}
     else html+='<div class="cell" data-i="'+i+'"><div class="cico">＋</div><div class="cnm">空地</div></div>';
   }
@@ -832,8 +832,8 @@ function renderRegionArea(z3){
 
 function onBuildCell(i){
   if(i===0){openControlCenter();return;}
-  /* 商人：固定位、預設提供、不可拆除（不進建築升級流程）。 */
-  if(i===1){ if(typeof openMerchantPage === 'function') openMerchantPage(); return; }
+  /* 商人：固定位、預設提供、不可拆除；點擊先看建築詳情與升級（與其他建築一致）。 */
+  if(i===1){ openMerchantDetail(i); return; }
   const slot=state.base.slots[i];
   if(slot){
     if(slot.id==='garage'){ if(typeof _openGarageInfoModal === 'function') _openGarageInfoModal(i); return; }
@@ -905,6 +905,40 @@ function onBuildCell(i){
   });
 }
 
+/* 商人詳情：與其他建築同一結構（當前效果／升級後／升級需求），另給「進入商店」。 */
+function openMerchantDetail(i){
+  const slot=state.base.slots[i];
+  if(!slot) return;
+  const MS=(typeof window.MerchantShop!=='undefined')?window.MerchantShop:null;
+  const lv=(state.merchantShop&&state.merchantShop.lv)||1;
+  const upCost={wood:60*lv,metal:60*lv,cloth:20*lv};
+  let body='<div class="detail-title">🏪 商人 Lv.'+lv+'</div>'
+    + '<div class="detail-sub">好感等級：每 10 級解鎖一檔稀有度（Lv1 一般、11 庫存、21 精品、31 傳奇、41 具名）</div>';
+  if(MS) body+=uiStatLine('當前效果','可售：'+MS.LEVEL.unlockedRarities(lv).join('／')+' · 折扣 '+Math.round(MS.LEVEL.discount(lv)*100)+'% · 補貨 +'+Math.round((MS.LEVEL.restockSpeed(lv)-1)*100)+'%');
+  if(MS) body+=uiStatLine('升級後','可售：'+MS.LEVEL.unlockedRarities(Math.min(50,lv+1)).join('／')+' · 折扣 '+Math.round(MS.LEVEL.discount(Math.min(50,lv+1))*100)+'%');
+  body+='<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
+  for(const k in upCost){
+    const v=upCost[k],have=materialEquivalent(k),ok=have>=v;
+    body+=uiStatLine(MATERIALS[k].name,have+'/'+v,{valueStyle:ok?'color:#4caf50':'color:#e05252'});
+  }
+  const ft=el('div','modal-ft');
+  const isMax=lv>=50;
+  ft.innerHTML='<button class="btn" id="m-shop" style="background:#e8a33d;color:#0e0c0a;border-color:#e8a33d;font-weight:bold">進入商店</button>'
+    +(isMax?'<button class="btn" disabled>最高級</button>':'<button class="btn primary" id="m-up">升級</button>');
+  openModal({title:'商人',body:body,footer:ft});
+  const shopBtn=ft.querySelector('#m-shop');
+  if(shopBtn) shopBtn.onclick=function(){ closeModal(); if(typeof openMerchantPage==='function') openMerchantPage(); };
+  const up=ft.querySelector('#m-up');
+  if(up) up.onclick=function(){
+    if(lv>=50) return;
+    for(const k in upCost) if(materialEquivalent(k)<upCost[k]) return;
+    for(const k in upCost) consumeMaterial(k,upCost[k]);
+    if(!state.merchantShop) state.merchantShop={lv:1,xp:0,stock:{},unlockedParts:{},lastTick:0};
+    state.merchantShop.lv=Math.min(50,lv+1);
+    slot.lv=state.merchantShop.lv;
+    save(); closeModal(); refreshPlayerStats(); renderBase(); openMerchantDetail(i);
+  };
+}
 function rarityPolicyBlockHTML(prefix, title, ctx, showExclude){
   if(showExclude === undefined) showExclude = true;
   const pri = ctx.priority || '一般';

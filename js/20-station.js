@@ -323,8 +323,17 @@ function _stSlotHtml(slot, label, id, rar, cnt){
   let h = '<div class="st-pd-slot' + (id ? ' filled' : '') + '" data-slot="' + slot + '"' + (id ? ' style="border-color:' + bg + '"' : '') + '>';
   h += '<div class="st-pd-slot-lbl">' + label + '</div>';
   if(id){
-    h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
-    h += '<div class="st-pd-slot-wt">' + w.toFixed(1) + ' kg</div>';
+    /* 彈藥類槽位（彈掛／彈藥箱）走統一物品卡：同一套欄位（傷害／穿深）＋存量角標。 */
+    const _isAmmo = (typeof AMMO !== 'undefined' && AMMO[id]) ? true : false;
+    if(_isAmmo){
+      const _f = (typeof uiItemFields === 'function') ? uiItemFields(id, AMMO[id], {}) : [];
+      h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
+      h += '<div class="st-pd-slot-f">' + _f.map(function(x){ return escapeHtml(String(x[0])) + ' ' + escapeHtml(String(x[1])); }).join(' · ') + '</div>';
+      h += '<div class="st-pd-slot-cnt">×' + fmtNum(cnt || 0) + '</div>';
+    } else {
+      h += '<div class="st-pd-slot-icon" style="background:' + bg + '">' + itemIcon(id, 60) + '</div>';
+      h += '<div class="st-pd-slot-wt">' + w.toFixed(1) + ' kg</div>';
+    }
   } else {
     h += '<div class="st-pd-slot-icon empty">＋</div>';
   }

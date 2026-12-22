@@ -11,7 +11,9 @@ window.BUILDINGS = {
   armory:{name:'軍械庫',desc:'產出主副彈藥',cost:{metal:25,gears:8,screws:10},maxLv:50},
   station:{name:'車站',desc:'車組 / 載員 / 彈鏈',cost:{wood:100,metal:200,screws:50,gears:20},maxLv:1},
   forge:{name:'護甲車間',desc:'護甲值加成',cost:{metal:250,gears:80,screws:100},maxLv:50},
-  garage:{name:'車場',desc:'載具支援 / 載具研發',cost:{metal:500,gears:100,screws:200},maxLv:50}
+  garage:{name:'車場',desc:'載具支援 / 載具研發',cost:{metal:500,gears:100,screws:200},maxLv:50},
+  /* 商人：預設提供、不可拆除（slot 1 固定），等級＝好感度，每 10 級解一檔稀有度 */
+  merchant:{name:'商人',desc:'好感等級解鎖稀有物資；每 10 級一檔稀有度',cost:{wood:60,metal:60,cloth:20},maxLv:50,preset:true}
 };
 
 const SAVE_KEY = 'wasteland_save_v17_5';
