@@ -74,7 +74,12 @@ function _openApplySpecificSoilDialog(idx){
   const names = { soil: '土地（預設）', black_soil: '黑土地', red_soil: '紅土地' };
   let body = '<div style="font-size:10px;color:#7a6f60;margin-bottom:8px">選擇要全局套用的土地類型（影響所有已種植的土地）。</div>';
   for(const t of avail){
-    body += '<div class="item-row" data-tid="' + t + '"><div class="icon">' + _getPlotTypeIconHtml(t, 30) + '</div><div class="info"><div class="nm">' + (names[t] || t) + '</div><div class="sub">' + (GARDEN_PLOT_TYPES[t] ? GARDEN_PLOT_TYPES[t].desc : '') + '</div></div></div>';
+    body += uiItemRow({
+      id:null, attrs:{'data-tid':t},
+      iconHtml:_getPlotTypeIconHtml(t, 30),
+      nameHtml:escapeHtml(names[t] || t),
+      sub:escapeHtml(GARDEN_PLOT_TYPES[t] ? GARDEN_PLOT_TYPES[t].desc : '')
+    });
   }
   const bd = openModal({ title: '選擇土地類型', body: body });
   const rows = bd.querySelectorAll('.item-row[data-tid]');
@@ -92,8 +97,7 @@ var GARDEN_TABS = window.GARDEN_TABS = [
   { id: 'log',      label: '📜 日誌' },
   { id: 'storage',  label: '📦 儲備' },
   { id: 'servant',  label: '👤 僕人' },
-  { id: 'merchant', label: '💰 商人' }
-];
+  ];
 
 var _gardenActiveTab = window._gardenActiveTab = 'storage';
 
@@ -899,7 +903,10 @@ function openGardenStorageDetail(id, rarity){
       for(const _sid in SEEDS){ if(SEEDS[_sid].cropId === id){ _belongSeed = SEEDS[_sid]; break; } }
       /* 種子與作物同名時「來源種子」是廢話，不再顯示。 */
       if(_belongSeed && _belongSeed.name !== nm){
-        body += uiStatLine('來源種子','🌰 ' + _belongSeed.name);
+        /* 來源種子：與其他物品同一套呈現（圖標 + 稀有度配色），不用 emoji、不用固定金色 */
+        body += '<div class="detail-line"><span class="dl-k">來源種子</span><span class="dl-v" style="display:inline-flex;align-items:center;gap:6px">'
+          + uiItemIconBadge(_belongSeed.id || id, _belongSeed.rarity || rarity, 20, seedImgHtml(_belongSeed.id || id, 20))
+          + '<span class="' + rarityClass(_belongSeed.rarity || rarity) + '">' + escapeHtml(_belongSeed.name) + '</span></span></div>';
       }
       body += uiStatLine('食物值',_fv,{valueStyle:'color:#4caf50'});
     }

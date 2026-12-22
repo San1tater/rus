@@ -728,11 +728,13 @@ var sf = (typeof assetSuffix === 'function') ? assetSuffix(ip) : '';
 var mark = '';
 if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) mark = ' <span style="color:#39d7e6;font-size:9px">🚂車站中</span>';
 else if(n) mark = ' <span style="color:#b6f24a;font-size:9px">🌱工作中</span>';
-h += '<div class="item-row" data-gp-pick="' + _gpEsc(s.id) + '">'
-+ '<div class="icon" style="background:' + rarityBg(s.rarity) + '"><img src="' + ip + sf + '" style="width:100%;height:100%;object-fit:contain" alt=""></div>'
-+ '<div class="info"><div class="nm ' + rarityClass(s.rarity) + '">' + _gpEsc(servantLabel(s)) + mark + '</div>'
-+ '<div class="sub">Lv.' + (s.lv || 1) + '</div></div>'
-+ '<div class="cnt" style="color:' + (n >= mx ? '#e8a33d' : '#a89a85') + '">' + n + '/' + mx + '</div></div>';
+h += uiItemRow({
+  id:null, rarity:s.rarity, attrs:{'data-gp-pick':_gpEsc(s.id)},
+  iconHtml:'<img src="' + ip + sf + '" style="width:100%;height:100%;object-fit:contain" alt="">',
+  nameHtml:_gpEsc(servantLabel(s)) + mark,
+  sub:'Lv.' + (s.lv || 1),
+  countText:n + '/' + mx
+});
 }
 var bd = openModal({ title:'更換僕人', body:h, onClose:function(){ closeModal(); _gpReopenPlot(idx); } });
 var rows = bd.querySelectorAll('[data-gp-pick]');

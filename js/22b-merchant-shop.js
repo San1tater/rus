@@ -17,9 +17,11 @@
     max: 50,
     /* 每 10 級解鎖一檔稀有度 */
     unlockedRarities: function (lv) {
-      /* 每 10 級解一檔：Lv1-10 破舊、11-20 一般、21-30 庫存、31-40 精品、41-50 傳奇。 */
-      var n = Math.min(5, Math.floor((Math.max(1, lv | 0) - 1) / 10) + 1);
-      return RARITY_ORDER.slice(0, n);
+      /* 每 10 級解一檔：Lv1-10 一般、11-20 庫存、21-30 精品、31-40 傳奇、41-50 具名。
+         從「一般」起算，Lv1 就有東西可買（破舊檔不進商人櫃）。 */
+      var TIERS = ['一般', '庫存', '精品', '傳奇', '具名'];
+      var n = Math.min(TIERS.length, Math.floor((Math.max(1, lv | 0) - 1) / 10) + 1);
+      return TIERS.slice(0, n);
     },
     canSellRarity: function (lv, rarity) {
       return LEVEL.unlockedRarities(lv).indexOf(rarity) >= 0;

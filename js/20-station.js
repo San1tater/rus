@@ -931,7 +931,12 @@ function _stPickCrew(role){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? ' 🌱工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + '</div></div></div>';
+    body += uiItemRow({
+      id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
+      iconHtml:'<img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain">',
+      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? ' 🌱工作中' : ''),
+      sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name)
+    });
   }
   const bd = openModal({
     title: CREW_LABELS[role],
@@ -990,7 +995,12 @@ function _stPickPassenger(){
     const tal = (typeof getServantTalents === 'function') ? getServantTalents(sv) : [];
     const ts = tal.length ? ' · 天賦 ' + tal.length : '';
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + (_inGarden ? ' 🌱工作中' : '') + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + ts + '</div></div></div>';
+    body += uiItemRow({
+      id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
+      iconHtml:'<img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain">',
+      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? ' 🌱工作中' : ''),
+      sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name) + ts
+    });
   }
   const bd = openModal({ title: '添加載員', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
   const els = bd.querySelectorAll('.item-row');
@@ -1532,7 +1542,12 @@ function _stSwapPassenger(idx){
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
     const _stnMark = _inGarden ? ' 🌱工作中' : '';
-    body += '<div class="item-row" data-srv="' + sv.id + '"><div class="icon" style="background:' + rarityBg(sv.rarity) + '"><img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain"></div><div class="info"><div class="nm ' + rarityClass(sv.rarity) + '">' + servantLabel(sv) + _stnMark + '</div><div class="sub">Lv.' + sv.lv + ' ' + td.name + '</div></div></div>';
+    body += uiItemRow({
+      id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
+      iconHtml:'<img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain">',
+      nameHtml:escapeHtml(servantLabel(sv)) + _stnMark,
+      sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name)
+    });
   }
   const bd = openModal({ title: '更換載員', body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const els = bd.querySelectorAll('.item-row');

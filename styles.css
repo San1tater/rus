@@ -1347,44 +1347,33 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ammo-mx-cell .amx-d{font-size:13px;font-weight:700;line-height:1.1}
 .ammo-mx-cell .amx-p{font-size:10px;opacity:.7;line-height:1.1}
 
-/* ===== 商人全屏頁（上下佈局：商品在上、交易區固定在下） ===== */
+
+/* ===== 商人全屏頁 ===== */
 #merchant-page{
   position:fixed;top:0;left:0;right:0;bottom:54px;z-index:9200;
   background:#0e0c0a;display:none;flex-direction:column;overflow:hidden;
 }
 #merchant-page.on{display:flex}
-.mch-wrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px;gap:6px}
-.mch-head{display:flex;align-items:center;gap:10px;flex:0 0 auto}
-.mch-head-l{flex:0 0 auto}
-.mch-title{font-size:15px;font-weight:bold;color:#e8a33d}
-.mch-lv{color:#fff}
-.mch-xp{font-size:10px;color:#7a6f60}
-.mch-head-r{flex:1;min-width:0;text-align:right}
-.mch-bonus{font-size:11px;color:#c8b89a}
-.mch-unlock{font-size:10px;color:#7a6f60}
-.mch-tabs{display:flex;gap:4px;overflow-x:auto;flex:0 0 auto;padding-bottom:2px}
-.mch-tab{flex:0 0 auto;font-size:11px;padding:4px 8px;border-radius:4px;border:1px solid #2a231c;
-  background:#151210;color:#c8b89a}
-.mch-tab.on{outline:1px solid #e8a33d;color:#fff}
-.mch-tab-rar{color:#0e0c0a;font-weight:bold}
-.mch-tab-sep{flex:0 0 auto;width:8px}
+.mch-wrap{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:6px;gap:6px}
+.mch-top{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+.mch-top-lv{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto}
+.mch-tier{flex:0 0 auto;display:flex;align-items:center;gap:3px;font-size:10px;color:#0e0c0a;
+  border:1px solid rgba(0,0,0,.4);border-radius:4px;padding:3px 6px;opacity:.55}
+.mch-tier.on{opacity:1;outline:1px solid #e8a33d}
+.mch-tier .mch-ic-svg{flex:0 0 auto}
+.mch-lv-btn{flex:0 0 auto;font-size:11px;padding:4px 8px}
+.mch-body{flex:1;min-height:0;display:flex;gap:6px}
+.mch-side{flex:0 0 auto;width:34px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.mch-cat{flex:0 0 auto;width:32px;height:32px;border-radius:5px;border:1px solid #2a231c;background:#151210;
+  color:#a89a85;display:flex;align-items:center;justify-content:center}
+.mch-cat.on{color:#e8a33d;border-color:#e8a33d;background:#241d16}
+.mch-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
 .mch-goods{flex:1;min-height:0;overflow-y:auto;display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;align-content:start;padding:2px}
-.mch-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:8px 4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.10);cursor:pointer;box-sizing:border-box}
-.mch-cell:active{transform:scale(.97)}
-.mch-cell.on{outline:2px solid #e8a33d;outline-offset:-1px}
-.mch-cell.lock{opacity:.45}
-.mch-cell.owned{opacity:.7}
-.mch-cell-ic{width:30px;height:30px;display:flex;align-items:center;justify-content:center}
-.mch-cell-ic img{max-width:100%;max-height:100%;object-fit:contain}
-.mch-cell-nm{font-size:11px;line-height:1.15;text-align:center;color:#e8e0d2;
-  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mch-cell-pr{font-size:11px;font-weight:bold;color:#fff}
-.mch-trade{flex:0 0 auto;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px;min-height:96px}
-.mch-trade-empty{font-size:11px;color:#5a5040;text-align:center;padding:16px 0}
+  grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;align-content:start;padding:2px}
+.mch-trade{flex:0 0 auto;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px;min-height:92px}
+.mch-trade-empty{font-size:11px;color:#5a5040;text-align:center;padding:14px 0}
 .mch-trade-head{display:flex;align-items:center;gap:8px}
-.mch-trade-ic{width:36px;height:36px;flex:0 0 auto;border-radius:5px;display:flex;align-items:center;justify-content:center}
+.mch-trade-ic{width:34px;height:34px;flex:0 0 auto;border-radius:5px;display:flex;align-items:center;justify-content:center}
 .mch-trade-ic img{max-width:100%;max-height:100%;object-fit:contain}
 .mch-trade-info{flex:1;min-width:0}
 .mch-trade-name{font-size:13px;font-weight:bold;color:#e8e0d2}
@@ -1397,13 +1386,29 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-trade-cost .cost-ok{color:#4caf50}
 .mch-trade-cost .cost-no{color:#e05252}
 .mch-buy{width:100%;margin-top:6px}
-.mch-ex{flex:0 0 auto;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:6px}
-.mch-ex-title{font-size:11px;color:#e8a33d;margin-bottom:4px}
-.mch-ex-row{display:flex;gap:6px;flex-wrap:wrap}
-.mch-ex-b{font-size:11px;padding:4px 8px}
-.merchant-cell .cico{font-size:20px}
-
+.mch-ex-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mch-ex-b{font-size:10px;padding:3px 6px}
+.mch-lv-wrap{flex:0 0 auto;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:6px}
+.mch-lv-row{font-size:11px;color:#c8b89a;line-height:1.7}
+.mch-lv-row b{color:#fff}
+.mch-lv-next{color:#e8a33d}
 .mch-stock{flex:0 0 auto;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:6px}
 .mch-stock-title{font-size:11px;color:#e8a33d;margin-bottom:4px}
 .mch-stock-row{display:flex;gap:6px;overflow-x:auto}
 .mch-stock-cell{flex:0 0 auto;min-width:96px;padding:6px;border-radius:5px;text-align:center}
+
+/* 卡片通用版式：名稱左上、圖標放大、存量／價格右下（彈藥配置與商人商品共用） */
+.ammo-mx-cell,.mch-cell{position:relative;display:flex;flex-direction:column;align-items:center;
+  padding:16px 6px 18px;border-radius:6px;border:1px solid rgba(255,255,255,.10);cursor:pointer;box-sizing:border-box;min-height:92px}
+.ammo-mx-cell:active,.mch-cell:active{transform:scale(.97)}
+.ammo-mx-cell.on,.mch-cell.on{outline:2px solid #e8a33d;outline-offset:-1px}
+.ammo-mx-cell .amx-nm,.mch-cell .mch-cell-nm{position:absolute;top:3px;left:5px;right:5px;
+  font-size:11px;line-height:1.15;text-align:left;color:#f2ead8;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ammo-mx-cell .amx-ic,.mch-cell .mch-cell-ic{width:38px;height:38px;display:flex;align-items:center;justify-content:center;margin-top:6px}
+.ammo-mx-cell .amx-ic img,.mch-cell .mch-cell-ic img{max-width:100%;max-height:100%;object-fit:contain}
+.ammo-mx-cell .amx-d{position:absolute;left:6px;bottom:4px;font-size:13px;font-weight:700;color:#fff;line-height:1}
+.ammo-mx-cell .amx-p{position:absolute;left:6px;bottom:18px;font-size:10px;opacity:.8;line-height:1}
+.ammo-mx-cell .cnt,.mch-cell .mch-cell-pr{position:absolute;right:6px;bottom:4px;font-size:11px;font-weight:bold;color:#fff}
+.mch-cell .mch-cell-pr{color:#fff}
+.ammo-mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;padding:6px 2px}
