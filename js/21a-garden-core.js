@@ -868,11 +868,12 @@ function openGardenStorageDetail(id, rarity){
   ft.className = 'modal-ft';
   ft.innerHTML = '';
   let body = '';
-  body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold;display:flex;align-items:center;gap:8px">';
+  /* 數量放在名稱旁（同一行），不再另起一個圖示下方的小字 —— 這是主機為手機的版面。 */
+  body += '<div style="font-size:15px;font-weight:bold;display:flex;align-items:center;gap:8px">';
   body += uiItemIconBadge(id,rarity,28,icon);
   body += '<span class="' + rarityClass(rarity) + '">' + nm + '</span>';
+  body += '<span class="detail-sub" style="margin:0">×' + fmtNum(count) + '</span>';
   body += '</div>';
-  body += '<div class="detail-sub">儲備 ×' + fmtNum(count) + '</div>';
   if(isSeed){
     const cropDef = CROPS[def.cropId];
     const yieldBase = Math.max(1, Math.round(def.baseYield * (RARITY_MULT[rarity] || 1)));
@@ -886,13 +887,18 @@ function openGardenStorageDetail(id, rarity){
   } else {
     const _isExtra = (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id]);
     if(_isExtra){
-      body += uiStatLine('類型',GARDEN_EXTRAS[id].desc || '花園物品');
+      /* 類型欄統一成「這一列是什麼」，製程／來源另開一欄 —— 之前把
+         「蒸餾室釀造」塞進「類型」是兩個維度混用。 */
+      body += uiStatLine('類型','加工品');
+      const _src = GARDEN_EXTRAS[id].src || GARDEN_EXTRAS[id].desc || '';
+      if(_src) body += uiStatLine('來源',_src);
     } else {
       const _fv = cropFoodValue(id, rarity);
       body += uiStatLine('類型','作物');
       let _belongSeed = null;
       for(const _sid in SEEDS){ if(SEEDS[_sid].cropId === id){ _belongSeed = SEEDS[_sid]; break; } }
-      if(_belongSeed){
+      /* 種子與作物同名時「來源種子」是廢話，不再顯示。 */
+      if(_belongSeed && _belongSeed.name !== nm){
         body += uiStatLine('來源種子','🌰 ' + _belongSeed.name);
       }
       body += uiStatLine('食物值',_fv,{valueStyle:'color:#4caf50'});

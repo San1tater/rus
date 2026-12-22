@@ -496,7 +496,11 @@ function _gardenUpdateFoodInfo(){
   const consStr = s.consume > 0 ? '-' + s.consume + '/h' : '0/h';
   const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '/h</span>' : '';
   const prodStr = s.produce > 0 ? '+' + s.produce + '/h' : '0/h';
-  el.innerHTML = '🍲 <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
+  const html = '🍲 <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
+  /* 內容沒變就不寫 DOM：每次 tick 寫 innerHTML 會讓後面的幾何讀取被迫同步排版。 */
+  if(el._foodHtml === html) return;
+  el._foodHtml = html;
+  el.innerHTML = html;
 }
 
 /* ===== 產線元數據 ===== */

@@ -993,7 +993,9 @@ function initStrataRuntime(G) {
     var u = BASE + id + '.png';
     PEND[id] = new Promise(function (res) {
       var im = new Image();
-      im.onload = function () { IMG[id] = im; delete PEND[id]; res(im); };
+      /* 圖片晚到時必須讓合成快取失效：否則第一次合成已經把「缺圖」記進快取，
+         地面／前景材質之後永遠補不上（探索時偶發不載入地面與前景材質的原因）。 */
+      im.onload = function () { IMG[id] = im; delete PEND[id]; try { dropCaches(); } catch (e) {} res(im); };
       im.onerror = function () { MISS[id] = 1; delete PEND[id]; res(null); };
       im.src = u + suffix(u);
     });

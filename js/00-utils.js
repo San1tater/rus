@@ -594,6 +594,15 @@ window._offlineMuzzleClearance = function(attacker,target,weaponId,slot,compress
   const scale=(typeof PLAYER_HEIGHT_M==='number'?PLAYER_HEIGHT_M:1.7)/386;
   return window._muzzleTargetClearance(attacker.worldX,attacker.worldX+(m.x-200)*scale,target);
 };
+/* 座標解析：戰鬥單位用 worldX，後院人偶用 x —— 兩種都得認，
+   否則守衛會因為取不到自己的位置而維持舊朝向（身體背向敵人、手臂反著轉）。 */
+function _unitX(u){
+  if(!u)return null;
+  if(typeof u.worldX==='number')return u.worldX;
+  if(typeof u.x==='number')return u.x;
+  return null;
+}
+window._unitX = _unitX;
 window._unitFaceTarget = function(unit, fallback){
   if(!unit)return !!fallback;
   if(typeof unit._deathFlip === 'boolean')return unit._deathFlip;
@@ -621,15 +630,16 @@ window._unitFaceTarget = function(unit, fallback){
   }
   const attacking=unit===battle&&(unit.firing||unit.fireHeld||unit.burstLeft>0||
     (typeof battleHeroAnim!=='undefined'&&['fire_primary','fire_secondary','attack_melee'].indexOf(battleHeroAnim.name)>=0));
-  if(attacking&&target&&typeof target.worldX==='number'){
-    const ux=(typeof unit.worldX==='number')?unit.worldX
+  const _tx=_unitX(target);
+  if(attacking&&_tx!==null){
+    const ux=_unitX(unit)!=null?_unitX(unit)
       :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
-    if(ux!==null){unit._lastFaceFlip=target.worldX<ux;return unit._lastFaceFlip;}
+    if(ux!==null){unit._lastFaceFlip=_tx<ux;return unit._lastFaceFlip;}
   }
-  if(target&&typeof target.worldX==='number'){
-    const ux=(typeof unit.worldX==='number')?unit.worldX
+  if(_tx!==null){
+    const ux=_unitX(unit)!=null?_unitX(unit)
       :((typeof battle!=='undefined'&&unit===battle&&typeof battle.playerWorldX==='number')?battle.playerWorldX:null);
-    if(ux!==null){unit._lastFaceFlip=target.worldX<ux;return unit._lastFaceFlip;}
+    if(ux!==null){unit._lastFaceFlip=_tx<ux;return unit._lastFaceFlip;}
   }
   if(typeof unit._moveFlipX==='boolean'){unit._lastFaceFlip=unit._moveFlipX;return unit._lastFaceFlip;}
   if(typeof unit._lastFaceFlip==='boolean')return unit._lastFaceFlip;

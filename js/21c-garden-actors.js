@@ -339,8 +339,20 @@ function _gardenFindSeedToPlant(setting){
   const grid = p.querySelector('#gp-grid');
   const wrap = p.querySelector('.gp-grid-wrap');
   if(!grid || !wrap) return;
-  const wrapRect = _gardenWrapRect(wrap);
-  _gardenTickGeometry = {grid:grid,wrap:wrap,plotRects:Object.create(null),gridRect:null};
+  /* 幾何讀取（getBoundingClientRect）會強制同步排版；同一份版面在短時間內不變，
+     快取 400ms 即可把每 tick 的排版成本降到零（視窗改變時立即失效）。 */
+  const _nowG = Date.now();
+  if(!_gardenGeomCache || _gardenGeomCache.grid !== grid || _nowG - _gardenGeomCache.at > 400){
+    _gardenGeomCache = { grid:grid, wrap:wrap, at:_nowG, rect:_gardenWrapRect(wrap) };
+  }
+  const wrapRect = _gardenGeomCache.rect;
+  /* 地塊矩形快取必須跨 tick 保留：每 tick 重建 = 每 tick 重新讀一次版面（強制同步排版），
+     再疊上商店 tick 的 DOM 寫入，就是 console 那 50ms 警告的來源。
+     視窗改變時由 resize 失效。 */
+  const _plotCount = grid.querySelectorAll('.gp-plot').length;
+  if(!_gardenTickGeometry || _gardenTickGeometry.grid !== grid || _gardenTickGeometry.plotCount !== _plotCount){
+    _gardenTickGeometry = {grid:grid,wrap:wrap,plotRects:Object.create(null),gridRect:null,plotCount:_plotCount};
+  }
   const now = Date.now();
 
   for(const a of _gardenActors){
@@ -953,7 +965,9 @@ if(!_isDown && Math.abs(a.tx - a.x) > 2 && !window._raidLiveActive){
 a._facingLeft = (a.tx - a.x) < 0;
 }
 let _facingLeft = (typeof a._facingLeft === 'boolean') ? a._facingLeft : false;
-if(window._raidLiveActive && a.type === 'guard' && !_isDown && _cu && _cu._fireAnimUntil && now < _cu._fireAnimUntil){
+/* 實時防禦戰期間，守衛必須「一直」面向當前目標：只在開火動畫期間更新會留下舊朝向，
+   造成身體背向敵人、手臂反著轉過去開火。 */
+if(window._raidLiveActive && a.type === 'guard' && !_isDown && _cu){
   _facingLeft = window._unitFaceTarget(_cu, _facingLeft);
 }
 if(_cu) _cu._facingLeft = _facingLeft;
@@ -1039,6 +1053,10 @@ function _gardenStartActorLoop(){
 }
 
 
+var _gardenGeomCache = null;
+if(typeof window !== 'undefined' && window.addEventListener){
+  window.addEventListener('resize', function(){ _gardenGeomCache = null; _gardenTickGeometry = null; });
+}
 function _gardenStopActorLoop(){
   if(_gardenActorTimer){ clearInterval(_gardenActorTimer); _gardenActorTimer = null; }
   if(typeof _gardenStopActorCanvasLoop === 'function') _gardenStopActorCanvasLoop();

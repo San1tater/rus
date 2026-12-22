@@ -3,7 +3,6 @@
 
 window.BUILDINGS = {
   workbench:{name:'工作台',desc:'改造傳奇武器',cost:{wood:20,metal:10,screws:5},maxLv:50},
-  storage:{name:'倉庫',desc:'掉落物數量加成',cost:{wood:15,metal:5},maxLv:50},
   toilet:{name:'厠所',desc:'熟練度加成',cost:{wood:10,cloth:5},maxLv:50},
   rest:{name:'休息室',desc:'生命值成長加成',cost:{wood:20,cloth:10},maxLv:50},
   generator:{name:'發電機',desc:'加速製造與冷卻',cost:{metal:20,gears:5,electronics:3},maxLv:50},
@@ -465,6 +464,10 @@ function load(){
     while(state.base.slots.length < 12) state.base.slots.push(null);
     if(state.base.slots.length > 12) state.base.slots.length = 12;
     if(!state.base.slots[0] || state.base.slots[0].id !== 'control') state.base.slots[0] = {id:'control',lv:1};
+    /* rev-remove-storage: 倉庫建築已移除（掉落數量加成從未實作），舊存檔的倉庫槽位直接清空。 */
+    for(var _bst = 1; _bst < state.base.slots.length; _bst++){
+      if(state.base.slots[_bst] && state.base.slots[_bst].id === 'storage') state.base.slots[_bst] = null;
+    }
     /* rev-fix-building-lv-cap: load 時立即 clamp，避免超 50 的值在 _sanitizeState 前被讀 */
     for(var _bli = 0; _bli < state.base.slots.length; _bli++){
       var _bls = state.base.slots[_bli];
@@ -1560,7 +1563,6 @@ function buildingBonusText(bid, lv){
       var t = m < 60 ? (m + ' min') : (Math.round(m / 60) + ' h');
       return '改造所需：' + t + '/件';
     }
-    case 'storage': return '掉落數量 +' + (lv * 2) + '%';
     case 'toilet': return '熟練度獲取 +' + (lv * 2) + '%';
     case 'rest': return '生命成長率 ' + (0.1 * Math.pow(1.02, lv) * 100).toFixed(2) + '%';
     case 'generator': return '製造/冷卻加速 +' + (lv * 4) + '%';
