@@ -83,6 +83,9 @@ const FOOD_COST_BASE = { full: 20, normal: 15, half: 10, lick: 5, starve: 0 };
 const RARITY_FOOD_MULT = { '破舊': 0.8, '一般': 1, '庫存': 1.5, '精品': 2.5, '傳奇': 5 };
 
 const MERCHANT_INTERVAL_MS = 300000;
+/* 每 300 s 一期；四條產線共同構成六種材料與全部作物的長期消耗出口。
+   食物＝作物加工；種子＝作物留種＋木盤／布袋；投擲／彈藥＝金屬與零件製造。
+   不用食物直接兌換彈藥或投擲物，也不為單一等級另設扣費分支。 */
 const MERCHANT_FOOD_TABLE = {
   0: { cropValue: 0 },
   1: { gears: 1, screws: 2, cropValue: 25 },
@@ -91,24 +94,25 @@ const MERCHANT_FOOD_TABLE = {
   4: { gears: 4, electronics: 3, screws: 15, cropValue: 250 }
 };
 const MERCHANT_SEED_TABLE = {
-  0: { metal: 0, count: 0, rarities: [] },
-  1: { metal: 2, screws: 3, count: 4, rarities: ['一般'] },
-  2: { metal: 4, gears: 2, screws: 6, count: 10, rarities: ['一般','庫存'] },
-  3: { metal: 6, gears: 3, electronics: 3, screws: 15, count: 24, rarities: ['一般','庫存','精品'] }
+  0: { cropValue: 0, count: 0, rarities: [] },
+  1: { cropValue: 20, wood: 2, cloth: 1, count: 4, rarities: ['一般'] },
+  2: { cropValue: 45, wood: 4, cloth: 2, count: 10, rarities: ['一般','庫存'] },
+  3: { cropValue: 90, wood: 6, cloth: 4, count: 24, rarities: ['一般','庫存','精品'] },
+  4: { cropValue: 180, wood: 10, cloth: 6, count: 48, rarities: ['一般','庫存','精品','傳奇'] }
 };
 const MERCHANT_THROW_TABLE = {
-  0: { metal: 0, count: 0, rarities: [] },
+  0: { count: 0, rarities: [] },
   1: { metal: 2, screws: 3, count: 1, rarities: ['一般'] },
   2: { metal: 4, gears: 2, cloth: 2, screws: 6, count: 2, rarities: ['一般','庫存'] },
   3: { metal: 6, gears: 3, cloth: 5, electronics: 3, screws: 15, count: 2, rarities: ['一般','庫存','精品'] },
-  4: { foodCost: 40, count: 1, legend: true }
+  4: { metal: 10, gears: 5, cloth: 8, electronics: 6, screws: 24, count: 1, legend: true }
 };
 const MERCHANT_AMMO_TABLE = {
-  0: { foodCost: 0, count: 0 },
-  1: { foodCost: 8, count: 1 },
-  2: { foodCost: 24, count: 3 },
-  3: { foodCost: 56, count: 7 },
-  4: { foodCost: 120, count: 15 }
+  0: { count: 0 },
+  1: { metal: 2, screws: 4, count: 1 },
+  2: { metal: 5, gears: 1, screws: 10, count: 3 },
+  3: { metal: 10, gears: 2, electronics: 1, screws: 20, count: 7 },
+  4: { metal: 20, gears: 4, electronics: 2, screws: 40, count: 15 }
 };
 
 const MERCHANT_TRADE_ITEMS = [

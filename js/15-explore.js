@@ -2116,10 +2116,9 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
           const _contactT=window._eventCombatContact(_ev,ex,pd);
           if(_contactT.canStart&&_contactT.distance<=_maxRange&&_contactT.distance<_bestD){_bestEv=_ev;_bestD=_contactT.distance;}
         } else {
-          /* 非戰鬥事件沒有發現距離；搜索點與空點在實際抵達時處理。
-             判定用「有向」距離：已抵達（±0.5m 內）或已經越過都算抵達 ——
-             戰鬥／載具期間被封鎖時不會觸發，但封鎖解除後仍能補上，不會漏搜。 */
-          const _reach = _d <= 0.5;
+          /* 非戰鬥事件只在本體抵達時處理。正常步行已由 _nextSearchStopX 停在點上；
+             載具／交戰期間越過的資源點就是錯過，不得在支援結束後原地補搜一整串舊點。 */
+          const _reach = Math.abs(_d) <= 0.5;
           if(!_searchWorldBlocked && _reach && Math.abs(_d) < _bestD){ _bestEv = _ev; _bestD = Math.abs(_d); }
         }
       }

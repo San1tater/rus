@@ -30,6 +30,7 @@ function _gardenMerchantInit(){
     m.lastCompostDecayAt = Math.floor(Date.now() / GARDEN_MEAL_INTERVAL_MS) * GARDEN_MEAL_INTERVAL_MS;
   }
   if(typeof m.foodPool !== 'number' || !Number.isFinite(m.foodPool) || m.foodPool < 0) m.foodPool = 0;
+  if(typeof m.seedPool !== 'number' || !Number.isFinite(m.seedPool) || m.seedPool < 0) m.seedPool = 0;
   if(typeof state.garden.compostValue !== 'number' || !Number.isFinite(state.garden.compostValue) || state.garden.compostValue < 0){
     state.garden.compostValue = 0;
   }
@@ -212,7 +213,8 @@ function _gardenMerchantPoolFill(poolKey, target){
   return true;
 }
 
-function _gardenMerchantFoodPoolFill(target){ return _gardenMerchantPoolFill('foodPool', target); }
+function _gardenMerchantCropPoolKey(lineKey){ return lineKey==='seed'?'seedPool':'foodPool'; }
+function _gardenMerchantCropPoolFill(lineKey,target){ return _gardenMerchantPoolFill(_gardenMerchantCropPoolKey(lineKey),target); }
 
 /* ===== 產線日誌輔助 ===== */
 function _gardenLogMapAdd(map, id, rarity, count){
@@ -243,6 +245,23 @@ function _gardenLogMerchantBatch(batch){
   }
   const text = '⏱ 產線結算：' + parts.join(' ');
   _gardenLog(text, 'produce', '', { type: 'merchant_batch', lines: batch.lines, time: batch.t });
+}
+
+/* 所有產線共用同一扣料鏈：材料等值池＋（食物／種子）作物等值池。
+   作物超額會留在各產線自己的池內，材料超額留在 matPools，不會憑空消失。 */
+function _gardenMerchantLineConsume(lineKey,cfg,snapshot){
+  const m=_gardenMerchantInit().merchant,matCosts=_gardenMerchantMaterialCosts(cfg);
+  const cropValue=Number(cfg.cropValue)||0,poolKey=_gardenMerchantCropPoolKey(lineKey);
+  if(cropValue>0){
+    const poolBefore=m[poolKey]||0,cropVal=_gardenTotalCropValue();
+    if(poolBefore+cropVal+0.001<cropValue)return false;
+  }
+  if(!_gardenMerchantTryPay(matCosts,snapshot))return false;
+  if(cropValue>0){
+    if(!_gardenMerchantCropPoolFill(lineKey,cropValue))return false;
+    m[poolKey]-=cropValue;
+  }
+  return true;
 }
 
 /* ===== 產線進程 ===== */
@@ -281,27 +300,13 @@ function _gardenMerchantLineProcess(lineKey, atTime){
   for(let _i = 0; _i < times; _i++){
     let ok = false;
     try {
+      if(lineKey==='throw'&&cfg.legend&&(typeof LEGEND_THROW_POOL==='undefined'||!LEGEND_THROW_POOL.length))break;
+      if(lineKey==='ammo'&&(typeof LEGEND_AMMO_POOL==='undefined'||!LEGEND_AMMO_POOL.length))break;
+      if(!_gardenMerchantLineConsume(lineKey,cfg,materialSnapshot))break;
       if(lineKey === 'food'){
-        const matCosts = {};
-        if(cfg.gears) matCosts.gears = cfg.gears;
-        if(cfg.electronics) matCosts.electronics = cfg.electronics;
-        if(cfg.screws) matCosts.screws = cfg.screws;
-        const poolBefore = m.foodPool || 0;
-        const cropVal = _gardenTotalCropValue();
-        if(poolBefore + cropVal + 0.001 < cfg.cropValue) break;
-        if(!_gardenMerchantCanPay(matCosts, materialSnapshot)) break;
-        _gardenMerchantTryPay(matCosts, materialSnapshot);
-        _gardenMerchantFoodPoolFill(cfg.cropValue);
-        m.foodPool -= cfg.cropValue;
         g.food += cfg.cropValue;
         _gardenLogMapAdd(_itemsMap, 'food', '一般', cfg.cropValue);
-        ok = true;
       } else if(lineKey === 'seed'){
-        const matCosts = { metal: cfg.metal };
-        if(cfg.gears) matCosts.gears = cfg.gears;
-        if(cfg.electronics) matCosts.electronics = cfg.electronics;
-        if(cfg.screws) matCosts.screws = cfg.screws;
-        if(!_gardenMerchantTryPay(matCosts, materialSnapshot)) break;
         const seedIds = Object.keys(SEEDS);
         for(let _k = 0; _k < cfg.count; _k++){
           const sid = seedIds[Math.floor(Math.random() * seedIds.length)];
@@ -309,45 +314,22 @@ function _gardenMerchantLineProcess(lineKey, atTime){
           gardenStorageAdd(sid, rar, 1);
           _gardenLogMapAdd(_itemsMap, sid, rar, 1);
         }
-        ok = true;
       } else if(lineKey === 'throw'){
-        if(cfg.legend){
-          if(typeof LEGEND_THROW_POOL === 'undefined' || !LEGEND_THROW_POOL.length) break;
-          if(g.food + 0.001 < cfg.foodCost) break;
-          g.food -= cfg.foodCost;
-          for(let _k = 0; _k < cfg.count; _k++){
-            const tid = LEGEND_THROW_POOL[Math.floor(Math.random() * LEGEND_THROW_POOL.length)];
-            invAdd(tid, '傳奇', 1);
-            _gardenLogMapAdd(_itemsMap, tid, '傳奇', 1);
-          }
-          ok = true;
-        } else {
-          const matCosts = { metal: cfg.metal };
-          if(cfg.gears) matCosts.gears = cfg.gears;
-          if(cfg.cloth) matCosts.cloth = cfg.cloth;
-          if(cfg.electronics) matCosts.electronics = cfg.electronics;
-          if(cfg.screws) matCosts.screws = cfg.screws;
-          if(!_gardenMerchantTryPay(matCosts, materialSnapshot)) break;
-          const tIds = ['f1','rgd5','rgo','rgn','vog17','vog25'];
-          for(let _k = 0; _k < cfg.count; _k++){
-            const tid = tIds[Math.floor(Math.random() * tIds.length)];
-            const rar = cfg.rarities[Math.floor(Math.random() * cfg.rarities.length)];
-            invAdd(tid, rar, 1);
-            _gardenLogMapAdd(_itemsMap, tid, rar, 1);
-          }
-          ok = true;
+        const tIds = cfg.legend ? LEGEND_THROW_POOL : ['f1','rgd5','rgo','rgn','vog17','vog25'];
+        for(let _k = 0; _k < cfg.count; _k++){
+          const tid = tIds[Math.floor(Math.random() * tIds.length)];
+          const rar = cfg.legend ? '傳奇' : cfg.rarities[Math.floor(Math.random() * cfg.rarities.length)];
+          invAdd(tid, rar, 1);
+          _gardenLogMapAdd(_itemsMap, tid, rar, 1);
         }
       } else if(lineKey === 'ammo'){
-        if(typeof LEGEND_AMMO_POOL === 'undefined' || !LEGEND_AMMO_POOL.length) break;
-        if(g.food + 0.001 < cfg.foodCost) break;
-        g.food -= cfg.foodCost;
         for(let _k = 0; _k < cfg.count; _k++){
           const aid = LEGEND_AMMO_POOL[Math.floor(Math.random() * LEGEND_AMMO_POOL.length)];
           invAdd(aid, '傳奇', 1);
           _gardenLogMapAdd(_itemsMap, aid, '傳奇', 1);
         }
-        ok = true;
       }
+      ok = true;
     } catch(e){
       console.warn('[merchant ' + lineKey + ']', e);
       break;
@@ -507,16 +489,28 @@ function _gardenMerchantLineMeta(lineKey){
   return null;
 }
 
+function _gardenMerchantMaterialCosts(cfg){
+  const out={};
+  for(const k of ['wood','metal','gears','electronics','cloth','screws'])if(cfg&&cfg[k]>0)out[k]=cfg[k];
+  return out;
+}
+function _gardenMerchantCostEntries(cfg,lineKey){
+  if(!cfg)return [];
+  const out=[];
+  if(cfg.cropValue)out.push({id:'crop_wheat',label:'作物值',count:cfg.cropValue,icon:itemIcon('crop_wheat',16)});
+  if(cfg.foodCost)out.push({id:'food',label:'食物',count:cfg.foodCost,icon:currencyIconHtml('food',16)});
+  const costs=_gardenMerchantMaterialCosts(cfg);
+  for(const k in costs)out.push({id:k,label:MATERIALS[k]?MATERIALS[k].name:k,count:costs[k],icon:itemIcon(k,16)});
+  return out;
+}
+function _gardenMerchantCostChipsHtml(cfg,lineKey){
+  const entries=_gardenMerchantCostEntries(cfg,lineKey);
+  if(!entries.length)return '<span class="mrc-resource-empty">無</span>';
+  return entries.map(function(e){return '<span class="mrc-resource-chip">'+e.icon+'<span>'+escapeHtml(e.label)+'</span><b>×'+fmtNum(e.count)+'</b></span>';}).join('');
+}
 function _gardenMerchantCostStr(cfg, lineKey){
-  if(!cfg) return '無';
-  const parts = [];
-  if(lineKey === 'food' && cfg.cropValue) parts.push('🌾' + fmtNum(cfg.cropValue));
-  else if(lineKey === 'ammo' && cfg.foodCost) parts.push(currencyIconHtml('food',14) + fmtNum(cfg.foodCost));
-  else if(lineKey === 'throw' && cfg.legend && cfg.foodCost) parts.push(currencyIconHtml('food',14) + fmtNum(cfg.foodCost));
-  for(const k of ['metal','gears','electronics','cloth','screws']){
-    if(cfg[k]) parts.push(MATERIAL_EMOJI[k] + fmtNum(cfg[k]));
-  }
-  return parts.length ? parts.join(' ') : '無';
+  const entries=_gardenMerchantCostEntries(cfg,lineKey);
+  return entries.length?entries.map(function(e){return e.icon+escapeHtml(e.label)+' ×'+fmtNum(e.count);}).join(' '):'無';
 }
 
 function _gardenMerchantProduceStr(cfg, lineKey){
@@ -561,32 +555,38 @@ function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
   return h+'</div>';
 }
 
+function _gardenMerchantPlanCardHtml(lineKey,lv,curLv,confirmMode){
+  const meta=_gardenMerchantLineMeta(lineKey),cfg=meta&&meta.table[lv];
+  if(!meta||!cfg)return '';
+  const isCur=!confirmMode&&lv===curLv;
+  let h='<div class="mrc-plan-row'+(isCur||confirmMode?' current':'')+(lv===0?' stop':'')+'"'
+    +(confirmMode?'':' data-lv="'+lv+'"')+'>';
+  h+='<div class="mrc-plan-top"><div class="mrc-plan-level">'+(lv===0?'停止訂閱':'Lv.'+lv)+'</div>'
+    +(isCur?'<span class="mrc-plan-badge">目前方案</span>':(confirmMode?'<span class="mrc-plan-badge">待確認</span>':''))+'</div>';
+  if(lv===0)h+='<div class="mrc-plan-stop-text">停止之後不再扣料，也不再自動生產。</div>';
+  else{
+    h+='<div class="mrc-plan-output"><span>每期產出</span><strong>'+_gardenMerchantProduceStr(cfg,lineKey)+'</strong></div>'
+      +'<div class="mrc-plan-cost"><span>每期消耗</span><div class="mrc-resource-list">'+_gardenMerchantCostChipsHtml(cfg,lineKey)+'</div></div>'
+      +'<div class="mrc-plan-period">每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s 自動結算 · 可隨時調整</div>';
+  }
+  return h+'</div>';
+}
+function _gardenMerchantPlanHeroHtml(lineKey,subtitle){
+  const meta=_gardenMerchantLineMeta(lineKey);
+  return '<div class="mrc-sub-hero"><div class="mrc-sub-hero-icon">'+meta.icon+'</div><div><div class="mrc-sub-kicker">產線訂閱</div>'
+    +'<div class="mrc-sub-title">'+escapeHtml(meta.title)+'</div><div class="mrc-sub-meta">'+escapeHtml(subtitle)+'</div></div></div>';
+}
 /* ===== 訂閱面板 ===== */
 function _gardenMerchantShowPlans(lineKey){
   const meta = _gardenMerchantLineMeta(lineKey);
   if(!meta) return;
-  const m = _gardenMerchantInit().merchant;
-  const curLv = m[meta.lvKey] || 0;
-  let body = '';
-  body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold">' + meta.title + '</div>';
-  body += '<div class="detail-sub">當前：' + (curLv === 0 ? '未訂閱' : 'Lv.' + curLv) + ' · 週期 ' + Math.round(MERCHANT_INTERVAL_MS / 1000) + ' s</div>';
-  for(let lv = 0; lv <= 4; lv++){
-    const cfg = meta.table[lv];
-    if(lv > 0 && !cfg) continue;
-    const isCur = (lv === curLv);
-    const label = lv === 0 ? '停用' : 'Lv.' + lv;
-    body += '<div class="mrc-plan-row" data-lv="' + lv + '" style="' + (isCur ? 'border-color:#e8a33d;background:#2a1f10;' : '') + '">';
-    body += '<div class="mrc-plan-head">' + label + (isCur ? ' · 當前' : '') + '</div>';
-    if(lv === 0){
-      body += '<div class="mrc-plan-line">停止扣費與生產</div>';
-    } else {
-      body += '<div class="mrc-plan-line"><span class="cost">' + _gardenMerchantCostStr(cfg, lineKey) + '</span><span class="arrow">→</span><span class="gain">' + _gardenMerchantProduceStr(cfg, lineKey) + '</span></div>';
-    }
-    body += '</div>';
-  }
-  const bd = openModal({ title: '訂閱計劃', body: body });
+  const m = _gardenMerchantInit().merchant,curLv = m[meta.lvKey] || 0;
+  let body = '<div class="mrc-subscribe">'+_gardenMerchantPlanHeroHtml(lineKey,(curLv===0?'尚未訂閱':'目前 Lv.'+curLv)+' · 每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s 為一期')+'<div class="mrc-plan-list">';
+  for(let lv = 0; lv <= 4; lv++)body += _gardenMerchantPlanCardHtml(lineKey,lv,curLv,false);
+  body += '</div></div>';
+  const bd = openModal({ title: meta.title+'產線訂閱', body: body });
   const rows = bd.querySelectorAll('.mrc-plan-row[data-lv]');
-  Array.from(rows).forEach(function(el, i){
+  Array.from(rows).forEach(function(el){
       el.onclick = function(){
         const lv = parseInt(el.getAttribute('data-lv'), 10);
         closeModal();
@@ -601,7 +601,6 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
   const g = _gardenMerchantInit();
   const m = g.merchant;
   const curLv = m[meta.lvKey] || 0;
-  const cfg = meta.table[targetLv] || meta.table[0];
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   let ftHtml = '';
@@ -611,16 +610,9 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
     ftHtml = '<button class="btn primary" id="mrc-ok">確認</button><button class="btn ghost" id="mrc-cancel">取消</button>';
   }
   ft.innerHTML = ftHtml;
-  let body = '';
-  body += '<div style="font-size:15px;color:#e8a33d;font-weight:bold">' + meta.title + ' · ' + (targetLv === 0 ? '停用' : 'Lv.' + targetLv) + '</div>';
-  body += '<div class="detail-sub">當前等級：' + (curLv === 0 ? '未訂閱' : 'Lv.' + curLv) + '</div>';
-  if(targetLv > 0){
-    body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' s');
-    body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
-    body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
-  } else {
-    body += '<div style="font-size:11px;color:#a89a85;line-height:1.6;padding:8px 0">停止此產線，不再自動扣費。</div>';
-  }
+  let body = '<div class="mrc-subscribe confirm">'
+    +_gardenMerchantPlanHeroHtml(lineKey,(curLv===0?'目前未訂閱':'目前 Lv.'+curLv)+' → '+(targetLv===0?'停止訂閱':'Lv.'+targetLv))
+    +_gardenMerchantPlanCardHtml(lineKey,targetLv,curLv,true)+'</div>';
   openModal({ title: '訂閱', body: body, footer: ft, onClose: function(){ _gardenMerchantShowPlans(lineKey); } });
   ft.querySelector('#mrc-cancel').onclick = function(){ closeModal(); _gardenMerchantShowPlans(lineKey); };
   ft.querySelector('#mrc-ok').onclick = function(){
@@ -761,6 +753,7 @@ function buyTradeItem(itemId, qty){
     if(!state.garden.ownedSpecialSoil) state.garden.ownedSpecialSoil = {};
     state.garden.ownedSpecialSoil[item.id] = true;
     got.push({
+      id: item.id,
       imgSrc: 'icons/garden/' + item.imgIcon + '.png' + assetSuffix('icons/garden/' + item.imgIcon + '.png'),
       rarity: item.rarity || '傳奇',
       name: item.name,
@@ -815,27 +808,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
   let body = '';
   body += '<div class="detail-title" style="color:#4caf50">✓ 購買成功</div>';
   body += '<div class="detail-sub">' + title + '</div>';
-  if(!gotItems || !gotItems.length){
-    body += uiEmptyHint('無獲得物品');
-  } else {
-    for(const it of gotItems){
-      let iconHtml, nm, clickable;
-      if(it.imgSrc){
-        iconHtml = '<img src="' + it.imgSrc + '" style="width:30px;height:30px;object-fit:contain" alt="">';
-        nm = it.name || '?';
-        clickable = false;
-      } else {
-        const def = itemDef(it.id) || { name: it.id };
-        iconHtml = itemIcon(it.id, 30);
-        nm = def.name;
-        clickable = true;
-      }
-      body += uiItemRow({
-        id:it.id,rarity:it.rarity || '一般',name:nm,sub:'',count:it.count,
-        iconHtml:iconHtml,clickable:clickable,style:clickable ? '' : 'cursor:default'
-      });
-    }
-  }
+  body += uiReportItems('獲得物品',gotItems,{namespace:'merchant.purchase',empty:'無獲得物品'});
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   const aa = extraActions || [];
@@ -845,16 +818,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
   }
   ft.innerHTML = ftHtml;
   const _bd = openModal({ title: '購買結果', body: body, footer: ft });
-  const _rows = _bd.querySelectorAll('.item-row[data-iid]');
-  Array.from(_rows).forEach(function(_row, _ri){
-      _row.onclick = function(){
-        const _iid = _row.getAttribute('data-iid');
-        const _irar = _row.getAttribute('data-irar');
-        if(typeof openItemDetail === 'function'){
-          openItemDetail(_iid, _irar, function(){ _openTradeResultDialog(gotItems, title, extraActions); });
-        }
-      };
-    });
+  uiBindItemGroups(_bd,{returnFn:function(){_openTradeResultDialog(gotItems,title,extraActions);}});
   const btns = ft.querySelectorAll('button[data-act-label]');
   Array.from(btns).forEach(function(btn, i){
       btn.onclick = function(){
@@ -888,7 +852,8 @@ function renderGardenMerchant(box){
     if(typeof closeGarden === 'function') closeGarden();
     openMerchantPage();
     return;
-  }dow._merchantMainTab = 'lines';
+  }
+  window._merchantMainTab = 'lines';
   const curTab = window._merchantMainTab;
   const _prevScroll = { _box: box ? box.scrollTop : 0 };
   if(box){
@@ -997,33 +962,10 @@ function _gardenMerchantLineStatus(lineKey){
   if(lv <= 0) return { active: false };
   const c = cfg.table[lv];
   if(!c) return { active: true, paused: true, missing: ['資料缺失'] };
-  const missing = [];
-  if(lineKey === 'food'){
-    const costs = {};
-    if(c.gears) costs.gears = c.gears;
-    if(c.electronics) costs.electronics = c.electronics;
-    if(c.screws) costs.screws = c.screws;
-    for(const x of _gardenMerchantMissingList(costs)) missing.push(x);
-    const poolBefore = m.foodPool || 0;
-    const cropVal = _gardenTotalCropValue();
-    if(poolBefore + cropVal + 0.001 < c.cropValue) missing.push('作物');
-  } else if(lineKey === 'seed'){
-    const costs = { metal: c.metal };
-    if(c.gears) costs.gears = c.gears;
-    if(c.electronics) costs.electronics = c.electronics;
-    for(const x of _gardenMerchantMissingList(costs)) missing.push(x);
-  } else if(lineKey === 'throw'){
-    if(c.legend){
-      if((g.food || 0) + 0.001 < c.foodCost) missing.push('食物');
-    } else {
-      const costs = { metal: c.metal };
-      if(c.gears) costs.gears = c.gears;
-      if(c.cloth) costs.cloth = c.cloth;
-      if(c.electronics) costs.electronics = c.electronics;
-      for(const x of _gardenMerchantMissingList(costs)) missing.push(x);
-    }
-  } else if(lineKey === 'ammo'){
-    if((g.food || 0) + 0.001 < c.foodCost) missing.push('食物');
+  const missing = _gardenMerchantMissingList(_gardenMerchantMaterialCosts(c));
+  if(c.cropValue>0){
+    const poolKey=_gardenMerchantCropPoolKey(lineKey),poolBefore=m[poolKey]||0,cropVal=_gardenTotalCropValue();
+    if(poolBefore+cropVal+0.001<c.cropValue)missing.push('作物');
   }
   return { active: true, paused: missing.length > 0, missing: missing };
 }
@@ -1050,8 +992,8 @@ function _openMerchantLineDetail(lineKey){
   body += uiStatLine('下次',remain + ' s後');
   body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
   body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
-  if(lineKey === 'food'){
-    body += uiStatLine('預付','🌾' + (m.foodPool || 0));
+  if(cfg.cropValue>0){
+    body += uiStatLine('預付作物值',fmtNum(m[_gardenMerchantCropPoolKey(lineKey)]||0));
   }
   body += '<div class="divider"></div>';
   if(st && st.paused){

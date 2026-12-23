@@ -163,6 +163,16 @@ function uiReportItems(label,items,opts){
   const tone = opts.tone ? ' ' + opts.tone : '';
   return '<div class="report-section-title' + tone + '">' + escapeHtml(label) + '</div>' + (groups || uiEmptyHint(opts.empty));
 }
+/* 結算摘要使用同一組指標卡；物品仍由 uiReportItems 處理，不再退回逐行表格。 */
+function uiSettlementStats(entries,opts){
+  const list=(entries||[]).filter(function(e){return e&&e.value!==null&&e.value!==undefined;});
+  if(!list.length)return '';
+  const cls='ui-settlement-stats'+(opts&&opts.className?' '+escapeHtml(opts.className):'');
+  return '<div class="'+cls+'">'+list.map(function(e){
+    const value=e.html?String(e.value):escapeHtml(String(e.value));
+    return '<div class="ui-settlement-metric"><span class="k">'+escapeHtml(String(e.label))+'</span><strong class="v'+(e.tone?' '+escapeHtml(e.tone):'')+'">'+value+'</strong></div>';
+  }).join('')+'</div>';
+}
 /* 所有可分類彈窗共用同一狀態、箭頭與點擊行為；內容仍由各頁自己的資料生成。 */
 function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
 function uiCategoryHeader(key, label, count){

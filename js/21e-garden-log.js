@@ -87,16 +87,16 @@ function _openBattleLogDetail(entry){
   const win = entry.win;
   let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?'⚔️ 勝利':'💀 失敗') + '</div>';
   body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
-  body += uiStatLine(_s.durationMs ? '時長' : '回合',_s.durationMs ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' s' : (_s.rounds || 0));
-  body += uiStatLine('存活守衛',fmtNum(_s.guardAlive || 0) + ' / ' + fmtNum(_s.guardTotal || 0));
-  body += uiStatLine('來襲敵人',fmtNum(_s.enemyCount || 0));
-  body += uiStatLine('消耗彈藥',fmtNum(_s.ammoUsed || 0) + ' 發');
-  body += uiStatLine('造成傷害',fmtNum(_s.totalDmg || 0));
+  body += uiSettlementStats([
+    {label:_s.durationMs?'時長':'回合',value:_s.durationMs?Math.max(1,Math.round(_s.durationMs/1000))+' s':(_s.rounds||0)},
+    {label:'存活守衛',value:fmtNum(_s.guardAlive||0)+' / '+fmtNum(_s.guardTotal||0)},
+    {label:'來襲敵人',value:fmtNum(_s.enemyCount||0)},
+    {label:'消耗彈藥',value:fmtNum(_s.ammoUsed||0)+' 發'},
+    {label:'造成傷害',value:fmtNum(_s.totalDmg||0)}
+  ]);
   if(_s.guardAmmoList && _s.guardAmmoList.length){
-    body += '<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">守衛表現</div>';
-    for(const ga of _s.guardAmmoList){
-      body += uiStatLine(ga.name,ga.ammoName + ' ×' + fmtNum(ga.count) + ' · 傷害 ' + fmtNum(ga.dmg));
-    }
+    body += '<div class="report-section-title">守衛表現</div>';
+    body += uiSettlementStats(_s.guardAmmoList.map(function(ga){return {label:ga.name,value:ga.ammoName+' ×'+fmtNum(ga.count)+' · 傷害 '+fmtNum(ga.dmg)};}));
   }
   if(!win && _s.broken && _s.broken.length){
     body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">損壞地塊 ' + _s.broken.length + ' 處</div>';

@@ -12,7 +12,7 @@
 
   var FILTERS = [
     { id: 'all', name: '全部', svg: '<circle cx="8" cy="8" r="3"/><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
-    { id: '訂閱', name: '訂閱計劃', iconPath: 'icons/ui/subscription.png' },
+    { id: '訂閱', name: '訂閱計劃', svg: '<rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v4M11 1v4M5 8h6M5 11h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
     { id: '種子', name: '種子', svg: '<path d="M8 14c0-4 2-6 5-7-1 4-3 6-5 7zM8 14C8 9 5 7 2 6c1 4 3 7 6 8z" fill="currentColor"/>' },
     { id: '特殊地塊', name: '地塊', svg: '<path d="M2 11l4-4 3 3 3-4 4 5v3H2z" fill="currentColor"/>' },
     { id: '彈藥', name: '彈藥', svg: '<path d="M8 1c2.1 2.1 3 4.1 3 6.4V12H5V7.4C5 5.1 5.9 3.1 8 1z" fill="currentColor"/><path d="M4.5 13h7v2h-7z" fill="currentColor"/>' },
@@ -225,6 +225,7 @@
     return 0;
   }
   function tradeCountText(it){
+    if(it.ammoPack||it.seedPack)return '1 包';
     const n=tradeUnitCount(it);
     return n&&(it.stackable||n>1)?'×'+fmtNum(n):'';
   }
@@ -235,8 +236,8 @@
   function tradeDescription(it){
     if(it.oneTime)return tradePlainText(it.desc);
     if(it.modPart)return it.partKind==='mag'?'':'解鎖後可在工作台使用';
-    if(it.seedPack)return '隨機種子';
-    if(it.ammoPack)return '隨機彈藥';
+    if(it.seedPack)return '隨機種子 · 每包 '+fmtNum(it.seedPack.count||0)+' 份';
+    if(it.ammoPack)return '隨機彈種 · 每包 '+fmtNum(it.ammoPack.count||0)+' 發';
     /* 名稱、單組數量與真實物品屬性已分別顯示，不再重複「名稱×N／每組N發」。 */
     if(it.exchange||it.itemIconId)return '';
     return tradePlainText(it.desc);
@@ -254,9 +255,9 @@
   function tradeStatsHtml(it){
     if(it.subscriptionLine){
       const sub=subscriptionState(it);if(!sub||!sub.cfg)return '';
-      return '<div class="mch-trade-stats"><span>每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s</span>'
-        +'<span>消耗 '+_gardenMerchantCostStr(sub.cfg,it.subscriptionLine)+'</span>'
-        +'<span>產出 '+_gardenMerchantProduceStr(sub.cfg,it.subscriptionLine)+'</span></div>';
+      return '<div class="mch-trade-stats mch-subscription-stats"><span>每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s</span>'
+        +'<span class="mch-sub-cost">消耗 '+_gardenMerchantCostStr(sub.cfg,it.subscriptionLine)+'</span>'
+        +'<span class="mch-sub-output">產出 '+_gardenMerchantProduceStr(sub.cfg,it.subscriptionLine)+'</span></div>';
     }
     if(it.exchange){
       const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
@@ -265,7 +266,7 @@
         +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+escapeHtml(from.name)+' ×'+fmtNum(unitCost)+'</span>';
       if(it.exchange.to==='ammo'){
         const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps',d=typeof AMMO!=='undefined'?AMMO[aid]:null;
-        const nm=d?(typeof ammoShortName==='function'?ammoShortName(aid,d):d.name):aid;
+        const nm=d?d.name:aid;
         html+='<span>入庫 '+escapeHtml(nm)+'（一般）</span>';
       }
       return html+'</div>';
@@ -307,7 +308,7 @@
     let html='<div class="mch-trade-head">';
     html+='<div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'+(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')
       +(countText?'<span class="mch-trade-pack-count">'+escapeHtml(countText)+'</span>':'')+'</div>';
-    html+='<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name||it.id)+'</div>'
+    html+='<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div>'
       +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
     html+=tradeStatsHtml(it);
     if(owned)return html+'<div class="mch-trade-owned">✓ 已擁有</div>';
@@ -586,7 +587,7 @@
         const tier = tiers.indexOf(rarity);
         MS.register({
           id:'supply_ammo_'+id, category:'彈藥', itemIconId:id,
-          name:(typeof ammoShortName==='function'?ammoShortName(id,d):d.name),
+          name:(typeof ammoShortName==='function'?ammoShortName(id,d):d.name),fullName:d.name,
           desc:d.name+'，每組 10 發', rarity:rarity, grantRarity:rarity, grantCount:10,
           price:30+50*tier, currency:'food', stackable:true
         });
