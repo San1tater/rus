@@ -102,12 +102,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .stat-line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #2a231c;font-size:11px}
 .stat-line .k{color:#7a6f60}
 .stat-line .v{color:var(--c-accent);font-weight:bold}
-.ui-settlement-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
-.ui-settlement-metric{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:9px 10px;border:1px solid #30271e;border-radius:9px;background:linear-gradient(145deg,#1e1914,#15120f);text-align:left}
-.ui-settlement-metric .k{font-size:9px;line-height:1.3;color:#8f806c}
-.ui-settlement-metric .v{font-size:13px;line-height:1.35;color:#f0d49a;overflow-wrap:anywhere}
-.ui-settlement-metric .v.ok{color:#7ee07e}
-.ui-settlement-metric .v.warn{color:#e8746a}
 .cmp-header{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #2a231c;margin-bottom:6px}
 .cmp-name{font-size:11px;font-weight:bold;flex:1;text-align:center}
 .cmp-name.old{color:#a89a85}
@@ -319,7 +313,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mrc-plan-badge{flex:0 0 auto;padding:3px 8px;border-radius:999px;background:rgba(232,163,61,.14);border:1px solid rgba(232,163,61,.35);color:#ffd680;font-size:9px;font-weight:700}
 .mrc-plan-output{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:9px 10px;border-radius:9px;background:rgba(0,0,0,.22);margin-bottom:10px}
 .mrc-plan-output>span,.mrc-plan-cost>span{font-size:9px;font-weight:700;letter-spacing:.6px;color:#8f806c}
-.mrc-plan-output strong{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px;font-size:15px;line-height:1.45;color:#f3d58a;text-align:left}
+.mrc-plan-output strong{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px;font-size:12px;font-weight:700;line-height:1.45;color:#f3d58a;text-align:left}
 .mrc-plan-cost{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left}
 .mrc-resource-list{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;width:100%}
 .mrc-resource-chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:3px 7px;border:1px solid #3a3025;border-radius:7px;background:#211b15;color:#c8b89a;font-size:10px;white-space:nowrap}
@@ -1410,7 +1404,13 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;grid-auto-rows:max-content;
   gap:6px;align-content:start;padding:2px;scrollbar-width:none}
 .mch-goods>.ui-card{width:100%;min-width:0}
-.mch-goods .ui-card-dmg{font-size:clamp(10px,12cqw,14px);line-height:1.15;display:flex;align-items:center;gap:4px}
+.mch-goods .ui-card-nm{font-size:clamp(8.5px,9.5cqw,12px);letter-spacing:-.1px}
+@media(max-width:420px){.mch-goods .ui-card.mch-name-long .ui-card-nm{font-size:7px;letter-spacing:-.2px}}
+.mch-goods .ui-card-fl{left:4px;right:4px;display:flex;align-items:center;justify-content:space-between;gap:3px}
+.mch-goods .ui-card-dmg{font-size:clamp(10px,12cqw,14px);line-height:1.15;display:flex;align-items:center;gap:0;flex:0 0 auto;min-width:0}
+.mch-goods .ui-card-dmg .currency-icon-slot{margin:0;flex:0 0 auto}
+.mch-goods .ui-card-fsub{flex:0 0 auto;margin-left:auto;display:block}
+.mch-goods .ui-card-cnt{margin-left:0;font-size:clamp(8px,10cqw,11px);line-height:1.15}
 .mch-goods::-webkit-scrollbar{display:none}
 /* 交易區：固定在底部、滿寬、固定高度；內容超出就裁掉，不出現滾動條。 */
 .mch-trade{flex:0 0 auto;width:100%;height:128px;overflow:hidden;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px}
@@ -1426,9 +1426,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-trade-row{display:flex;align-items:center;gap:4px;margin-top:6px}
 .mch-trade-row .btn[data-mq]{flex:0 0 28px;width:28px;min-width:0;padding:3px 0}
 .mch-trade-stats{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-top:4px;font-size:11px;line-height:1.25;color:#e8e0d2}
-.mch-subscription-stats{width:100%;justify-content:flex-start;text-align:left}
-.mch-subscription-stats .mch-sub-cost{color:#e8b28f}
-.mch-subscription-stats .mch-sub-output{color:#a8d99a}
 .mch-trade-qty{font-size:13px;font-weight:bold;min-width:24px;text-align:center;color:#fff}
 .mch-trade-total{margin-left:auto;font-size:13px;font-weight:bold;color:#e8a33d;display:flex;align-items:center;gap:4px}
 .mch-trade-cost{font-size:10px;color:#8a7f6d;margin-top:4px}

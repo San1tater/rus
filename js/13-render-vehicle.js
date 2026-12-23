@@ -2508,20 +2508,17 @@ window._openBTRSupportDetail = function(log,onReturn){
   const totalKills = log.btrTotalKills || 0;
   const totalLoot = loot.reduce(function(s, it){ return s + (it.count || 0); }, 0);
 
-  let body = '<div class="detail-sub">'+escapeHtml(vehName)+' 火力支援</div>'+uiSettlementStats([
-    {label:'擊殺敵人',value:fmtNum(totalKills)},
-    {label:'繳獲物資',value:fmtNum(totalLoot)+' 件'},
-    {label:'載具經驗',value:'+'+fmtNum(exp),tone:'ok'}
-  ]);
+  const summary = vehName + ' 火力支援 · 擊殺 ' + fmtNum(totalKills) + ' 名 · 繳獲 ' + fmtNum(totalLoot) + ' 件物資' + (exp > 0 ? ' · 經驗 +' + fmtNum(exp) : '');
+  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + summary + '</div>';
 
   if(Object.keys(kills).length){
     const kc = uiCategoryCollapsed('btr.__enemy_kills__');
     body += uiCategoryHeader('btr.__enemy_kills__', '💀 敵人擊殺', totalKills);
     if(!kc){
-      body += uiSettlementStats(Object.keys(kills).map(function(eid){
-        const eDef=(typeof ENEMIES!=='undefined'&&ENEMIES[eid])||{name:eid};
-        return {label:eDef.name,value:'×'+fmtNum(kills[eid])};
-      }));
+      for(const eid in kills){
+        const eDef = (typeof ENEMIES !== 'undefined' && ENEMIES[eid]) || { name: eid };
+        body += uiStatLine(eDef.name,'×' + fmtNum(kills[eid]));
+      }
     }
   }
   const weaponKills = log.btrWeaponKills || {};
@@ -2537,11 +2534,13 @@ window._openBTRSupportDetail = function(log,onReturn){
       if(ka !== kb) return ka - kb;
       return a.localeCompare(b);
       });
-      body += uiSettlementStats(_wkKeys.map(function(wk){
-        const parts=wk.split(':'),wName=window._vehicleWeaponDisplayName(parts[0],vehId);
-        const aName=parts[0]!=='atgm'?window._vehicleAmmoDisplayName(parts[0],parts[1]):'';
-        return {label:wName+(aName?' · '+aName:''),value:'×'+fmtNum(weaponKills[wk])};
-      }));
+      for(const wk of _wkKeys){
+        const parts = wk.split(':');
+        const wName = window._vehicleWeaponDisplayName(parts[0], vehId);
+        const aName = parts[0] !== 'atgm' ? window._vehicleAmmoDisplayName(parts[0], parts[1]) : '';
+        const disp = wName + (aName ? ' · ' + aName : '');
+        body += uiStatLine(disp,'×' + fmtNum(weaponKills[wk]));
+      }
     }
   }
 

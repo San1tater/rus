@@ -272,12 +272,6 @@
 
   /* ── 交易區（固定在下） ── */
   function tradeStatsHtml(it){
-    if(it.subscriptionLine){
-      const sub=subscriptionState(it);if(!sub||!sub.cfg)return '';
-      return '<div class="mch-trade-stats mch-subscription-stats"><span>每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s</span>'
-        +'<span class="mch-sub-cost">消耗 '+_gardenMerchantCostStr(sub.cfg,it.subscriptionLine)+'</span>'
-        +'<span class="mch-sub-output">產出 '+_gardenMerchantProduceStr(sub.cfg,it.subscriptionLine)+'</span></div>';
-    }
     if(it.exchange){
       const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
       const amount=it.exchange.amount||1,unitCost=price(it);
@@ -309,7 +303,6 @@
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
       +'<div class="mch-trade-desc">'+escapeHtml(stateText)+'</div></div></div>';
-    html+=tradeStatsHtml(it);
     html+='<div class="mch-trade-row"><button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
     return html;
   }
@@ -397,10 +390,10 @@
       }
       any = true;
       const owned = (!it.subscriptionLine && typeof _isTradeOwned === 'function') ? _isTradeOwned(it) : false;
-      const isSub=!!it.subscriptionLine,sub=subscriptionState(it),curIcon = currencyIconHtml(it.currency || 'food',18);
+      const isSub=!!it.subscriptionLine,sub=subscriptionState(it),curIcon = currencyIconHtml(it.currency || 'food',14);
       const subText=sub?(sub.lv===0?'4 檔可選':(sub.status&&sub.status.paused?'缺資源':'運作中')):'資料載入中';
       html += uiItemCard({
-        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq',
+        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq'+((it.name||it.id||'').length>10?' mch-name-long':''),
         attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it)},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',

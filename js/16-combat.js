@@ -2465,7 +2465,7 @@ if(w){
     if(window.MuzzleFX) window.MuzzleFX.spawn(_mzE2.x * (_fxElE2? _fxElE2.clientWidth : 400), _mzE2.y * (_fxElE2? _fxElE2.clientHeight : 500), _wTypeE2 === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p), _shotFxE.world, _shotFxE.angle);
 
     const _wRarE2 = e.rarity || '一般';
-    const _aRarE2 = (w.ammoId && typeof AMMO !== 'undefined' && AMMO[w.ammoId]) ? AMMO[w.ammoId].rarity : '一般';
+    const _aRarE2 = (w && w.ammoRarity) || e.rarity || '一般';
     const _penMME2 = (w.ammoId && AMMO[w.ammoId] && AMMO[w.ammoId].penMM) || e.penMM || 0;
 
     if(window.CoverSystem) window.CoverSystem.noteShot(e, p, (w.ammoInMag || 0) + 1);
@@ -2804,8 +2804,8 @@ const _wIdR2 = (_rpgL2 && _rpgL2.w) || 'rpg18';
 const _aIdR2 = (_rpgL2 && _rpgL2.a) || 'pg18';
 const _aDefR2 = (typeof AMMO !== 'undefined' && AMMO[_aIdR2]) ? AMMO[_aIdR2] : null;
 const rarR2 = e.rpgRarity || e.rarity || '一般';
-const aRarR2 = _aDefR2 ? (_aDefR2.rarity || '一般') : rarR2;
-const dmgR2 = _aDefR2 ? Math.round((_aDefR2.dmg || 100) * (RARITY_MULT[aRarR2] || 1)) : (e.rpgDmg || Math.round(100 * (RARITY_MULT[rarR2] || 1)));
+const aRarR2 = e.rpgAmmoRarity || e.rarity || '一般';
+const dmgR2 = _aDefR2 ? Math.round(_aDefR2.dmg || 100) : (e.rpgDmg || 100);
 const penMMR2 = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM : (_aDefR2 ? (_aDefR2.penMM || 0) : 600);
 const spdR2 = (_aDefR2 && _aDefR2.speed) ? _aDefR2.speed : window._rpg27Spd();
 const calR2 = (_aDefR2 && _aDefR2.caliberMM) ? _aDefR2.caliberMM : window._rpg27Cal();

@@ -349,12 +349,11 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   let body = '';
   body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + fmtNum(count) + '</div>';
   body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
-  const sweepStats=[{label:'載具經驗',value:'+'+fmtNum(totalExp)+' → '+expTargetName,tone:'ok'}];
+  body += uiStatLine('載具經驗','+' + fmtNum(totalExp) + ' → ' + expTargetName,{valueStyle:'color:#4caf50'});
   if(servantGained){
     const sdef = SERVANT_TYPES[servantGained.type];
-    sweepStats.push({label:'獲得僕人',value:'<span style="display:inline-flex;align-items:center;gap:6px">'+uiServantIconBadge(servantGained,24)+'<span>'+escapeHtml(sdef?sdef.name:'?')+'</span></span>',html:true});
+    body += uiStatLine('獲得僕人','<span style="display:inline-flex;align-items:center;gap:6px">' + uiServantIconBadge(servantGained,24) + '<span>' + escapeHtml(sdef ? sdef.name : '?') + '</span></span>',{html:true});
   }
-  body += uiSettlementStats(sweepStats);
   body += uiReportItems('戰利品',allLoot,{namespace:'sweep',empty:'無戰利品'});
   const ft = document.createElement('div');
   ft.className = 'modal-ft';

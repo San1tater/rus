@@ -23,24 +23,13 @@ function rollAmmoRarity(region){
   return '一般';
 }
 
-/* rev-region-enemy-ammo: 敵人攜帶的彈種按「地區彈藥池」分配（地區編成反映到敵人身上），
-   口徑由敵人的武器決定，檔位傾向跟隨敵人稀有度（高稀有度敵人優先拿高階彈種）。
-   地區沒有該口徑的彈種時回傳 null，由呼叫方退回全域選彈。 */
-function getRegionAmmoId(region, cal, targetRarity){
+/* 地區池只決定彈種型號與偏好；實際彈藥稀有度由敵人全身裝備規則另行指定。
+   不再用敵人稀有度或 AMMO 定義檔位過濾型號。 */
+function getRegionAmmoId(region, cal){
   const R = (typeof REGIONS !== 'undefined') ? REGIONS[region] : null;
   if(!R || !Array.isArray(R.loot) || !cal) return null;
   const pool = R.loot.filter(function(id){ return typeof AMMO !== 'undefined' && AMMO[id] && AMMO[id].cal === cal; });
-  if(!pool.length) return null;
-  const tIdx = RARITY_ORDER.indexOf(targetRarity || '一般');
-  let best = null, bestDiff = 999, highest = null, highestIdx = -1;
-  for(const id of pool){
-    const dIdx = RARITY_ORDER.indexOf(AMMO[id].rarity);
-    if(dIdx > highestIdx){ highest = id; highestIdx = dIdx; }
-    if(dIdx < 0 || dIdx < tIdx) continue;
-    const diff = dIdx - tIdx;
-    if(diff < bestDiff){ best = id; bestDiff = diff; }
-  }
-  return best || highest || pool[0];
+  return pool.length?pick(pool):null;
 }
 
 function rollRegionDrop(region){  const R=REGIONS[region];

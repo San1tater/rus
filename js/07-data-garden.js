@@ -102,10 +102,10 @@ const MERCHANT_SEED_TABLE = {
 };
 const MERCHANT_THROW_TABLE = {
   0: { count: 0, rarities: [] },
-  1: { metal: 2, screws: 3, count: 1, rarities: ['一般'] },
-  2: { metal: 4, gears: 2, cloth: 2, screws: 6, count: 2, rarities: ['一般','庫存'] },
-  3: { metal: 6, gears: 3, cloth: 5, electronics: 3, screws: 15, count: 2, rarities: ['一般','庫存','精品'] },
-  4: { metal: 10, gears: 5, cloth: 8, electronics: 6, screws: 24, count: 1, legend: true }
+  1: { metal: 2, cloth: 1, count: 1, rarities: ['一般'] },
+  2: { metal: 4, cloth: 2, count: 2, rarities: ['一般','庫存'] },
+  3: { metal: 6, cloth: 4, electronics: 2, count: 2, rarities: ['一般','庫存','精品'] },
+  4: { metal: 10, cloth: 6, electronics: 4, count: 1, legend: true }
 };
 const MERCHANT_AMMO_TABLE = {
   0: { count: 0 },

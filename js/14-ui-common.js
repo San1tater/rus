@@ -163,16 +163,6 @@ function uiReportItems(label,items,opts){
   const tone = opts.tone ? ' ' + opts.tone : '';
   return '<div class="report-section-title' + tone + '">' + escapeHtml(label) + '</div>' + (groups || uiEmptyHint(opts.empty));
 }
-/* 結算摘要使用同一組指標卡；物品仍由 uiReportItems 處理，不再退回逐行表格。 */
-function uiSettlementStats(entries,opts){
-  const list=(entries||[]).filter(function(e){return e&&e.value!==null&&e.value!==undefined;});
-  if(!list.length)return '';
-  const cls='ui-settlement-stats'+(opts&&opts.className?' '+escapeHtml(opts.className):'');
-  return '<div class="'+cls+'">'+list.map(function(e){
-    const value=e.html?String(e.value):escapeHtml(String(e.value));
-    return '<div class="ui-settlement-metric"><span class="k">'+escapeHtml(String(e.label))+'</span><strong class="v'+(e.tone?' '+escapeHtml(e.tone):'')+'">'+value+'</strong></div>';
-  }).join('')+'</div>';
-}
 /* 所有可分類彈窗共用同一狀態、箭頭與點擊行為；內容仍由各頁自己的資料生成。 */
 function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
 function uiCategoryHeader(key, label, count){
@@ -504,7 +494,7 @@ function uiItemGroups(items,opts){
     const key = namespace + '.' + def.id, collapsed = uiCategoryCollapsed(key);
     html += '<section data-ui-group="' + key + '">'
       + uiCategoryHeader(key,def.label,list.length)
-      + '<div data-ui-cat-body' + (collapsed ? ' hidden' : '') + '>';
+      + '<div data-ui-cat-body' + (collapsed ? ' hidden' : '') + '><div class="ui-cards ui-report-cards">';
     for(const it of list){
       const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
       let iconHtml = it.iconHtml;
@@ -512,13 +502,13 @@ function uiItemGroups(items,opts){
       if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
       if(iconHtml == null && id === 'food') iconHtml = currencyIconHtml('food',30);
       const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
-      html += uiItemRow({
-        id:id,rarity:it.rarity,name:itemEntryName(it),sub:it.sub != null ? it.sub : '',
-        count:it.count,iconHtml:iconHtml,clickable:clickable,style:it.style,
-        nameHtml:it.nameHtml,extraHtml:it.extraHtml,attrs:it.attrs
+      html += uiItemCard({
+        id:id,rarity:it.rarity,name:d?uiItemDisplayName(id,d):itemEntryName(it),iconHtml:iconHtml,
+        count:it.count,countText:it.countText,clickable:clickable,attrs:it.attrs,
+        fields:it.sub?[['說明',it.sub]]:undefined
       });
     }
-    html += '</div></section>';
+    html += '</div></div></section>';
   }
   return html;
 }

@@ -31,14 +31,20 @@ function rollEnemyRarity(t){
   return '傳奇';
 }
 
-function pickEnemyWeapon(e,r,t){
-  var p=ENEMY_WEAPON_POOLS[e]||ENEMY_WEAPON_POOLS.raider;
-  /* rev-fix-enemy-weapon-tier: 高 tier 提高 t2 概率（0.5 → 0.65 → 0.80 → 0.95 → 1.10） */
-  var _tier = t || 1;
-  var _t2Chance = 0.5 + (_tier - 1) * 0.15;
-  var w=(RARITY_ORDER.indexOf(r)>=RARITY_ORDER.indexOf('精品'))&&Math.random()<_t2Chance;
-  var a=(w&&p.t2.length)?p.t2:p.t1;
-  return a.length?pick(a):pick(PISTOL_POOL);
+function _regionModelPool(region,table,accept){
+  const R=typeof REGIONS!=='undefined'?REGIONS[region]:null,out=[];
+  if(!R||!Array.isArray(R.loot))return out;
+  for(const id of R.loot)if(table[id]&&accept(table[id],id))out.push(id);
+  return out;
+}
+function pickEnemyWeapon(e,region,t){
+  const p=ENEMY_WEAPON_POOLS[e]||ENEMY_WEAPON_POOLS.raider,tier=t||1;
+  const t2Chance=Math.min(1,0.5+(tier-1)*0.15+(e==='raider_vet'?0.15:0));
+  const preferred=(Math.random()<t2Chance&&p.t2.length)?p.t2:p.t1;
+  const regional=_regionModelPool(region,WEAPONS,()=>true),overlap=preferred.filter(id=>regional.indexOf(id)>=0);
+  if(overlap.length)return pick(overlap);
+  if(regional.length)return pick(regional);
+  return preferred.length?pick(preferred):pick(PISTOL_POOL);
 }
 
 function _getAmmoDmg(ammoId){
@@ -49,14 +55,12 @@ function _getAmmoPenMM(ammoId){
   var d=AMMO[ammoId];
   return d ? (d.penMM||0) : 0;
 }
-function _getAmmoRarity(ammoId){
-  var d=AMMO[ammoId];
-  return d ? d.rarity : '一般';
-}
-function _pickArmorBySlot(slot){
-  var keys=[];
-  for(var k in ARMOR){ if(ARMOR[k].slot===slot) keys.push(k); }
-  return keys.length ? pick(keys) : null;
+function _pickArmorBySlot(slot,region){
+  /* 型號／防護等級只由地區池限制與加權；敵人稀有度不參與型號過濾。 */
+  const regional=_regionModelPool(region,ARMOR,d=>d.slot===slot);
+  if(regional.length)return pick(regional);
+  const keys=[];for(const k in ARMOR)if(ARMOR[k].slot===slot)keys.push(k);
+  return keys.length?pick(keys):null;
 }
 
 function generateEnemyInstance(e,t, hpMult, region){
@@ -66,8 +70,8 @@ function generateEnemyInstance(e,t, hpMult, region){
   var m = RARITY_MULT[rarity] || 1;
   var hp = Math.max(1, Math.round(b.hp * m));
 
-  var helmet = _pickArmorBySlot('head');
-  var body = _pickArmorBySlot('top');
+  var helmet = _pickArmorBySlot('head', region);
+  var body = _pickArmorBySlot('top', region);
 
   var armorTotal = 0;
   var armorLevel = 0;
@@ -88,69 +92,75 @@ function generateEnemyInstance(e,t, hpMult, region){
   var hasRPG = false;
   var rpgAmmo = 0;
   var rpgRarity = null;
+  var rpgAmmoRarity = null;
   var rpgPenMM = 0;
   var rpgDmg = 0;
 var rpgWeaponId = null;
 var rpgAmmoId = null;
 
   /* rev-fix-enemy-melee-all: 所有敵人（含 rocket_gunner）都配近戰武器 */
-  var _meleeId = pick(['6kh2','6kh5','kukri']);
+  var _meleePool=_regionModelPool(region,WEAPONS,d=>d.slot==='melee');
+  var _meleeId = _meleePool.length?pick(_meleePool):pick(['6kh2','6kh5','kukri']);
   var _meleeDef = WEAPONS[_meleeId];
-  var melee = _meleeDef ? { id: _meleeId, rarity: '一般' } : null;
+  var melee = _meleeDef ? { id: _meleeId, rarity: rarity } : null;
 
   if(e === 'rocket_gunner'){
     /* rev-rpg-fail-closed: 表缺失時不配 RPG —— 舊版退回 rpg27 會讓所有稀有度都拿傳奇筒。
    寧可不配，也不誤配；穿深／傷害一律從彈藥表推，不再有 600 殘留。 */
-var _rpgTier = (typeof RPG_TIERS !== 'undefined' && RPG_TIERS[rarity]) ? RPG_TIERS[rarity] : null;
+var _rpgKeys=(typeof RPG_TIERS!=='undefined')?Object.keys(RPG_TIERS):[];
+var _rpgMax=(t||1)>=2?_rpgKeys.length:Math.min(3,_rpgKeys.length);
+var _rpgTier=_rpgMax>0?RPG_TIERS[_rpgKeys[Math.floor(Math.random()*_rpgMax)]]:null;
 var _rpgAId = _rpgTier ? _rpgTier.a : null;
 var _rpgADef = (_rpgAId && typeof AMMO !== 'undefined' && AMMO[_rpgAId]) ? AMMO[_rpgAId] : null;
 if(_rpgTier && _rpgADef){
 hasRPG = true;
 rpgAmmo = 1;
 rpgRarity = rarity;
+rpgAmmoRarity = rarity;
 rpgWeaponId = _rpgTier.w;
 rpgAmmoId = _rpgAId;
 rpgPenMM = _rpgADef.penMM || 0;
-rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rarity] || 1));
+rpgDmg = Math.round(_rpgADef.dmg || 100);
 }
 
-    var w = pickEnemyWeapon(e, rarity, t);
+    var w = pickEnemyWeapon(e, region, t);
     var wd = WEAPONS[w];
     if(wd){
-      var ai = (getRegionAmmoId(region, wd.cal, rarity) || getAmmoByRarity(wd.cal, rarity) || getDefaultAmmo(wd.cal));
+      var ai = (getRegionAmmoId(region, wd.cal) || getDefaultAmmo(wd.cal));
       primaryWeapon = {
-        id: w, rarity: rarity, ammoId: ai,
+        id: w, rarity: rarity, ammoId: ai, ammoRarity: rarity,
         ammoInMag: wd.mag, magsLeft: 2, magSize: wd.mag,
         dmg: _getAmmoDmg(ai), penMM: _getAmmoPenMM(ai)
       };
     }
   } else {
-    var w2 = pickEnemyWeapon(e, rarity, t);
+    var w2 = pickEnemyWeapon(e, region, t);
     var wd2 = WEAPONS[w2];
     /* rev-fix-enemy-3mags: 枪上 1 个弹匣 + 身上 2 个 */
     if(wd2){
       var _magSize2 = wd2.mag;
-      var ai2 = (getRegionAmmoId(region, wd2.cal, rarity) || getAmmoByRarity(wd2.cal, rarity) || getDefaultAmmo(wd2.cal));
+      var ai2 = (getRegionAmmoId(region, wd2.cal) || getDefaultAmmo(wd2.cal));
       if(wd2.slot === 'secondary'){
         secondaryWeapon = {
-          id: w2, rarity: rarity, ammoId: ai2,
+          id: w2, rarity: rarity, ammoId: ai2, ammoRarity: rarity,
           ammoInMag: _magSize2, magsLeft: 2, magSize: _magSize2,
           dmg: _getAmmoDmg(ai2), penMM: _getAmmoPenMM(ai2)
         };
       } else {
         primaryWeapon = {
-          id: w2, rarity: rarity, ammoId: ai2,
+          id: w2, rarity: rarity, ammoId: ai2, ammoRarity: rarity,
           ammoInMag: _magSize2, magsLeft: 2, magSize: _magSize2,
           dmg: _getAmmoDmg(ai2), penMM: _getAmmoPenMM(ai2)
         };
         if(Math.random() < 0.4){
-          var pi = pick(PISTOL_POOL);
+          var _pistolPool=_regionModelPool(region,WEAPONS,d=>d.slot==='secondary');
+          var pi = _pistolPool.length?pick(_pistolPool):pick(PISTOL_POOL);
           var pd = WEAPONS[pi];
           if(pd){
             var _magSizeP = pd.mag;
-            var pai = (getRegionAmmoId(region, pd.cal, rarity) || getAmmoByRarity(pd.cal, rarity) || getDefaultAmmo(pd.cal));
+            var pai = (getRegionAmmoId(region, pd.cal) || getDefaultAmmo(pd.cal));
             secondaryWeapon = {
-              id: pi, rarity: rarity, ammoId: pai,
+              id: pi, rarity: rarity, ammoId: pai, ammoRarity: rarity,
               ammoInMag: _magSizeP, magsLeft: 2, magSize: _magSizeP,
               dmg: _getAmmoDmg(pai), penMM: _getAmmoPenMM(pai)
             };
@@ -161,9 +171,9 @@ rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rari
   }
 
   if(Math.random() < 0.15){
-    var gid = pick(['f1','rgd5','rgo','rgn']);
-    var gRar = rollRarity();
-    grenade = { id: gid, count: 1, rarity: gRar };
+    var _grenadePool=_regionModelPool(region,WEAPONS,d=>d.slot==='throwable');
+    var gid = _grenadePool.length?pick(_grenadePool):pick(['f1','rgd5','rgo','rgn']);
+    grenade = { id: gid, count: 1, rarity: rarity };
   }
 
   /* 區域血量倍率：難度梯度靠它成立（enemyHpMult）。 */
@@ -182,6 +192,7 @@ rpgDmg = Math.round((_rpgADef.dmg || 100) * (RARITY_MULT[_rpgADef.rarity || rari
     hasRPG: hasRPG,
     rpgAmmo: rpgAmmo,
     rpgRarity: rpgRarity,
+    rpgAmmoRarity: rpgAmmoRarity,
     rpgPenMM: rpgPenMM,
     rpgDmg: rpgDmg,
 rpgWeaponId: rpgWeaponId,

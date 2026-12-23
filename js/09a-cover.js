@@ -176,8 +176,12 @@ function _coverWeaponRange(unit){
   return typeof _eRange === 'function' ? _eRange(unit) : 0;
 }
 
-function _coverOutOfRange(unit, threat){
-  return !threat || Math.abs(threat.worldX - unit.worldX) > _coverWeaponRange(unit);
+
+function _coverCanEngage(unit, threat){
+  if(!unit||!threat||threat.hp<=0)return false;
+  const range=_coverWeaponRange(unit),distance=Math.abs(threat.worldX-unit.worldX);
+  if(!(range>0))return false;
+  return typeof window.canEngage==='function'?window.canEngage(range,threat,distance):distance<=range;
 }
 
 function _coverCanOccupy(unit, cover, side, index){
@@ -527,7 +531,7 @@ const CoverSystem = {
       if(unit.hp <= 0){ this.release(unit, false); continue; }
       _coverUpdateApproach(unit);
       const binding = unit._coverBinding;
-      if(binding && (!binding.threat || binding.threat.hp <= 0 || !_coverOutOfRange(unit, binding.threat))) this.release(unit, false);
+      if(binding && (!binding.threat || binding.threat.hp <= 0 || _coverCanEngage(unit,binding.threat))) this.release(unit, false);
       else if(binding && binding.arrived){
         /* 只有持續無法交戰且敵人沒有接近時才離開；實際受擊會重新計時。 */
         const distance = Math.abs(binding.threat.worldX - unit.worldX);
@@ -677,7 +681,10 @@ const CoverSystem = {
     if(target.isPlayer) _coverInterruptHealing();
     const c = window._combat, ctx = window._hitCtx;
     const attacker = ctx && ctx.attacker;
-    if(c && attacker && attacker !== target && !target._coverBinding && target.hp > 0 && _coverOutOfRange(target, attacker)){
+    /* 受擊且無法攻擊威脅時走同一既有掩體路徑；canEngage 已同時涵蓋射程不足與未發現。
+       玩家與 NPC 共用此判斷，位移仍由各自世界積分器執行。 */
+    const damaged=(result.hpLost>0||result.armorLost>0);
+    if(c && attacker && attacker !== target && damaged && !target._coverBinding && target.hp > 0 && !_coverCanEngage(target,attacker)){
       const candidate = this.findCover(c, target, attacker);
       if(candidate) this.reserve(c, target, candidate.cover, attacker);
     }

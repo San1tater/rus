@@ -100,17 +100,9 @@
   function groupOf(bid){ return window.BOSS_SQUAD_DATA && window.BOSS_SQUAD_DATA[bid]; }
   function baseBossId(bid){ return String(bid || '').replace(/_ii$/,''); }
   function ammoFor(id, rarity){
-    let d=AMMO[id]; if(!d) throw new Error('Unknown squad ammo: '+id);
-    /* 編組實彈不使用傳奇彈；同口徑、同用途的最高非傳奇彈保留原有戰術梯度。 */
-    if(d.rarity==='傳奇'){
-      const enemyOnly=!!d.enemyOnly,legendaryIndex=RARITY_ORDER.indexOf('傳奇');
-      const candidates=Object.keys(AMMO).filter(function(aid){
-        const def=AMMO[aid],ri=RARITY_ORDER.indexOf(def.rarity);
-        return def.cal===d.cal&&!!def.enemyOnly===enemyOnly&&ri>=0&&ri<legendaryIndex;
-      }).sort(function(a,b){return RARITY_ORDER.indexOf(AMMO[b].rarity)-RARITY_ORDER.indexOf(AMMO[a].rarity);});
-      if(candidates.length){id=candidates[0];d=AMMO[id];}
-    }
-    return { id:id, rarity:d.rarity || rarity || '一般', def:d };
+    const d=AMMO[id];if(!d)throw new Error('Unknown squad ammo: '+id);
+    /* 型號不由定義稀有度改寫；實際彈藥稀有度只跟隨這名敵人的全身裝備檔位。 */
+    return { id:id, rarity:rarity || '一般', def:d };
   }
   function makeWeapon(spec){
     if(!spec) return null;
@@ -124,15 +116,17 @@
     source=JSON.parse(JSON.stringify(source));
     const a=Object.assign({}, source);
     a.rarity=source.rarity || (source.behavior && source.behavior.gearRarity) || '一般';
-    a.helmetRarity=source.helmetRarity || a.rarity; a.bodyRarity=source.bodyRarity || a.rarity;
+    a.helmetRarity=a.rarity; a.bodyRarity=a.rarity;
     a.eid='raider_vet'; a.bossMemberId=source.id; a.id=source.id; a.bossId=bid;
     a.name=source.name; a.isBoss=false; a.isSquadMember=true; a.isPlayer=false;
     a.hp=Math.max(1,Math.round(ENEMIES[a.eid].hp*(RARITY_MULT[a.rarity]||1))); a.maxHp=a.hp;
-    a.primaryWeapon=makeWeapon(source.primary);
-    a.secondaryWeapon=makeWeapon(source.secondary);
+    a.primaryWeapon=makeWeapon(source.primary?Object.assign({},source.primary,{rarity:a.rarity}):null);
+    a.secondaryWeapon=makeWeapon(source.secondary?Object.assign({},source.secondary,{rarity:a.rarity}):null);
     a._activeWeapon=null; a._exhaustedWeapons={};
     a.helmet=source.helmet; a.body=source.body; a.shoes=source.shoes||null;
-    a.shoesRarity=source.shoesRarity || a.rarity;
+    a.shoesRarity=a.rarity;
+    if(a.grenade)a.grenade.rarity=a.rarity;
+    if(a.melee)a.melee.rarity=a.rarity;
     const headArmor=a.helmet ? equipArmorValue(a.helmet,a.helmetRarity) : 0;
     const bodyArmor=a.body ? equipArmorValue(a.body,a.bodyRarity) : 0;
     const shoesArmor=a.shoes ? equipArmorValue(a.shoes,a.shoesRarity) : 0;

@@ -14,12 +14,9 @@ function showBattleResult(bossDef,b,loot){
   const title=cleared?'⚔️ 勝利':(outcome==='extracted'?'撤離完成':(outcome==='ammo'?'彈盡離場':'💀 失敗'));
   body+='<div class="detail-title '+(cleared||outcome==='extracted'?'r-傳奇':'r-破舊')+'">'+title+'</div>';
   body+='<div class="detail-sub">'+bossDef.name+'</div>';
-  const resultStats=[
-    {label:'造成傷害',value:Math.round(b.damageDealt)},
-    {label:'剩餘生命',value:Math.max(0,Math.round(b.playerHp)),tone:b.playerHp>0?'ok':'warn'}
-  ];
-  if(b.resultData&&typeof b.resultData.progress==='number'&&!cleared)resultStats.push({label:'清除進度',value:Math.round(b.resultData.progress*100)+'%'});
-  body+=uiSettlementStats(resultStats);
+  body+=uiStatLine('造成傷害',Math.round(b.damageDealt));
+  body+=uiStatLine('剩餘生命',Math.max(0,Math.round(b.playerHp)));
+  if(b.resultData&&typeof b.resultData.progress==='number'&&!cleared)body+=uiStatLine('清除進度',Math.round(b.resultData.progress*100)+'%');
   body+=uiReportItems('戰利品',loot,{namespace:'battle.loot'});
   const ft=document.createElement('div');ft.className='modal-ft';ft.innerHTML='<button class="btn primary" id="m-ok">確認</button>';
   const bd=openModal({title:'戰鬥結算',body:body,footer:ft,onClose:window._sweepReturnToCombat});
