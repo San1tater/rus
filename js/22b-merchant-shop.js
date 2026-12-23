@@ -35,10 +35,11 @@
   /* ── 通貨與兌換 ── */
   var CURRENCY = {
     food:   { id: 'food',   name: '食物' },
-    liquor: { id: 'liquor', name: '私酒' },
-    ammo:   { id: 'ammo',   name: '彈藥', grantItemId: '5.45_ps', grantRarity: '一般' }
+    liquor: { id: 'liquor', name: '私酒', baseRarity: '一般', grantRarity: '一般' },
+    ammo:   { id: 'ammo',   name: '彈藥', baseRarity: '一般', grantItemId: '5.45_ps', grantRarity: '一般' }
   };
-  /* 每單位的食物等值：1 私酒＝60 食物、1 彈藥＝4 食物；所有方向共用同一價值表。 */
+  /* 每「一般稀有度等值」單位的食物等值：一般私酒＝60 食物、一般彈藥＝4 食物。
+     食物沒有稀有度；私酒／彈藥的實物一律先乘 RARITY_MULT，不能以最低檔或枚數當基準。 */
   var EXCHANGE = {
     fee: 0.15,
     foodValue: { food: 1, liquor: 60, ammo: 4 },

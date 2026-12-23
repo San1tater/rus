@@ -52,6 +52,10 @@
     if (typeof s.xp !== 'number') s.xp = 0;
     if (!s.stock || typeof s.stock !== 'object') s.stock = {};
     if (!s.unlockedParts || typeof s.unlockedParts !== 'object') s.unlockedParts = {};
+    if (!s.currencyPools || typeof s.currencyPools !== 'object') s.currencyPools = {};
+    for(const cur of ['ammo','liquor']){
+      if(typeof s.currencyPools[cur] !== 'number' || !Number.isFinite(s.currencyPools[cur]) || s.currencyPools[cur] < 0)s.currencyPools[cur] = 0;
+    }
     if (typeof s.lastTick !== 'number') s.lastTick = 0;
     return s;
   }
@@ -105,29 +109,31 @@
   function sellableTiers() { return levelTiers(); }
   function unlocked(it) { return sellableTiers().indexOf(rarityOf(it)) >= 0; }
 
-  /* ── 通貨：餘額、扣除與入帳共用同一份實際庫存資料 ── */
-  function currencyCount(cur) {
+  /* ── 通貨：私酒／彈藥以「一般稀有度＝1」計等值；入庫媒介與估值分開 ── */
+  function _currencyPhysicalValue(cur) {
     const g = (typeof _gardenMerchantInit === 'function') ? _gardenMerchantInit() : null;
     if (cur === 'food') return Math.max(0, Number(g && g.food) || 0);
+    let n=0;
     if (cur === 'liquor') {
       const st = state.garden && state.garden.storage ? state.garden.storage : {};
-      let n = 0;
       for (const k in st) {
-        if (k.split('@')[0] === 'liquor') n += Math.max(0, Number(st[k]) || 0);
+        const p=k.split('@');
+        if(p[0]==='liquor')n+=Math.max(0,Number(st[k])||0)*(RARITY_MULT[p[1]]||1);
       }
-      return n;
-    }
-    if (cur === 'ammo') {
-      let n = 0;
+    } else if (cur === 'ammo') {
       const inv = state.inventory || {};
       for (const k in inv) {
-        const id = k.split('@')[0];
+        const p=k.split('@'),id=p[0];
         const isAmmo = (typeof AMMO !== 'undefined') ? !!AMMO[id] : /^(9x|7\.62|5\.45|12|20x|23x|12\.7)/.test(k);
-        if (isAmmo) n += Math.max(0, Number(inv[k]) || 0);
+        if(isAmmo)n+=Math.max(0,Number(inv[k])||0)*(RARITY_MULT[p[1]]||1);
       }
-      return n;
     }
-    return 0;
+    return n;
+  }
+  function currencyCount(cur) {
+    const physical=_currencyPhysicalValue(cur);
+    if(cur==='ammo'||cur==='liquor')return physical+(shop().currencyPools[cur]||0);
+    return physical;
   }
   function _currencyRank(rarity) {
     const i = RARITY_ORDER.indexOf(rarity);
@@ -136,13 +142,17 @@
   function _currencyDebit(cur, amount) {
     amount = Math.max(0, Math.floor(Number(amount) || 0));
     if (!amount) return true;
-    if (currencyCount(cur) < amount) return false;
+    if (currencyCount(cur)+0.001 < amount) return false;
     const g = (typeof _gardenMerchantInit === 'function') ? _gardenMerchantInit() : null;
     if (cur === 'food') {
       if (!g) return false;
       g.food -= amount;
       return true;
     }
+    if(cur!=='ammo'&&cur!=='liquor')return false;
+    const pools=shop().currencyPools,pool=pools[cur]||0;
+    let left=amount;
+    const fromPool=Math.min(pool,left);left-=fromPool;
     let entries = [];
     if (cur === 'liquor') {
       const st = (typeof _gardenStorageInit === 'function') ? _gardenStorageInit() : (state.garden.storage || {});
@@ -150,23 +160,24 @@
         const p = k.split('@');
         if (p[0] === 'liquor' && st[k] > 0) entries.push({ key:k, id:'liquor', rarity:p[1], count:st[k] });
       }
-    } else if (cur === 'ammo') {
+    } else {
       const inv = state.inventory || {};
       for (const k in inv) {
         const p = k.split('@');
         if (typeof AMMO !== 'undefined' && AMMO[p[0]] && inv[k] > 0) entries.push({ key:k, id:p[0], rarity:p[1], count:inv[k] });
       }
-    } else return false;
-    /* 通用通貨出帳先耗低稀有度，再按物品 id 排序；結果不依賴物件鍵順序。 */
+    }
+    /* 低檔先用只是支付順序；每一枚的價值仍由一般＝1 的 RARITY_MULT 決定。 */
     entries.sort(function(a,b){ return _currencyRank(a.rarity)-_currencyRank(b.rarity) || a.key.localeCompare(b.key); });
-    let left = amount;
     const plan = [];
     for (const e of entries) {
-      const use = Math.min(left, e.count);
-      if (use > 0) { plan.push({ entry:e, count:use }); left -= use; }
-      if (left <= 0) break;
+      if(left<=0.001)break;
+      const mult=RARITY_MULT[e.rarity]||1;
+      const use = Math.min(e.count,Math.max(0,Math.ceil((left-0.001)/mult)));
+      if(use>0){plan.push({entry:e,count:use});left-=use*mult;}
     }
-    if (left > 0) return false;
+    if (left > 0.001) return false;
+    const overpay=Math.max(0,-left);
     for (const p of plan) {
       const e = p.entry;
       if (cur === 'liquor' && typeof gardenStorageRemove === 'function') {
@@ -177,6 +188,8 @@
         if (box[e.key] <= 0) delete box[e.key];
       }
     }
+    /* 高稀有度實物只能整枚扣除；多付的一般等值找零進池，不得蒸發。 */
+    pools[cur]=Math.max(0,pool-fromPool+overpay);
     return true;
   }
   function _currencyCredit(cur, amount) {
@@ -189,26 +202,32 @@
       return true;
     }
     if (cur === 'liquor') {
-      if (typeof gardenStorageAdd === 'function') gardenStorageAdd('liquor','一般',amount);
+      const rarity=G.MerchantShop&&G.MerchantShop.CURRENCY.liquor.grantRarity||'一般';
+      if (typeof gardenStorageAdd === 'function') gardenStorageAdd('liquor',rarity,amount);
       else {
         const st = (typeof _gardenStorageInit === 'function') ? _gardenStorageInit() : (state.garden.storage || {});
-        st['liquor@一般'] = (st['liquor@一般'] || 0) + amount;
+        st['liquor@'+rarity] = (st['liquor@'+rarity] || 0) + amount;
       }
       return true;
     }
     if (cur === 'ammo') {
-      const id = G.MerchantShop && G.MerchantShop.CURRENCY.ammo.grantItemId || '5.45_ps';
-      if (typeof invAdd === 'function') invAdd(id,'一般',amount);
-      else state.inventory[id+'@一般'] = (state.inventory[id+'@一般'] || 0) + amount;
+      const meta=(G.MerchantShop&&G.MerchantShop.CURRENCY.ammo)||{},id=meta.grantItemId||'5.45_ps',rarity=meta.grantRarity||'一般';
+      if (typeof invAdd === 'function') invAdd(id,rarity,amount);
+      else state.inventory[id+'@'+rarity] = (state.inventory[id+'@'+rarity] || 0) + amount;
       return true;
     }
     return false;
   }
+  function currencyDisplay(value){
+    const n=Math.round((Number(value)||0)*100)/100;
+    return Math.abs(n)<10000?String(n):fmtNum(n);
+  }
   function balancesHtml(){
     let html='<div class="mch-balances">';
     for(const cur of ['food','liquor','ammo']){
-      const name=G.MerchantShop&&G.MerchantShop.CURRENCY[cur]?G.MerchantShop.CURRENCY[cur].name:cur;
-      html+='<div class="mch-balance" title="'+name+'">'+currencyIconHtml(cur,18)+'<span>'+fmtNum(currencyCount(cur))+'</span></div>';
+      const meta=G.MerchantShop&&G.MerchantShop.CURRENCY[cur],name=meta?meta.name:cur;
+      const title=name+(meta&&meta.baseRarity?'等值 · 一般=1':'');
+      html+='<div class="mch-balance" title="'+title+'">'+currencyIconHtml(cur,18)+'<span>'+currencyDisplay(currencyCount(cur))+'</span></div>';
     }
     return html+'</div>';
   }
@@ -262,13 +281,14 @@
     if(it.exchange){
       const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
       const amount=it.exchange.amount||1,unitCost=price(it);
-      let html='<div class="mch-trade-stats"><span>每組獲得 '+currencyIconHtml(it.exchange.to,14)+escapeHtml(to.name)+' ×'+fmtNum(amount)+'</span>'
-        +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+escapeHtml(from.name)+' ×'+fmtNum(unitCost)+'</span>';
+      let html='<div class="mch-trade-stats"><span>每組獲得 '+currencyIconHtml(it.exchange.to,14)+escapeHtml(to.name+(to.baseRarity?'等值':''))+' ×'+fmtNum(amount)+'</span>'
+        +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+escapeHtml(from.name+(from.baseRarity?'等值':''))+' ×'+fmtNum(unitCost)+'</span>';
       if(it.exchange.to==='ammo'){
         const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps',d=typeof AMMO!=='undefined'?AMMO[aid]:null;
         const nm=d?d.name:aid;
         html+='<span>入庫 '+escapeHtml(nm)+'（一般）</span>';
       }
+      if(it.exchange.to==='liquor')html+='<span>入庫 私酒（一般）</span>';
       return html+'</div>';
     }
     if(it.modPart){
@@ -320,7 +340,7 @@
       }
       html+='</div>';
     }
-    const canBuy=total>0&&have>=total,curIcon=currencyIconHtml(cur,18);
+    const canBuy=total>0&&have+0.001>=total,curIcon=currencyIconHtml(cur,18);
     html+='<div class="mch-trade-row">';
     if(it.stackable)html+='<button class="btn" data-mq="dec">−</button><span class="mch-trade-qty">'+qty+'</span><button class="btn" data-mq="inc">＋</button>';
     html+='<div class="mch-trade-total">'+curIcon+' '+fmtNum(total)+'</div>';
@@ -486,7 +506,7 @@
   function doExchange(from, to, amount) {
     amount = Math.max(1, Math.floor(Number(amount) || 1));
     const cost = exchangeCost(from, to, amount);
-    if (cost <= 0 || from === to || currencyCount(from) < cost) return false;
+    if (cost <= 0 || from === to || currencyCount(from)+0.001 < cost) return false;
     /* 先確認整筆可付，再一次扣除與入帳；批量兌換不走多次單筆交易。 */
     if (!_currencyDebit(from,cost)) return false;
     if (!_currencyCredit(to,amount)) return false;
