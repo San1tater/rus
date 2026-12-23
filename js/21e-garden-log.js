@@ -57,7 +57,7 @@ function _openMerchantBatchDetail(entry){
 
 function _openOfflineGardenDetail(entry){
   const d = entry.detail, items = [];
-  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + escapeHtml(entry.text || '') + '</div>';
+  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + (typeof uiTextWithIcons === 'function' ? uiTextWithIcons(entry.text || '',14) : escapeHtml(entry.text || '')) + '</div>';
   function addMap(map){
     if(!map) return;
     for(const k in map){ const sp = k.split('@'); items.push({ id:sp[0],rarity:sp[1],count:map[k] }); }
@@ -229,7 +229,9 @@ function renderGardenLog(box){
     for(let i = 0; i < log.length; i++){
       const e = log[i];
       const clickAttr = e.detail ? ' data-log-idx="' + i + '"' : '';
-      left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + _gardenLogTime(e.t) + '</span> ' + e.text + '</div>';
+      const lineText = e.detail && e.detail.type === 'offline_garden' && typeof uiTextWithIcons === 'function'
+        ? uiTextWithIcons(e.text || '',14) : (e.text || '');
+      left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + _gardenLogTime(e.t) + '</span> ' + lineText + '</div>';
     }
   }
   let _lw = box.querySelector('.gs-wrap[data-col="prod"]'), _rw = box.querySelector('.gs-wrap[data-col="battle"]');

@@ -364,19 +364,19 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
 }
 
 /* ============== Boss 選擇頁 ============== */
-function _getAmmoDefRarity(id, slot){
-  if(slot === 'throwable'){
-    let best = null, bi = -1;
-    for(const k in state.inventory){
-      const p = k.split('@');
-      if(p[0] !== id) continue;
-      const i = RARITY_ORDER.indexOf(p[1]);
-      if(i > bi){ bi = i; best = p[1]; }
-    }
-    return best || '一般';
+function _bossAmmoEntryParts(entry){
+  const p=String(entry||'').split('@');
+  return{id:p[0]||'',rarity:p[1]||null};
+}
+function _bossResolveAvailable(raw,available){
+  const wanted=_bossAmmoEntryParts(raw);
+  if(!wanted.id)return null;
+  for(const it of available){
+    if(it.id!==wanted.id)continue;
+    if(wanted.rarity&&it.rarity!==wanted.rarity)continue;
+    return it;
   }
-  const d = AMMO[id];
-  return d ? d.rarity : '一般';
+  return null;
 }
 
 function getEquippedCal(slot){
@@ -388,30 +388,22 @@ function getEquippedCal(slot){
 }
 
 function getAvailableAmmoForSlot(slot){
-  if(slot === 'throwable'){
-    const list = [];
-    for(const k in state.inventory){
-      const parts = k.split('@');
-      const id = parts[0], rar = parts[1];
-      const d = WEAPONS[id];
-      if(!d || d.slot !== 'throwable') continue;
-      const cnt = state.inventory[k];
-      if(cnt <= 0) continue;
-      list.push({ id: id, rarity: rar, count: cnt, def: d });
-    }
-    return list;
-  }
-  const cal = getEquippedCal(slot);
-  if(!cal) return [];
-  const list = [];
+  const cal=slot==='throwable'?null:getEquippedCal(slot);
+  if(slot!=='throwable'&&!cal)return [];
+  const list=[],seen={};
   for(const k in state.inventory){
-    const parts = k.split('@');
-    const id = parts[0];
-    const d = AMMO[id];
-    if(!d || d.cal !== cal) continue;
-    const cnt = state.inventory[k];
-    if(cnt <= 0) continue;
-    list.push({ id: id, rarity: d.rarity, count: cnt, def: d });
+    const parts=k.split('@');
+    if(parts.length!==2)continue;
+    const id=parts[0],rarity=parts[1],cnt=state.inventory[k];
+    if(cnt<=0)continue;
+    const d=slot==='throwable'?WEAPONS[id]:AMMO[id];
+    if(!d)continue;
+    if(slot==='throwable'){if(d.slot!=='throwable')continue;}
+    else if(d.cal!==cal)continue;
+    const key=id+'@'+rarity;
+    if(seen[key])continue;
+    seen[key]=true;
+    list.push({id:id,rarity:rarity,count:cnt,def:d});
   }
   return list;
 }
@@ -427,18 +419,15 @@ function renderAmmoOrderRow(slot, label){
   const equipped = state.player.equipped[slot];
   const order = getAmmoOrder(slot);
   const available = equipped ? getAvailableAmmoForSlot(slot) : [];
-  const availableSet = {};
-  for(const _a of available) availableSet[_a.id] = true;
 
   let html = '<div class="ammo-order-row" style="display:flex;align-items:flex-start;margin-bottom:6px;padding-right:0">';
   html += '<div class="lbl" style="flex:0 0 18px;font-size:10px;color:#e8a33d;font-weight:bold;padding-top:10px;text-align:center;writing-mode:vertical-rl;text-orientation:upright;line-height:1;letter-spacing:1px">' + label + '</div>';
   for(let i = 0; i < 3; i++){
-    let aid = order[i];
-    if(aid && !availableSet[aid]) aid = null;
+    const entry=_bossResolveAvailable(order[i],available),aid=entry?entry.id:null;
     let inner = '<span class="empty-lbl" style="font-size:10px;color:#5a5040">空</span>';
     let bgStyle = 'background:#1a1510;border-color:#3a2f25;';
     if(aid){
-      const rar = _getAmmoDefRarity(aid, slot);
+      const rar = entry.rarity;
       bgStyle = 'background:' + rarityBg(rar) + ';border-color:#8a5f18;';
       const nm = getAmmoShortName(aid, slot);
       inner = itemIcon(aid, 26) + '<div class="nm" style="font-size:7px;color:#e8a33d;line-height:1;text-align:center;max-width:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:bold;margin-top:1px">' + nm + '</div>';
@@ -472,11 +461,14 @@ function openAmmoPicker(slot, idx){
   const bd = openModal({ title: '選擇彈種（優先級 ' + (idx + 1) + '）', body: body });
   bd.querySelectorAll('.ui-card').forEach(function(row){
     row.onclick = function(){
-      const aid = row.dataset.amid;
+      const aid = row.dataset.amid, rar = row.dataset.rar, selected = aid + '@' + rar;
       let order = getAmmoOrder(slot).slice();
       while(order.length < 3) order.push(null);
-      for(let i = 0; i < order.length; i++){ if(order[i] === aid) order[i] = null; }
-      order[idx] = aid;
+      for(let i = 0; i < order.length; i++){
+        const old=_bossAmmoEntryParts(order[i]);
+        if(old.id===aid&&(!old.rarity||old.rarity===rar))order[i]=null;
+      }
+      order[idx] = selected;
       while(order.length && !order[order.length - 1]) order.pop();
       setAmmoOrder(slot, order);
       closeModal();

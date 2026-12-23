@@ -559,11 +559,33 @@ function itemIconImage(path,size){
   const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
   return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
 }
+function uiIconHtml(key,size,path,kind){
+  const p=path||('icons/ui/'+key+'.png'),s=size||16,type=kind||'ui';
+  return '<span class="ui-icon-slot '+type+'-icon-slot" data-icon-key="'+key+'" style="width:'+s+'px;height:'+s+'px"><img class="ui-icon '+type+'-icon" src="'+p+assetSuffix(p)+'" alt=""></span>';
+}
+window.uiIconHtml=uiIconHtml;
+/* 純文字日誌不存 HTML；新內容使用具名 token，舊存檔 emoji 也由同一出口轉成 PNG。 */
+const UI_TEXT_ICON_DEFS={
+  '{seed}':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},
+  '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'},
+  '🌰':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},
+  '💣':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'}
+};
+function uiTextWithIcons(text,size){
+  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}|🌰|💣/g;
+  let out='',last=0,m;
+  while((m=re.exec(src))){
+    out+=escapeHtml(src.slice(last,m.index));
+    const d=UI_TEXT_ICON_DEFS[m[0]];
+    out+=uiIconHtml(d.key,size,d.path,d.kind);
+    last=m.index+m[0].length;
+  }
+  return out+escapeHtml(src.slice(last));
+}
+window.uiTextWithIcons=uiTextWithIcons;
 function currencyIconHtml(id,size){
   const path={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png'}[id];
-  if(!path)return '';
-  const s=size||16;
-  return '<img class="currency-icon currency-'+id+'" src="'+path+assetSuffix(path)+'" style="width:'+s+'px;height:'+s+'px" alt="">';
+  return path?uiIconHtml(id,size,path,'currency'):'';
 }
 window.currencyIconHtml=currencyIconHtml;
 function itemIcon(id,size){
@@ -586,7 +608,7 @@ function itemIcon(id,size){
 }
 function seedImgHtml(seedId, size){
   const s = (typeof SEEDS !== 'undefined') ? SEEDS[seedId] : null;
-  if(!s) return `<span style="font-size:${Math.round(size*0.85)}px;line-height:1;display:inline-block">🌰</span>`;
+  if(!s) return uiIconHtml('seed',size||16,'icons/ui/seed.png','seed');
   const img = s.img || seedId;
   const _p = "icons/garden/seeds/" + img + ".png";
   return `<img src="${_p}${assetSuffix(_p)}" style="width:${size}px;height:${size}px;object-fit:contain;display:block" alt="">`;

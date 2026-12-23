@@ -242,7 +242,7 @@ function _stAtgmIconHtml(ammoId){
 
 function _stTalentBadges(srv){
   const tal = srv && srv.talents ? srv.talents : [];
-  const icons = { gunner_mastery: '🎯', commander_sense: '👁', driver_instinct: '🚗', strongman: '💪', bombardier: '💣', ammo_handler: '🎒' };
+  const icons = { gunner_mastery: '🎯', commander_sense: '👁', driver_instinct: '🚗', strongman: '💪', bombardier: uiIconHtml('grenade',18,'icons/ui/grenade.png','ui'), ammo_handler: '🎒' };
   const base = 'display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:4px;flex:0 0 auto;gap:2px;line-height:1;padding:2px 0';
   if(!tal.length){
     return '<span class="st-talent-badge st-talent-empty" style="' + base + ';background:#1a1510;border:1px solid #3a2f25;color:#3a2f25">·</span>';

@@ -367,32 +367,27 @@ function _gardenMerchantLineProcess(lineKey, atTime){
 
 /* ===== UI 局部刷新（產線倒數） ===== */
 function _gardenMerchantRefreshUI(){
-  const p = document.getElementById('garden-page');
-  if(!p || !p.classList.contains('on')) return;
-  if(typeof _gardenActiveTab === 'undefined' || _gardenActiveTab !== 'merchant') return;
-  const box = p.querySelector('#gp-content');
-  if(!box) return;
-  const g = _gardenMerchantInit();
-  const m = g.merchant;
-  const now = Date.now();
-  const cards = box.querySelectorAll('.mrc-card[data-line]');
-  for(let i = 0; i < cards.length; i++){
-    const card = cards[i];
-    const lineKey = card.getAttribute('data-line');
-    const meta = _gardenMerchantLineMeta(lineKey);
-    if(!meta) continue;
-    const lv = m[meta.lvKey] || 0;
-    if(lv === 0) continue;
-    const last = m[meta.lastKey] || 0;
-    const elapsed = now - last;
-    const remainMs = Math.max(0, MERCHANT_INTERVAL_MS - elapsed);
-    const remain = Math.ceil(remainMs / 1000);
-    const ready = elapsed >= MERCHANT_INTERVAL_MS;
-    const pct = Math.min(100, Math.max(0, (elapsed / MERCHANT_INTERVAL_MS) * 100));
-    const num = card.querySelector('.mrc-cd-num');
-    const fill = card.querySelector('.mrc-cd-bar .fill');
-    if(num) num.textContent = ready ? '就緒' : remain + ' s';
-    if(fill) fill.style.width = pct + '%';
+  const boxes=[];
+  const garden=document.getElementById('garden-page');
+  if(garden&&garden.classList.contains('on')&&typeof _gardenActiveTab!=='undefined'&&_gardenActiveTab==='merchant'){
+    const box=garden.querySelector('#gp-content');if(box)boxes.push(box);
+  }
+  if(!boxes.length)return;
+  const m=_gardenMerchantInit().merchant,now=Date.now();
+  for(const box of boxes){
+    const cards=box.querySelectorAll('.mrc-card[data-line]');
+    for(let i=0;i<cards.length;i++){
+      const card=cards[i],lineKey=card.getAttribute('data-line'),meta=_gardenMerchantLineMeta(lineKey);
+      if(!meta)continue;
+      const lv=m[meta.lvKey]||0;if(lv===0)continue;
+      const last=m[meta.lastKey]||0,elapsed=now-last;
+      const remain=Math.ceil(Math.max(0,MERCHANT_INTERVAL_MS-elapsed)/1000),ready=elapsed>=MERCHANT_INTERVAL_MS;
+      const pct=Math.min(100,Math.max(0,(elapsed/MERCHANT_INTERVAL_MS)*100));
+      const st=_gardenMerchantLineStatus(lineKey),resourceOk=!st||!st.paused;
+      const num=card.querySelector('.mrc-cd-num'),fill=card.querySelector('.mrc-cd-bar .fill');
+      if(num)num.textContent=!resourceOk?'缺資源':(ready?'就緒':remain+' s');
+      if(fill)fill.style.width=pct+'%';
+    }
   }
 }
 
@@ -506,8 +501,8 @@ function _gardenUpdateFoodInfo(){
 /* ===== 產線元數據 ===== */
 function _gardenMerchantLineMeta(lineKey){
   if(lineKey === 'food') return { lvKey:'foodLv', lastKey:'lastFood', icon:currencyIconHtml('food',16), title:'食物', table:MERCHANT_FOOD_TABLE };
-  if(lineKey === 'seed') return { lvKey:'seedLv', lastKey:'lastSeed', icon:'🌰', title:'種子', table:MERCHANT_SEED_TABLE };
-  if(lineKey === 'throw') return { lvKey:'throwLv', lastKey:'lastThrow', icon:'💣', title:'投擲', table:MERCHANT_THROW_TABLE };
+  if(lineKey === 'seed') return { lvKey:'seedLv', lastKey:'lastSeed', icon:uiIconHtml('seed',16,'icons/ui/seed.png','seed'), title:'種子', table:MERCHANT_SEED_TABLE };
+  if(lineKey === 'throw') return { lvKey:'throwLv', lastKey:'lastThrow', icon:uiIconHtml('grenade',16,'icons/ui/grenade.png','ui'), title:'投擲', table:MERCHANT_THROW_TABLE };
   if(lineKey === 'ammo') return { lvKey:'ammoLv', lastKey:'lastAmmo', icon:currencyIconHtml('ammo',16), title:'彈藥', table:MERCHANT_AMMO_TABLE };
   return null;
 }
@@ -526,14 +521,44 @@ function _gardenMerchantCostStr(cfg, lineKey){
 
 function _gardenMerchantProduceStr(cfg, lineKey){
   if(!cfg) return '無';
-  if(cfg.legend) return '💣 傳奇投擲物 ×' + fmtNum(cfg.count);
+  if(cfg.legend) return uiIconHtml('grenade',14,'icons/ui/grenade.png','ui') + ' 傳奇投擲物 ×' + fmtNum(cfg.count);
   if(lineKey === 'ammo') return currencyIconHtml('ammo',14) + ' 傳奇彈藥 ×' + fmtNum(cfg.count);
   if(lineKey === 'food' && cfg.cropValue) return currencyIconHtml('food',14) + fmtNum(cfg.cropValue);
   if(cfg.count){
-    const _icon = lineKey === 'throw' ? '💣' : '🌰';
+    const _icon = lineKey === 'throw'
+      ? uiIconHtml('grenade',14,'icons/ui/grenade.png','ui')
+      : uiIconHtml('seed',14,'icons/ui/seed.png','seed');
     return _icon + (cfg.rarities || []).join('/') + ' ×' + fmtNum(cfg.count);
   }
   return '無';
+}
+
+function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
+  const meta=_gardenMerchantLineMeta(lineKey);
+  if(!meta)return '';
+  const m=_gardenMerchantInit().merchant,now=typeof atTime==='number'?atTime:Date.now();
+  const lv=m[meta.lvKey]||0,last=m[meta.lastKey]||0,INTERVAL=MERCHANT_INTERVAL_MS;
+  const isValidLast=typeof last==='number'&&Number.isFinite(last)&&last>=_MIN_VALID_TS&&last%INTERVAL===0;
+  let remain=0,ready=false,pct=0;
+  if(lv>0&&isValidLast){
+    const nextTick=last+INTERVAL;
+    remain=Math.ceil(Math.max(0,nextTick-now)/1000);
+    ready=now>=nextTick;
+    pct=Math.min(100,Math.max(0,((now-last)/INTERVAL)*100));
+  }
+  const st=lv>0?_gardenMerchantLineStatus(lineKey):null,resourceOk=!st||!st.paused;
+  let cdText='';
+  if(lv>0)cdText=ready?(resourceOk?'就緒':'缺資源'):(resourceOk?remain+' s':'缺資源');
+  let h='<div class="mrc-card" data-line="'+lineKey+'"><div class="mrc-head"><div class="mrc-title">'+meta.icon+' '+meta.title+'</div>'
+    +'<div class="mrc-cur-lv mrc-sub-btn" data-line="'+lineKey+'" data-mline="'+lineKey+'">'+(lv===0?'訂閱':'Lv.'+lv)+'</div></div>';
+  if(lv>0)h+='<div class="mrc-cd-row"><div class="mrc-cd-bar"><div class="fill" style="width:'+pct+'%"></div></div><div class="mrc-cd-num">'+cdText+'</div></div>';
+  else h+='<div class="mrc-cd-row mrc-cd-off">待機（點擊等級訂閱）</div>';
+  if(withFlow){
+    const cfg=meta.table[Math.max(1,lv)];
+    if(cfg)h+='<div class="mrc-line-flow"><span class="cost">'+_gardenMerchantCostStr(cfg,lineKey)+'</span><span class="arrow">→</span><span class="gain">'+_gardenMerchantProduceStr(cfg,lineKey)+'</span></div>'
+      +(st&&st.paused?'<div class="mrc-line-missing">缺少：'+escapeHtml((st.missing||[]).join('、'))+'</div>':'');
+  }
+  return h+'</div>';
 }
 
 /* ===== 訂閱面板 ===== */
@@ -609,6 +634,8 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
     }
     const box = document.getElementById('gp-content');
     if(box && _gardenActiveTab === 'merchant') renderGardenMerchant(box);
+    const merchantPage=document.getElementById('merchant-page');
+    if(merchantPage&&merchantPage.classList.contains('on')&&window.merchantShopModel)window.merchantShopModel.refresh();
   };
 }
 
@@ -903,35 +930,7 @@ function renderGardenMerchant(box){
   }
   window._merchantSig = _sig;
   function lineBlock(lineKey){
-    const meta = _gardenMerchantLineMeta(lineKey);
-    if(!meta) return '';
-    const lv = m[meta.lvKey] || 0;
-    const last = m[meta.lastKey] || 0;
-    const INTERVAL = MERCHANT_INTERVAL_MS;
-    const isValidLast = (typeof last === 'number' && Number.isFinite(last) && last >= _MIN_VALID_TS && last % INTERVAL === 0);
-    let remain = 0, ready = false, pct = 0;
-    if(lv > 0 && isValidLast){
-      const nextTick = last + INTERVAL;
-      remain = Math.ceil(Math.max(0, nextTick - now) / 1000);
-      ready = now >= nextTick;
-      pct = Math.min(100, Math.max(0, ((now - last) / INTERVAL) * 100));
-    }
-    const st = (lv > 0) ? _gardenMerchantLineStatus(lineKey) : null;
-    const resourceOk = !st || !st.paused;
-    let _cdText = '';
-    if(lv > 0){
-      if(ready && resourceOk) _cdText = '就緒';
-      else if(ready && !resourceOk) _cdText = '缺資源';
-      else _cdText = remain + ' s';
-    }
-    let h = '<div class="mrc-card" data-line="' + lineKey + '"><div class="mrc-head"><div class="mrc-title">' + meta.icon + ' ' + meta.title + '</div><div class="mrc-cur-lv mrc-sub-btn" data-line="' + lineKey + '">' + (lv === 0 ? '訂閱' : 'Lv.' + lv) + '</div></div>';
-    if(lv > 0){
-      h += '<div class="mrc-cd-row"><div class="mrc-cd-bar"><div class="fill" style="width:' + pct + '%"></div></div><div class="mrc-cd-num">' + _cdText + '</div></div>';
-    } else {
-      h += '<div class="mrc-cd-row mrc-cd-off">待機（點擊等級訂閱）</div>';
-    }
-    h += '</div>';
-    return h;
+    return _gardenMerchantLineCardHtml(lineKey,now,false);
   }
   let html = '<div class="mrc-page">';
   html += '<div class="mrc-subnav"><div class="mrc-subtab' + (curTab === 'lines' ? ' on' : '') + '" data-mtab="lines">產線</div><div class="mrc-subtab' + (curTab === 'trade' ? ' on' : '') + '" data-mtab="trade">交易</div></div>';

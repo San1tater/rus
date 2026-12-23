@@ -413,7 +413,7 @@ function openPreference(){
   const p = state.preferences;
   let body = '';
   body += rarityPolicyBlockHTML('exp', '🎯 探索模式彈藥', p.ammoExplore, true);
-  body += rarityPolicyBlockHTML('texp', '💣 探索模式手雷', p.throwableExplore, true);
+  body += rarityPolicyBlockHTML('texp', uiIconHtml('grenade',16,'icons/ui/grenade.png','ui') + ' 探索模式手雷', p.throwableExplore, true);
   const bd = openModal({title:'偏好設定', body});
   _bindPrefEvents(bd);
 }

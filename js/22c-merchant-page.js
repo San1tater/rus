@@ -12,6 +12,7 @@
 
   var FILTERS = [
     { id: 'all', name: '全部', svg: '<circle cx="8" cy="8" r="3"/><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
+    { id: '訂閱', name: '訂閱計劃', iconPath: 'icons/ui/subscription.png' },
     { id: '種子', name: '種子', svg: '<path d="M8 14c0-4 2-6 5-7-1 4-3 6-5 7zM8 14C8 9 5 7 2 6c1 4 3 7 6 8z" fill="currentColor"/>' },
     { id: '特殊地塊', name: '地塊', svg: '<path d="M2 11l4-4 3 3 3-4 4 5v3H2z" fill="currentColor"/>' },
     { id: '彈藥', name: '彈藥', svg: '<path d="M8 1c2.1 2.1 3 4.1 3 6.4V12H5V7.4C5 5.1 5.9 3.1 8 1z" fill="currentColor"/><path d="M4.5 13h7v2h-7z" fill="currentColor"/>' },
@@ -24,6 +25,21 @@
   var SVG = function (inner, size) {
     return '<svg class="mch-ic-svg" viewBox="0 0 16 16" width="' + (size || 20) + '" height="' + (size || 16) + '" fill="currentColor">' + inner + '</svg>';
   };
+  var CATEGORY_ORDER = ['訂閱','種子','特殊地塊','彈藥','投擲物','消耗品','配件','通貨'];
+  var SUBSCRIPTION_ORDER = ['food','seed','throw','ammo'];
+  function compareTradeItems(a,b){
+    const ca=CATEGORY_ORDER.indexOf(itemFilter(a)),cb=CATEGORY_ORDER.indexOf(itemFilter(b));
+    const cat=(ca<0?CATEGORY_ORDER.length:ca)-(cb<0?CATEGORY_ORDER.length:cb);
+    if(cat)return cat;
+    if(a.subscriptionLine||b.subscriptionLine){
+      const sa=SUBSCRIPTION_ORDER.indexOf(a.subscriptionLine),sb=SUBSCRIPTION_ORDER.indexOf(b.subscriptionLine);
+      const sub=(sa<0?SUBSCRIPTION_ORDER.length:sa)-(sb<0?SUBSCRIPTION_ORDER.length:sb);
+      if(sub)return sub;
+    }
+    /* 品類內沿用全遊戲物品規則：稀有度降序 → 顯示名稱 → ID。 */
+    if(typeof sortItemEntries==='function')return sortItemEntries(a,b);
+    return String(a.name||a.id).localeCompare(String(b.name||b.id),'zh-Hant')||String(a.id).localeCompare(String(b.id));
+  }
 
   /* ── 狀態 ── */
   function shop() {
@@ -65,7 +81,7 @@
     }
     const MS = G.MerchantShop;
     if (MS && MS.ITEMS) for (const it of MS.ITEMS) out.push(Object.assign({ category: it.category || '配件' }, it));
-    return out;
+    return out.sort(compareTradeItems);
   }
   function itemFilter(it) {
     if (!it) return 'all';
@@ -73,6 +89,7 @@
     return it.category || 'all';
   }
   function tradeCardCat(it){
+    if(it.subscriptionLine)return 'subscription';
     if(it.ammoPack)return 'ammo';
     const id=it.itemIconId,d=id&&typeof itemDef==='function'?itemDef(id):null;
     if(id&&typeof AMMO!=='undefined'&&AMMO[id])return 'ammo';
@@ -80,6 +97,7 @@
   }
   function rarityOf(it) { return it.rarity || '一般'; }
   function price(it) {
+    if (it && it.exchange) return exchangeCost(it.exchange.from,it.exchange.to,it.exchange.amount||1);
     const MS = G.MerchantShop;
     return MS ? MS.priceOf(it, level()) : (it.price || 0);
   }
@@ -87,23 +105,104 @@
   function sellableTiers() { return levelTiers(); }
   function unlocked(it) { return sellableTiers().indexOf(rarityOf(it)) >= 0; }
 
-  /* ── 通貨 ── */
+  /* ── 通貨：餘額、扣除與入帳共用同一份實際庫存資料 ── */
   function currencyCount(cur) {
     const g = (typeof _gardenMerchantInit === 'function') ? _gardenMerchantInit() : null;
-    if (cur === 'food') return (g && g.food) ? g.food : 0;
+    if (cur === 'food') return Math.max(0, Number(g && g.food) || 0);
     if (cur === 'liquor') {
       const st = state.garden && state.garden.storage ? state.garden.storage : {};
       let n = 0;
-      for (const k in st) if (k.indexOf('liquor') === 0) n += st[k];
+      for (const k in st) {
+        if (k.split('@')[0] === 'liquor') n += Math.max(0, Number(st[k]) || 0);
+      }
       return n;
     }
     if (cur === 'ammo') {
       let n = 0;
       const inv = state.inventory || {};
-      for (const k in inv) if (/^(9x|7\.62|5\.45|12|20x|23x|12\.7)/.test(k)) n += inv[k];
+      for (const k in inv) {
+        const id = k.split('@')[0];
+        const isAmmo = (typeof AMMO !== 'undefined') ? !!AMMO[id] : /^(9x|7\.62|5\.45|12|20x|23x|12\.7)/.test(k);
+        if (isAmmo) n += Math.max(0, Number(inv[k]) || 0);
+      }
       return n;
     }
     return 0;
+  }
+  function _currencyRank(rarity) {
+    const i = RARITY_ORDER.indexOf(rarity);
+    return i < 0 ? RARITY_ORDER.length : i;
+  }
+  function _currencyDebit(cur, amount) {
+    amount = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!amount) return true;
+    if (currencyCount(cur) < amount) return false;
+    const g = (typeof _gardenMerchantInit === 'function') ? _gardenMerchantInit() : null;
+    if (cur === 'food') {
+      if (!g) return false;
+      g.food -= amount;
+      return true;
+    }
+    let entries = [];
+    if (cur === 'liquor') {
+      const st = (typeof _gardenStorageInit === 'function') ? _gardenStorageInit() : (state.garden.storage || {});
+      for (const k in st) {
+        const p = k.split('@');
+        if (p[0] === 'liquor' && st[k] > 0) entries.push({ key:k, id:'liquor', rarity:p[1], count:st[k] });
+      }
+    } else if (cur === 'ammo') {
+      const inv = state.inventory || {};
+      for (const k in inv) {
+        const p = k.split('@');
+        if (typeof AMMO !== 'undefined' && AMMO[p[0]] && inv[k] > 0) entries.push({ key:k, id:p[0], rarity:p[1], count:inv[k] });
+      }
+    } else return false;
+    /* 通用通貨出帳先耗低稀有度，再按物品 id 排序；結果不依賴物件鍵順序。 */
+    entries.sort(function(a,b){ return _currencyRank(a.rarity)-_currencyRank(b.rarity) || a.key.localeCompare(b.key); });
+    let left = amount;
+    const plan = [];
+    for (const e of entries) {
+      const use = Math.min(left, e.count);
+      if (use > 0) { plan.push({ entry:e, count:use }); left -= use; }
+      if (left <= 0) break;
+    }
+    if (left > 0) return false;
+    for (const p of plan) {
+      const e = p.entry;
+      if (cur === 'liquor' && typeof gardenStorageRemove === 'function') {
+        if (!gardenStorageRemove(e.id, e.rarity, p.count)) return false;
+      } else {
+        const box = cur === 'liquor' ? state.garden.storage : state.inventory;
+        box[e.key] -= p.count;
+        if (box[e.key] <= 0) delete box[e.key];
+      }
+    }
+    return true;
+  }
+  function _currencyCredit(cur, amount) {
+    amount = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!amount) return true;
+    const g = (typeof _gardenMerchantInit === 'function') ? _gardenMerchantInit() : null;
+    if (cur === 'food') {
+      if (!g) return false;
+      g.food = (Number(g.food) || 0) + amount;
+      return true;
+    }
+    if (cur === 'liquor') {
+      if (typeof gardenStorageAdd === 'function') gardenStorageAdd('liquor','一般',amount);
+      else {
+        const st = (typeof _gardenStorageInit === 'function') ? _gardenStorageInit() : (state.garden.storage || {});
+        st['liquor@一般'] = (st['liquor@一般'] || 0) + amount;
+      }
+      return true;
+    }
+    if (cur === 'ammo') {
+      const id = G.MerchantShop && G.MerchantShop.CURRENCY.ammo.grantItemId || '5.45_ps';
+      if (typeof invAdd === 'function') invAdd(id,'一般',amount);
+      else state.inventory[id+'@一般'] = (state.inventory[id+'@一般'] || 0) + amount;
+      return true;
+    }
+    return false;
   }
   function balancesHtml(){
     let html='<div class="mch-balances">';
@@ -117,24 +216,81 @@
     const MS = G.MerchantShop;
     return MS ? MS.exchangeCost(from, to, amount) : 0;
   }
+  function tradeUnitCount(it){
+    if(!it)return 0;
+    if(it.exchange)return Math.max(1,it.exchange.amount||1);
+    if(it.seedPack)return Math.max(1,it.seedPack.count||1);
+    if(it.ammoPack)return Math.max(1,it.ammoPack.count||1);
+    if(it.itemIconId)return Math.max(1,it.grantCount||1);
+    return 0;
+  }
+  function tradeCountText(it){
+    const n=tradeUnitCount(it);
+    return n&&(it.stackable||n>1)?'×'+fmtNum(n):'';
+  }
+  function tradePlainText(value){
+    /* 土地資料在後院使用 HTML 色碼；交易詳情只取文字，不能顯示原始標籤。 */
+    return String(value||'').replace(/<[^>]*>/g,'');
+  }
+  function tradeDescription(it){
+    if(it.oneTime)return tradePlainText(it.desc);
+    if(it.modPart)return it.partKind==='mag'?'':'解鎖後可在工作台使用';
+    if(it.seedPack)return '隨機種子';
+    if(it.ammoPack)return '隨機彈藥';
+    /* 名稱、單組數量與真實物品屬性已分別顯示，不再重複「名稱×N／每組N發」。 */
+    if(it.exchange||it.itemIconId)return '';
+    return tradePlainText(it.desc);
+  }
+
+  function subscriptionState(it){
+    if(!it||!it.subscriptionLine||typeof _gardenMerchantLineMeta!=='function')return null;
+    const meta=_gardenMerchantLineMeta(it.subscriptionLine);
+    if(!meta)return null;
+    const m=_gardenMerchantInit().merchant,lv=m[meta.lvKey]||0;
+    return {meta:meta,lv:lv,cfg:meta.table[Math.max(1,lv)],status:lv>0&&typeof _gardenMerchantLineStatus==='function'?_gardenMerchantLineStatus(it.subscriptionLine):null};
+  }
 
   /* ── 交易區（固定在下） ── */
   function tradeStatsHtml(it){
+    if(it.subscriptionLine){
+      const sub=subscriptionState(it);if(!sub||!sub.cfg)return '';
+      return '<div class="mch-trade-stats"><span>每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s</span>'
+        +'<span>消耗 '+_gardenMerchantCostStr(sub.cfg,it.subscriptionLine)+'</span>'
+        +'<span>產出 '+_gardenMerchantProduceStr(sub.cfg,it.subscriptionLine)+'</span></div>';
+    }
     if(it.exchange){
       const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
-      return '<div class="mch-trade-stats"><span>獲得 '+escapeHtml(to.name)+' ×'+it.exchange.amount+'</span><span>支付 '+escapeHtml(from.name)+'</span></div>';
+      const amount=it.exchange.amount||1,unitCost=price(it);
+      let html='<div class="mch-trade-stats"><span>每組獲得 '+currencyIconHtml(it.exchange.to,14)+escapeHtml(to.name)+' ×'+fmtNum(amount)+'</span>'
+        +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+escapeHtml(from.name)+' ×'+fmtNum(unitCost)+'</span>';
+      if(it.exchange.to==='ammo'){
+        const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps',d=typeof AMMO!=='undefined'?AMMO[aid]:null;
+        const nm=d?(typeof ammoShortName==='function'?ammoShortName(aid,d):d.name):aid;
+        html+='<span>入庫 '+escapeHtml(nm)+'（一般）</span>';
+      }
+      return html+'</div>';
     }
     if(it.modPart){
       const kind={scope:'瞄具',grip:'握把',mag:'彈匣'}[it.partKind]||'配件';
-      return '<div class="mch-trade-stats"><span>'+kind+'</span>'+(it.cal?'<span>口徑 '+escapeHtml(it.cal)+'</span>':'')+'</div>';
+      return '<div class="mch-trade-stats"><span>'+kind+'</span>'+(it.cal?'<span>適用口徑 '+escapeHtml(it.cal)+'</span>':'')+'</div>';
     }
     const id=it.itemIconId,def=id&&typeof itemDef==='function'?itemDef(id):null;
     if(!def)return '';
     const rarity=it.grantRarity||rarityOf(it),main=uiItemMainStat(id,def,{rarity:rarity}),fields=uiItemFields(id,def,{rarity:rarity}),parts=[];
     if(main)parts.push(escapeHtml(main.label)+' '+escapeHtml(main.value));
     for(const f of fields)parts.push(escapeHtml(f[0])+' '+escapeHtml(f[1]));
-    if((it.grantCount||1)>1)parts.push('每組 '+it.grantCount);
     return parts.length?'<div class="mch-trade-stats"><span>'+parts.join('</span><span>')+'</span></div>':'';
+  }
+  function subscriptionPanelHtml(it){
+    const sub=subscriptionState(it);if(!sub)return '<div class="mch-trade-empty">產線資料尚未載入</div>';
+    const stateText=sub.lv===0?'未訂閱 · 預覽 Lv.1':'目前 Lv.'+sub.lv+(sub.status&&sub.status.paused?' · 缺資源':' · 運作中');
+    let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:#151210">'
+      +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
+      +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
+      +'<div class="mch-trade-desc">'+escapeHtml(stateText)+'</div></div></div>';
+    html+=tradeStatsHtml(it);
+    html+='<div class="mch-trade-row"><button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
+    return html;
   }
   function tradePanelHtml() {
     const MS = G.MerchantShop;
@@ -143,12 +299,16 @@
     const cur = it ? (it.currency || 'food') : 'food';
     const curName = (MS && MS.CURRENCY && MS.CURRENCY[cur]) ? MS.CURRENCY[cur].name : '食物';
     if(!it)return '<div class="mch-trade-empty">選擇上方商品查看交易詳情</div>';
+    if(it.subscriptionLine)return subscriptionPanelHtml(it);
     const owned=(typeof _isTradeOwned==='function'&&_isTradeOwned(it))||(it.modPart&&shop().unlockedParts[it.id]);
-    const p=price(it),qty=it.stackable?(G._merchantQty||1):1,total=p*qty,have=currencyCount(cur);
+    const qty=it.stackable?(G._merchantQty||1):1,p=price(it);
+    const total=it.exchange?exchangeCost(it.exchange.from,it.exchange.to,(it.exchange.amount||1)*qty):p*qty;
+    const have=currencyCount(cur),countText=tradeCountText(it),desc=tradeDescription(it);
     let html='<div class="mch-trade-head">';
-    html+='<div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'+(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>';
-    html+='<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name||it.id)+'</div>';
-    html+='<div class="mch-trade-desc">'+escapeHtml(it.desc||'')+'</div></div></div>';
+    html+='<div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'+(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')
+      +(countText?'<span class="mch-trade-pack-count">'+escapeHtml(countText)+'</span>':'')+'</div>';
+    html+='<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name||it.id)+'</div>'
+      +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
     html+=tradeStatsHtml(it);
     if(owned)return html+'<div class="mch-trade-owned">✓ 已擁有</div>';
     if(it.cost){
@@ -159,7 +319,7 @@
       }
       html+='</div>';
     }
-    const canBuy=have>=total,curIcon=currencyIconHtml(cur,18);
+    const canBuy=total>0&&have>=total,curIcon=currencyIconHtml(cur,18);
     html+='<div class="mch-trade-row">';
     if(it.stackable)html+='<button class="btn" data-mq="dec">−</button><span class="mch-trade-qty">'+qty+'</span><button class="btn" data-mq="inc">＋</button>';
     html+='<div class="mch-trade-total">'+curIcon+' '+fmtNum(total)+'</div>';
@@ -180,7 +340,10 @@
     /* 頂部：I–V 檔位篩選鈕永遠全數顯示（未解鎖＝灰階不可點），右邊關閉叉。
        這排鈕本身就是等級進度的呈現，不再只寫「好感 Lv.N」。 */
     const TIER_LABEL = { '破舊':'I', '一般':'II', '庫存':'III', '精品':'IV', '傳奇':'V' };
-    html += '<div class="mch-top"><div class="mch-top-lv">';
+    html += '<div class="mch-top">';
+    html += balancesHtml();
+    if(window.PageShell) html += window.PageShell.closeBtn('mch-close');
+    html += '<div class="mch-top-lv">';
     for (const t of ['破舊','一般','庫存','精品','傳奇']) {
       const unlockedTier = tiers.indexOf(t) >= 0;
       const on = (useTier === t) ? ' on' : '';
@@ -188,17 +351,15 @@
       html += '<button class="mch-tier' + on + lock + '" data-mtier="' + t + '"'
         + (unlockedTier ? '' : ' disabled') + ' aria-label="' + t + '">' + TIER_LABEL[t] + '</button>';
     }
-    html += '</div><span class="mch-top-sp"></span>';
-    if(window.PageShell) html += window.PageShell.closeBtn('mch-close');
-    html += balancesHtml();
-    html += '</div>';
+    html += '</div></div>';
 
     html += '<div class="mch-body">';
     /* 左側：分類標籤（SVG） */
     html += '<div class="mch-side">';
     for (const f of FILTERS) {
       const on = (cat === f.id) ? ' on' : '';
-      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + SVG(f.svg, 32) + '</button>';
+      html += '<button class="mch-cat' + on + '" data-mcat="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">'
+        + (f.iconPath?uiIconHtml('subscription',32,f.iconPath,'ui'):SVG(f.svg, 32)) + '</button>';
     }
     html += '</div>';
     /* 中間：商品區 */
@@ -207,20 +368,26 @@
     let any = false;
     for (const it of allItems()) {
       if (cat !== 'all' && itemFilter(it) !== cat) continue;
-      if (!unlocked(it)) continue;                       /* 未解鎖檔位不顯示 */
-      if (useTier && rarityOf(it) !== useTier) continue; /* 檔位篩選 */
+      if(it.subscriptionLine){
+        if(useTier&&cat==='all')continue; /* 訂閱沒有稀有度；全部＋檔位篩選時不混入。 */
+      }else{
+        if (!unlocked(it)) continue;                       /* 未解鎖檔位不顯示 */
+        if (useTier && rarityOf(it) !== useTier) continue; /* 檔位篩選 */
+      }
       any = true;
-      const owned = (typeof _isTradeOwned === 'function') ? _isTradeOwned(it) : false;
-      const curIcon = currencyIconHtml(it.currency || 'food',18);
+      const owned = (!it.subscriptionLine && typeof _isTradeOwned === 'function') ? _isTradeOwned(it) : false;
+      const isSub=!!it.subscriptionLine,sub=subscriptionState(it),curIcon = currencyIconHtml(it.currency || 'food',18);
+      const subText=sub?(sub.lv===0?'4 檔可選':(sub.status&&sub.status.paused?'缺資源':'運作中')):'資料載入中';
       html += uiItemCard({
         id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq',
         attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it)},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
-        main:{label:owned?'已擁有':'價格',value:(owned?'已擁有':fmtNum(price(it)))},
-        mainHtml:owned?null:(curIcon+'<span class="mch-price-num">'+fmtNum(price(it))+'</span>'),
-        fields:[],
-        countText:''
+        main:{label:isSub?'目前等級':(owned?'已擁有':'價格'),value:isSub?(sub?(sub.lv?'Lv.'+sub.lv:'未訂閱'):'載入中'):(owned?'已擁有':fmtNum(price(it)))},
+        mainHtml:isSub?null:(owned?null:(curIcon+'<span class="mch-price-num">'+fmtNum(price(it))+'</span>')),
+        iconBackground:isSub?'#151210':'',
+        fields:isSub?[['狀態',subText]]:[],
+        countText:tradeCountText(it)
       });
     }
     if (!any) html += '<div class="empty-hint">沒有可選項</div>';
@@ -276,15 +443,18 @@
         const id = buy.getAttribute('data-tid');
         const MS = G.MerchantShop;
         const it = MS && MS.ITEMS ? MS.ITEMS.find(function (x) { return x.id === id; }) : null;
-        if (it && it.exchange) { doExchange(it.exchange.from, it.exchange.to, it.exchange.amount || 1); }
+        if (it && it.subscriptionLine) {
+          if(typeof _gardenMerchantShowPlans==='function')_gardenMerchantShowPlans(it.subscriptionLine);
+        }
+        else if (it && it.exchange) {
+          const qty=G._merchantQty||1;
+          doExchange(it.exchange.from, it.exchange.to, (it.exchange.amount || 1)*qty);
+        }
         else if (it && it.modPart) { unlockPart(id); }
         else if (typeof buyTradeItem === 'function') { buyTradeItem(id, G._merchantQty || 1); }
         refresh();
       };
     }
-    q('[data-ex]').forEach(function (b) {
-      b.onclick = function () { doExchange(b.getAttribute('data-ex'), b.getAttribute('data-ex2'), 1); refresh(); };
-    });
     if(window.PageShell) window.PageShell.bindClose(el, 'mch-close', 'merchant');
   }
 
@@ -313,12 +483,14 @@
     return true;
   }
   function doExchange(from, to, amount) {
+    amount = Math.max(1, Math.floor(Number(amount) || 1));
     const cost = exchangeCost(from, to, amount);
-    if (cost <= 0) return false;
-    const g = (typeof _gardenMerchantInit === 'function') ? _gardenMerchantInit() : null;
-    if (currencyCount(from) < cost) return false;
-    if (from === 'food') { g.food -= cost; } else { /* 其他通貨扣除由各自庫存處理 */ }
-    if (to === 'food') { g.food += amount; }
+    if (cost <= 0 || from === to || currencyCount(from) < cost) return false;
+    /* 先確認整筆可付，再一次扣除與入帳；批量兌換不走多次單筆交易。 */
+    if (!_currencyDebit(from,cost)) return false;
+    if (!_currencyCredit(to,amount)) return false;
+    save();
+    try { if(typeof _gardenUpdateFoodInfo === 'function') _gardenUpdateFoodInfo(); } catch(e){ console.warn('[exchange foodinfo]',e); }
     return true;
   }
 
@@ -328,26 +500,40 @@
     if (!MS) return;
     const now = Date.now();
     const iv = MS.restockIntervalMs(s.lv);
-    if (!s.lastTick) { s.lastTick = now; s.stock = MS.restock(s.lv, allItems()); return; }
+    if (!s.lastTick) { s.lastTick = now; s.stock = MS.restock(s.lv, allItems().filter(function(it){return !it.subscriptionLine;})); return; }
     if (now - s.lastTick < iv) return;
     s.lastTick = now;
-    s.stock = MS.restock(s.lv, allItems());
+    s.stock = MS.restock(s.lv, allItems().filter(function(it){return !it.subscriptionLine;}));
   }
 
   /* ── 改裝配件註冊（來源：武器的 mags/scopes/grips） ── */
+  function registerSubscriptionItems(){
+    const MS=G.MerchantShop;if(!MS)return;
+    const defs=[
+      {line:'food',name:'食物產線'},
+      {line:'seed',name:'種子產線'},
+      {line:'throw',name:'投擲產線'},
+      {line:'ammo',name:'彈藥產線'}
+    ];
+    for(const d of defs)MS.register({
+      id:'subscription_'+d.line,category:'訂閱',name:d.name,desc:'',
+      subscriptionLine:d.line,iconPath:'icons/merchant/lines/'+d.line+'.png',currency:'food'
+    });
+  }
   function registerExchangeItems() {
     const MS = G.MerchantShop;
     if (!MS) return;
     for (const from in MS.CURRENCY) {
       for (const to in MS.CURRENCY) {
         if (from === to) continue;
-        const cost = MS.exchangeCost(from, to, 1);
+        const amount=(MS.EXCHANGE.bundle&&MS.EXCHANGE.bundle[from+'_'+to])||1;
+        const cost = MS.exchangeCost(from, to, amount);
         const iconPath={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png'};
         MS.register({
           id: 'ex_' + from + '_' + to, category: '通貨',
-          exchange: { from: from, to: to, amount: 1 },
+          exchange: { from: from, to: to, amount: amount },
           name: MS.CURRENCY[to].name,
-          desc: '以 ' + MS.CURRENCY[from].name + ' 支付',
+          desc: '', stackable:true,
           iconPath: iconPath[to], rarity: '破舊', price: cost, currency: from
         });
       }
@@ -433,6 +619,7 @@
   function ensureMerchantGoodsRegistered(){
     if(merchantGoodsRegistered||!G.MerchantShop)return;
     merchantGoodsRegistered=true;
+    registerSubscriptionItems();
     registerExchangeItems();
     registerModParts();
     registerDirectSupplies();
@@ -468,7 +655,7 @@
   G.closeMerchantPage = closeMerchantPage;
   G.merchantShopModel = {
     shop: shop, level: level, addXp: addXp, allItems: allItems, price: price, unlocked: unlocked,
-    currencyCount: currencyCount, exchangeCost: exchangeCost, unlockPart: unlockPart, refresh: refresh,
+    currencyCount: currencyCount, exchangeCost: exchangeCost, unlockPart: unlockPart, refresh: refresh, exchange: doExchange,
     unlockedParts: function () { return shop().unlockedParts; }
   };
   if (G.PageShell) {

@@ -1352,8 +1352,8 @@ function _gardenDoOneMeal(g){
   if(_merchantHas){
     const _mp = [];
     if(merchantAccum.foodBatches > 0) _mp.push('食物+' + merchantAccum.foodBatches);
-    if(_mSeed) _mp.push('🌰+' + _mSeed);
-    if(_mThrow) _mp.push('💣+' + _mThrow);
+    if(_mSeed) _mp.push('{seed}+' + _mSeed);
+    if(_mThrow) _mp.push('{grenade}+' + _mThrow);
     if(_mAmmo) _mp.push('彈藥+' + _mAmmo);
     parts.push('產線 ' + _mp.join(' '));
   }

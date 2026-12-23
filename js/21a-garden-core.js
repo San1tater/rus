@@ -796,7 +796,7 @@ function renderGardenStorage(box){
     const prevSeeds = (typeof window._gsScrollSeeds === 'number') ? window._gsScrollSeeds : 0;
     const prevCrops = (typeof window._gsScrollCrops === 'number') ? window._gsScrollCrops : 0;
     let html = '<div class="gs-cols">';
-    html += _gsBlockEx('', 'seeds', seeds, MIN_CELLS, '🌰', cellSize, fontStyle);
+    html += _gsBlockEx('', 'seeds', seeds, MIN_CELLS, uiIconHtml('seed',Math.floor(cellSize*0.7),'icons/ui/seed.png','seed'), cellSize, fontStyle);
     html += _gsBlockEx('', 'crops', crops, MIN_CELLS, null, cellSize, fontStyle);
     html += '</div>';
     box.innerHTML = html;

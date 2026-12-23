@@ -36,15 +36,14 @@
   var CURRENCY = {
     food:   { id: 'food',   name: '食物' },
     liquor: { id: 'liquor', name: '私酒' },
-    ammo:   { id: 'ammo',   name: '彈藥' }
+    ammo:   { id: 'ammo',   name: '彈藥', grantItemId: '5.45_ps', grantRarity: '一般' }
   };
-  /* 兌換比（以食物為基準）；在商人處兌換要交手續費。 */
+  /* 每單位的食物等值：1 私酒＝60 食物、1 彈藥＝4 食物；所有方向共用同一價值表。 */
   var EXCHANGE = {
     fee: 0.15,
-    rate: {
-      liquor: { food: 60, ammo: 30 },   /* 60 食物 → 1 私酒；30 食物 → 1 彈藥單位 */
-      ammo:   { food: 4,  liquor: 1 }   /* 1 私酒 → 4 彈藥單位；4 食物 → 1 彈藥單位 */
-    }
+    foodValue: { food: 1, liquor: 60, ammo: 4 },
+    /* 一組採用可合理兌換的數量，避免 1 私酒只能買 1 發彈藥之類的取整陷阱。 */
+    bundle: { food_liquor: 1, food_ammo: 1, liquor_food: 60, liquor_ammo: 15, ammo_food: 4, ammo_liquor: 1 }
   };
 
   /* ── 商品條目（種子／地塊／彈藥／消耗品／盲盒包／改装配件） ──
@@ -115,9 +114,10 @@
 
   /* 兌換：以食物為基準的比率表 + 手續費（在商人處最貴）。 */
   function exchangeCost(from, to, amount) {
-    var rate = (EXCHANGE.rate[to] || {})[from];
-    if (!rate) return 0;
-    var gross = Math.max(1, Math.round((amount || 1) * rate));
+    var values = EXCHANGE.foodValue || {};
+    if (!values[from] || !values[to] || from === to) return 0;
+    var n = Math.max(1, Math.floor(Number(amount) || 1));
+    var gross = n * values[to] / values[from];
     return Math.max(1, Math.round(gross * (1 + EXCHANGE.fee)));
   }
 
