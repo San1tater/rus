@@ -1351,14 +1351,14 @@ function _gardenDoOneMeal(g){
   if(totalLeaves) parts.push(totalLeaves + ' 名僕人離開');
   if(_merchantHas){
     const _mp = [];
-    if(merchantAccum.foodBatches > 0) _mp.push('🍲+' + merchantAccum.foodBatches);
+    if(merchantAccum.foodBatches > 0) _mp.push('食物+' + merchantAccum.foodBatches);
     if(_mSeed) _mp.push('🌰+' + _mSeed);
     if(_mThrow) _mp.push('💣+' + _mThrow);
-    if(_mAmmo) _mp.push('🎖️+' + _mAmmo);
+    if(_mAmmo) _mp.push('彈藥+' + _mAmmo);
     parts.push('產線 ' + _mp.join(' '));
   }
   const _liqTotal = Object.keys(liquorOut).reduce(function(s, k){ return s + liquorOut[k]; }, 0);
-  if(_liqTotal) parts.push('🍶+' + _liqTotal);
+  if(_liqTotal) parts.push('私酒+' + _liqTotal);
   const summary = parts.length
     ? ('離線 ' + hours + ' h' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
     : ('離線 ' + hours + ' h' + _overtimeNote + '，後院無活動。');

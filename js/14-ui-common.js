@@ -212,7 +212,7 @@ function ammoShortName(id, def){
   /* 霰彈統一術語與語序：鹿彈一律寫 Buckshot；粒徑放在彈種後面，不許出現在開頭。 */
   if(/鹿彈|buckshot|express|magnum|devastator|slug/i.test(t)){
     const sizeM = t.match(/(\d+(?:\.\d+)?)\s*mm/i);
-    const size = sizeM ? sizeM[1] + 'mm' : '';
+    const size = sizeM ? sizeM[1] : '';
     let kind = '';
     if(/鹿彈|buckshot/i.test(t)) kind = 'Buckshot';
     else if(/express/i.test(t)) kind = 'Express';
@@ -229,14 +229,26 @@ function ammoShortName(id, def){
   }
   return t;
 }
-/* 統一顯示名稱：全專案只有這一個規則 —— 彈藥用簡稱（口徑由圖標與詳情欄位承載），
-   其他物品用全名。卡片、清單、詳情標題一律走它。 */
+/* 統一顯示名稱：彈藥用簡稱，其他物品用單行型號；卡片、清單與詳情共用。 */
+/* 卡片與清單只顯示單行型號；內部改造 id、描述性別名不暴露給玩家。 */
+const UI_ITEM_SHORT_NAMES={
+  asval:'AS VAL',maska:'Maska',balaclava:'Balaclava',gp7:'GP-7',ballglasses:'6B50',
+  defender2:'Defender 2',lowaz:'Lowa',ifak:'IFAK',salewa:'Salewa',surv12:'Surv12',ai2:'AI-2'
+};
 function uiItemDisplayName(id, def){
-  /* id 可能帶 '@稀有度'（清單／倉庫的鍵）→ 一律取純 id */
   const _id = String(id || '').split('@')[0];
   const d = def || (_id && typeof itemDef === 'function' ? itemDef(_id) : null);
+  /* 改造版本沿用基礎武器型號；紫色背景與圖片已表達改造與配件。 */
+  if(d&&d.named&&d.baseId){
+    const base=typeof itemDef==='function'?itemDef(d.baseId):null;
+    return uiItemDisplayName(d.baseId,base);
+  }
+  if(UI_ITEM_SHORT_NAMES[_id])return UI_ITEM_SHORT_NAMES[_id];
   if(_id && typeof AMMO !== 'undefined' && AMMO[_id]) return ammoShortName(_id, AMMO[_id]);
-  return (d && d.name) || _id || '';
+  let name=(d&&d.name)||_id||'';
+  const simple=(typeof WEAPONS!=='undefined'&&WEAPONS[_id])||(typeof ARMOR!=='undefined'&&ARMOR[_id]);
+  if(simple)name=name.split(/\s+/)[0];
+  return name;
 }
 /* 統一物品欄位：倉庫、配置、儲備、商人、詳情全部共用同一套欄位定義與詞彙。
    規則：
@@ -348,7 +360,10 @@ function uiItemCard(opts){
   const def = id && typeof itemDef === 'function' ? itemDef(id) : null;
   const attrs = Object.assign({}, opts.attrs || {});
   /* data-cat 只標記物品層級；所有圖標共用同一套靜態幾何。 */
-  if(def && def.slot && !attrs['data-cat']) attrs['data-cat'] = def.slot;
+  if(!attrs['data-cat']){
+    const cat=(id&&typeof AMMO!=='undefined'&&AMMO[id])?'ammo':((def&&def.slot)||(id&&typeof itemCat==='function'?itemCat(id):''));
+    if(cat)attrs['data-cat']=cat;
+  }
   if(opts.clickable !== false && id){
     if(!attrs['data-iid']) attrs['data-iid'] = id;
     if(!attrs['data-irar']) attrs['data-irar'] = rarity;
@@ -371,7 +386,10 @@ function uiItemCard(opts){
   const cls = 'ui-card' + (opts.className ? ' ' + opts.className : '') + (opts.on ? ' on' : '') + (count ? ' has-cnt' : '');
   /* 底部資訊區：主數值一行；次要欄位 + 存量同一行（存量靠右）。不再用絕對定位互壓。 */
   let foot = '';
-  if(main) foot += '<span class="ui-card-f ui-card-dmg">' + escapeHtml(String(main.value)) + '</span>';
+  if(main){
+    const content=opts.mainHtml!=null?String(opts.mainHtml):escapeHtml(String(main.value));
+    foot += '<span class="ui-card-f ui-card-dmg">' + content + '</span>';
+  }
   if(subHtml || count){
     foot += '<div class="ui-card-fsub">' + subHtml
       + (count ? '<span class="ui-card-cnt">' + escapeHtml(String(count)) + '</span>' : '') + '</div>';
@@ -424,7 +442,7 @@ function uiItemRow(opts){
   const icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id,30) : '');
   const background = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
   const iconStyle = background ? ' style="background:' + escapeHtml(background) + '"' : '';
-  const name = opts.name != null ? opts.name : (def ? def.name : id);
+  const name = opts.name != null ? opts.name : uiItemDisplayName(id,def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
   const sub = opts.sub != null ? opts.sub : uiItemFieldsText(id, def, opts);
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
@@ -444,7 +462,7 @@ function uiItemRow(opts){
 const UI_ITEM_GROUP_DEFS = [
   {id:'weapon',label:'⚔️ 武器'},{id:'armor',label:'🛡️ 裝備'},{id:'ammo',label:'🔫 彈藥'},
   {id:'consume',label:'💊 消耗品'},{id:'material',label:'🔧 材料'},{id:'seed',label:'🌰 種子'},
-  {id:'crop',label:'🌾 作物'},{id:'food',label:'🍲 食物'},{id:'liquor',label:'🍶 私酒'},{id:'misc',label:'📦 其他'}
+  {id:'crop',label:'🌾 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:'📦 其他'}
 ];
 function uiMergeItemEntries(items){
   const merged = {};
@@ -482,7 +500,7 @@ function uiItemGroups(items,opts){
       let iconHtml = it.iconHtml;
       if(iconHtml == null && it.imgSrc) iconHtml = '<img src="' + escapeHtml(it.imgSrc) + '" style="width:30px;height:30px;object-fit:contain" alt="">';
       if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
-      if(iconHtml == null && id === 'food') iconHtml = '🍲';
+      if(iconHtml == null && id === 'food') iconHtml = currencyIconHtml('food',30);
       const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
       html += uiItemRow({
         id:id,rarity:it.rarity,name:itemEntryName(it),sub:it.sub != null ? it.sub : '',
@@ -570,21 +588,21 @@ function _ammoConfigHtml(slot){
 function openTacticalAmmoPicker(slot){
   const selection = _tacticalSelection(slot), weapon = selection.weaponId && itemDef(selection.weaponId);
   if(!weapon) return;
-  const current = selection.id, list = [], seen = {};
+  const current = selection.id, currentEntry = selection.entry, currentRarity = _tacticalRarity(slot,currentEntry), list = [], seen = {};
   function add(id,rarity,count,isCurrent){
     const key = id + '@' + rarity;
     if(seen[key]) return;
     seen[key] = true;
     list.push({id:id,rarity:rarity,count:count,isCurrent:!!isCurrent,def:itemDef(id)});
   }
-  if(current) add(current,_tacticalRarity(slot,current),_tacticalStock(slot,current),true);
+  if(current) add(current,currentRarity,_tacticalStock(slot,currentEntry),true);
   for(const key in state.inventory){
     const parts = key.split('@'), id = parts[0], rarity = parts[1], def = itemDef(id), count = state.inventory[key];
     if(!def || count <= 0) continue;
     if(slot === 'throwable'){
       if(def.slot !== 'throwable') continue;
     } else if(!AMMO[id] || def.cal !== weapon.cal) continue;
-    add(id,rarity,count,id === current && rarity === _tacticalRarity(slot,current));
+    add(id,rarity,count,id === current && rarity === currentRarity);
   }
   list.sort(function(a,b){
     if(a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
@@ -656,7 +674,7 @@ function openSlotDetail(slot){
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
     const dVal = def.dmg != null ? Math.round(def.dmg) : null;
     const dTxt = ammoDamageText(id);
-    body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + def.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + _ammoConfigHtml(slot) + '</div>';
+    body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + uiItemDisplayName(id,def) + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + _ammoConfigHtml(slot) + '</div>';
     /* 口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     if(def.cal) body += uiStatLine('口徑',def.cal);
     if(def.slot === 'throwable'){
@@ -777,7 +795,7 @@ function openSlotPicker(slot, returnFn){
       const _now = (state.player.equipped[slot] === it.id && (state.player.equippedRarity[slot] || '一般') === it.rarity);
       body += uiItemCard({
         id:it.id,rarity:it.rarity,
-        nameHtml:escapeHtml(it.def.name) + _acHtml,
+        nameHtml:escapeHtml(uiItemDisplayName(it.id,it.def)) + _acHtml,
         fields:[[_sub,'']],
         count:slot === 'throwable' ? it.count : null,
         countText:slot === 'throwable' ? null : (_now ? '使用中' : '')

@@ -321,7 +321,7 @@ function _stSlotHtml(slot, label, id, rar, cnt){
   return uiItemSlot({
     id:id, rarity:rar || '一般', label:label,
     attrs:{ 'data-slot':slot },
-    countText:cnt ? ('×' + fmtNum(cnt)) : ''
+    countText:(id&&(slot==='ammoPouch'||slot==='ammoBox'))?('×'+fmtNum(Math.max(0,Number(cnt)||0))):(cnt?('×'+fmtNum(cnt)):'')
   });
 }
 
@@ -702,11 +702,12 @@ function _stPickBelt(vid, wid){
     const pr = _ST_PRESETS[k];
     const on = (k === cur);
     const _rowDesc = (_descMap && _descMap[k]) || pr.desc;
-    body += '<div class="item-row" data-preset="' + k + '"' + (on ? ' style="border-color:#e8a33d;background:#2a1f10"' : '') + '>';
-    body += uiItemRow({ id:null, iconHtml:'<img src="icons/vehicle-ammo/belts/belt_' + pr.img + '.png' + assetSuffix('icons/vehicle-ammo/belts/belt_' + pr.img + '.png') + '" style="width:100%;height:100%;object-fit:contain" alt="">' });
-    body += '<div class="info"><div class="nm">' + pr.name + '</div><div class="sub">' + _rowDesc + '</div></div>';
-    if(on) body += '<div style="color:#e8a33d;font-weight:bold;padding:0 6px">✓</div>';
-    body += '</div>';
+    body += uiItemRow({
+      id:null,name:pr.name,sub:_rowDesc,iconBackground:false,
+      attrs:{'data-preset':k},countText:on?'✓':'',
+      style:on?'border-color:#e8a33d;background:#2a1f10':'',
+      iconHtml:'<img src="icons/vehicle-ammo/belts/belt_' + pr.img + '.png' + assetSuffix('icons/vehicle-ammo/belts/belt_' + pr.img + '.png') + '" style="width:100%;height:100%;object-fit:contain" alt="">'
+    });
   }
   const bd = openModal({ title: '彈鏈預設', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
   const els = bd.querySelectorAll('[data-preset]');

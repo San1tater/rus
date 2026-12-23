@@ -426,7 +426,7 @@ const CROPS = {
   crop_wheat:  { name:'小麥',   icon:'🌾', img:'crop_wheat' }
 };
 const GARDEN_EXTRAS = {
-  liquor: { name: '私酒', icon: '🍶', img: 'liquor', desc: '由蒸餾室釀造' }
+  liquor: { name: '私酒', img: 'liquor', desc: '由蒸餾室釀造' }
 };
 function _gardenStorageKind(id){
   if(typeof SEEDS !== 'undefined' && SEEDS[id]) return 'seed';
@@ -559,6 +559,13 @@ function itemIconImage(path,size){
   const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
   return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
 }
+function currencyIconHtml(id,size){
+  const path={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png'}[id];
+  if(!path)return '';
+  const s=size||16;
+  return '<img class="currency-icon currency-'+id+'" src="'+path+assetSuffix(path)+'" style="width:'+s+'px;height:'+s+'px" alt="">';
+}
+window.currencyIconHtml=currencyIconHtml;
 function itemIcon(id,size){
   const s=size||24;
   if(!id) return "";
@@ -570,7 +577,6 @@ function itemIcon(id,size){
     const _img = CROPS[id].img || id;
     return itemIconImage("icons/garden/crops/" + _img + ".png",s);
   }
-  if(MATERIAL_EMOJI[id]) return `<span style="font-size:${Math.round(s*0.85)}px;line-height:1;display:inline-block">${MATERIAL_EMOJI[id]}</span>`;
   const ammoDef=AMMO[id];
   if(ammoDef && ammoDef.cal){
     const f=AMMO_ICON_BY_CAL[ammoDef.cal];

@@ -1362,8 +1362,12 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 }
 #merchant-page.on{display:flex}
 .mch-wrap{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:6px;gap:6px}
-.mch-top{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:44px;padding-top:4px;
+.mch-top{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:44px;padding-top:4px;flex-wrap:wrap;
   border-bottom:1px solid #2a231c}
+.mch-balances{flex:0 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:2px 0 4px}
+.mch-balance{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;font-size:11px;font-weight:700;color:#e8e0d2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.currency-icon{display:inline-block;object-fit:contain;vertical-align:middle;flex:0 0 auto}
+.mch-price-num{display:inline-block;vertical-align:middle}
 .mch-top-lv{flex:1;min-width:0;display:flex;gap:4px;overflow:visible;align-items:center}
 .mch-top-lv::-webkit-scrollbar{display:none}
 /* 檔位篩選鈕＝資料夾頁籤：選中的那個底邊與內容區相連；未解鎖永遠灰階顯示但不可點。 */
@@ -1379,7 +1383,11 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-cat{flex:0 0 auto;width:38px;height:38px;border-radius:6px;border:1px solid #2a231c;background:#151210;color:#c8b89a;display:flex;align-items:center;justify-content:center}
 .mch-cat.on{color:#e8a33d;border-color:#e8a33d;background:#241d16}
 .mch-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
-.mch-goods{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-content:start;padding:2px;scrollbar-width:none}
+.mch-goods{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;grid-auto-rows:max-content;
+  gap:6px;align-content:start;padding:2px;scrollbar-width:none}
+.mch-goods>.ui-card{width:100%;min-width:0}
+.mch-goods .ui-card-dmg{font-size:clamp(14px,16cqw,20px);line-height:1.15;display:flex;align-items:center;gap:4px}
 .mch-goods::-webkit-scrollbar{display:none}
 /* 交易區：固定在底部、滿寬、固定高度；內容超出就裁掉，不出現滾動條。 */
 .mch-trade{flex:0 0 auto;width:100%;height:128px;overflow:hidden;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px}
@@ -1391,13 +1399,15 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-trade-name{font-size:13px;font-weight:bold;color:#e8e0d2}
 .mch-trade-desc{font-size:10px;color:#8a7f6d}
 .mch-trade-rar{width:6px;align-self:stretch;border-radius:3px}
-.mch-trade-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.mch-trade-row{display:flex;align-items:center;gap:4px;margin-top:6px}
+.mch-trade-row .btn[data-mq]{flex:0 0 28px;width:28px;min-width:0;padding:3px 0}
+.mch-trade-stats{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-top:4px;font-size:11px;line-height:1.25;color:#e8e0d2}
 .mch-trade-qty{font-size:13px;font-weight:bold;min-width:24px;text-align:center;color:#fff}
-.mch-trade-total{margin-left:auto;font-size:13px;font-weight:bold;color:#e8a33d}
+.mch-trade-total{margin-left:auto;font-size:13px;font-weight:bold;color:#e8a33d;display:flex;align-items:center;gap:4px}
 .mch-trade-cost{font-size:10px;color:#8a7f6d;margin-top:4px}
 .mch-trade-cost .cost-ok{color:#4caf50}
 .mch-trade-cost .cost-no{color:#e05252}
-.mch-buy{width:100%;margin-top:6px}
+.mch-buy{flex:0 0 auto;width:auto;min-width:0;margin:0 0 0 4px;padding:4px 10px;white-space:nowrap}
 .mch-ex-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .mch-ex-b{font-size:10px;padding:3px 6px}
 .mch-lv-row{font-size:11px;color:#c8b89a;line-height:1.7}
@@ -1433,15 +1443,14 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ui-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px}
 .ui-cards-3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ui-card{position:relative;display:flex;flex-direction:column;align-items:stretch;container-type:inline-size;
-  --ui-name-font:clamp(10px,10cqw,13px);--ui-name-h:clamp(24px,25cqw,32px);
+  --ui-name-font:clamp(10px,10cqw,13px);--ui-name-h:clamp(15px,14cqw,18px);
   padding:4px 6px 5px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
   box-sizing:border-box;aspect-ratio:1/1;min-height:0;cursor:pointer;overflow:hidden}
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ui-card.disabled{opacity:.45;filter:grayscale(1)}
 .ui-card-nm{position:relative;z-index:2;flex:0 0 var(--ui-name-h);height:var(--ui-name-h);font-size:var(--ui-name-font);line-height:1.2;font-weight:700;text-align:left;color:#ffffff;
-  text-shadow:0 1px 2px rgba(0,0,0,.85);overflow:hidden;padding:0;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  text-shadow:0 1px 2px rgba(0,0,0,.85);overflow:hidden;padding:0;white-space:nowrap;text-overflow:ellipsis;display:block}
 /* 圖標區：從名稱下方一直延伸到卡片底部（數值疊在它上面），圖標在區內水平＋垂直居中。
    這樣圖標能用到整張卡片的高度，不再被名稱與數值擠成一小塊；武器也一樣限制在區內。 */
 .ui-card-ic{position:absolute;left:4px;right:4px;top:calc(4px + var(--ui-name-h));bottom:4px;display:flex;align-items:center;justify-content:center;container-type:size}
@@ -1456,6 +1465,11 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ui-fit-box>img[data-icon-fit]{position:absolute;left:50%;top:44%;width:var(--ui-iw)!important;height:auto!important;
   max-width:none;max-height:none;padding:0!important;box-sizing:border-box;object-fit:contain;
   transform:translate(var(--ui-tx),var(--ui-ty))!important;transform-origin:0 0}
+/* 斜向彈藥與材料的視覺重心偏低，使用更靠上的類別錨點。 */
+.ui-card[data-cat="ammo"] .ui-card-ic>img[data-icon-fit]{top:30%}
+.ui-card[data-cat="material"] .ui-card-ic>img[data-icon-fit]{top:34%}
+/* 槽位與交易區不是卡片：圖片必須真正居中，不沿用卡片上移。 */
+.st-pd-slot-icon.ui-fit-box>img[data-icon-fit],.mch-trade-ic.ui-fit-box>img[data-icon-fit]{top:50%}
 .ui-card-fsub .ui-card-f{flex:1 1 auto;min-width:0}
 .ui-card-cnt{flex:0 0 auto;margin-left:auto;font-size:12px;font-size:12cqw;font-weight:bold;color:#fff}
 /* 動作卡（卸下／清空）：與物品卡同尺寸，圖標文字垂直居中 */

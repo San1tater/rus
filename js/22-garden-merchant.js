@@ -496,7 +496,7 @@ function _gardenUpdateFoodInfo(){
   const consStr = s.consume > 0 ? '-' + s.consume + '/h' : '0/h';
   const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '/h</span>' : '';
   const prodStr = s.produce > 0 ? '+' + s.produce + '/h' : '0/h';
-  const html = '🍲 <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
+  const html = currencyIconHtml('food',16) + ' <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
   /* 內容沒變就不寫 DOM：每次 tick 寫 innerHTML 會讓後面的幾何讀取被迫同步排版。 */
   if(el._foodHtml === html) return;
   el._foodHtml = html;
@@ -505,10 +505,10 @@ function _gardenUpdateFoodInfo(){
 
 /* ===== 產線元數據 ===== */
 function _gardenMerchantLineMeta(lineKey){
-  if(lineKey === 'food') return { lvKey:'foodLv', lastKey:'lastFood', icon:'🍲', title:'食物', table:MERCHANT_FOOD_TABLE };
+  if(lineKey === 'food') return { lvKey:'foodLv', lastKey:'lastFood', icon:currencyIconHtml('food',16), title:'食物', table:MERCHANT_FOOD_TABLE };
   if(lineKey === 'seed') return { lvKey:'seedLv', lastKey:'lastSeed', icon:'🌰', title:'種子', table:MERCHANT_SEED_TABLE };
   if(lineKey === 'throw') return { lvKey:'throwLv', lastKey:'lastThrow', icon:'💣', title:'投擲', table:MERCHANT_THROW_TABLE };
-  if(lineKey === 'ammo') return { lvKey:'ammoLv', lastKey:'lastAmmo', icon:'🎖️', title:'彈藥', table:MERCHANT_AMMO_TABLE };
+  if(lineKey === 'ammo') return { lvKey:'ammoLv', lastKey:'lastAmmo', icon:currencyIconHtml('ammo',16), title:'彈藥', table:MERCHANT_AMMO_TABLE };
   return null;
 }
 
@@ -516,8 +516,8 @@ function _gardenMerchantCostStr(cfg, lineKey){
   if(!cfg) return '無';
   const parts = [];
   if(lineKey === 'food' && cfg.cropValue) parts.push('🌾' + fmtNum(cfg.cropValue));
-  else if(lineKey === 'ammo' && cfg.foodCost) parts.push('🍲' + fmtNum(cfg.foodCost));
-  else if(lineKey === 'throw' && cfg.legend && cfg.foodCost) parts.push('🍲' + fmtNum(cfg.foodCost));
+  else if(lineKey === 'ammo' && cfg.foodCost) parts.push(currencyIconHtml('food',14) + fmtNum(cfg.foodCost));
+  else if(lineKey === 'throw' && cfg.legend && cfg.foodCost) parts.push(currencyIconHtml('food',14) + fmtNum(cfg.foodCost));
   for(const k of ['metal','gears','electronics','cloth','screws']){
     if(cfg[k]) parts.push(MATERIAL_EMOJI[k] + fmtNum(cfg[k]));
   }
@@ -527,8 +527,8 @@ function _gardenMerchantCostStr(cfg, lineKey){
 function _gardenMerchantProduceStr(cfg, lineKey){
   if(!cfg) return '無';
   if(cfg.legend) return '💣 傳奇投擲物 ×' + fmtNum(cfg.count);
-  if(lineKey === 'ammo') return '🎖️ 傳奇彈藥 ×' + fmtNum(cfg.count);
-  if(lineKey === 'food' && cfg.cropValue) return '🍲' + fmtNum(cfg.cropValue);
+  if(lineKey === 'ammo') return currencyIconHtml('ammo',14) + ' 傳奇彈藥 ×' + fmtNum(cfg.count);
+  if(lineKey === 'food' && cfg.cropValue) return currencyIconHtml('food',14) + fmtNum(cfg.cropValue);
   if(cfg.count){
     const _icon = lineKey === 'throw' ? '💣' : '🌰';
     return _icon + (cfg.rarities || []).join('/') + ' ×' + fmtNum(cfg.count);
@@ -614,13 +614,14 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
 
 /* ===== 交易系統 ===== */
 function _tradeItemIconHtml(item, size){
+  if(item.iconPath) return itemIconImage(item.iconPath,size);
   if(item.imgIcon) return itemIconImage('icons/garden/' + item.imgIcon + '.png',size);
   /* 種子包與其他商品都走同一個圖標幾何入口。 */
   if(item.seedPack || item.category === '種子'){
     return itemIconImage('icons/garden/seeds/seed_pack.png',size);
   }
   if(item.itemIconId) return itemIcon(item.itemIconId, size);
-  return '<span style="font-size:22px;line-height:1;display:inline-block;max-width:100%;max-height:100%;overflow:hidden">' + (item.icon || '📦') + '</span>';
+  return itemIconImage('icons/items/' + item.id + '.png',size);
 }
 
 function findTradeItem(id){
@@ -653,7 +654,7 @@ function renderTradeContent(){
       html += '<div class="mrc-trade-cell-icon">' + _tradeItemIconHtml(item, 32) + '</div>';
       html += '<div class="mrc-trade-cell-name">' + item.name + '</div>';
       const _up = (window.MerchantShop) ? window.MerchantShop.priceOf(item, (window.merchantShopModel ? window.merchantShopModel.level() : 1)) : item.price;
-      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : ('🍲' + fmtNum(_up))) + '</div>';
+      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : (currencyIconHtml('food',14) + fmtNum(_up))) + '</div>';
       html += '</div>';
     }
   }
@@ -696,7 +697,7 @@ function renderTradeDetail(){
   } else {
     html += '<div></div>';
   }
-  html += '<div class="mrc-td-total">🍲 ' + fmtNum(total) + '</div>';
+  html += '<div class="mrc-td-total">' + currencyIconHtml('food',14) + ' ' + fmtNum(total) + '</div>';
   html += '</div>';
   html += '<button class="mrc-td-buy" data-tid="' + item.id + '"' + (canAfford ? '' : ' disabled') + '>' + (canAfford ? '確認交易' : '食物不足') + '</button>';
   el.innerHTML = html;

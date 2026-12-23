@@ -39,7 +39,7 @@ function _openMerchantBatchDetail(entry){
       body += uiItemRow({
         id:_it.id,rarity:_it.rarity,sub:'',count:_it.count,
         name:_it.id === 'food' ? '食物' : undefined,
-        iconHtml:_it.id === 'food' ? '🍲' : undefined,
+        iconHtml:_it.id === 'food' ? currencyIconHtml('food',30) : undefined,
         clickable:_it.id !== 'food',
         style:_it.id === 'food' ? 'cursor:default' : ''
       });

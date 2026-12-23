@@ -763,7 +763,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     }
 
     /* rev-raid-char-scale: 與守衛共用 21c 的標稱身高，敵人不再自算一套尺度。
-       下游 SCALE / px-per-meter / MUZZLE_* / 火花 / 飄字 / 屍體全由此推導。 */
+       下游 SCALE / px-per-meter / MUZZLE_* / 火花 / 屍體全由此推導。 */
     const CHAR_PX = window.GARDEN_CHAR_PX;
     const SCALE = CHAR_PX / 386;
     /* rev-raid-world-scale: 世界→像素唯一換算（人高 1.7m）。
@@ -924,14 +924,12 @@ function _gardenRaidShowBattle(guards, enemies, region){
     window._raidEnemyUnits = enemyUnits;
 
     const bullets = [];
-    const damageTexts = [];
     const raidOwner = { sparks: [], explosions: [] };
     /* rev-fix-raid-rpg-trail: 后院 RPG 尾烟粒子容器（与探索 c.rpgSmoke 等价） */
     const raidRpgSmoke = [];
 
     /* rev-fix-corpse-timing: 獨立屍體數組 */
     const corpses = [];
-    const MAX_DMG_AGE = 900;
     let battleState = 'combat';
     let lastTickTime = performance.now();
     const brokenPlots = [];
@@ -1013,26 +1011,6 @@ function drawBullet(b){
       ctx.beginPath();
       ctx.arc(b.x, b.y, _r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
-    }    function drawDamage(d, now){
-      const age = now - d.startTime;
-      if(age > MAX_DMG_AGE) return;
-      const t = age / MAX_DMG_AGE;
-      let alpha, scale, offY;
-      if(t < 0.15){ alpha = t / 0.15; scale = 0.6 + t / 0.15 * 0.7; offY = -t * 10; }
-      else { alpha = Math.max(0, 1 - (t - 0.15) / 0.85); scale = 1.3 - (t - 0.15) * 0.4; offY = -10 - (t - 0.15) * 60; }
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      const size = d.crit ? 20 : 15;
-      ctx.font = 'bold ' + Math.round(size * scale) + 'px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = d.crit ? '#ff3030' : (d.isEnemy ? '#ff8080' : '#ffd680');
-      if(d.text === 'MISS') ctx.fillStyle = '#a89a85';
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 3;
-      ctx.strokeText(d.text, d.x, d.y + offY);
-      ctx.fillText(d.text, d.x, d.y + offY);
       ctx.restore();
     }
 
@@ -1197,8 +1175,6 @@ const _penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM :
       target.armor = Math.max(0, (target.armor || 0) - r.armorLost);
       const crit = r.crit;
       const dmg = Math.round(_baseDmg * (crit ? _cm : 1));
-      const shown = r.totalShown;
-      damageTexts.push({ x: target.x, y: target.y - CHAR_PX - 18, text: '-' + shown + (crit ? '!' : ''), crit: crit, isEnemy: true, startTime: Date.now() });
       const _hurtAt = performance.now();
       target._hurtStart = _hurtAt;
       target._hurtUntil = _hurtAt + 180;
@@ -1234,11 +1210,7 @@ crit: { rate: (typeof calcCritRate === 'function') ? calcCritRate(_rar, _aRar) :
             return 0;
           };
         },
-        onHit: function(g, hpLost, armorLost){
-          const _sShown = hpLost > 0 ? hpLost : armorLost;
-          if(_sShown > 0){
-            damageTexts.push({ x: g.x, y: g.y - CHAR_PX - 18, text: '-' + _sShown, crit: false, isEnemy: true, startTime: Date.now() });
-          }
+        onHit: function(g){
           if(g.hp <= 0){
             g.alive = false;
             g.animName = 'idle'; g.animFrame = 0;
@@ -1262,8 +1234,7 @@ crit: { rate: (typeof calcCritRate === 'function') ? calcCritRate(_rar, _aRar) :
   if(window.MuzzleFX) window.MuzzleFX.spawn(sx, sy, 1.2, true, 'raid');
 }
 /* ===== rev-raid-rpg-miss-burst: 射失落地破片（與探索對齊）=====
-   原 raid 射失只推 MISS 文字、零傷害；探索 _rpgGroundBurst 有破片實傷。
-   此處复用 raid 既有 _raidRpgSplash（直擊已在用同一條），落點高度指定 0，
+   射失落點同樣使用 raid 既有 _raidRpgSplash 結算破片實傷，
    不新增平行結算。落點世界 x 由螢幕 px 反算：px = wrapW/2 + worldX × px-per-meter。 */
 function _raidRpgGroundBurst(b){
   if(!b || !b.fromU) return;
@@ -1294,9 +1265,7 @@ function _raidRpgGroundBurst(b){
         return 0;
       };
     },
-    onHit: function(g, hpLost, armorLost){
-      var _shownM = hpLost > 0 ? hpLost : armorLost;
-      if(_shownM > 0) damageTexts.push({ x:g.x, y:g.y - CHAR_PX - 18, text:'-' + _shownM, crit:false, isEnemy:true, startTime:Date.now() });
+    onHit: function(g){
       if(g.hp <= 0){
         g.alive = false;
         g._deathStart = performance.now();
@@ -1377,10 +1346,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
         /* [v207] 目標已死，靜默丟棄子彈，防止鞭屍 */
         return;
       }
-      if(!b.hit){
-        damageTexts.push({ x: toU.x, y: toU.y - CHAR_PX - 18, text: 'MISS', crit: false, isEnemy: b.isEnemy, startTime: Date.now() });
-        return;
-      }
+      if(!b.hit)return;
       /* rev-fix-attack-unify: 調用 _resolveSingleAttack 統一結算 */
       let atkInfo;
       /* rev-atk-override: 呼叫端可顯式給定結算參數。RPG 的彈頭／穿深與發射者
@@ -1418,12 +1384,10 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
       const _hurtDurVal = _hurtAnimDef ? Math.round(_hurtAnimDef.frameCount / _hurtAnimDef.fps * 1000) : 180;
       toU._hurtStart = performance.now();
       toU._hurtUntil = toU._hurtStart + _hurtDurVal;
-      damageTexts.push({ x: toU.x, y: toU.y - CHAR_PX - 18, text: '-' + shown + (r.crit ? '!' : ''), crit: r.crit, isEnemy: b.isEnemy, startTime: Date.now() });
       if(toU.hp <= 0){
         toU.alive = false;
         // [v208] 移除 animName = 'idle' 的強制覆蓋，保留死亡動畫狀態機
         toU._deathStart = performance.now();
-        damageTexts.push({ x: toU.x, y: toU.y - CHAR_PX - 30, text: b.isEnemy ? '☠' : '✖', crit: false, isEnemy: b.isEnemy, startTime: Date.now() });
         /* rev-fix-raid-kill-vs-down: 守卫击杀敌人 →「擊殺」，敌人击杀守卫 →「被 X 用 Y 擊倒」 */
         if(window._raidActiveBattleEntry && b.fromU && b.toU){
           var _fromHtml, _wHtml, _toHtml, _logText;
@@ -1695,9 +1659,8 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
               var _mProxy = { hp: _mT.hp, armor: _mT.armor || 0 };
               var _ctxM = window._hitCtx;
               window._hitCtx = { target:_mProxy, part:_msM.part, face:_msM.face, x:_msM.x, y:_msM.y, z:_msM.z, isDirect:true, melee:true };
-              var _mRes;
               try {
-                _mRes = applyDamage(_mProxy, _mdmg, _mpen, {
+                applyDamage(_mProxy, _mdmg, _mpen, {
                   part: _msM.part,
                   armorProvider: function(part){
                     if(part === 'head' || part === 'face'){ const h2 = _mT.equipped && _mT.equipped.head; return h2 ? armorMMForSlot(h2, part) : 0; }
@@ -1708,10 +1671,6 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
               } finally { window._hitCtx = _ctxM; }
               _mT.hp = _mProxy.hp;
               if(_mT.armor !== undefined) _mT.armor = _mProxy.armor;
-              var _mShown = _mRes.hpLost > 0 ? _mRes.hpLost : _mRes.armorLost;
-              if(_mShown > 0){
-                damageTexts.push({ x: _mT.x, y: _mT.y - CHAR_PX - 18, text: '-' + _mShown, crit: false, isEnemy: true, startTime: Date.now() });
-              }
               if(_mT.hp <= 0){
                 _mT.alive = false;
                 if(_mT.srv){ _mT.srv.hp = 0; _mT.srv.injuredUntil = Date.now() + 4 * 3600 * 1000; _mT.srv._injuredDown = true; }
@@ -1840,9 +1799,6 @@ function renderLoop(){
       if(!_isActionAnim) u.animName = _isMoving ? 'walk' : 'idle';
     }
   }
-  for(var di = damageTexts.length - 1; di >= 0; di--){
-    if(nowD - damageTexts[di].startTime > MAX_DMG_AGE) damageTexts.splice(di, 1);
-  }
   var _corpses = (typeof corpses !== 'undefined') ? corpses : [];
   if(_corpses.length > 0 && enemyUnits.length === 0){
     for(var ci0 = 0; ci0 < _corpses.length; ci0++){ if(_corpses[ci0].fadeStartAt === 0) _corpses[ci0].fadeStartAt = nowD + 3000; }
@@ -1899,7 +1855,6 @@ var _fps = _deathAnim ? _deathAnim.fps : 12, _frameCount = _deathAnim ? _deathAn
        ctx.stroke();
      }
    }
-  for(var dd = 0; dd < damageTexts.length; dd++) drawDamage(damageTexts[dd], nowD);
   var _bub = (typeof _enemyBubbles !== 'undefined') ? _enemyBubbles : null;
   if(_bub){
     var _bh = '';

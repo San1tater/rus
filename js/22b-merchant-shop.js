@@ -34,9 +34,9 @@
 
   /* ── 通貨與兌換 ── */
   var CURRENCY = {
-    food:   { id: 'food',   name: '食物', icon: '🍲' },
-    liquor: { id: 'liquor', name: '私酒', icon: '🍶' },
-    ammo:   { id: 'ammo',   name: '彈藥', icon: '🎖️' }
+    food:   { id: 'food',   name: '食物' },
+    liquor: { id: 'liquor', name: '私酒' },
+    ammo:   { id: 'ammo',   name: '彈藥' }
   };
   /* 兌換比（以食物為基準）；在商人處兌換要交手續費。 */
   var EXCHANGE = {

@@ -109,7 +109,7 @@ function openManualFeed(presetPolicy){
   function _renderBody(){
     const r = _calc();
     let body = '';
-    body += '<div class="stat-line"><span class="k">當前食物</span><span class="v">🍲 ' + Math.round(r.food) + '</span></div>';
+    body += '<div class="stat-line"><span class="k">當前食物</span><span class="v">' + currencyIconHtml('food',16) + ' ' + Math.round(r.food) + '</span></div>';
     body += '<div class="stat-line"><span class="k">下次自動吃飯</span><span class="v" id="feed-meal-cd">' + _fmtNextMealCountdown() + '</span></div>';
     body += '<div style="margin:10px 0">';
     body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:4px">餵食策略</div>';
@@ -120,7 +120,7 @@ function openManualFeed(presetPolicy){
     body += '</select>';
     body += '</div>';
     body += '<div class="stat-line"><span class="k">符合條件</span><span class="v">' + r.eligible + ' 人</span></div>';
-    body += '<div class="stat-line"><span class="k">預計消耗</span><span class="v"' + (r.food < r.totalCost ? ' style="color:#e05252"' : '') + '>🍲 ' + r.totalCost + '</span></div>';
+    body += '<div class="stat-line"><span class="k">預計消耗</span><span class="v"' + (r.food < r.totalCost ? ' style="color:#e05252"' : '') + '>' + currencyIconHtml('food',16) + ' ' + r.totalCost + '</span></div>';
     if(r.totalCost > 0 && r.food < r.totalCost){
       body += '<div style="font-size:11px;color:#e05252;margin-top:6px">食物不足（缺 ' + Math.round(r.totalCost - r.food) + '）</div>';
     }

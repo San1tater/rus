@@ -60,7 +60,7 @@ var GARDEN_PLOT_TYPES = {
   shed:    { name: '工棚',   icon: '🛖', desc: '容納一個監工', bg: 'shed_bg' },
   compost: { name: '堆肥區', icon: '♻️', desc: '轉化腐爛食物', bg: 'compost_bg' },
   fridge:  { name: '保鮮櫃', icon: '🧊', desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
-  distillery: { name: '蒸餾室', icon: '🍶', desc: '作物釀成私酒', bg: 'distillery_bg' },
+  distillery: { name: '蒸餾室', icon: currencyIconHtml('liquor',16), desc: '作物釀成私酒', bg: 'distillery_bg' },
   black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長 <span style="color:#4caf50">↑10%</span> ｜ 產量 <span style="color:#4caf50">↑30%</span>' },
   red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長 <span style="color:#e05252">↓25%</span> ｜ 產量 <span style="color:#4caf50">↑60%</span>' }
 };
@@ -116,11 +116,11 @@ const MERCHANT_TRADE_ITEMS = [
      發貨方式寫在商品自己身上（seedPack／ammoPack／itemIconId+grantRarity+grantCount），
      購買流程不再按 id 寫死分支。 */
   { category: '種子', items: [
-    { id: 'seed_worn',    name: '破舊種子包', desc: '破舊種子×3', price: 15,   rarity: '破舊', icon: '🌰', stackable: true, seedPack:{ rarity:'破舊', count:3 } },
-    { id: 'seed_stock',   name: '庫存種子包', desc: '庫存種子×2', price: 50,   rarity: '一般', icon: '🌰', stackable: true, seedPack:{ rarity:'庫存', count:2 } },
-    { id: 'seed_premium', name: '精品種子包', desc: '精品種子×2', price: 200,  rarity: '庫存', icon: '🌰', stackable: true, seedPack:{ rarity:'精品', count:2 } },
-    { id: 'seed_rare',    name: '稀有種子包', desc: '精品種子×3', price: 450,  rarity: '精品', icon: '🌰', stackable: true, seedPack:{ rarity:'精品', count:3 } },
-    { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', icon: '🌰', stackable: true, seedPack:{ rarity:'傳奇', count:1 } }
+    { id: 'seed_worn',    name: '破舊種子包', desc: '破舊種子×3', price: 15,   rarity: '破舊', stackable: true, seedPack:{ rarity:'破舊', count:3 } },
+    { id: 'seed_stock',   name: '庫存種子包', desc: '庫存種子×2', price: 50,   rarity: '一般', stackable: true, seedPack:{ rarity:'庫存', count:2 } },
+    { id: 'seed_premium', name: '精品種子包', desc: '精品種子×2', price: 200,  rarity: '庫存', stackable: true, seedPack:{ rarity:'精品', count:2 } },
+    { id: 'seed_rare',    name: '稀有種子包', desc: '精品種子×3', price: 450,  rarity: '精品', stackable: true, seedPack:{ rarity:'精品', count:3 } },
+    { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', stackable: true, seedPack:{ rarity:'傳奇', count:1 } }
   ]},
   { category: '特殊地塊', items: [
     { id: 'black_soil', name: '黑土地', desc: GARDEN_PLOT_TYPES.black_soil.desc, price: 10000, rarity: '傳奇', imgIcon: 'black_soil', oneTime: true },
@@ -136,7 +136,9 @@ const MERCHANT_TRADE_ITEMS = [
   { category: '消耗品', items: [
     { id: 'bandage_pack', name: '繃帶', desc: '繃帶×2', price: 20, rarity: '破舊', itemIconId: 'bandage', grantRarity:'一般', grantCount:2, stackable: true },
     { id: 'ai2_pack',     name: 'AI-2 急救包', desc: 'AI-2 急救包×1', price: 60, rarity: '一般', itemIconId: 'ai2', grantRarity:'一般', grantCount:1, stackable: true },
-    { id: 'medkit',      name: '傳奇急救包', desc: '傳奇急救包×1', price: 800, rarity: '傳奇', itemIconId: 'ifak', grantRarity:'傳奇', grantCount:1, stackable: true },
+    { id: 'medkit',      name: '傳奇急救包', desc: '傳奇急救包×1', price: 800, rarity: '傳奇', itemIconId: 'ifak', grantRarity:'傳奇', grantCount:1, stackable: true }
+  ]},
+  { category: '投擲物', items: [
     { id: 'f1',          name: '傳奇手榴彈', desc: 'F-1 手榴彈×1（傳奇）', price: 2000, rarity: '傳奇', itemIconId: 'f1', grantRarity:'傳奇', grantCount:1, stackable: true }
   ]}
 ];

@@ -966,6 +966,7 @@ function initStrataRuntime(G) {
   var IMG = {}, MISS = {}, PEND = {}, DATA = null, META = null, MAP = null, ASSETS = {}, MAP_OK = {};
   var CN = { '廢棄工廠': 'factory', '廢棄實驗室': 'lab', '郊區公路': 'road', '輻射沼澤': 'swamp', '廢土核心': 'core' };
   var _back = null, _front = null, _near = null, _bctx = null, _fctx = null, _nctx = null, _z = null;
+  var _seamBack = null, _seamFront = null, _seamNear = null;
   var _route = null, _W = 0, _H = 0, _dpr = 1, _x = 0, _tier = 1, MC = {};
   var CFG = { chunkM: 6, budget: 192 * 1024 * 1024, warmAhead: 1 };
   var STATS = { frames: 0, cachedFrames: 0, legacyFrames: 0, cacheHits: 0, cacheMisses: 0,
@@ -1184,6 +1185,37 @@ function initStrataRuntime(G) {
       var rIdx = (node && node.routeIdx !== undefined) ? node.routeIdx : (ri || 0);
       return API.frame({ zone: z1, worldX: API.localX(node, worldX), region: rg, routeIdx: rIdx,
         tier: /II$/.test(String(rg)) ? 2 : 1, t: now() / 1000 });
+    },
+    /* 不同路線的物理接縫：舊路線先完整繪製，新路線只在接縫右側合成。
+       前景用窄混合避免雙影；不滾動的遠景用較寬混合，避免整片天空硬切。 */
+    frameSeam: function(z1, previous, next, seamX, worldX){
+      var pr=routeOf(previous.region,previous.routeIdx||0),nr=routeOf(next.region,next.routeIdx||0);
+      if(!pr||!nr)return API.frameNode(z1,previous,worldX);
+      var out=API.frame({zone:z1,worldX:API.localX(previous,worldX),route:pr,
+        tier:/II$/.test(String(previous.region))?2:1,t:now()/1000});
+      if(!API.routeReady(nr)){API.preloadRoute(nr);return out;}
+      var W=_W,H=_H,dpr=_dpr;if(!(W>0&&H>0))return out;
+      if(!_seamBack){_seamBack=document.createElement('canvas');_seamFront=document.createElement('canvas');_seamNear=document.createElement('canvas');}
+      var canvases=[_seamBack,_seamFront,_seamNear];
+      for(var i=0;i<canvases.length;i++){canvases[i].width=_back.width;canvases[i].height=_back.height;}
+      var bc=_seamBack.getContext('2d'),fc=_seamFront.getContext('2d'),nc=_seamNear.getContext('2d');
+      bc.setTransform(dpr,0,0,dpr,0,0);fc.setTransform(dpr,0,0,dpr,0,0);nc.setTransform(dpr,0,0,dpr,0,0);
+      R.paint(bc,fc,{W:W,H:H,x:API.localX(next,worldX),route:nr,A:IMG,M:META,t:now()/1000,
+        tier:/II$/.test(String(next.region))?2:1,layers:{},nearCtx:nc});
+      var sm=G.computeScreenMetrics(W,H),hr=typeof G.EXPLORE_HERO_X_RATIO==='number'?G.EXPLORE_HERO_X_RATIO:.25;
+      var sx=(hr*W+(seamX-worldX)*sm.bgPixelsPerMeter)*dpr;
+      function blend(ctx,canvas,band){
+        ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='destination-in';
+        var g=ctx.createLinearGradient(sx-band,0,sx+band,0);
+        g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');
+        ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();
+      }
+      blend(bc,_seamBack,Math.max(48*dpr,sm.bgPixelsPerMeter*2*dpr));
+      blend(fc,_seamFront,8*dpr);blend(nc,_seamNear,8*dpr);
+      _bctx.save();_bctx.setTransform(1,0,0,1,0,0);_bctx.drawImage(_seamBack,0,0);_bctx.restore();
+      _fctx.save();_fctx.setTransform(1,0,0,1,0,0);_fctx.drawImage(_seamFront,0,0);_fctx.restore();
+      _nctx.save();_nctx.setTransform(1,0,0,1,0,0);_nctx.drawImage(_seamNear,0,0);_nctx.restore();
+      return out;
     },
     /* 相容／驗證入口：只有明確呼叫才直接執行舊完整 renderer；正常遊戲 frame 不走這裡。 */
     paintTo: function (bctx, fctx, o) { o.A = IMG; o.M = META; return R.paint(bctx, fctx, o); }

@@ -457,12 +457,36 @@ function _renderBg(){
   ex._bgDirty = false;
 }
 
+function _exploreRouteSeam(viewX){
+  const ex=window._explore,z1=document.getElementById('zone1');
+  if(!ex||!z1||!window.STRATA||!window.STRATA.ready()||!window.STRATA.frameSeam)return null;
+  const W=_viewW(z1),H=_viewH(z1),sm=computeScreenMetrics(W,H),hr=EXPLORE_HERO_X_RATIO;
+  const left=viewX-hr*W/sm.bgPixelsPerMeter-3,right=viewX+(1-hr)*W/sm.bgPixelsPerMeter+3;
+  function region(n){return(n&&n.region)||ex.region;}
+  function route(n){return n&&n.routeIdx!==undefined?n.routeIdx:(ex.routeIdx||0);}
+  for(let i=0;i<ex.nodes.length-1;i++){
+    const a=ex.nodes[i],b=ex.nodes[i+1];
+    if(region(a)===region(b)&&route(a)===route(b))continue;
+    const x=b.startX;
+    if(x<left||x>right)continue;
+    if(!window.STRATA.routeReady(region(a),route(a))){window.STRATA.preloadRoute(region(a),route(a));return null;}
+    if(!window.STRATA.routeReady(region(b),route(b))){window.STRATA.preloadRoute(region(b),route(b));return null;}
+    return{previous:a,next:b,x:x};
+  }
+  return null;
+}
 function _updateBgTransform(){
   if(typeof currentTab !== 'undefined' && currentTab !== 'explore') return;
   const z1 = document.getElementById('zone1');
   if(!z1) return;
   const ex = window._explore;
   if(window.STRATA && window.STRATA.ready()){
+    const viewX=window._exploreViewX(ex),seam=_exploreRouteSeam(viewX);
+    if(seam){
+      window.STRATA.frameSeam(z1,seam.previous,seam.next,seam.x,viewX);
+      if(window.CoverSystem)window.CoverSystem.render(z1,ex.nodes,viewX);
+      return;
+    }
     const node = ex.nodes[_curNodeIdx()];
     const region = (node && node.region) || ex.region;
     const routeIdx = (node && node.routeIdx !== undefined) ? node.routeIdx : (ex.routeIdx || 0);
@@ -471,8 +495,8 @@ function _updateBgTransform(){
       return;
     }
     if(z1.style.visibility) z1.style.visibility='';
-    window.STRATA.frameNode(z1, node, window._exploreViewX(ex), region, routeIdx);
-    if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, window._exploreViewX(ex));
+    window.STRATA.frameNode(z1, node, viewX, region, routeIdx);
+    if(window.CoverSystem) window.CoverSystem.render(z1, ex.nodes, viewX);
     return;
   }
   /* Strata 未就緒時不替換現有畫布，不顯示其他地區的佔位圖。 */
