@@ -178,22 +178,17 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
     fromU._chainShots = (fromU._chainShots || 0) + 1;
     fromU._chainLast = _simTime;
     const _cn = fromU._chainShots;
-    let _chainMode;
-    if(_cn <= 1) _chainMode = '點射';
-    else if(_cn <= 3) _chainMode = '短點射';
-    else if(_cn <= 7) _chainMode = '長點射';
-    else _chainMode = '掃射';
     let _hrVal;
     if(fromU.isGuard){
             _hrVal = (typeof servantHitRate === 'function') ? servantHitRate(fromU.srv) : fromU.hitRate;
     } else {
-      /* rev-hr-pure-raid: 模式係數已由 09 burstMult 表達，不再乘。 */
+      /* rev-hr-pure-raid: 不再另乘模式命中率。 */
       _hrVal = 55;
     }
     _simTime += SIM_SHOT_INTERVAL_MS;
-/* 幾何判定：與線上同一套（aimY + 連射累積 + Y/Z 散佈 → 高度段部位）
-   不再用額外 random 判命中 —— scatter3D 已按 hr 標定通過率。 */
-var _raidPart = "top";
+/* 幾何判定：與線上同一套（aimY + 連射累積 + Y/Z 散佈 → 實際人偶部件）
+   不再用額外 random 判命中，也不從舊高度帶反推部位。 */
+var _raidPart = "top", _raidArmorPart = "top";
 {
 /* rev-raid-offline-geom: 與線上同一條幾何 —— 交戰距離 → 角散佈 → slab 求交，
    部位由實際入射高度決定。舊版三處與線上分歧：
@@ -220,19 +215,18 @@ if(fromU.isGuard && typeof window._skillAimSolution === 'function'){
 }
 var _tfR = Math.max(0.05, (_distR - _boxR.L/2)/_distR);
 var _scR = window._calcWeaponScatter3D(_rngR, _hrVal, _cn, _bfR, _boxR, _tfR,
-  { weaponId:_widR, weaponType:(_wdR && _wdR.type) || null, scope:(_wdR && _wdR.scope) || null, platform:"handheld", dist:_distR });
+  { weaponId:_widR, weaponType:(_wdR && _wdR.type) || null, scope:(_wdR && _wdR.scope) || null, platform:"handheld", dist:_distR, chainStore:fromU, chainTarget:toU });
 var _footR = (typeof _boxR.yFoot === "number") ? _boxR.yFoot : 0;
 var _hitR = (typeof window._raySegFrontFace === "function")
-  ? window._raySegFrontFace(-_distR, 1.3, 0, 0, _footR + _aimR + (_scR.sy || 0), (_scR.sz || 0), 0, _boxR, toU)
+  ? window._raySegFrontFace(-_distR, 1.3, 0, 0, _footR + _aimR + (_scR.sy || 0) + (_scR.recoilY || 0), (_scR.sz || 0) + (_scR.recoilZ || 0), 0, _boxR, toU)
   : null;
 if(!_hitR) return;
-if(!toU.isVehicle && !toU.isBoss && typeof window._humanSilhouetteBands === "function"){
-  var _sbR = window._humanSilhouetteBands(), _kR = _boxR.H/1.7;
-  for(var _biR = 0; _biR < _sbR.length; _biR++){
-    if(_hitR.y >= _footR + _sbR[_biR].y0*_kR && _hitR.y < _footR + _sbR[_biR].y1*_kR){ _raidPart = _sbR[_biR].part; break; }
-  }
+if(!toU.isVehicle && !toU.isBoss && _hitR.part){
+  _raidPart = _hitR.part;
+  _raidArmorPart = _hitR.armorPart || _raidPart;
 } else if(typeof window._partFromYRatio === "function"){
   _raidPart = window._partFromYRatio((_hitR.y - _footR)/_boxR.H);
+  _raidArmorPart = _raidPart;
 }
 }
     /* rev-fix-attack-unify: 統一結算 */
@@ -254,7 +248,7 @@ if(!toU.isVehicle && !toU.isBoss && typeof window._humanSilhouetteBands === "fun
         fallbackDmg: fromU.dmg || 10
       };
     }
-    const r = _resolveSingleAttack(atkInfo, toU, { part: _raidPart });
+    const r = _resolveSingleAttack(atkInfo, toU, { part: _raidPart, armorPart: _raidArmorPart });
     toU.hp = Math.max(0, toU.hp - r.hpLost);
     toU.armor = Math.max(0, (toU.armor || 0) - r.armorLost);
     const shown = r.totalShown;
@@ -1080,8 +1074,8 @@ function drawBullet(b){
       weaponRange: _rangeM,
       guidanceMode: "none",
       isEnemyBullet: !!isEnemy,
-      onHit: function(wx, wy, proxy, part){
-        onBulletHit({ fromU: fromU, toU: (proxy && proxy._raidUnit) || toU, hit: true, isEnemy: !!isEnemy, _part: part });
+      onHit: function(wx, wy, proxy, part, hit){
+        onBulletHit({ fromU: fromU, toU: (proxy && proxy._raidUnit) || toU, hit: true, isEnemy: !!isEnemy, _part: part, _armorPart: hit && hit.armorPart });
       },
       onMiss: function(){
         onBulletHit({ fromU: fromU, toU: toU, hit: false, isEnemy: !!isEnemy });
@@ -1331,6 +1325,7 @@ raidOwner.tracers.length = 0;
 /* rev-unify: 部位由統一武器核心幾何判定傳入（b._part）；
    舊路徑（RPG 等仍在 bullets 陣列）退回 impactWY 高度換算 */
 var _raidPart = (typeof b._part === "string" && b._part) ? b._part : "top";
+var _raidArmorPart = (typeof b._armorPart === "string" && b._armorPart) ? b._armorPart : _raidPart;
 if(!b._part){
 try{
 var _tR = b && b.toU;
@@ -1338,6 +1333,7 @@ if(_tR && typeof b.impactWY === "number" && typeof window._partFromYRatio === "f
 var _abR = (typeof window._getTargetAABB === "function") ? window._getTargetAABB(_tR) : null;
 var _hR = (_abR && _abR.height > 0) ? _abR.height : 1.7;
 _raidPart = window._partFromYRatio(b.impactWY / _hR);
+_raidArmorPart = _raidPart;
 }
 }catch(e){}
 }
@@ -1369,7 +1365,7 @@ _raidPart = window._partFromYRatio(b.impactWY / _hR);
           fallbackDmg: b.fromU.dmg || 10
         };
       }
-      const r = _resolveSingleAttack(atkInfo, toU, { part: _raidPart });
+      const r = _resolveSingleAttack(atkInfo, toU, { part: _raidPart, armorPart: _raidArmorPart });
       toU.hp = Math.max(0, toU.hp - r.hpLost);
       toU.armor = Math.max(0, (toU.armor || 0) - r.armorLost);
       const shown = r.totalShown;
@@ -1692,7 +1688,7 @@ if(_curW && _curW.id){ e.weaponId = _curW.id; e.ammoId = _curW.ammoId || null; e
           const target = alive[0];
           window._unitSetAttackTarget(e,target);
           if(!_unitAimReady(e,_unitAutoAimPoint(e,target,e.weaponId),now)){e.nextFireAt=now;continue;}
-          const _effMode = _getFireChainMode(e);
+          _getFireChainMode(e);
           const _hb = 0.55;
           /* rev-hr-pure-raid: 同上，模式係數不再於此乘。 */
 const hc = _hb;

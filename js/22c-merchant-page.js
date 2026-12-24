@@ -27,7 +27,12 @@
   };
   var CATEGORY_ORDER = ['訂閱','種子','特殊地塊','彈藥','投擲物','消耗品','配件','通貨'];
   var SUBSCRIPTION_ORDER = ['food','seed','throw','ammo'];
+  function tradeOwned(it){
+    return !!(it&&((typeof _isTradeOwned==='function'&&_isTradeOwned(it))||(it.modPart&&shop().unlockedParts[it.id])));
+  }
   function compareTradeItems(a,b){
+    const owned=Number(tradeOwned(a))-Number(tradeOwned(b));
+    if(owned)return owned;
     const ca=CATEGORY_ORDER.indexOf(itemFilter(a)),cb=CATEGORY_ORDER.indexOf(itemFilter(b));
     const cat=(ca<0?CATEGORY_ORDER.length:ca)-(cb<0?CATEGORY_ORDER.length:cb);
     if(cat)return cat;
@@ -248,6 +253,12 @@
     const n=tradeUnitCount(it);
     return n&&(it.stackable||n>1)?'×'+fmtNum(n):'';
   }
+  function tradeBadgeText(it,qty){
+    if(it.ammoPack||it.seedPack)return fmtNum(qty)+' 包';
+    if(it.modPart||it.oneTime)return '';
+    const n=tradeUnitCount(it)*qty;
+    return n?'×'+fmtNum(n):'';
+  }
   function tradePlainText(value){
     /* 土地資料在後院使用 HTML 色碼；交易詳情只取文字，不能顯示原始標籤。 */
     return String(value||'').replace(/<[^>]*>/g,'');
@@ -267,7 +278,7 @@
     const meta=_gardenMerchantLineMeta(it.subscriptionLine);
     if(!meta)return null;
     const m=_gardenMerchantInit().merchant,lv=m[meta.lvKey]||0;
-    return {meta:meta,lv:lv,cfg:meta.table[Math.max(1,lv)],status:lv>0&&typeof _gardenMerchantLineStatus==='function'?_gardenMerchantLineStatus(it.subscriptionLine):null};
+    return {meta:meta,lv:lv,cfg:meta.table[Math.max(1,lv)],cancelling:!!(m.cancelAfter&&m.cancelAfter[it.subscriptionLine]),status:lv>0&&typeof _gardenMerchantLineStatus==='function'?_gardenMerchantLineStatus(it.subscriptionLine):null};
   }
 
   /* ── 交易區（固定在下） ── */
@@ -298,7 +309,7 @@
   }
   function subscriptionPanelHtml(it){
     const sub=subscriptionState(it);if(!sub)return '<div class="mch-trade-empty">產線資料尚未載入</div>';
-    const stateText=sub.lv===0?'未訂閱 · 預覽 Lv.1':'目前 Lv.'+sub.lv+(sub.status&&sub.status.paused?' · 缺資源':' · 運作中');
+    const stateText=sub.lv===0?'未訂閱 · 預覽 Lv.1':(sub.cancelling?'目前 Lv.'+sub.lv+' · 本期結束後停止':'目前 Lv.'+sub.lv+(sub.status&&sub.status.paused?' · 缺資源':' · 運作中'));
     let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:#151210">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
@@ -314,17 +325,21 @@
     const curName = (MS && MS.CURRENCY && MS.CURRENCY[cur]) ? MS.CURRENCY[cur].name : '食物';
     if(!it)return '<div class="mch-trade-empty">選擇上方商品查看交易詳情</div>';
     if(it.subscriptionLine)return subscriptionPanelHtml(it);
-    const owned=(typeof _isTradeOwned==='function'&&_isTradeOwned(it))||(it.modPart&&shop().unlockedParts[it.id]);
+    const owned=tradeOwned(it);
     const qty=it.stackable?(G._merchantQty||1):1,p=price(it);
     const total=it.exchange?exchangeCost(it.exchange.from,it.exchange.to,(it.exchange.amount||1)*qty):p*qty;
-    const have=currencyCount(cur),countText=tradeCountText(it),desc=tradeDescription(it);
-    let html='<div class="mch-trade-head">';
-    html+='<div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'+(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')
-      +(countText?'<span class="mch-trade-pack-count">'+escapeHtml(countText)+'</span>':'')+'</div>';
-    html+='<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div>'
+    const have=currencyCount(cur),desc=tradeDescription(it),badge=tradeBadgeText(it,qty);
+    let html='<div class="mch-transaction">';
+    html+='<div class="mch-trade-item"><div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'
+      +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,40),40):'')
+      +(badge?'<span class="mch-trade-pack-count">'+escapeHtml(badge)+'</span>':'')+'</div>'
+      +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div>'
       +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
+    if(owned)return html+'</div><div class="mch-trade-owned">✓ 已擁有</div>';
+    html+='<div class="mch-trade-arrow" aria-hidden="true">→</div>'
+      +'<div class="mch-trade-payment"><span>支付 · '+escapeHtml(curName)+'</span><strong>'+currencyIconHtml(cur,20)+fmtNum(total)+'</strong>'
+      +'<small>餘額 '+currencyDisplay(have)+'</small></div></div>';
     html+=tradeStatsHtml(it);
-    if(owned)return html+'<div class="mch-trade-owned">✓ 已擁有</div>';
     if(it.cost){
       html+='<div class="mch-trade-cost">額外需求：';
       for(const k in it.cost){
@@ -333,10 +348,9 @@
       }
       html+='</div>';
     }
-    const canBuy=total>0&&have+0.001>=total,curIcon=currencyIconHtml(cur,18);
+    const canBuy=total>0&&have+0.001>=total;
     html+='<div class="mch-trade-row">';
-    if(it.stackable)html+='<button class="btn" data-mq="dec">−</button><span class="mch-trade-qty">'+qty+'</span><button class="btn" data-mq="inc">＋</button>';
-    html+='<div class="mch-trade-total">'+curIcon+' '+fmtNum(total)+'</div>';
+    if(it.stackable)html+='<div class="mch-qty-control"><button class="btn" data-mq="dec" aria-label="減少數量">−</button><span class="mch-trade-qty">'+qty+'</span><button class="btn" data-mq="inc" aria-label="增加數量">＋</button></div>';
     html+='<button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'"'+(canBuy?'':' disabled')+'>'+(canBuy?'確認交易':curName+'不足')+'</button>';
     html+='</div>';
     return html;
@@ -389,11 +403,11 @@
         if (useTier && rarityOf(it) !== useTier) continue; /* 檔位篩選 */
       }
       any = true;
-      const owned = (!it.subscriptionLine && typeof _isTradeOwned === 'function') ? _isTradeOwned(it) : false;
+      const owned = !it.subscriptionLine&&tradeOwned(it);
       const isSub=!!it.subscriptionLine,sub=subscriptionState(it),curIcon = currencyIconHtml(it.currency || 'food',14);
-      const subText=sub?(sub.lv===0?'4 檔可選':(sub.status&&sub.status.paused?'缺資源':'運作中')):'資料載入中';
+      const subText=sub?(sub.lv===0?'4 檔可選':(sub.cancelling?'本期後停止':(sub.status&&sub.status.paused?'缺資源':'運作中'))):'資料載入中';
       html += uiItemCard({
-        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq'+((it.name||it.id||'').length>10?' mch-name-long':''),
+        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq'+(owned?' mch-owned':'')+((it.name||it.id||'').length>10?' mch-name-long':''),
         attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it)},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
@@ -414,6 +428,37 @@
     return html;
   }
 
+  function refreshTradePanel(){
+    const page=document.getElementById('merchant-page');
+    const panel=page&&page.querySelector('#mch-trade');
+    if(!panel)return;
+    panel.innerHTML=tradePanelHtml();
+    bindTrade(page);
+  }
+  function bindTrade(el){
+    const q=function(sel){return Array.prototype.slice.call(el.querySelectorAll(sel));};
+    q('#mch-trade [data-mq]').forEach(function(b){
+      b.onclick=function(){
+        const dec=b.getAttribute('data-mq')==='dec';
+        G._merchantQty=dec?Math.max(1,(G._merchantQty||1)-1):Math.min(99,(G._merchantQty||1)+1);
+        refreshTradePanel();
+      };
+    });
+    const buy=el.querySelector('#mch-trade .mch-buy');
+    if(buy)buy.onclick=function(){
+      const id=buy.getAttribute('data-tid');
+      const MS=G.MerchantShop;
+      const it=MS&&MS.ITEMS?MS.ITEMS.find(function(x){return x.id===id;}):null;
+      if(it&&it.subscriptionLine){
+        if(typeof _gardenMerchantShowPlans==='function')_gardenMerchantShowPlans(it.subscriptionLine);
+      }else if(it&&it.exchange){
+        const qty=G._merchantQty||1;
+        doExchange(it.exchange.from,it.exchange.to,(it.exchange.amount||1)*qty);
+      }else if(it&&it.modPart){unlockPart(id);}
+      else if(typeof buyTradeItem==='function'){buyTradeItem(id,G._merchantQty||1);}
+      refresh();
+    };
+  }
   function bind(el) {
     const q = function (sel) { return Array.prototype.slice.call(el.querySelectorAll(sel)); };
     const goods=el.querySelector('.mch-goods');
@@ -444,31 +489,7 @@
         refresh();
       };
     });
-    q('[data-mq]').forEach(function (b) {
-      b.onclick = function () {
-        const d = b.getAttribute('data-mq') === 'dec';
-        G._merchantQty = d ? Math.max(1, (G._merchantQty || 1) - 1) : Math.min(99, (G._merchantQty || 1) + 1);
-        refresh();
-      };
-    });
-    const buy = el.querySelector('.mch-buy');
-    if (buy) {
-      buy.onclick = function () {
-        const id = buy.getAttribute('data-tid');
-        const MS = G.MerchantShop;
-        const it = MS && MS.ITEMS ? MS.ITEMS.find(function (x) { return x.id === id; }) : null;
-        if (it && it.subscriptionLine) {
-          if(typeof _gardenMerchantShowPlans==='function')_gardenMerchantShowPlans(it.subscriptionLine);
-        }
-        else if (it && it.exchange) {
-          const qty=G._merchantQty||1;
-          doExchange(it.exchange.from, it.exchange.to, (it.exchange.amount || 1)*qty);
-        }
-        else if (it && it.modPart) { unlockPart(id); }
-        else if (typeof buyTradeItem === 'function') { buyTradeItem(id, G._merchantQty || 1); }
-        refresh();
-      };
-    }
+    bindTrade(el);
     if(window.PageShell) window.PageShell.bindClose(el, 'mch-close', 'merchant');
   }
 
@@ -491,9 +512,11 @@
     const it = MS && MS.ITEMS ? MS.ITEMS.find(function (x) { return x.id === id; }) : null;
     if (!it) return false;
     const p = price(it);
-    if (currencyCount(it.currency || 'food') < p) return false;
+    if (currencyCount(it.currency || 'food')+0.001 < p) return false;
+    if(!_currencyDebit(it.currency||'food',p))return false;
     s.unlockedParts[id] = true;
     addXp(p / 10);
+    save();
     return true;
   }
   function doExchange(from, to, amount) {
@@ -586,24 +609,43 @@
     }
   }
 
-  /* 逐項補給：隨機包之外，玩家可直接選擇彈種、消耗品與手榴彈。
-     全部仍是普通商品，使用同一個 findTradeItem／buyTradeItem 流程。 */
+  /* 逐項補給採明確供應清單：同一彈種只開放列出的稀有度，沒有列出的
+     彈種／稀有度組合保持掉落限定。不能再用 AMMO[id].rarity 代表整個彈種。 */
   function registerDirectSupplies() {
     const MS = G.MerchantShop;
     if (!MS) return;
     const tiers = ['破舊','一般','庫存','精品','傳奇'];
     if (typeof AMMO !== 'undefined') {
-      for (const id of Object.keys(AMMO)) {
-        const d = AMMO[id];
-        if (!d || !d.cal || d.enemyOnly) continue;
-        const rarity = tiers.indexOf(d.rarity) >= 0 ? d.rarity : '一般';
-        const tier = tiers.indexOf(rarity);
-        MS.register({
-          id:'supply_ammo_'+id, category:'彈藥', itemIconId:id,
-          name:(typeof ammoShortName==='function'?ammoShortName(id,d):d.name),fullName:d.name,
-          desc:d.name+'，每組 10 發', rarity:rarity, grantRarity:rarity, grantCount:10,
-          price:30+50*tier, currency:'food', stackable:true
-        });
+      const ammoOffers={
+        '9x18_pst':['破舊','一般'],'9x18_ps':['一般','庫存'],'9x18_pmm':['庫存'],
+        '9x18_psv':['精品'],'9x18_sp7':['傳奇'],
+        '9x19_pbp':['破舊','一般'],'9x19_ap63':['一般'],'9x19_pst':['庫存'],
+        '9x19_pso':['精品'],'9x19_cci':['傳奇'],
+        '5.45_hp':['破舊'],'5.45_ps':['破舊','一般','庫存'],
+        '5.45_bt':['一般','庫存'],'5.45_bp':['精品','傳奇'],'5.45_7n39':['傳奇'],
+        '7.62_hp':['破舊'],'7.62_fmj':['破舊','一般'],'7.62_ps':['一般'],
+        '7.62_bp':['精品','傳奇'],'7.62_ma':['傳奇'],
+        '7.62x54_hp':['破舊'],'7.62x54_fmj':['一般'],'7.62x54_ps':['庫存'],
+        '7.62x54_bt':['精品'],'7.62x54_bs':['傳奇'],
+        '9x39_fmj':['破舊'],'9x39_sp5':['一般','庫存'],'9x39_spp':['庫存'],
+        '9x39_pab9':['精品'],'9x39_sp6':['傳奇'],
+        '12ga_buck':['破舊','一般'],'12ga_7mm':['一般'],'12ga_express':['庫存'],'12ga_magnum':['傳奇'],
+        '12.7_ps12':['庫存'],'12.7_ps12b':['精品','傳奇'],'12.7_ps12a':['傳奇'],
+        '20x70_5.6':['破舊'],'20x70_6.2':['一般'],'20x70_7.3':['庫存'],
+        '20x70_7.5':['精品'],'20x70_devastator':['傳奇'],
+        '23x75_shrapnel25':['庫存'],'23x75_shrapnel10':['精品','傳奇'],'23x75_barrikada':['傳奇']
+      };
+      for(const id of Object.keys(ammoOffers)){
+        const d=AMMO[id];if(!d||!d.cal||d.enemyOnly)continue;
+        for(const rarity of ammoOffers[id]){
+          const tier=tiers.indexOf(rarity);if(tier<0)continue;
+          MS.register({
+            id:'supply_ammo_'+id+'_'+rarity,category:'彈藥',itemIconId:id,
+            name:(typeof ammoShortName==='function'?ammoShortName(id,d):d.name),fullName:d.name,
+            desc:d.name+'，每組 10 發',rarity:rarity,grantRarity:rarity,grantCount:10,
+            price:30+50*tier,currency:'food',stackable:true
+          });
+        }
       }
     }
     if (typeof CONSUMABLES !== 'undefined') {
@@ -618,13 +660,19 @@
       }
     }
     if (typeof WEAPONS !== 'undefined') {
-      const throwTier={f1:'一般',rgd5:'一般',rgo:'庫存',rgn:'庫存',vog17:'精品',vog25:'精品'};
-      for (const id of Object.keys(WEAPONS)) {
+      const throwOffers={
+        f1:['一般','庫存','精品','傳奇'],rgd5:['破舊','一般','庫存'],
+        rgo:['庫存','精品','傳奇'],rgn:['一般','庫存','精品'],
+        vog17:['精品','傳奇'],vog25:['精品']
+      };
+      for(const id of Object.keys(throwOffers)){
         const d=WEAPONS[id];if(!d||d.slot!=='throwable'||d.enemyOnly)continue;
-        const rarity=throwTier[id]||'一般',tier=tiers.indexOf(rarity);
-        MS.register({id:'supply_throwable_'+id,category:'投擲物',itemIconId:id,
-          name:d.name,desc:d.name+'×1',rarity:rarity,grantRarity:rarity,grantCount:1,
-          price:120+100*Math.max(0,tier),currency:'food',stackable:true});
+        for(const rarity of throwOffers[id]){
+          const tier=tiers.indexOf(rarity);if(tier<0)continue;
+          MS.register({id:'supply_throwable_'+id+'_'+rarity,category:'投擲物',itemIconId:id,
+            name:d.name,desc:d.name+'×1',rarity:rarity,grantRarity:rarity,grantCount:1,
+            price:120+100*tier,currency:'food',stackable:true});
+        }
       }
     }
   }

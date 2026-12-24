@@ -116,12 +116,13 @@ function _bodyPartKey(part, ctx, target){
   return (r >= CHEST_RATIO_LO && r < CHEST_RATIO_HI) ? 'chest' : 'top';
 }
 function applyDamage(target, rawDmg, penetration, armorOpts){
-let armorLevel = 0, armorMMOverride = null, armorProvider = null, optPart = null;
+let armorLevel = 0, armorMMOverride = null, armorProvider = null, optPart = null, optArmorPart = null;
 if(armorOpts && typeof armorOpts === 'object'){
 armorProvider = armorOpts.armorProvider || null;
 armorMMOverride = (armorOpts.armorMMOverride != null) ? armorOpts.armorMMOverride : null;
 armorLevel = armorOpts.armorLevel || 0;
 optPart = armorOpts.part || null;
+optArmorPart = armorOpts.armorPart || null;
 } else {
 armorLevel = armorOpts || 0;
 }
@@ -140,9 +141,12 @@ let armorMM = null, partForCalc = optPart || null;
 if(armorProvider){
 var _cp = (ctx && typeof ctx.part === 'string') ? ctx.part : null;
 if(_cp !== 'head' && _cp !== 'face' && _cp !== 'top' && _cp !== 'other') _cp = null;
+var _cap = (ctx && typeof ctx.armorPart === 'string') ? ctx.armorPart : _cp;
+if(_cap !== 'head' && _cap !== 'face' && _cap !== 'top' && _cap !== 'other') _cap = null;
 const part = optPart || _cp || 'top';
+const armorPart = optArmorPart || _cap || part;
 result.part = part; partForCalc = part;
-const mm = armorProvider(part);
+const mm = armorProvider(armorPart);
 if(mm != null && isFinite(mm)) armorMM = mm;
 } else if(armorMMOverride !== null){
 armorMM = armorMMOverride;
@@ -260,52 +264,36 @@ window._getTargetBox = function(tgt){
     /* 未啟用機動時 _ballisticZ 為 0；一般步兵與舊資料也維持原基準。 */
     zCenter:(typeof tgt._ballisticZ === 'number' && isFinite(tgt._ballisticZ)) ? tgt._ballisticZ : 0 };
 };
-/* 標準正態反函數（Acklam 有理近似），取代舊分檔表 */
-/* 3D 散佈：Y / Z 雙軸獨立，聯合通過率 ≈ hr（P_y = P_z = √hr）
-   tFace = 近邊緣距離 / 總距離 —— 在近邊緣平面標定，保證名義命中率不隨距離漂移
-   連射 accum 同時作用 Y 與 Z（舊模型只作用 Y） */
-/* ===== rev-scatter-iso: 各向同性散佈 —— 散佈屬於射手，不屬於目標 =====
-   舊式 sY=box.H/(2z), sZ=box.D/(2z)：分子是目標自己的尺寸 → 大目標配大散佈，
-   通過率恆為 [2Φ(z)−1]²，H/D 完全對消，車大車小一樣難打中（違反物理直覺）。
-   新式：σ 只由 hr 決定，對參考人形盒（H=1.7, D=0.5）標定，使
-       [2Φ(H/(2σ))−1] · [2Φ(D/(2σ))−1] = hr
-   → 步兵命中率守恆；載具迎彈面大 → 命中率自然升高。
-   下表於 patch 時二分求解並逐點回代驗證（maxErr < 1e-4），執行期 O(1) 查表。
-   索引 0 ↔ hr=1%，索引 98 ↔ hr=99%。單位：米。 */
-/* ===== rev-aim-model:start ===== */
-/* 命中 = 四項獨立誤差疊加。
-   ★ 單位契約：本區塊所有 σ 一律 mrad（1σ），只有 _aim 與最終 plane 是米。
-     v1 曾把 shooter 表存成弧度，與 gun/recoil/move 的 mrad 相加 → 射手項被
-     機械散佈淹沒，所有 hr 命中恆等。此處統一為 mrad 並外露自檢入口。
-     σ_aim     瞄準點誤判（米，與距離無關；平台穩定度決定）
-     σ_shooter 射手熟練（mrad，對真實人體輪廓標定）
-     σ_gun     武器機械散佈（mrad，與射手無關）
-     σ_recoil  後坐累積 = 20·bf_eff·√(n−1)（平方和，不乘總 σ）
-     σ_move    行進間炮口擾動 = stab·(v/19.4)
-   σ_θ = √(shooter²+gun²+recoil²+move²)/1000  → rad
-   σ_plane = √(σ_aim²+(R·σ_θ)²)               → m
-   ★ 標定必須含該平台參考武器的 gun，否則回代時再疊 gun 會系統性偏高
-     （車載 shooter 0.25 與 gun 0.3 同量級，偏差最大）。
-   舊 _SCATTER_SIGMA_M（米）與 3σ 截斷造成的載具恆 100% 一併失效。
-   Boss 不再 _selfCal：σ_aim 是絕對量，弱點命中率自然隨 hr 變化。 */
+/* ===== rev-aim-model:start =====
+   命中幾何分三層，不能再把全部誤差寫成每發獨立高斯：
+   1) 整組共有誤差：同一射擊鏈只抽一次，代表瞄準、歸零與環境判讀。
+   2) 每發技術散佈：武器機械精度與後續彈後坐，Y／Z 分開計算。
+   3) 彈群中心位移：後續彈相對首發的平均 Y／Z 偏移，與隨機散佈分開。
+
+   單位契約：所有角量只用 mrad（1σ）；落點與平台絕對誤差只用米。
+   hr 只改變射手相關項；gun 是機械散佈；bf／握把／瞄具只作用於後續彈。
+   rangeErr 不混入彈著散佈，另用於移動目標領前與手動抬高修正。 */
 var _AIM_PLATFORM = {
   handheld:{ ref:50,  aim:0.15, rangeErr:0.20, gun:0.5 },
   tripod:  { ref:150, aim:0.08, rangeErr:0.15, gun:0.8 },
   vehicle: { ref:500, aim:0.03, rangeErr:0.02, gun:0.3 }
 };
 var _AIM_K_RECOIL = 20;
+var _AIM_MEDIAN_TO_SIGMA = 1 / 0.6744897501960817;
+/* 固定角量模型：100 m 實戰條件誤差表標定，200 m 同族數據交叉核對。
+   sharedY/Z：整組共有誤差的中位角（歸零、測距、風、溫濕度、目標角、武器傾斜等）。
+   first/next：首發與後續彈的中位技術散佈角；delta：後續彈群中心偏移角。
+   距離只參與幾何與飛行計算，不能再按距離另設命中率或散佈表。 */
+var _AIM_ANGULAR = {
+  sharedY:4.13, sharedZ:4.13,
+  firstY:0.40, firstZ:0.20,
+  nextY:0.60, nextZ:0.80,
+  delta:1.10
+};
 var _AIM_REF_SPEED = 19.4;
-var _AIM_HUMAN_HW = { other:0.14, top:0.20, face:0.08, head:0.09 };
-var _AIM_SIL = null;
+/* 僅供射手誤差標定的參考輪廓；實際命中一律使用 09b 的當下人偶部件。 */
 window._humanSilhouetteBands = function(){
-if(_AIM_SIL) return _AIM_SIL;
-var H = 1.7, out = [];
-var segs = (typeof HIT_PART_SEGMENTS !== 'undefined') ? HIT_PART_SEGMENTS : null;
-if(segs && segs.length){
-for(var i=0;i<segs.length;i++){ var s=segs[i];
-out.push({ part:s.part, y0:s.lo*H, y1:s.hi*H, hw:(_AIM_HUMAN_HW[s.part]||0.20) }); } }
-if(!out.length) out=[{part:'top',y0:0,y1:1.7,hw:0.20}];
-_AIM_SIL = out; return out;
+return (typeof window._humanRigReferenceBands==='function') ? window._humanRigReferenceBands() : [];
 };
 function _aimErf(x){
 var s = x<0 ? -1 : 1; x = Math.abs(x);
@@ -323,8 +311,11 @@ var B=window._humanSilhouetteBands(), s=0;
 for(var i=0;i<B.length;i++) s+=_aimBandP(B[i].y0,B[i].y1,B[i].hw,aimY,sig);
 return Math.min(1,s); };
 var _AIM_SIG_TABLE = {};
-/* 回傳 mrad。二分上限 200 mrad；目標不可達（hr 高於 σ_aim 上限）時自然收斂到 0。 */
+/* 回傳 mrad。75 以下沿用原二分表；高於 75 在函式入口反平方延伸。 */
 function _aimShooterSigma(plat,hrN){
+/* hr 高於 75 後改用反平方延伸。原曲線受平台命中率上限影響，
+   在約 80 時直接回傳 0，會把專精誤寫成無誤差必中。 */
+if(hrN>.75)return _aimShooterSigma(plat,.75)*Math.pow(.75/hrN,2);
 var P=_AIM_PLATFORM[plat]||_AIM_PLATFORM.handheld;
 var T=_AIM_SIG_TABLE[plat];
 if(!T){ T=_AIM_SIG_TABLE[plat]=[];
@@ -360,7 +351,6 @@ if(o.scope&&typeof SCOPE_AIM_MULT!=='undefined'&&typeof SCOPE_AIM_MULT[o.scope]=
 if(o.scope&&typeof SCOPE_RANGE_ERR_MULT!=='undefined'&&typeof SCOPE_RANGE_ERR_MULT[o.scope]==='number') re=SCOPE_RANGE_ERR_MULT[o.scope];
 if(o.scope&&typeof SCOPE_BURST_MULT!=='undefined'&&typeof SCOPE_BURST_MULT[o.scope]==='number') bm*=SCOPE_BURST_MULT[o.scope];
 if(o.grip&&typeof GRIP_RECOIL_MULT!=='undefined'&&typeof GRIP_RECOIL_MULT[o.grip]==='number') bm*=GRIP_RECOIL_MULT[o.grip];
-if(o.mode&&typeof MODE_BURST_MULT!=='undefined'&&typeof MODE_BURST_MULT[o.mode]==='number') bm*=MODE_BURST_MULT[o.mode];
 return { aim:am, rangeErr:re, burst:bm }; };
 window._calcWeaponScatter3D = function(weaponRange, hr, burstCount, burstFactor, box, tFace, opts){
 opts = opts || {};
@@ -368,26 +358,71 @@ var hrN = Math.min(0.99, Math.max(0.01, (hr||50)/100));
 var plat = opts.platform || 'handheld';
 var P = _AIM_PLATFORM[plat] || _AIM_PLATFORM.handheld;
 var M = window._aimMults(opts);
-/* 以下四項全部 mrad */
-var sg  = _aimShooterSigma(plat,hrN)*M.aim;
+var sg = _aimShooterSigma(plat,hrN)*M.aim;
 var gun = _aimGunSigma(opts);
-var bf  = (typeof burstFactor==='number') ? burstFactor : 0;
-var n   = Math.max(1, burstCount||1);
-var rec = _AIM_K_RECOIL*bf*M.burst*Math.sqrt(n-1);
-var stab= (typeof opts.stabMrad==='number') ? opts.stabMrad : 0;
+var bf = (typeof burstFactor==='number') ? burstFactor : 0;
+var n = Math.max(1, burstCount||1);
+var stab = (typeof opts.stabMrad==='number') ? opts.stabMrad : 0;
 var spd = (typeof opts.shooterSpeed==='number') ? Math.abs(opts.shooterSpeed) : 0;
-var mv  = stab*Math.min(1, spd/_AIM_REF_SPEED);
-var th  = Math.sqrt(sg*sg+gun*gun+rec*rec+mv*mv)/1000;
-var dist= (typeof opts.dist==='number'&&opts.dist>0) ? opts.dist : (weaponRange||15);
-var aim = P.aim*M.aim;
-var plane = Math.sqrt(aim*aim+(dist*th)*(dist*th));
-/* tf：近緣平面補償 —— sy·tf 後於入射面恰好等於 plane，距離軸不被投影吃掉 */
+var mv = stab*Math.min(1, spd/_AIM_REF_SPEED);
+var dist = (typeof opts.dist==='number'&&opts.dist>0) ? opts.dist : (weaponRange||15);
 var tf = (typeof tFace==='number'&&tFace>0.05) ? Math.min(1,tFace) : 1;
-var sig = plane/tf;
-return { sx:0, sy:_gaussRand()*sig, sz:_gaussRand()*sig,
-baseScatter:sig, sigmaPlane:plane, sigmaTheta:th, sigmaAim:aim,
-sigmaShooter:sg, sigmaGun:gun, sigmaRecoil:rec, sigmaMove:mv, accum:1,
-platform:plat, rangeErr:(typeof opts.rangeErr==='number' ? opts.rangeErr : P.rangeErr)*M.rangeErr };
+
+/* 同一射擊鏈只抽一次共有誤差；制導更新重用 aimOpts 內同一組樣本。 */
+var store=opts.chainStore||null, shared=opts.sharedAim||null;
+if(!shared){
+  if(store){
+    var targetChanged=opts.chainTarget&&store._weaponBurstAimTarget&&store._weaponBurstAimTarget!==opts.chainTarget;
+    if(n===1||!store._weaponBurstAim||targetChanged){
+      store._weaponBurstAim={ y:_gaussRand(), z:_gaussRand() };
+      store._weaponBurstAimTarget=opts.chainTarget||null;
+    }
+    shared=store._weaponBurstAim;
+  }else shared={ y:_gaussRand(), z:_gaussRand() };
+  opts.sharedAim=shared;
+}
+
+var sharedMradY=0, sharedMradZ=0, techMradY=0, techMradZ=0;
+var recoilMradY=0, recoilMradZ=0, sigmaRecoil=0;
+if(plat==='handheld'){
+  var expert=_aimShooterSigma('handheld',.75), A=_AIM_ANGULAR;
+  var proficiency=expert>1e-9?sg/expert:0;
+  sharedMradY=A.sharedY*proficiency*_AIM_MEDIAN_TO_SIGMA;
+  sharedMradZ=A.sharedZ*proficiency*_AIM_MEDIAN_TO_SIGMA;
+  var gunScale=gun/0.5, burstScale=bf*M.burst/0.08;
+  var firstY=A.firstY*gunScale, firstZ=A.firstZ*gunScale;
+  var addY=Math.sqrt(Math.max(0,A.nextY*A.nextY-A.firstY*A.firstY))*burstScale;
+  var addZ=Math.sqrt(Math.max(0,A.nextZ*A.nextZ-A.firstZ*A.firstZ))*burstScale;
+  techMradY=Math.sqrt(firstY*firstY+(n>1?addY*addY:0))*_AIM_MEDIAN_TO_SIGMA;
+  techMradZ=Math.sqrt(firstZ*firstZ+(n>1?addZ*addZ:0))*_AIM_MEDIAN_TO_SIGMA;
+  if(n>1){ recoilMradY=A.delta*burstScale; recoilMradZ=A.delta*burstScale; }
+  sigmaRecoil=Math.sqrt((addY*addY+addZ*addZ)/2)*_AIM_MEDIAN_TO_SIGMA;
+}else{
+  /* 車載／三腳架沿用各自火控資料；P.aim 米先換成 mrad 才能相加。 */
+  var aimMrad=P.aim*M.aim*1000;
+  sharedMradY=sharedMradZ=Math.sqrt(aimMrad*aimMrad+sg*sg);
+  var rec=_AIM_K_RECOIL*bf*M.burst*Math.sqrt(n-1);
+  techMradY=techMradZ=Math.sqrt(gun*gun+rec*rec+mv*mv);
+  sigmaRecoil=rec;
+}
+var sharedY=shared.y*dist*sharedMradY/1000/tf;
+var sharedZ=shared.z*dist*sharedMradZ/1000/tf;
+var recoilY=dist*recoilMradY/1000/tf, recoilZ=dist*recoilMradZ/1000/tf;
+var sigmaY=Math.sqrt(sharedMradY*sharedMradY+techMradY*techMradY)*dist/1000/tf;
+return {
+  sx:0,
+  sy:sharedY+_gaussRand()*dist*techMradY/1000/tf,
+  sz:sharedZ+_gaussRand()*dist*techMradZ/1000/tf,
+  recoilY:recoilY, recoilZ:recoilZ,
+  sharedErrorY:sharedY, sharedErrorZ:sharedZ,
+  baseScatter:dist*techMradY/1000/tf, sigmaPlane:sigmaY, sigmaTheta:sigmaY/dist,
+  sigmaAim:dist*sharedMradY/1000/tf, sigmaShooter:sg, sigmaGun:gun,
+  sigmaRecoil:sigmaRecoil,
+  sigmaRecoilY:dist*techMradY/1000/tf, sigmaRecoilZ:dist*techMradZ/1000/tf,
+  sigmaMove:mv, meanRecoilMrad:recoilMradY, meanRecoilMradY:recoilMradY,
+  meanRecoilMradZ:recoilMradZ, accum:1, platform:plat,
+  rangeErr:(typeof opts.rangeErr==='number' ? opts.rangeErr : P.rangeErr)*M.rangeErr
+};
 };
 /* ===== rev-aim-model:end ===== */
 
@@ -442,12 +477,16 @@ window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim,
     else mode = 'body';
   }
   const box = window._getTargetBox(target) || { H:1.7 };
-  const part = mode === 'head' ? 'face' : (mode === 'leg' ? 'other' : 'top');
-  const segment = HIT_PART_SEGMENTS.find(function(s){ return s.part === part; });
-  const ratio = segment ? (segment.lo + segment.hi) / 2 : 0.625;
+  let aimY = (typeof window._humanRigAimY==='function') ? window._humanRigAimY(target,box,mode) : null;
+  if(typeof aimY !== 'number'){
+    const part = mode === 'head' ? 'face' : (mode === 'leg' ? 'other' : 'top');
+    const segment = HIT_PART_SEGMENTS.find(function(s){ return s.part === part; });
+    const ratio = segment ? (segment.lo + segment.hi) / 2 : 0.625;
+    aimY = box.H * ratio;
+  }
   let hr = (typeof baseHr === 'number') ? baseHr : 50;
   if(!allied && ((mode === 'head' && hasSkillEffect('aimHeadFocus', 'player')) || (mode === 'leg' && hasSkillEffect('aimLegFocus', 'player')))) hr = Math.min(99, hr * 1.15);
-  return { aimY:box.H * ratio, hr:hr, mode:mode };
+  return { aimY:aimY, hr:hr, mode:mode };
 };
 
 /* 連發累積係數 */
@@ -534,7 +573,8 @@ if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount
   if(mastered) _bf *= (!allied && hasSkillEffect('shootBurstMasteryII', 'player')) ? 0.60 : 0.75;
 }
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,
-mode:cfg.mode, platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist };
+platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist,
+chainStore:(cfg.skillOwner==='player' ? cfg.owner : cfg.attacker), chainTarget:cfg.target };
 if((!_o.weaponType||!_o.scope||!_o.grip) && typeof itemDef==='function'){
 var _d = itemDef(cfg.weaponId);
 if(_d){ if(!_o.weaponType) _o.weaponType=_d.type;
@@ -592,9 +632,11 @@ startZ: (typeof cfg.startZ==='number') ? cfg.startZ : 0,
 baseFromY: (typeof cfg.baseFromY==='number') ? cfg.baseFromY : undefined,
 baseToY: (typeof cfg.baseToY==='number') ? cfg.baseToY : undefined,
 impactX: _predictX,
-impactY: _ty + _aimYLocal + _scat.sy + _manualDropError,
+impactY: _ty + _aimYLocal + _scat.sy + (_scat.recoilY || 0) + _manualDropError,
+recoilY: _scat.recoilY || 0,
 manualDropError: _manualDropError,
-impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : _predictZ) + _scat.sz,
+impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : _predictZ) + _scat.sz + (_scat.recoilZ || 0),
+recoilZ: _scat.recoilZ || 0,
 flightTimeSec: _flightSec,
 startTime: performance.now(),
 targetSnapshotX: _twx,
@@ -674,8 +716,10 @@ var _aimYLocal=(_t.isVehicle&&_box&&_box.H>0)?_box.H/2:window._getWeaponAimY(b.w
 var _ty=(typeof _t.y==='number')?_t.y:b.targetSnapshotY;
 b.targetBox=_box;
 b.impactX=_predictX;
-b.impactY=_ty+_aimYLocal+_scat.sy;
-b.impactZ=_predictZ+_scat.sz;
+b.impactY=_ty+_aimYLocal+_scat.sy+(_scat.recoilY||0);
+b.recoilY=_scat.recoilY||0;
+b.impactZ=_predictZ+_scat.sz+(_scat.recoilZ||0);
+b.recoilZ=_scat.recoilZ||0;
 };
 /* ===== rev-guid-aim:end ===== */
 
@@ -707,8 +751,8 @@ function _raySegAABB(x1, y1, x2, y2, ax, ay, aw, ah){
    回傳 {t,x,y,z,face}；face x2=正面（車頭朝右）, x1=後面 */
 /* ===== rev-ray-slab:start ===== */
 /* 命中 = 射線與目標實體相交，六面皆可入射。
-   人形按各高度帶真實半寬（頭/臉遠窄於軀幹）—— 不再是一根等寬柱，
-   所以「從腦袋旁邊飛過」本來就該 miss。載具/Boss 用包圍盒六面。
+   人形使用 09b 當下繪製部件的有向盒，部位直接來自實際相交部件；
+   載具/Boss 仍用原包圍盒六面。
    回傳契約不變：{t,x,y,z,face}；face 新增 y1/y2/z1/z2。 */
 function _raySlab(sx,sy,sz,dx,dy,dz,x0,x1,y0,y1,z0,z1){
 var tmin=0, tmax=1, ax=-1, sg=0;
@@ -724,25 +768,37 @@ if(!axis(sy,dy,y0,y1,1)) return null;
 if(!axis(sz,dz,z0,z1,2)) return null;
 if(tmax<0||tmin>1||tmin<0) return null;
 return { t:tmin, axis:ax, sgn:sg }; }
-window._raySegFrontFace = function(sx,sy,sz,ex,ey,ez,twx,box,tgt){
+window._raySegFrontFace = function(sx,sy,sz,ex,ey,ez,twx,box,tgt,rigParts){
 if(!box) return null;
 var dx=ex-sx, dy=ey-sy, dz=ez-sz;
 if(Math.abs(dx)<1e-9&&Math.abs(dy)<1e-9&&Math.abs(dz)<1e-9) return null;
 var best=null;
-function take(r){
+function take(r,part,partId){
 if(!r) return;
-if(best&&r.t>=best.t) return;
+/* 同一入射面重疊時由後繪製的具體部件優先（例如臉覆於頭）。 */
+if(best&&r.t>best.t+1e-9) return;
 var f = r.axis===0 ? (r.sgn<0?'x1':'x2') : r.axis===1 ? (r.sgn<0?'y1':'y2') : (r.sgn<0?'z1':'z2');
 if(r.axis<0) f = dx>0?'x1':'x2';
-best={ t:r.t, x:sx+dx*r.t, y:sy+dy*r.t, z:sz+dz*r.t, face:f }; }
+best={ t:r.t, x:sx+dx*r.t, y:sy+dy*r.t, z:sz+dz*r.t, face:f, part:part||null, partId:partId||null, armorPart:(partId==='face'?'face':part)||part||null }; }
 var isHuman = tgt && !tgt.isVehicle && !tgt.isBoss && !tgt.isStructure;
 if(isHuman){
+var parts=rigParts||((typeof window._humanRigParts==='function')?window._humanRigParts(tgt,box):null);
+if(parts&&parts.length){
+for(var pi=0;pi<parts.length;pi++){
+var p=parts[pi],a=p.inv;
+var lx=a[0]*sx+a[2]*sy+a[4],ly=a[1]*sx+a[3]*sy+a[5];
+var ldx=a[0]*dx+a[2]*dy,ldy=a[1]*dx+a[3]*dy;
+var lz=(sz-p.zCenter)/p.scale,ldz=dz/p.scale;
+take(_raySlab(lx,ly,lz,ldx,ldy,ldz,0,p.w,0,p.h,-p.depth/2,p.depth/2),p.part,p.id);
+}
+}else{
 var B=window._humanSilhouetteBands();
 var foot=(typeof box.yFoot==='number')?box.yFoot:0;
 var H=(box.H>0)?box.H:1.7, L=(box.L>0)?box.L:0.5, k=H/1.7;
 var zc=(typeof box.zCenter==='number')?box.zCenter:0;
 for(var i=0;i<B.length;i++){ var b=B[i];
-take(_raySlab(sx,sy,sz,dx,dy,dz, twx-L/2,twx+L/2, foot+b.y0*k,foot+b.y1*k, zc-b.hw*k,zc+b.hw*k)); }
+take(_raySlab(sx,sy,sz,dx,dy,dz, twx-L/2,twx+L/2, foot+b.y0*k,foot+b.y1*k, zc-b.hw*k,zc+b.hw*k),b.part,null); }
+}
 } else {
 var f0=(typeof box.yFoot==='number')?box.yFoot:0;
 var zc=(typeof box.zCenter==='number')?box.zCenter:0;
@@ -786,8 +842,8 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
   function _settle(b, tgt, box, hit){
     b._resolved = true; b._hitDetected = true;
     var _r = (hit.y - box.yFoot) / box.H;
-    var _part = _partFromHit(tgt, box, _r, hit.face, hit.z);
-    window._hitCtx = { target:tgt, attacker:(b.attacker || null), part:_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
+    var _part = hit.part || _partFromHit(tgt, box, _r, hit.face, hit.z);
+    window._hitCtx = { target:tgt, attacker:(b.attacker || null), part:_part, armorPart:hit.armorPart||_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
     var _vh = (typeof window._getTargetHitVisualWorld === 'function') ? window._getTargetHitVisualWorld(tgt) : null;
     var _dxT = b.impactX - b.startX;
     var _tC = 0.5;
@@ -798,7 +854,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
     }
     var _tracerX = _vh ? _vh.wx : (b.startX + _dxT * _tC);
     var _tracerY = _vh ? _vh.wy : (b.startY + (b.impactY - b.startY) * _tC);
-    window._hitCtx = { target:tgt, attacker:(b.attacker || null), part:_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
+    window._hitCtx = { target:tgt, attacker:(b.attacker || null), part:_part, armorPart:hit.armorPart||_part, x:hit.x, y:hit.y, z:hit.z, face:hit.face, isDirect:true, bullet:b };
     if(typeof b.onTracer === 'function'){
       try { b.onTracer(_tracerX, _tracerY, tgt, _part); } catch(e){ console.warn('[wpTrace]', e); }
     }
@@ -828,7 +884,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
       }
     }
     if(typeof b.onHit === 'function'){
-      try { b.onHit(_tracerX, _tracerY, tgt, _part, { x:hit.x, y:hit.y, z:hit.z, face:hit.face }); }
+      try { b.onHit(_tracerX, _tracerY, tgt, _part, { x:hit.x, y:hit.y, z:hit.z, face:hit.face, armorPart:hit.armorPart||_part }); }
       catch(e){ console.warn('[wpHit]', e); }
     }
     if(window.CoverSystem) window.CoverSystem.applyDeferred(b);
@@ -1194,7 +1250,9 @@ function _penRing(px,py,pz,dx,dy,dz,ring,y0,y1){
 }
 /* boxes：米空間、目標局部座標。ox/oy/oz：射線起點（局部）。
    dx/dy/dz：單位方向。segLen：整段米數（t=1 對應）。R0：剩餘穿深 mm。
-   occupantOf(box) → { alive, armorMM, armorTake(mm) } 或 null（空席／已陣亡）。 */
+   occupantOf(box, hitPoint) → { alive, part, damagePart, armorMM, armorTake(usedMM, penetrationBeforeMM) }。
+   hitPoint 是進入座位的實際局部座標；先判人員部位，再查該部位護甲與組織係數。
+   armorTake 只負責把本次消耗的穿深交給部位耐久池；耐久損耗按原彈傷害比例計算。 */
 window._penChain = function(boxes, ox,oy,oz, dx,dy,dz, segLen, R0, eff, occupantOf){
   if(!boxes || !boxes.length || !(segLen>0) || !(eff>0) || !(R0>0)) return [];
   /* 單位方向 → 整段位移，使 t 成為段比例（見上方契約） */
@@ -1212,40 +1270,49 @@ window._penChain = function(boxes, ox,oy,oz, dx,dy,dz, segLen, R0, eff, occupant
   }
   if(!segs.length) return [];
   segs.sort(function(a,c){ return a.t0 - c.t0; });
-  var R = R0, hits = [];
+  var R = R0, hits = [], crewSeen = Object.create(null);
   for(var k=0;k<segs.length;k++){
     if(R <= 1e-6) break;
     var bb = segs[k].b;
     var chord = (segs[k].t1 - segs[k].t0) * segLen * 1000;
     if(!(chord > 0)) continue;
-    var armorLost = 0;
+    var armorLost = 0, oc = null, damagePart = null;
     if(bb.comp === 'crew'){
-      var oc = (typeof occupantOf === 'function') ? occupantOf(bb) : null;
+      var crewKey=bb.seat+':'+bb.seatIdx;
+      if(crewSeen[crewKey])continue;
+      var hitPoint={x:ox+sx*segs[k].t0,y:oy+sy*segs[k].t0,z:oz+sz*segs[k].t0,t:segs[k].t0};
+      oc = (typeof occupantOf === 'function') ? occupantOf(bb,hitPoint) : null;
       if(!oc || !oc.alive) continue;
+      crewSeen[crewKey]=true;
+      damagePart=oc.damagePart||oc.part||'top';
       var mm = Math.max(0, oc.armorMM || 0);
       if(mm > 0){
-        var take = Math.min(mm, R);
+        var penetrationBefore = R, take = Math.min(mm, R);
         R -= take; armorLost = take;
-        if(typeof oc.armorTake === 'function') oc.armorTake(take);
+        if(typeof oc.armorTake === 'function') oc.armorTake(take, penetrationBefore);
         if(R <= 1e-6){
-          hits.push({ comp:'crew', internal:'crew', seat:bb.seat, seatIdx:bb.seatIdx,
+          hits.push({ comp:'crew', internal:'crew', seat:bb.seat, seatIdx:bb.seatIdx, part:oc.part||null, damagePart:damagePart, armorPart:oc.armorPart||null,
             weaponId:null, dmg:0, path:0, chord:Math.round(chord), armorLost:armorLost });
           break;
         }
       }
     }
-    var path, used;
+    var path, used, vulnerability=bb.v;
+    if(bb.comp === 'crew'){
+      vulnerability*=((typeof BODY_VULN!=='undefined'&&BODY_VULN[damagePart])||1);
+    }
     if(bb.eqFix > 0){
       used = Math.min(R, bb.eqFix);
       path = (bb.pathFix || chord) * (used / bb.eqFix);
     } else {
       var f = (bb.f > 0) ? bb.f : 0.1;
-      path = Math.min(chord, R / f);
+      var chordLimit=(bb.comp==='crew'&&typeof BODY_CHORD_MM!=='undefined')?(BODY_CHORD_MM[damagePart]||_PEN_REF_CHORD):chord;
+      path = Math.min(chordLimit, R / f);
       used = path * f;
     }
     R -= used;
-    var dmg = (bb.comp === 'obstacle') ? 0 : Math.round(eff * (path / _PEN_REF_CHORD) * bb.v);
-    hits.push({ comp:bb.comp, internal:bb.internal, seat:bb.seat, seatIdx:bb.seatIdx,
+    var dmg = (bb.comp === 'obstacle') ? 0 : Math.round(eff * (path / _PEN_REF_CHORD) * vulnerability);
+    hits.push({ comp:bb.comp, internal:bb.internal, seat:bb.seat, seatIdx:bb.seatIdx, part:(oc&&oc.part)||null, damagePart:damagePart, armorPart:(oc&&oc.armorPart)||null,
       weaponId:bb.weaponId, dmg:dmg, path:Math.round(path), chord:Math.round(chord), armorLost:armorLost });
   }
   return hits;
@@ -1286,43 +1353,33 @@ function _fragPoisson(E){
   return k-1;
 }
 /* 幾何：回傳各可見面的帶（含 Ω）與最近距離。
-   人形 x 面用真實輪廓半寬（頭/臉遠窄於軀幹）；側/頂面用盒近似。 */
+   人形使用當下繪製部件的外接面取樣，實際入射仍由有向盒決定；
+   載具／Boss／建築維持原包圍盒。 */
 window._fragGeometry = function(tgt, box, P){
-  var twx = (typeof tgt.worldX === 'number') ? tgt.worldX : 0;
-  var foot = (typeof box.yFoot === 'number') ? box.yFoot : 0;
-  var x0 = twx-box.L/2, x1 = twx+box.L/2, y0 = foot, y1 = foot+box.H, z0 = -box.D/2, z1 = box.D/2;
-  var px = (typeof P.x==='number')?P.x:twx, py = (typeof P.y==='number')?P.y:0, pz = (typeof P.z==='number')?P.z:0;
-  var dx = (px<x0)?(x0-px):((px>x1)?(px-x1):0);
-  var dy = (py<y0)?(y0-py):((py>y1)?(py-y1):0);
-  var dz = (pz<z0)?(z0-pz):((pz>z1)?(pz-z1):0);
-  var dNear = Math.sqrt(dx*dx+dy*dy+dz*dz);
-  var bands = [], omega = 0;
-  var isHuman = !tgt.isVehicle && !tgt.isBoss;
-  if(dx<=0 && dy<=0 && dz<=0){
-    return { bands:[], omega:_FRAG_4PI, dNear:0, twx:twx, inside:true };
+  var twx=(typeof tgt.worldX==='number')?tgt.worldX:0,foot=(typeof box.yFoot==='number')?box.yFoot:0;
+  var px=(typeof P.x==='number')?P.x:twx,py=(typeof P.y==='number')?P.y:0,pz=(typeof P.z==='number')?P.z:0;
+  var isHuman=tgt&&!tgt.isVehicle&&!tgt.isBoss&&!tgt.isStructure;
+  var parts=isHuman&&((typeof window._humanRigParts==='function')?window._humanRigParts(tgt,box):null);
+  var bands=[],omega=0,dNear=Infinity,inside=false;
+  function push(d,u0,u1,v0,v1,part,face,ax,bounds){
+    if(!(d>0))return;
+    var w=Math.max(0,_fragRectOmega(Math.max(0.05,d),u0,u1,v0,v1));if(!(w>0))return;
+    bands.push({d:d,u0:u0,u1:u1,v0:v0,v1:v1,part:part,face:face,axis:ax,omega:w,bounds:bounds||null});omega+=w;
   }
-  function push(d,u0,u1,v0,v1,part,face,ax){
-    if(!(d>0)) return;
-    var w = Math.max(0, _fragRectOmega(Math.max(0.05,d),u0,u1,v0,v1));
-    if(!(w>0)) return;
-    bands.push({ d:d, u0:u0,u1:u1, v0:v0,v1:v1, part:part, face:face, axis:ax, omega:w });
-    omega += w;
+  function addBox(b,part){
+    var dx=(px<b.x0)?(b.x0-px):((px>b.x1)?(px-b.x1):0);
+    var dy=(py<b.y0)?(b.y0-py):((py>b.y1)?(py-b.y1):0);
+    var dz=(pz<b.z0)?(b.z0-pz):((pz>b.z1)?(pz-b.z1):0);
+    dNear=Math.min(dNear,Math.sqrt(dx*dx+dy*dy+dz*dz));
+    if(dx<=0&&dy<=0&&dz<=0){inside=true;return;}
+    if(dx>0)push(dx,b.z0,b.z1,b.y0-py,b.y1-py,part,(px<b.x0)?'x1':'x2','x',b);
+    if(dz>0)push(dz,b.x0,b.x1,b.y0-py,b.y1-py,part,(pz<b.z0)?'z1':'z2','z',b);
+    if(dy>0)push(dy,b.x0,b.x1,b.z0,b.z1,part,(py<b.y1)?'y2':'y1','y',b);
   }
-  if(dx>0){
-    var fx = (px<x0)?'x1':'x2';
-    if(isHuman && typeof window._humanSilhouetteBands === 'function'){
-      var sb = window._humanSilhouetteBands(), k = box.H/1.7;
-      for(var i=0;i<sb.length;i++){
-        push(dx, -sb[i].hw*k, sb[i].hw*k, foot+sb[i].y0*k-py, foot+sb[i].y1*k-py, sb[i].part, fx, 'x');
-      }
-    } else {
-      push(dx, z0, z1, y0-py, y1-py, null, fx, 'x');
-    }
-  }
-  if(dz>0) push(dz, x0-twx, x1-twx, y0-py, y1-py, null, (pz<z0)?'z1':'z2', 'z');
-  if(dy>0) push(dy, x0-twx, x1-twx, z0, z1, null, (py<y1)?'y2':'y1', 'y');
-  if(omega > _FRAG_4PI) omega = _FRAG_4PI;
-  return { bands:bands, omega:omega, dNear:dNear, twx:twx, inside:false };
+  if(parts&&parts.length){for(var i=0;i<parts.length;i++)addBox(parts[i].bounds,parts[i].part);}
+  else addBox({x0:twx-box.L/2,x1:twx+box.L/2,y0:foot,y1:foot+box.H,z0:-box.D/2,z1:box.D/2},null);
+  if(inside)return{bands:[],omega:_FRAG_4PI,dNear:0,twx:twx,inside:true,parts:parts};
+  return{bands:bands,omega:Math.min(_FRAG_4PI,omega),dNear:dNear,twx:twx,inside:false,parts:parts};
 };
 /* 採樣射線：先按 Ω 選帶，再於帶內均勻取 (u,v)。
    ★ 部位歸屬由實際 hit 點決定，不是取樣帶 —— 地面爆心射向頭部的射線
@@ -1342,29 +1399,12 @@ window._fragRays = function(tgt, P, N, maxR){
   var twx = g.twx, foot = (typeof box.yFoot==='number')?box.yFoot:0;
   var px = P.x, py = (typeof P.y==='number')?P.y:0, pz = (typeof P.z==='number')?P.z:0;
   var out = [], i;
-  var isHuman = !tgt.isVehicle && !tgt.isBoss;
-  var sb = (isHuman && typeof window._humanSilhouetteBands === 'function') ? window._humanSilhouetteBands() : null;
-  var kk = box.H/1.7;
-  /* rev-frag-part-at-hit: 部位一律由實際 hit 點決定，不是取樣帶。
-     人形：hit.y → silhouette 高度帶（地面爆射向頭部的射線會先穿腿／軀幹）。
-     Boss：hit.(y,z) → billboard (u,v) → _bossPartFromUV（既有唯一真相源）。
-       破片分派插在 _applyExplosionToBox 的 Boss 分支之前後，Boss 落到純盒
-      （part=null）→ 全部算 body，弱點對爆炸完全失效。此處補回解析。
-     載具：null —— 由 face + 高度帶決定裝甲板，內部部件由 _penChain 解析。
-     一個 hit 點只歸一個部位，重疊不重複計帳。 */
   var isBoss = !!tgt.isBoss;
-  function partAtY(y){
-    if(!sb) return null;
-    for(var j=0;j<sb.length;j++){
-      if(y >= foot+sb[j].y0*kk && y < foot+sb[j].y1*kk) return sb[j].part;
-    }
-    return 'top';
-  }
-  function partAtHit(y,z){
-    if(sb) return partAtY(y);
+  function partAtHit(hit){
+    if(hit&&hit.part) return hit.part;
     if(isBoss && typeof window._bossPartFromUV === 'function'){
-      var u = (z + box.D/2) / box.D;
-      var v = (y - foot) / box.H;
+      var u = (hit.z + box.D/2) / box.D;
+      var v = (hit.y - foot) / box.H;
       if(u >= 0 && u <= 1 && v >= 0 && v <= 1) return window._bossPartFromUV(tgt, u, v);
       return 'body';
     }
@@ -1372,9 +1412,15 @@ window._fragRays = function(tgt, P, N, maxR){
   }
   if(g.inside){
     for(var q=0;q<n;q++){
-      var yy = foot + box.H*(0.25+0.5*Math.random());
-      var zz = box.D*(Math.random()-0.5)*0.8;
-      out.push({ part:partAtHit(yy,zz), face:(px>=twx?'x2':'x1'), x:px, y:yy, z:zz, weight:weight, dNear:0 });
+      if(g.parts&&g.parts.length){
+        var az=Math.random()*2*Math.PI,cy=Math.random()*2-1,sr=Math.sqrt(Math.max(0,1-cy*cy));
+        var hitIn=_raySegFrontFace(px,py,pz,px+sr*Math.cos(az),py+cy,pz+sr*Math.sin(az),twx,box,tgt,g.parts);
+        if(hitIn)out.push({part:partAtHit(hitIn),armorPart:hitIn.armorPart||null,face:hitIn.face,x:hitIn.x,y:hitIn.y,z:hitIn.z,weight:weight,dNear:0});
+      }else{
+        var yy = foot + box.H*(0.25+0.5*Math.random());
+        var zz = box.D*(Math.random()-0.5)*0.8;
+        out.push({ part:partAtHit({y:yy,z:zz}), face:(px>=twx?'x2':'x1'), x:px, y:yy, z:zz, weight:weight, dNear:0 });
+      }
     }
     return out;
   }
@@ -1386,16 +1432,16 @@ window._fragRays = function(tgt, P, N, maxR){
     for(i=0;i<g.bands.length;i++){ r -= g.bands[i].omega; b = g.bands[i]; if(r<=0) break; }
     var u = b.u0 + (b.u1-b.u0)*Math.random();
     var v = b.v0 + (b.v1-b.v0)*Math.random();
-    var ex, ey, ez;
-    if(b.axis === 'x'){ ex = (b.face==='x1') ? twx-box.L/2 : twx+box.L/2; ey = py+v; ez = u; }
-    else if(b.axis === 'z'){ ex = twx+u; ey = py+v; ez = (b.face==='z1') ? -box.D/2 : box.D/2; }
-    else { ex = twx+u; ey = (b.face==='y1') ? foot : foot+box.H; ez = v; }
+    var ex, ey, ez, bb=b.bounds;
+    if(b.axis === 'x'){ ex = bb ? (b.face==='x1'?bb.x0:bb.x1) : ((b.face==='x1') ? twx-box.L/2 : twx+box.L/2); ey = py+v; ez = u; }
+    else if(b.axis === 'z'){ ex = bb ? u : twx+u; ey = py+v; ez = bb ? (b.face==='z1'?bb.z0:bb.z1) : ((b.face==='z1') ? -box.D/2 : box.D/2); }
+    else { ex = bb ? u : twx+u; ey = bb ? (b.face==='y1'?bb.y0:bb.y1) : ((b.face==='y1') ? foot : foot+box.H); ez = v; }
     /* 由爆心經採樣點延伸，交給既有 slab 判真實入射（輪廓縫隙自然 miss） */
     var hit = (typeof window._raySegFrontFace === 'function')
-      ? window._raySegFrontFace(px,py,pz, px+(ex-px)*3, py+(ey-py)*3, pz+(ez-pz)*3, twx, box, tgt)
+      ? window._raySegFrontFace(px,py,pz, px+(ex-px)*3, py+(ey-py)*3, pz+(ez-pz)*3, twx, box, tgt, g.parts)
       : null;
     if(!hit) continue;
-    out.push({ part:partAtHit(hit.y,hit.z), face:hit.face,
+    out.push({ part:partAtHit(hit), armorPart:hit.armorPart||null, face:hit.face,
       x:hit.x, y:hit.y, z:hit.z, weight:weight, dNear:g.dNear });
   }
   return out;
@@ -1422,7 +1468,7 @@ window._applyFragmentsToTarget = function(tgt, P, opts, box){
        （載具濺射帶 _batch / _noArena），保留；否則以本片實際入射幾何建立。
        舊版不建立 → applyDamage 讀到上一個直擊目標的 stale ctx，
        心肺子區用錯高度；而 _bodyPartKey 的身分守衛正是在補償這件事。 */
-    var ctx = { target:tgt, part:R.part, face:R.face, x:R.x, y:R.y, z:R.z,
+    var ctx = { target:tgt, part:R.part, armorPart:R.armorPart||R.part, face:R.face, x:R.x, y:R.y, z:R.z,
       isDirect:false, frag:true, weight:R.weight, dNear:R.dNear };
     var _prevCtx = window._hitCtx;
     if(!_prevCtx || _prevCtx.target !== tgt) window._hitCtx = ctx;
@@ -1616,7 +1662,7 @@ window.BLAST_CHARGE = BLAST_CHARGE;
    舊制兩套尺度並存：玩家擲 random*100 < hr（hr 是熟練指數），
    敵人擲 random < 0.55×MODE_ACCURACY（flat 機率）—— 同一動作兩種語義。
    此處統一：瞄準點 + 散佈 → slab 求交，揮空（未相交）就是 miss。
-   部位由實際入射點決定：人形按高度帶、Boss 按 billboard (u,v)、
+   部位由實際入射部件決定：人形讀相交的繪製部件、Boss 按 billboard (u,v)、
    載具 null（交由部件盒鏈解析），與破片／射擊完全一致。
 
    fromWX：攻擊者世界 x。to：目標物件（_getTargetBox 可解析）。
@@ -1655,15 +1701,11 @@ window._meleeStrike = function(fromWX, to, opts){
   if(!h) return null;
   var part = null;
   if(!to.isVehicle && !to.isBoss){
-    var B = (typeof window._humanSilhouetteBands === 'function') ? window._humanSilhouetteBands() : null;
-    if(B){ var k = box.H/1.7;
-      for(var i=0;i<B.length;i++){
-        if(h.y >= foot + B[i].y0*k && h.y < foot + B[i].y1*k){ part = B[i].part; break; } } }
-    if(!part) part = 'top';
+    part = h.part || 'top';
   } else if(to.isBoss && typeof window._bossPartFromUV === 'function'){
     var u = (h.z + box.D/2)/box.D, v = (h.y - foot)/box.H;
     part = (u>=0 && u<=1 && v>=0 && v<=1) ? window._bossPartFromUV(to, u, v) : 'body';
   }
-  return { x:h.x, y:h.y, z:h.z, face:h.face, part:part, dist:dist };
+  return { x:h.x, y:h.y, z:h.z, face:h.face, part:part, armorPart:h.armorPart||part, dist:dist };
 };
 /* ===== rev-melee-geometry:end ===== */

@@ -41,6 +41,7 @@ function _gardenMerchantInit(){
     for(const entry of state.garden.battleLog) window._gardenTrimBattleEntryLog(entry);
   }
   if(!m.matPools || typeof m.matPools !== 'object') m.matPools = {};
+  if(!m.cancelAfter || typeof m.cancelAfter !== 'object') m.cancelAfter = {};
   ['metal','gears','electronics','cloth','screws','wood'].forEach(function(k){
     if(typeof m.matPools[k] !== 'number' || !Number.isFinite(m.matPools[k]) || m.matPools[k] < 0) m.matPools[k] = 0;
   });
@@ -276,7 +277,11 @@ function _gardenMerchantLineProcess(lineKey, atTime){
     m[L.lvKey] = 0;
     return false;
   }
-  if(lv === 0) return false;
+  if(lv === 0){
+    if(m.cancelAfter&&m.cancelAfter[lineKey])delete m.cancelAfter[lineKey];
+    return false;
+  }
+  const cancelling=!!(m.cancelAfter&&m.cancelAfter[lineKey]);
   const cfg = L.table[lv];
   if(!cfg){ m[L.lvKey] = 0; return false; }
   const INTERVAL = MERCHANT_INTERVAL_MS;
@@ -291,7 +296,8 @@ function _gardenMerchantLineProcess(lineKey, atTime){
   }
   const nextTick = last + INTERVAL;
   if(now < nextTick) return false;
-  const times = Math.min(Math.floor((now - nextTick) / INTERVAL) + 1, 500);
+  const maxBatches=cancelling?1:500;
+  const times = Math.min(Math.floor((now - nextTick) / INTERVAL) + 1, maxBatches);
   if(times <= 0) return false;
   let did = 0;
   /* 同一輪補算共享一次庫存快照；扣料後就地更新，不跨結算輪次保留。 */
@@ -338,6 +344,12 @@ function _gardenMerchantLineProcess(lineKey, atTime){
     did++;
   }
   m[L.lastKey] = last + did * INTERVAL;
+  /* 取消只預約到本期邊界：已排入的這一期仍照常扣料與產出，之後才停用。
+     離線補算也最多結算這一期，不把取消前的整段歷史繼續生產。 */
+  if(cancelling&&did>0){
+    m[L.lvKey]=0;
+    delete m.cancelAfter[lineKey];
+  }
   if(did > 0 && window._merchantTickBatch && window._merchantTickBatch.lines){
     window._merchantTickBatch.lines[lineKey] = {
       batches: did,
@@ -530,7 +542,7 @@ function _gardenMerchantProduceStr(cfg, lineKey){
 function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
   const meta=_gardenMerchantLineMeta(lineKey);
   if(!meta)return '';
-  const m=_gardenMerchantInit().merchant,now=typeof atTime==='number'?atTime:Date.now();
+  const m=_gardenMerchantInit().merchant,now=typeof atTime==='number'?atTime:Date.now(),cancelling=!!(m.cancelAfter&&m.cancelAfter[lineKey]);
   const lv=m[meta.lvKey]||0,last=m[meta.lastKey]||0,INTERVAL=MERCHANT_INTERVAL_MS;
   const isValidLast=typeof last==='number'&&Number.isFinite(last)&&last>=_MIN_VALID_TS&&last%INTERVAL===0;
   let remain=0,ready=false,pct=0;
@@ -542,7 +554,7 @@ function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
   }
   const st=lv>0?_gardenMerchantLineStatus(lineKey):null,resourceOk=!st||!st.paused;
   let cdText='';
-  if(lv>0)cdText=ready?(resourceOk?'就緒':'缺資源'):(resourceOk?remain+' s':'缺資源');
+  if(lv>0)cdText=cancelling?'本期後停止':(ready?(resourceOk?'就緒':'缺資源'):(resourceOk?remain+' s':'缺資源'));
   let h='<div class="mrc-card" data-line="'+lineKey+'"><div class="mrc-head"><div class="mrc-title">'+meta.icon+' '+meta.title+'</div>'
     +'<div class="mrc-cur-lv mrc-sub-btn" data-line="'+lineKey+'" data-mline="'+lineKey+'">'+(lv===0?'訂閱':'Lv.'+lv)+'</div></div>';
   if(lv>0)h+='<div class="mrc-cd-row"><div class="mrc-cd-bar"><div class="fill" style="width:'+pct+'%"></div></div><div class="mrc-cd-num">'+cdText+'</div></div>';
@@ -556,18 +568,17 @@ function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
 }
 
 function _gardenMerchantPlanCardHtml(lineKey,lv,curLv,confirmMode){
-  const meta=_gardenMerchantLineMeta(lineKey),cfg=meta&&meta.table[lv];
+  const meta=_gardenMerchantLineMeta(lineKey),cfg=meta&&meta.table[lv],m=_gardenMerchantInit().merchant;
   if(!meta||!cfg)return '';
-  const isCur=!confirmMode&&lv===curLv;
+  const isCur=!confirmMode&&lv===curLv,cancelling=!!(m.cancelAfter&&m.cancelAfter[lineKey]);
   let h='<div class="mrc-plan-row'+(isCur||confirmMode?' current':'')+(lv===0?' stop':'')+'"'
     +(confirmMode?'':' data-lv="'+lv+'"')+'>';
   h+='<div class="mrc-plan-top"><div class="mrc-plan-level">'+(lv===0?'停止訂閱':'Lv.'+lv)+'</div>'
-    +(isCur?'<span class="mrc-plan-badge">目前方案</span>':(confirmMode?'<span class="mrc-plan-badge">待確認</span>':''))+'</div>';
-  if(lv===0)h+='<div class="mrc-plan-stop-text">停止之後不再扣料，也不再自動生產。</div>';
+    +(isCur?'<span class="mrc-plan-badge">'+(cancelling?'本期後停止':'目前方案')+'</span>':(confirmMode?'<span class="mrc-plan-badge">待確認</span>':''))+'</div>';
+  if(lv===0)h+='<div class="mrc-plan-stop-text">本期仍會完成，結算後停止後續扣料與生產。</div>';
   else{
     h+='<div class="mrc-plan-output"><span>每期產出</span><strong>'+_gardenMerchantProduceStr(cfg,lineKey)+'</strong></div>'
-      +'<div class="mrc-plan-cost"><span>每期消耗</span><div class="mrc-resource-list">'+_gardenMerchantCostChipsHtml(cfg,lineKey)+'</div></div>'
-      +'<div class="mrc-plan-period">每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s 自動結算 · 可隨時調整</div>';
+      +'<div class="mrc-plan-cost"><span>每期消耗</span><div class="mrc-resource-list">'+_gardenMerchantCostChipsHtml(cfg,lineKey)+'</div></div>';
   }
   return h+'</div>';
 }
@@ -581,7 +592,7 @@ function _gardenMerchantShowPlans(lineKey){
   const meta = _gardenMerchantLineMeta(lineKey);
   if(!meta) return;
   const m = _gardenMerchantInit().merchant,curLv = m[meta.lvKey] || 0;
-  let body = '<div class="mrc-subscribe">'+_gardenMerchantPlanHeroHtml(lineKey,(curLv===0?'尚未訂閱':'目前 Lv.'+curLv)+' · 每 '+Math.round(MERCHANT_INTERVAL_MS/1000)+' s 為一期')+'<div class="mrc-plan-list">';
+  let body = '<div class="mrc-subscribe">'+_gardenMerchantPlanHeroHtml(lineKey,curLv===0?'尚未訂閱':((m.cancelAfter&&m.cancelAfter[lineKey])?'本期結束後停止':'目前 Lv.'+curLv))+'<div class="mrc-plan-list">';
   for(let lv = 0; lv <= 4; lv++)body += _gardenMerchantPlanCardHtml(lineKey,lv,curLv,false);
   body += '</div></div>';
   const bd = openModal({ title: meta.title+'產線訂閱', body: body });
@@ -605,7 +616,7 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
   ft.className = 'modal-ft';
   let ftHtml = '';
   if(targetLv === 0){
-    ftHtml = '<button class="btn danger" id="mrc-ok">停用</button><button class="btn ghost" id="mrc-cancel">返回</button>';
+    ftHtml = '<button class="btn danger" id="mrc-ok">本期後停止</button><button class="btn ghost" id="mrc-cancel">返回</button>';
   } else {
     ftHtml = '<button class="btn primary" id="mrc-ok">確認</button><button class="btn ghost" id="mrc-cancel">取消</button>';
   }
@@ -617,7 +628,12 @@ function _gardenMerchantShowConfirm(lineKey, targetLv){
   ft.querySelector('#mrc-cancel').onclick = function(){ closeModal(); _gardenMerchantShowPlans(lineKey); };
   ft.querySelector('#mrc-ok').onclick = function(){
     const wasOff = (m[meta.lvKey] || 0) === 0;
-    m[meta.lvKey] = targetLv;
+    if(targetLv===0&&curLv>0){
+      m.cancelAfter[lineKey]=true;
+    }else{
+      delete m.cancelAfter[lineKey];
+      m[meta.lvKey] = targetLv;
+    }
     save();
     closeModal();
     if(wasOff && targetLv > 0){

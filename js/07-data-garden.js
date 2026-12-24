@@ -22,7 +22,7 @@ function servantMaxHp(srv){
 function servantHitRate(srv){
   if(!srv) return 5;
   /* rev-hr-pure-servant: hr = 僕人熟練指數，與玩家 getHitRate 同語義。
-     模式／瞄具連射懲罰已由 09 burstMult 表達；握把改走 GRIP_RECOIL_MULT。
+     連射後坐由 09 的後續彈模型處理；握把改走 GRIP_RECOIL_MULT。
      舊版 +scopeBonus 使僕人握把憑空 +6 hr，玩家側卻已忽略 —— 兩套尺度。 */
   const base = 10;
   const p = (srv.lv || 1) - 1;
@@ -141,9 +141,6 @@ const MERCHANT_TRADE_ITEMS = [
     { id: 'bandage_pack', name: '繃帶', desc: '繃帶×2', price: 20, rarity: '破舊', itemIconId: 'bandage', grantRarity:'一般', grantCount:2, stackable: true },
     { id: 'ai2_pack',     name: 'AI-2 急救包', desc: 'AI-2 急救包×1', price: 60, rarity: '一般', itemIconId: 'ai2', grantRarity:'一般', grantCount:1, stackable: true },
     { id: 'medkit',      name: '傳奇急救包', desc: '傳奇急救包×1', price: 800, rarity: '傳奇', itemIconId: 'ifak', grantRarity:'傳奇', grantCount:1, stackable: true }
-  ]},
-  { category: '投擲物', items: [
-    { id: 'f1',          name: '傳奇手榴彈', desc: 'F-1 手榴彈×1（傳奇）', price: 2000, rarity: '傳奇', itemIconId: 'f1', grantRarity:'傳奇', grantCount:1, stackable: true }
   ]}
 ];
 

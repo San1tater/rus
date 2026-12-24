@@ -1531,7 +1531,7 @@ function getHitRate(weaponType){
   if(_td && _td.type === weaponType) p += Math.floor(state.proficiency.throwable || 0);
   p += Math.floor(state.proficiency[weaponType] || 0);
   /* rev-hr-pure: hr = 射手熟練指數，不再平加瞄具/握把、不再乘模式係數。
-   模式與握把改走後坐累積（09），瞄具改走 aimMult/rangeErrMult。 */
+   後續彈後坐由 09 處理，瞄具改走 aimMult/rangeErrMult。 */
 return clamp(Math.round(base + p), 5, 75);
 }
 function calcCritRate(wr, ar){

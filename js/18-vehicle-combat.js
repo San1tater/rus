@@ -636,7 +636,6 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
   const _vehBase = (window.VEHICLE_BASE_HR && window.VEHICLE_BASE_HR[p.vehicleId]) || 50;
   let hr = _vehBase + (_gLv - 1) * 0.8;
   if(g && Array.isArray(g.talents) && g.talents.indexOf('gunner_mastery') >= 0) hr += 10 + (_gLv - 1) * 0.15;
-  if(!c.playerFirst) hr = hr * 0.8;
   /* rev-atgm-guidance: 按制導方式加成（無線電指令/激光駕束） */
   if(_usedAmmoId && typeof VEHICLE_ATGM_AMMO !== 'undefined' && VEHICLE_ATGM_AMMO[_usedAmmoId] && VEHICLE_ATGM_AMMO[_usedAmmoId].hrBonus){
     hr += VEHICLE_ATGM_AMMO[_usedAmmoId].hrBonus;
@@ -1221,23 +1220,70 @@ function _vIsHeatAmmo(ammoId){
   return _HEAT_AMMO_SET.has(ammoId);
 }
 
-function _vCalcPassengerArmor(p){
-  /* ===== rev-passenger-armor-src: 載員個人護甲欄位修正 =====
-     車站物件只有 helmet/body（無 equipData），原實作只讀 equipData → 恆 0。
-     正規化兩種記錄形狀：equipData（戰鬥 ally）優先，否則讀車站 flat 欄位。
-     caller（_vehicleRosterMap）已決定 live/snap，此處只管讀對欄位；單位語意不變。 */
-  if(!p) return 0;
-  var ed = p.equipData || null;
-  var head = (ed && ed.head) || p.helmet || null;
-  var top = (ed && ed.top) || p.body || null;
-  var hid = (head && typeof head === 'object') ? head.id : head;
-  var tid = (top && typeof top === 'object') ? top.id : top;
-  var headR = (head && typeof head === 'object') ? (head.rarity || '一般') : (p.helmetRarity || '一般');
-  var topR = (top && typeof top === 'object') ? (top.rarity || '一般') : (p.bodyRarity || '一般');
-  var a = 0;
-  if(hid && typeof equipArmorValue === 'function') a += equipArmorValue(hid, headR) || 0;
-  if(tid && typeof equipArmorValue === 'function') a += equipArmorValue(tid, topR) || 0;
-  return a;
+var _V_CREW_BOX_CACHE=new WeakMap();
+function _vBuildCrewPartBoxes(boxes){
+  /* 坐姿成員以項目人偶實際尺寸建模，絕不按座位高度壓縮。
+     車體 +X 為前方；乘客以座位中心線為朝向。日後戰雷只需替換 seat frame。 */
+  if(_V_CREW_BOX_CACHE.has(boxes))return _V_CREW_BOX_CACHE.get(boxes);
+  var S=(typeof PLAYER_HEIGHT_M==='number'?PLAYER_HEIGHT_M:1.7)/386,out=[];
+  for(var i=0;i<boxes.length;i++){
+    var src=boxes[i];
+    if(src.comp!=='crew'){out.push(src);continue;}
+    var cx=(src.x0+src.x1)/2,cz=(src.z0+src.z1)/2,headTop=src.y1;
+    var torsoH=193.2*S,neckH=0.03,headH=78.2*S,hipY=headTop-torsoH-neckH-headH;
+    var forward=(src.seat==='passenger'&&Math.abs(cz)>0.01)?{x:0,z:(cz>0?-1:1)}:{x:1,z:0};
+    function add(part,damagePart,u0,u1,v0,v1,y0,y1){
+      function point(u,v,y){
+        var x=cx+(forward.x?u*forward.x:v*(forward.z>0?1:-1));
+        var z=cz+(forward.z?u*forward.z:v*(forward.x>0?1:-1));
+        return{x:x,y:y,z:z};
+      }
+      var a=point(u0,v0,y0),b=point(u1,v1,y1);
+      out.push({comp:'crew',internal:'crew',seat:src.seat,seatIdx:src.seatIdx,part:part,damagePart:damagePart,
+        f:src.f,v:src.v,x0:Math.min(a.x,b.x),x1:Math.max(a.x,b.x),y0:Math.min(a.y,b.y),y1:Math.max(a.y,b.y),z0:Math.min(a.z,b.z),z1:Math.max(a.z,b.z)});
+    }
+    var torsoW=102*S/2,headW=68*S/2,thigh=96.6*S,legHalf=44.2*S/2,shin=96.6*S;
+    var headBottom=hipY+torsoH+neckH;
+    add('top','top',-torsoW,torsoW,-torsoW,torsoW,hipY,hipY+torsoH);
+    add('head','head',-headW,headW,-headW,headW,headBottom,headBottom+headH);
+    for(var side=-1;side<=1;side+=2){
+      var legCenter=side*.11;
+      add('other','other',0,thigh,legCenter-legHalf,legCenter+legHalf,hipY-legHalf,hipY+legHalf);
+      add('other','other',thigh-legHalf,thigh+legHalf,legCenter-legHalf,legCenter+legHalf,hipY-shin,hipY);
+    }
+  }
+  _V_CREW_BOX_CACHE.set(boxes,out);
+  return out;
+}
+function _vCrewPartFromBox(b,hitPoint){
+  var S=(typeof PLAYER_HEIGHT_M==='number'?PLAYER_HEIGHT_M:1.7)/386;
+  var part=b.part||'top',damagePart=part,armorPart=part;
+  if(part==='top'&&hitPoint.y>=b.y0+(b.y1-b.y0)*.52)damagePart='chest';
+  if(part==='head'&&hitPoint.y<b.y0+59.8*S)armorPart='face';
+  return {part:part,damagePart:damagePart,armorPart:armorPart};
+}
+function _vPassengerArmorSpec(p){
+  /* 頭部與軀幹分池；頭盔及面部裝備共用頭部池，身體護甲獨立。
+     armorMMForSlot 只給厚度，equipArmorValue 只給耐久，兩者不得混用。 */
+  if(!p)return{headMM:0,faceMM:0,topMM:0,headMax:0,topMax:0};
+  var ed=p.equipData||null,head=(ed&&ed.head)||p.helmet||null,face=(ed&&ed.face)||p.face||null,top=(ed&&ed.top)||p.body||null;
+  var hid=(head&&typeof head==='object')?head.id:head,fid=(face&&typeof face==='object')?face.id:face,tid=(top&&typeof top==='object')?top.id:top;
+  var headR=(head&&typeof head==='object')?(head.rarity||p.helmetRarity||'一般'):(p.helmetRarity||'一般');
+  var faceR=(face&&typeof face==='object')?(face.rarity||p.faceRarity||'一般'):(p.faceRarity||'一般');
+  var topR=(top&&typeof top==='object')?(top.rarity||p.bodyRarity||'一般'):(p.bodyRarity||'一般');
+  var spec={headMM:0,faceMM:0,topMM:0,headMax:0,topMax:0};
+  if(hid){
+    spec.headMM=armorMMForSlot(hid,'head')||0;spec.faceMM=armorMMForSlot(hid,'face')||0;
+    spec.headMax+=equipArmorValue(hid,headR)||0;
+  }
+  if(fid){
+    spec.faceMM+=armorMMForSlot(fid,'face')||0;spec.headMax+=equipArmorValue(fid,faceR)||0;
+  }
+  if(tid){spec.topMM=armorMMForSlot(tid,'top')||0;spec.topMax=equipArmorValue(tid,topR)||0;}
+  return spec;
+}
+function _vSeatArmorDurabilityLoss(eff,take,penetrationBefore){
+  return penetrationBefore>0?Math.round(eff*take/penetrationBefore):0;
 }
 
 /* ===== rev-veh-chain:start ===== */
@@ -1293,6 +1339,7 @@ window._vVehiclePenChain = function(veh, R0, eff){
   var vid = veh.vehicleId;
   var boxes = (typeof window._vehPartBoxes === 'function') ? window._vehPartBoxes(vid) : null;
   if(!boxes || !boxes.length) return [];
+  boxes = _vBuildCrewPartBoxes(boxes);
   var box = (typeof window._getTargetBox === 'function') ? window._getTargetBox(veh) : null;
   if(!box) return [];
   var ctx = window._hitCtx || {};
@@ -1320,25 +1367,39 @@ window._vVehiclePenChain = function(veh, R0, eff){
   var segLen = 2*(box.L + box.H + box.D);
   var d = (state.vehicleDamage && state.vehicleDamage[vid]) ? state.vehicleDamage[vid] : null;
   var roster = (typeof window._vehicleRosterMap === 'function') ? window._vehicleRosterMap() : [];
-  function occupantOf(b){
+  function occupantOf(b,hitPoint){
+    var hitPart=_vCrewPartFromBox(b,hitPoint);
     if(b.seat === 'passenger'){
       var rr = roster[b.seatIdx];
       if(!rr || !rr.srv || !(rr.srv.hp > 0)) return null;
-      /* 個人護甲每次由裝備重算（沿用舊語義：舊版 _t2.armor 是臨時物件，
-         扣損從未回寫裝備，等於無耐久）。故 armorTake 為 null。 */
-      var mm = (typeof _vCalcPassengerArmor === 'function') ? _vCalcPassengerArmor(rr.p) : 0;
-      return { alive:true, armorMM:mm, armorTake:null };
+      var spec=_vPassengerArmorSpec(rr.p),pool=null;
+      if(d){
+        d.memberArmor=d.memberArmor||{};
+        var key=rr.srv.id;
+        if(!d.memberArmor[key])d.memberArmor[key]={head:spec.headMax,top:spec.topMax};
+        pool=d.memberArmor[key];
+      }
+      var mm=0,poolKey=null;
+      if(hitPart.armorPart==='head'){mm=spec.headMM;poolKey='head';}
+      else if(hitPart.armorPart==='face'){mm=spec.faceMM;poolKey='head';}
+      else if(hitPart.armorPart==='top'){mm=spec.topMM;poolKey='top';}
+      return { alive:true, part:hitPart.part, damagePart:hitPart.damagePart, armorPart:hitPart.armorPart,
+        armorMM:(pool&&poolKey&&pool[poolKey]>0)?mm:0, armorTake:function(take,penetrationBefore){
+        if(!pool||!poolKey)return;
+        pool[poolKey]=Math.max(0,pool[poolKey]-_vSeatArmorDurabilityLoss(eff,take,penetrationBefore));
+      } };
     }
     if(b.seat === 'player'){
       if(!d || !(d.members.player > 0)) return null;
-      var lv = (state.player && state.player.armorLevel) || 0;
-      var mm2 = (typeof ARMOR_LEVEL_TO_MM !== 'undefined' && ARMOR_LEVEL_TO_MM[lv]) || 0;
-      return { alive:true, armorMM:(state.player.armor > 0) ? mm2 : 0, armorTake:function(t){
-        state.player.armor = Math.max(0, Math.round((state.player.armor || 0) - t));
+      var mm2=(hitPart.armorPart!=='other'&&typeof getPlayerArmorMMForPart==='function')?getPlayerArmorMMForPart(hitPart.armorPart):0;
+      return { alive:true, part:hitPart.part, damagePart:hitPart.damagePart, armorPart:hitPart.armorPart,
+        armorMM:(state.player.armor > 0) ? mm2 : 0, armorTake:function(take,penetrationBefore){
+        state.player.armor = Math.max(0, Math.round((state.player.armor || 0) - _vSeatArmorDurabilityLoss(eff,take,penetrationBefore)));
       } };
     }
+    /* 車組角色在車站沒有個人護甲槽；無裝備資料時不憑空生成防護。 */
     if(!d || !(d.members[b.seat] > 0)) return null;
-    return { alive:true, armorMM:0, armorTake:null };
+    return { alive:true, part:hitPart.part, damagePart:hitPart.damagePart, armorPart:hitPart.armorPart, armorMM:0, armorTake:null };
   }
   return window._penChain(boxes, cx-twx, cy, cz, dx, dy, dz, segLen, R0, eff, occupantOf);
 };
@@ -1348,7 +1409,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   var dmg = Math.max(0, Math.round(hit.dmg || 0));
   /* 防崩落內襯：穿透後的內部後果統一減傷，所有部件一致，不改外層穿透。 */
   if(typeof hasSkillEffect === 'function' && isEffective('vehicleSpallLiner')) dmg = Math.max(0, Math.round(dmg * 0.75));
-  var out = { component:hit.comp, internal:hit.internal, seat:hit.seat || null,
+  var out = { component:hit.comp, internal:hit.internal, seat:hit.seat || null, part:hit.part || null, damagePart:hit.damagePart || null, armorPart:hit.armorPart || null,
     weaponId:hit.weaponId || null, dmg:dmg, destroyed:false, decisive:false, detonated:false };
   if(hit.comp === 'obstacle' || dmg <= 0){ out.dmg = 0; return out; }
   var now = Date.now();

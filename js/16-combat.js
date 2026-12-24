@@ -24,7 +24,6 @@ function _calToMM(cal){
 }
 window._calToMM = _calToMM;
 
-const SECOND_HIT_RATE = 0.8;
 const DEATH_CD_MS = 60000;
 
 const FOOT_RANGE_DEFAULT = 15;
@@ -118,7 +117,7 @@ var proxy = { hp: tgt.hp || 0, armor: tgt.armor || 0 };
 /* rev-box3d: part 顯式優先，否則 applyDamage 讀 _hitCtx（幾何判定） */
 var _hitContext = window._hitCtx;
 var _penetration = _hitContext && _hitContext.bullet && typeof _hitContext.bullet._coverPenRemaining === 'number' ? _hitContext.bullet._coverPenRemaining : d.penMM;
-var res = applyDamage(proxy, d.baseDmg, _penetration, { armorProvider: armorProvider, part: opts.part || null, fleshDmg: d.fleshDmg });
+var res = applyDamage(proxy, d.baseDmg, _penetration, { armorProvider: armorProvider, part: opts.part || null, armorPart: opts.armorPart || opts.part || null, fleshDmg: d.fleshDmg });
 if(window.CoverSystem) window.CoverSystem.noteHit(tgt, res);
 return { crit: d.crit, hpLost: res.hpLost, armorLost: res.armorLost, totalShown: res.hpLost > 0 ? res.hpLost : res.armorLost, baseDmg: d.baseDmg, part: res.part };
 }
@@ -1856,7 +1855,6 @@ function _firePlayer(p, t, now, w){
      與射擊同一條模型：瞄準點 + 散佈 → slab 求交，揮空就是 miss。
      hr 仍傳入（熟練 → 角散佈），但近距 σ_aim 主導 → 命中約 79%、幾乎不隨 hr 變。 */
   let hr = (typeof getHitRate === 'function') ? getHitRate(w.def.type) : 30;
-  if(!c.playerFirst) hr *= SECOND_HIT_RATE;
   _playMeleeFire(now);
   /* rev-eqslot: 近戰動畫畫近戰武器 */
   if(typeof heroAnim !== 'undefined'){ heroAnim.eqSlot = 'melee'; heroAnim.healItem = null; }
@@ -1928,10 +1926,9 @@ function _firePlayer(p, t, now, w){
   }
 
   /* rev-fix-fire-chain-unify: 改用 _getFireChainMode */
-  const _effMode = _getFireChainMode(c, now);
+  _getFireChainMode(c, now);
 
   let hr = (typeof getHitRate === 'function') ? getHitRate(w.def.type) : 30;
-  if(!c.playerFirst) hr *= SECOND_HIT_RATE;
 
   _playFire(now, w.slot === 'primary');
 
@@ -1995,76 +1992,14 @@ function _firePlayer(p, t, now, w){
     return true;
   }
 
-  /* 旧路径：投掷物（无口径）保留 c.bullets 抛物线逻辑 */
-  const rel = t.worldX - p.worldX;
-  const tx = EXPLORE_HERO_X_RATIO + (rel / sm.screenRightWorld) * (1 - EXPLORE_HERO_X_RATIO);
-
-  const hit = Math.random() * 100 < hr;
-
-  const _pBulletRar = (w.def.slot === 'throwable')
-    ? (w.rarity || '一般')
-    : ((c._playerMag && c._playerMag.ammoRef && c._playerMag.ammoRef.rarity) ? c._playerMag.ammoRef.rarity : '一般');
-
-  const distPx = Math.abs(t.worldX - p.worldX) * sm.bgPixelsPerMeter;
-  const _approachPx = Math.max(0, (window._explore && window._explore._currentSpeed) || 0) * sm.bgPixelsPerMeter;
-  let _tx, duration, isFast = false;
-  if(w.def.cal){
-    const _spd = (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(w.def.cal) : 500;
-    duration = Math.max(16, (Math.abs(t.worldX - p.worldX) / _spd) * 1000);
-    _tx = hit ? tx : ((tx >= mz.x) ? 1.5 : -0.5);
-    isFast = true;
-
-    const _fxElP = document.getElementById('combat-overlay');
-    const _shotFxPOld=_shotMuzzleFx(p,window._unitFaceTarget(p,t),w.id,mz);
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t), _shotFxPOld.world, _shotFxPOld.angle);
-  } else {
-    _tx = hit ? tx : (tx + 0.15);
-    duration = Math.max(50, (distPx / (2000 + _approachPx)) * 1000);
+  /* 投擲物走真實拋物線與破片結算，不再另擲命中率。 */
+  if(w.def.slot === 'throwable'){
+    _playerThrowGrenade(p, t, now, w);
+    return true;
   }
-
-  c.bullets.push({
-    sx: mz.x, sy: mz.y, tx: _tx, ty: mz.y, t: 0,
-    start: performance.now(), duration: duration,
-    enemy: false, hit: hit, rarity: _pBulletRar,
-    big: (w.def.slot === 'throwable'), arc: (w.def.slot === 'throwable'),
-    isFast: isFast,
-    _target: t,
-    _onHit: function() {
-      if(!hit || t.hp <= 0) return;
-      const a = c._playerMag.ammoRef;
-      const r = _resolveSingleAttack({
-        ammoId: a ? a.id : null,
-        ammoRarity: a ? a.rarity : '一般',
-        weaponRarity: w.rarity,
-        penMM: a ? (a.def.penMM || 0) : (w.def.penMM || 0),
-        fallbackDmg: w.def.dmg || 20
-      }, t);
-      t.hp = Math.max(0, t.hp - r.hpLost);
-      t.armor = Math.max(0, (t.armor || 0) - r.armorLost);
-      const crit = r.crit;
-      const shown = r.totalShown;
-      _reportCombatOutcome(t, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { result:r });
-      if(t.hp > 0){
-        const _hurtDurP = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? Math.round(GAME_ANIMS.hurt.frameCount / GAME_ANIMS.hurt.fps * 1000) : 500;
-        t._hurtStart = performance.now();
-        t._hurtUntil = performance.now() + _hurtDurP;
-      }
-
-      if(t.hp <= 0){
-        const _en = (typeof ENEMIES !== 'undefined' && ENEMIES[t.eid]) ? ENEMIES[t.eid].name : t.eid;
-        const _wName = (w && w.def) ? w.def.name : (w && w.id ? w.id : '武器');
-        const _wCls = (typeof rarityClass === 'function') ? rarityClass(w.rarity || '一般') : '';
-        if(typeof pushLog === 'function'){
-          pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (t.rarity || '一般') + '">' + _en + '</b>', [], 'explore');
-        }
-      }
-    }
-  });
-
-  /* rev-fix-fire-no-trailing: 换弹延后到下次开火时处理 */
-  return true;
+  /* 槍械已在上方共用 _weaponFire；核心不存在時不能偽造命中。 */
+  return false;
 }
-
 
 function _consumePassengerAmmo(a, cal){
   if(a.ammoPouch && a.ammoPouch.count > 0){
@@ -2208,11 +2143,10 @@ taken++;
   if(a.srv){ a.srv._standStart = _wallNow; a.srv._standUntil = _wallNow + 150; }
 
   /* rev-fix-fire-chain-unify: 改用 _getFireChainMode */
-  const _effModeA = _getFireChainMode(a, now);
+  _getFireChainMode(a, now);
 
   /* rev-fix-passenger-scope: 瞄具加成，與守衛一致 */
     let hr = (typeof servantHitRate === 'function') ? servantHitRate(a.srv) : 20;
-  if(!c.playerFirst) hr *= SECOND_HIT_RATE;
 
   const sm = c.sm;
   const mz = _getPassengerMuzzlePos(a);
@@ -2353,7 +2287,7 @@ if(w){
     if(!_md) return;
     /* rev-melee-geom: 命中改由接觸幀幾何判定（09 _meleeStrike）。
        舊版起手擲 0.55×MODE_ACCURACY 是與玩家近戰不同的第二套尺度。 */
-    const _hrIdxM = Math.round((e.hitBase || 0.55) * 100 * (c.playerFirst ? SECOND_HIT_RATE : 1));
+    const _hrIdxM = Math.round((e.hitBase || 0.55) * 100);
     e._fireAnimName = 'attack_melee';
     e._fireAnimStart = now;
     e._fireAnimUntil = now + ((typeof GAME_ANIMS !== "undefined" && GAME_ANIMS.attack_melee) ? Math.round(GAME_ANIMS.attack_melee.frameCount / GAME_ANIMS.attack_melee.fps * 1000) : 571);
@@ -2444,13 +2378,13 @@ if(w){
     e._fireAnimStart = now;
     e._fireAnimUntil = now + _fpDurE2;
 
-    const _effModeE2 = (typeof _getFireChainMode === 'function') ? _getFireChainMode(e) : '點射';
+    if(typeof _getFireChainMode === 'function') _getFireChainMode(e);
     /* rev-hr-pure-enemy: hr = 敵人熟練指數，與玩家 / 僕人同語義。
-       模式係數已由 09 burstMult 表達，此處再乘是雙重計帳；
+       不再另乘模式命中率；此處若再乘會與後續彈模型重複計帳；
        p.isVehicle ? 0.25 是 3σ 飽和時代為逃離恆 100% 的症狀補丁 ——
        角散佈 + 真實輪廓 + face 權威後不再需要。 */
     const _hb2 = (e.hitBase || 0.55);
-    const _hrE2 = Math.round(_hb2 * 100 * (c.playerFirst ? SECOND_HIT_RATE : 1));
+    const _hrE2 = Math.round(_hb2 * 100);
 
     const _ammoIdE2 = (w && w.ammoId) ? w.ammoId : null;
     const _calE2 = WEAPONS[w.id].cal;
@@ -2574,171 +2508,7 @@ if(w){
     });
     return;
   }
-
-  /* 旧路径（非口径武器，实际不可达） */
-  /* rev-fix-anim-duration-unified */
-  const _fpAnimDef = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.fire_primary) ? GAME_ANIMS.fire_primary : null;
-  const _fpDur = _fpAnimDef ? Math.round(_fpAnimDef.frameCount / _fpAnimDef.fps * 1000) : 250;
-  e._fireAnimName = 'fire_primary';
-  e._fireAnimStart = now;
-  e._fireAnimUntil = now + _fpDur;
-
-  const mz = _getEnemyMuzzlePos(e, p);
-  let _tgtScreenX = null;
-  if(p && p.isPassenger && p.srv){
-    const _pfArrT = (window._explore && window._explore.passengersFollowing) || [];
-    for(let _piT = 0; _piT < _pfArrT.length; _piT++){
-      if(_pfArrT[_piT].srv && _pfArrT[_piT].srv.id === p.srv.id){ _tgtScreenX = _pfArrT[_piT].screenX; break; }
-    }
-  }
-  const px = _enemyTargetScreenX(c, p, _tgtScreenX);
-
-  const _effModeE = _getFireChainMode(e);
-  /* rev-hr-pure-enemy: 同 A 路徑（舊非口徑備援）。 */
-  const _hb = (e.hitBase || 0.55);
-  const hc = _hb * (c.playerFirst ? SECOND_HIT_RATE : 1);
-  const hit = Math.random() < hc;
-  const tx = hit ? px : (px - 0.5);
-
-  const _wdX = (typeof WEAPONS !== 'undefined' && w.id && WEAPONS[w.id]) ? WEAPONS[w.id] : null;
-  const _rpmX = _wdX ? (_wdX.rpm || 600) : 600;
-  e._nextFireAt = now + Math.max(200, 60000 / _rpmX);
-
-  const distPx = Math.abs(p.worldX - e.worldX) * c.sm.bgPixelsPerMeter;
-  const _approachPx = Math.max(0, (window._explore && window._explore._currentSpeed) || 0) * c.sm.bgPixelsPerMeter;
-  /* rev-fix-vehicle-hit-pos: 载具目标 → 瞄准载具视觉中心；载员 → 0.55；玩家 → 敌人枪口高度 */
-  let _ty;
-  if(p && p.isVehicle){
-    _ty = (typeof _getVehicleHitScreenY === 'function')
-      ? (_getVehicleHitScreenY() + (Math.random() - 0.5) * 0.06)
-      : 0.45;
-  } else if(p && p.isPassenger){
-    _ty = 0.55 + (Math.random() - 0.5) * 0.10;
-  } else {
-    _ty = mz.y + (Math.random() - 0.5) * 0.15;
-  }
-  let _tx, duration, isFast = false;
-  if(_wdX && _wdX.cal){
-    const _spd = (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(_wdX.cal) : 500;
-    duration = Math.max(16, (Math.abs(p.worldX - e.worldX) / _spd) * 1000);
-    _tx = hit ? tx : ((tx < mz.x) ? -0.5 : 1.5);
-    isFast = true;
-    const _rar = (w && w.ammoId && typeof AMMO !== 'undefined' && AMMO[w.ammoId]) ? AMMO[w.ammoId].rarity : '一般';
-    c.tracers.push({ sx: mz.x, sy: mz.y, tx: _tx, ty: _ty, born: performance.now(), dur: 200, color: window._rarityBulletColor(_rar), hit: hit, _target: p });
-    const _fxElE = document.getElementById('combat-overlay');
-    const _wTypeE = (w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id]) ? WEAPONS[w.id].type : null;
-    const _shotFxEOld=_shotMuzzleFx(e,window._unitFaceTarget(e,true),w.id,mz);
-    if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElE? _fxElE.clientWidth : 400), mz.y * (_fxElE? _fxElE.clientHeight : 500), _wTypeE === '機槍' ? 1.2 : 1.0, true, 'explore', window._unitShotDirection(e,p), _shotFxEOld.world, _shotFxEOld.angle);
-  } else {
-    _tx = tx;
-    duration = Math.max(50, (distPx / (1200 + _approachPx)) * 1000);
-  }
-
-  c.bullets.push({
-    sx: mz.x, sy: mz.y, tx: _tx, ty: _ty, t: 0,
-    isFast: isFast,
-    start: performance.now(), duration: duration,
-    enemy: true, hit: hit,
-    rarity: (w && w.ammoId && typeof AMMO !== 'undefined' && AMMO[w.ammoId]) ? (AMMO[w.ammoId].rarity || '一般') : '一般',
-    _target: p,
-    _onHit: function() {
-      if(!hit || p.hp <= 0) return;
-      let dmg;
-      if(w.ammoId && AMMO[w.ammoId]){
-        const _ammoDefE = AMMO[w.ammoId];
-        dmg = Math.round(_ammoDefE.dmg);
-      } else {
-        dmg = (w.dmg != null ? w.dmg : (e.dmg != null ? e.dmg : 10));
-      }
-      const penMM = (AMMO[w.ammoId] && AMMO[w.ammoId].penMM) || e.penMM || 0;
-      const _wRarE = e.rarity || '一般';
-      const _aRarE = (w.ammoId && AMMO[w.ammoId]) ? AMMO[w.ammoId].rarity : '一般';
-
-      if(p.isVehicle){
-        /* rev-crit-per-part: 同上，傳未加成 eff ＋ critSpec。 */
-        if(typeof window._vHitVehicle === 'function'){
-          const _eNameV = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
-          const _wNameV = (w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
-          const _wRarV = (w && w.rarity) || '一般';
-          /* rev-arena: 传弹速与口径 */
-          var _speedV = (_wdX && _wdX.cal && typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(_wdX.cal) : 700;
-          var _calV = (_wdX && _wdX.cal) ? _calToMM(_wdX.cal) : 7.62;
-          window._vHitVehicle(p, dmg, penMM, w.ammoId || 'unknown', _eNameV, _wNameV, _wRarV, e.rarity || '一般', _speedV, _calV,
-            { rate: calcCritRate(_wRarE, _aRarE), mult: calcCritMult(_wRarE, _aRarE) });
-        }
-        return;
-      }
-
-      if(p.isPlayer){
-        const r = _resolveSingleAttack({
-          ammoId: w.ammoId || null,
-          ammoRarity: _aRarE,
-          weaponRarity: _wRarE,
-          penMM: penMM,
-          fallbackDmg: e.dmg || 10
-        }, p);
-        p.hp = Math.max(0, p.hp - r.hpLost);
-        p.armor = Math.max(0, (p.armor || 0) - r.armorLost);
-        state.player.hp = p.hp;
-        state.player.armor = p.armor;
-        _playHurt(performance.now());
-        _reportCombatOutcome(p, '-' + (r.hpLost + r.armorLost), r.crit ? 'crit' : '', { result:r });
-        /* rev-fix-player-killer-rifle: 枪械击杀玩家 → 记录 _playerKiller */
-        if(p.hp <= 0 && !c._playerKiller){
-          var _eNameK = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
-          var _wNameK = (w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
-          c._playerKiller = { name: _eNameK, weapon: _wNameK, wRarity: (w && w.rarity) || e.rarity || '一般', aRarity: e.rarity || '一般' };
-        }
-        if(p.hp <= 0){
-          state.player.hp = 0;
-          state.player.deadUntil = Date.now() + 60000;
-          if(window._explore){
-            window._explore.mode = 'dead';
-            window._explore.deadUntil = performance.now() + 60000;
-            window._explore.combatEvent = null;
-          }
-          if(typeof window._playHeroDeath === 'function') window._playHeroDeath();
-          if(typeof _evac === 'function' && !(window._explore && window._explore.evacuatingPassengers)){
-            try { _evac(); } catch(err){}
-          }
-        }
-        return;
-      }
-
-      if(p.isPassenger && p.srv){
-        const r = _resolveSingleAttack({
-          ammoId: w.ammoId || null,
-          ammoRarity: _aRarE,
-          weaponRarity: _wRarE,
-          penMM: penMM,
-          fallbackDmg: e.dmg || 10
-        }, p);
-        p.hp = Math.max(0, p.hp - r.hpLost);
-        p.armor = Math.max(0, (p.armor || 0) - r.armorLost);
-        if(p.hp <= 0){
-          p.hp = 0;
-          p.srv.hp = 0;
-          p.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
-          p.srv._injuredDown = true;
-          p._injuredDown = true;
-            _notePassengerDown(p);
-          if(typeof pushLog === 'function'){
-            /* rev-fix-passenger-killer-rifle: 载员被枪械打死 → 显示敌人名+武器名 */
-            const _eNameCK = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
-            const _eClsCK = (typeof rarityClass === 'function') ? rarityClass(e.rarity || '一般') : '';
-            const _wNameCK = (w && w.id && typeof WEAPONS !== 'undefined' && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
-            const _wClsCK = (typeof rarityClass === 'function') ? rarityClass((w && w.rarity) || e.rarity || '一般') : '';
-            const _sClsK = (typeof rarityClass === 'function') ? rarityClass(p.srv.rarity || '一般') : '';
-            const _sNameK = (typeof servantLabel === 'function') ? servantLabel(p.srv) : '載員';
-            pushLog('<span class="' + _sClsK + '">' + _sNameK + '</span> 被 <span class="' + _eClsCK + '">' + _eNameCK + '</span> 用 <span class="' + _wClsCK + '">' + _wNameCK + '</span> <span class="lose">擊倒</span>', [], 'explore');
-          }
-        }
-        _reportCombatOutcome(p, '-' + r.hpLost, '', { result:r });
-      }
-    }
-  });
 }
-
 
 /* rev-fix-splash-shared: 通用濺射傷害處理（探索 + 後院共用） */
 /* rev-box3d: RPG 等濺射改走統一覆蓋引擎（總量 = baseDmg × splashRatio，不變；

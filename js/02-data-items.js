@@ -333,7 +333,6 @@ function calcConsumableHeal(item, medbayLv){
 }
 
 const MATERIALS={wood:{name:'木材'},metal:{name:'金屬廢料'},screws:{name:'螺絲'},cloth:{name:'布料'},gears:{name:'齒輪'},electronics:{name:'電子零件'}};
-const MATERIAL_EMOJI={wood:'🪵', metal:'🔩', screws:'🔧', cloth:'🧵', gears:'⚙️', electronics:'💡'};
 
 const ITEM_WEIGHT = {
   aks74u:2.694,aks74un:2.735,ak74:3.3,ak74n:3.3,ak74m:3.605,akm:3.495,akms:3.495,akmn:3.495,
@@ -901,14 +900,12 @@ const SCOPE_AIM_MULT      = { '1P87':0.85, 'EKP-8-02':0.85, 'PK-06':0.85, 'PSO-1
 const SCOPE_RANGE_ERR_MULT= { '1P87':1.00, 'EKP-8-02':1.00, 'PK-06':1.00, 'PSO-1':0.60, 'PS320':0.60, '1P59':0.40 };
 const SCOPE_BURST_MULT    = { '1P87':1.00, 'EKP-8-02':1.00, 'PK-06':1.00, 'PSO-1':1.30, 'PS320':1.30, '1P59':1.80 };
 const GRIP_RECOIL_MULT    = { 'RK-1':0.80 };
-const MODE_BURST_MULT     = { '點射':1.0, '短點射':1.1, '長點射':1.3, '掃射':1.6, '近戰':1.0, '投擲':1.0 };
 window.WEAPON_DISPERSION_MRAD = WEAPON_DISPERSION_MRAD;
 window.WEAPON_TYPE_DISPERSION_MRAD = WEAPON_TYPE_DISPERSION_MRAD;
 window.SCOPE_AIM_MULT = SCOPE_AIM_MULT;
 window.SCOPE_RANGE_ERR_MULT = SCOPE_RANGE_ERR_MULT;
 window.SCOPE_BURST_MULT = SCOPE_BURST_MULT;
 window.GRIP_RECOIL_MULT = GRIP_RECOIL_MULT;
-window.MODE_BURST_MULT = MODE_BURST_MULT;
 /* ===== rev-aim-data:end ===== */
 
 /* ===== rev-mod-truth:start ===== */

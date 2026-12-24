@@ -748,7 +748,7 @@ function _gardenRepairConfirm(idx){
   ft.innerHTML = '<button class="btn primary" id="gp-rp-ok">修理</button><button class="btn ghost" id="gp-rp-cancel">取消</button>';
   const plot = _gardenGetPlots()[idx], plotName = plot && GARDEN_PLOT_TYPES[plot.type] ? GARDEN_PLOT_TYPES[plot.type].name : '設施';
   const body = '<div style="font-size:13px;color:#e8a33d;font-weight:bold">' + plotName + ' · 損壞</div>' +
-    '<div class="detail-sub">需要材料：🔩20 🪵10</div>';
+    '<div class="detail-sub">需要材料：'+itemIcon('metal',16)+' 20 '+itemIcon('wood',16)+' 10</div>';
   openModal({ title: '修理', body: body, footer: ft });
   ft.querySelector('#gp-rp-cancel').onclick = closeModal;
   ft.querySelector('#gp-rp-ok').onclick = function(){ closeModal(); _gardenRepairPlot(idx); };

@@ -461,7 +461,7 @@ function uiItemRow(opts){
    類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
 const UI_ITEM_GROUP_DEFS = [
   {id:'weapon',label:'⚔️ 武器'},{id:'armor',label:'🛡️ 裝備'},{id:'ammo',label:'🔫 彈藥'},
-  {id:'consume',label:'💊 消耗品'},{id:'material',label:'🔧 材料'},{id:'seed',label:'🌰 種子'},
+  {id:'consume',label:'💊 消耗品'},{id:'material',label:itemIcon('screws',14)+' 材料'},{id:'seed',label:'🌰 種子'},
   {id:'crop',label:'🌾 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:'📦 其他'}
 ];
 function uiMergeItemEntries(items){
@@ -972,7 +972,7 @@ function openInventory(){
       const g = groups[itemCat(it.id)] || groups.misc;
       g.push(it);
     }
-    const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:'🔧 材料', misc:'📦 其他' };
+    const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:itemIcon('screws',14)+' 材料', misc:'📦 其他' };
     for(const g in groups){
       const _items = groups[g].filter(function(it){ return !!it.def; });
       if(!_items.length) continue;
