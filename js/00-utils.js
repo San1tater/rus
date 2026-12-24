@@ -395,7 +395,7 @@ window._unitAutoAimPoint = function(unit,target,weaponId){
     var bossAim=window._bossAimMeters();if(bossAim&&typeof bossAim.aimWX==='number'&&typeof bossAim.aimY==='number')return{x:bossAim.aimWX,y:bossAim.aimY,z:bossAim.aimZ||0,target:target};
   }
   var aimY=.85;
-  try{if(typeof window._getWeaponAimY==='function')aimY=window._getWeaponAimY(weaponId||null,null,target);}catch(e){}
+  try{if(typeof window._getWeaponAimY==='function')aimY=window._getWeaponAimY(weaponId||null,null,null,target);}catch(e){}
   try{if(typeof window._skillAimSolution==='function'){
     var owner=unit.isPlayer?'player':(unit.isPassenger?'ally':'enemy');
     var solved=window._skillAimSolution(weaponId||null,null,target,unit,aimY,30,owner);if(solved&&typeof solved.aimY==='number')aimY=solved.aimY;

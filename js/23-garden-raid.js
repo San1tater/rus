@@ -207,7 +207,7 @@ var _detR = toU.isGuard ? _sdR : _edR;
 var _distR = (typeof fromU.worldX === 'number' && typeof toU.worldX === 'number') ? Math.max(.5,Math.abs(toU.worldX-fromU.worldX)) : Math.max(0.5, Math.min(_rngR, _detR));
 var _bfR = (typeof window._getWeaponBurstFactor === "function") ? window._getWeaponBurstFactor(_widR, null) : 0.08;
 if(fromU.isGuard && _cn > 1 && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerShootBurst','ally')) _bfR *= 0.75;
-var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null) : 0.85;
+var _aimR = (typeof window._getWeaponAimY === "function") ? window._getWeaponAimY(_widR, fromU.ammoId, null, toU) : 0.85;
 if(fromU.isGuard && typeof window._skillAimSolution === 'function'){
   const _aimSkill = window._skillAimSolution(_widR, fromU.ammoId, toU, fromU, _aimR, _hrVal, 'ally');
   _aimR = _aimSkill.aimY;
@@ -242,7 +242,7 @@ if(!toU.isVehicle && !toU.isBoss && _hitR.part){
     } else {
       atkInfo = {
         ammoId: fromU.ammoId,
-        ammoRarity: (fromU.ammoId && AMMO[fromU.ammoId]) ? AMMO[fromU.ammoId].rarity : '一般',
+        ammoRarity: (typeof _ammoRarityForUnit === 'function') ? _ammoRarityForUnit(fromU, fromU.ammoId) : (fromU.ammoRarity || fromU.rarity || '一般'),
         weaponRarity: fromU.rarity || '一般',
         penMM: fromU.pen || 0,
         fallbackDmg: fromU.dmg || 10
@@ -1049,7 +1049,7 @@ function drawBullet(b){
   if(fromU.isGuard){ _rar = fromU.ammoRarity || "一般"; }
   else {
     const _ammoDef = (fromU.ammoId && typeof AMMO !== "undefined" && AMMO[fromU.ammoId]) ? AMMO[fromU.ammoId] : null;
-    _rar = _ammoDef ? _ammoDef.rarity : (fromU.rarity || "一般");
+    _rar = (typeof _ammoRarityForUnit === 'function') ? _ammoRarityForUnit(fromU, fromU.ammoId) : (_ammoDef ? _ammoDef.rarity : (fromU.rarity || "一般"));
   }
   const _color = (typeof window._rarityBulletColor === "function") ? window._rarityBulletColor(_rar) : "#ffd680";
 
@@ -1124,7 +1124,7 @@ const _rpgLR = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRp
 const _aId = (_rpgLR && _rpgLR.a) || 'pg18';
 const _aDef = (typeof AMMO !== 'undefined' && AMMO[_aId]) ? AMMO[_aId] : null;
 const _rar = e.rpgRarity || e.rarity || '一般';
-const _aRar = _aDef ? (_aDef.rarity || '一般') : _rar;
+const _aRar = e.rpgAmmoRarity || _rar || (_aDef ? (_aDef.rarity || '一般') : '一般');
 const _baseDmg = _aDef ? Math.round((_aDef.dmg || 100) * ((typeof RARITY_MULT !== 'undefined' && RARITY_MULT[_aRar]) || 1)) : (e.rpgDmg || Math.round(100 * ((typeof RARITY_MULT !== 'undefined' && RARITY_MULT[_rar]) || 1)));
 const _penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM : (_aDef ? (_aDef.penMM || 0) : 600);
   /* rev-raid-rpg-geom: 廢除 flat 0.6 —— 與探索／離線同一條幾何：
@@ -1238,7 +1238,7 @@ function _raidRpgGroundBurst(b){
   if(!_aM || typeof AMMO === 'undefined' || !AMMO[_aM]) return;
   var _aDefM = AMMO[_aM];
   var _rarM = b.rarity || _eM.rpgRarity || _eM.rarity || '一般';
-  var _aRarM = _aDefM.rarity || '一般';
+  var _aRarM = _eM.rpgAmmoRarity || _rarM || _aDefM.rarity || '一般';
   var _wxM = (b.tx - wrapW * 0.5) / _RAID_PX_PER_M;
   var _nearM = [];
   for(var _giM = 0; _giM < guardUnits.length; _giM++){
@@ -1359,7 +1359,7 @@ _raidArmorPart = _raidPart;
       } else {
         atkInfo = {
           ammoId: b.fromU.ammoId,
-          ammoRarity: (b.fromU.ammoId && AMMO[b.fromU.ammoId]) ? AMMO[b.fromU.ammoId].rarity : '一般',
+          ammoRarity: (typeof _ammoRarityForUnit === 'function') ? _ammoRarityForUnit(b.fromU, b.fromU.ammoId) : (b.fromU.ammoRarity || b.fromU.rarity || '一般'),
           weaponRarity: b.fromU.rarity || '一般',
           penMM: b.fromU.pen || 0,
           fallbackDmg: b.fromU.dmg || 10

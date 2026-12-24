@@ -547,7 +547,6 @@ function load(){
 
     removeInvalidInventoryItems();
     consolidateInventoryDuplicates();
-    _cleanupAmmoRarity();
     _cleanGardenStorageRarity();
     /* 現行結構的必要還原：具名武器定義只存在於執行期，裝備持有位則共用引用。 */
     _restoreEquipmentState();
@@ -1244,6 +1243,20 @@ function _putWeaponToSource(source, namedId){
   }
   return false;
 }
+/* 實彈稀有度以攜帶／裝填記錄為準；舊存檔若缺欄位，才沿用單位自身的裝備稀有度。
+   AMMO[id].rarity 只是型號的顯示與生成預設，不能覆蓋同一彈種的其他稀有度變體。 */
+function _ammoRarityForUnit(unit, ammoId){
+  if(unit && unit.ammoRarity) return unit.ammoRarity;
+  if(unit && unit._magazine && unit._magazine.ammoRarity && (!ammoId || !unit._magazine.ammoId || unit._magazine.ammoId === ammoId)) return unit._magazine.ammoRarity;
+  for(const slot of ['primaryWeapon','secondaryWeapon']){
+    const w = unit && unit[slot];
+    if(w && w.ammoRarity && (!ammoId || !w.ammoId || w.ammoId === ammoId)) return w.ammoRarity;
+  }
+  if(unit && unit.rarity) return unit.rarity;
+  const def = ammoId && typeof AMMO !== 'undefined' ? AMMO[ammoId] : null;
+  return (def && def.rarity) || '一般';
+}
+window._ammoRarityForUnit = _ammoRarityForUnit;
 /* rev-fix-calc-attack: 伤害计算唯一入口（探索/Boss/后院共用） */
 function _calcAttackDamage(atk){
   var ammoDef = (atk.ammoId && typeof AMMO !== "undefined" && AMMO[atk.ammoId]) ? AMMO[atk.ammoId] : null;
@@ -1251,10 +1264,9 @@ function _calcAttackDamage(atk){
   var wRar = atk.weaponRarity || "一般";
   var baseDmg, fleshDmg;
   if(ammoDef){
-    /* 彈藥稀有度＝取得檔位（掉落率／交易價值），不再放大傷害：
-       同一款彈的檔位差異應由「穿深 vs 肉傷」的取捨表達，而不是乘子碾平一切。 */
-    baseDmg = Math.round(ammoDef.dmg);
-    /* 肉傷＝基礎傷害 × 彈種構型係數（對軟目標用；見 02-data-items.js 肉傷機制） */
+    /* 實戰使用實彈的實際稀有度；顯示端另走未加成基礎值，不能反向影響這裡。 */
+    baseDmg = Math.round(ammoDef.dmg * (RARITY_MULT[aRar] || 1));
+    /* 肉傷＝加成後基礎傷害 × 彈種構型係數（對軟目標用；見 02-data-items.js 肉傷機制） */
     fleshDmg = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(atk.ammoId, baseDmg) : baseDmg;
   } else {
     baseDmg = atk.fallbackDmg || 10;
@@ -1305,23 +1317,6 @@ function removeInvalidInventoryItems(){
     }
   }
   return removed;
-}
-function _cleanupAmmoRarity(){
-  var toRemove = [], toAdd = {};
-  for(var k in state.inventory){
-    var p = k.split('@');
-    if(p.length !== 2) continue;
-    var id = p[0], rar = p[1];
-    var d = AMMO[id];
-    if(!d) continue;
-    if(rar !== d.rarity){
-      toRemove.push(k);
-      var nk = id + '@' + d.rarity;
-      toAdd[nk] = (toAdd[nk] || 0) + state.inventory[k];
-    }
-  }
-  for(var i = 0; i < toRemove.length; i++) delete state.inventory[toRemove[i]];
-  for(var k2 in toAdd) state.inventory[k2] = (state.inventory[k2] || 0) + toAdd[k2];
 }
 function consolidateInventoryDuplicates(){
   var _keep = {};

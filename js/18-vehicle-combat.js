@@ -245,6 +245,8 @@ function _applyVehicleSplash(sp, impactWorldX, wid, usedAmmoId, directTarget){
       if(enemy.armor !== undefined) enemy.armor = proxy.armor;
     }
     if(!res || (res.hpLost <= 0 && res.armorLost <= 0)) continue;
+    /* 濺射也沿共用受擊鏈；來源是這趟載具，而不是被跳過的直擊目標。 */
+    if(window.CoverSystem) window.CoverSystem.noteExplosionHit(c.allies && c.allies[0], enemy, res);
     const shown = res.hpLost > 0 ? res.hpLost : res.armorLost;
     if(typeof battle!=='undefined'&&battle&&battle.sweep&&enemy.isSquadMember)battle.damageDealt+=(_actualHp0-enemy.hp)+(_actualArmor0-(enemy.armor||0));
     if(enemy.isBoss){
@@ -633,7 +635,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
 
   const g = _currentVehicleGunner();
   const _gLv = g ? (g.lv || 1) : 1;
-  const _vehBase = (window.VEHICLE_BASE_HR && window.VEHICLE_BASE_HR[p.vehicleId]) || 50;
+  const _vehBase = (typeof VEHICLE_BASE_HR !== 'undefined' && VEHICLE_BASE_HR[p.vehicleId]) || 50;
   let hr = _vehBase + (_gLv - 1) * 0.8;
   if(g && Array.isArray(g.talents) && g.talents.indexOf('gunner_mastery') >= 0) hr += 10 + (_gLv - 1) * 0.15;
   /* rev-atgm-guidance: 按制導方式加成（無線電指令/激光駕束） */
@@ -795,6 +797,8 @@ const _bulletRef = window._weaponFire({
             tgt.hp = mainProxy.hp;
             if(tgt.armor !== undefined) tgt.armor = mainProxy.armor;
             _hpLost = mainRes.hpLost;
+            /* 車載直擊沒有經過 _resolveSingleAttack，必須在同一命中上下文通知受擊決策。 */
+            if(window.CoverSystem) window.CoverSystem.noteHit(tgt, mainRes);
             _shown = mainRes.hpLost > 0 ? mainRes.hpLost : mainRes.armorLost;
             if(typeof battle!=='undefined'&&battle&&battle.sweep&&tgt.isSquadMember)battle.damageDealt+=(_actualHp0-mainProxy.hp)+(_actualArmor0-mainProxy.armor);
             _vehicleCombatFeedback(tgt.worldX, '-' + Math.round(_shown) + (crit ? '!' : ''), crit ? 'crit' : (mainRes.hpLost > 0 ? 'enemy' : 'armor'));

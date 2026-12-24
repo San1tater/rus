@@ -427,8 +427,10 @@ return {
 /* ===== rev-aim-model:end ===== */
 
 
-/* 瞄準點 Y（目標局部座標，腳底=0） */
-window._getWeaponAimY = function(weaponId, ammoId, vid){
+/* 瞄準點 Y（目標局部座標，腳底=0）。
+   0.85／0.35 是舊人偶的「身體／腿部」語義，不是永久世界高度。
+   有目標時對齊當下人偶的實際部件中心；特殊彈藥與其他自定高度仍保留原值。 */
+window._getWeaponAimY = function(weaponId, ammoId, vid, target){
   if(ammoId && typeof AMMO !== 'undefined' && AMMO[ammoId] && typeof AMMO[ammoId].aimY === 'number'){
     return AMMO[ammoId].aimY;
   }
@@ -438,13 +440,17 @@ window._getWeaponAimY = function(weaponId, ammoId, vid){
     var _p = parseNamedId(_wid);
     if(_p && _p.baseId) _wid = _p.baseId;
   }
-  if(_wid && typeof WEAPONS !== 'undefined' && WEAPONS[_wid] && typeof WEAPONS[_wid].aimY === 'number'){
-    return WEAPONS[_wid].aimY;
+  var _wd = (_wid && typeof WEAPONS !== 'undefined') ? WEAPONS[_wid] : null;
+  var _rawAim = (_wd && typeof _wd.aimY === 'number') ? _wd.aimY : null;
+  if(_rawAim === null && _wid && typeof window.getVehicleWeaponAimY === 'function') _rawAim = window.getVehicleWeaponAimY(_wid);
+  if(_rawAim === null) _rawAim = 0.85;
+  var _isLegDefault = !!(_wd && _wd.type === '霰彈槍' && _rawAim === 0.35);
+  if(target && !target.isVehicle && !target.isBoss && !target.isStructure && (_rawAim === 0.85 || _isLegDefault) && typeof window._humanRigAimY === 'function'){
+    var _box = window._getTargetBox(target);
+    var _rigAim = window._humanRigAimY(target, _box, _isLegDefault ? 'leg' : 'body');
+    if(typeof _rigAim === 'number' && isFinite(_rigAim)) return _rigAim;
   }
-  if(_wid && typeof window.getVehicleWeaponAimY === 'function'){
-    return window.getVehicleWeaponAimY(_wid);
-  }
-  return 0.85;
+  return _rawAim;
 };
 
 window._skillAimSolution = function(weaponId, ammoId, target, attacker, baseAim, baseHr, skillOwner){
@@ -589,7 +595,7 @@ if(_o.stabMrad==null) _o.stabMrad=_f.stabMrad; } }
 if(!_o.platform) _o.platform='handheld';
 if(_o.shooterSpeed==null){
 _o.shooterSpeed = cfg.vid ? ((typeof window._currentWorldSpeed==='function') ? window._currentWorldSpeed() : 0) : 0; }
-var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid);
+var _aimYLocal = (typeof cfg.aimY==='number') ? cfg.aimY : window._getWeaponAimY(cfg.weaponId, cfg.ammoId, cfg.vid, _t);
 let _hrSkill = cfg.hr || 50;
 if(typeof cfg.aimY !== 'number' && typeof window._skillAimSolution === 'function'){
   const _aimSkill = window._skillAimSolution(cfg.weaponId, cfg.ammoId, _t, cfg.attacker, _aimYLocal, _hrSkill, cfg.skillOwner);
@@ -712,7 +718,7 @@ var _tFace=1;
 if(_box&&_dist>0.01) _tFace=Math.max(0.05,(_dist-_box.L/2)/_dist);
 var _o=b.aimOpts||{}; _o.dist=_dist;
 var _scat=window._calcWeaponScatter3D(b.weaponRange,b.hr,b.burstCount,b.burstFactor,_box,_tFace,_o);
-var _aimYLocal=(_t.isVehicle&&_box&&_box.H>0)?_box.H/2:window._getWeaponAimY(b.weaponId,b.ammoId,null);
+var _aimYLocal=(_t.isVehicle&&_box&&_box.H>0)?_box.H/2:window._getWeaponAimY(b.weaponId,b.ammoId,null,_t);
 var _ty=(typeof _t.y==='number')?_t.y:b.targetSnapshotY;
 b.targetBox=_box;
 b.impactX=_predictX;
@@ -1686,7 +1692,7 @@ window._meleeStrike = function(fromWX, to, opts){
   var sx = tx - sgn*dist;
   var foot = (typeof box.yFoot === 'number') ? box.yFoot : 0;
   var aimY = (typeof opts.aimY === 'number') ? opts.aimY
-    : ((typeof window._getWeaponAimY === 'function') ? window._getWeaponAimY(opts.weaponId, null, null) : 0.85);
+    : ((typeof window._getWeaponAimY === 'function') ? window._getWeaponAimY(opts.weaponId, null, null, to) : 0.85);
   var aimZ = (typeof opts.aimZ === 'number') ? opts.aimZ : 0;
   var rng = (typeof opts.range === 'number' && opts.range > 0) ? opts.range : Math.max(0.75, dist);
   var hr = (typeof opts.hr === 'number') ? opts.hr : 50;

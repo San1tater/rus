@@ -2421,13 +2421,12 @@ if(w){
    tracerColor: (typeof window._rarityBulletColor === "function") ? window._rarityBulletColor(_aRarE2) : "#ffb300",
       onHit: function(hitX, hitY, tgt){
         if(!tgt || tgt.hp <= 0) return;
-        let dmgE2;
-        if(w.ammoId && AMMO[w.ammoId]){
-          const _ammoDefE2 = AMMO[w.ammoId];
-          dmgE2 = Math.round(_ammoDefE2.dmg);
-        } else {
-          dmgE2 = (w.dmg != null ? w.dmg : (e.dmg != null ? e.dmg : 10));
-        }
+        /* 車輛目標的暴擊在 _vHitVehicle 逐部件判定；此處只算實彈稀有度，不能繞過共用傷害入口。 */
+        const _shotDamageE2 = (typeof _calcAttackDamage === 'function') ? _calcAttackDamage({
+          ammoId:w.ammoId || null, ammoRarity:_aRarE2, weaponRarity:_wRarE2,
+          penMM:_penMME2, fallbackDmg:(w.dmg != null ? w.dmg : (e.dmg != null ? e.dmg : 10)), noCrit:true
+        }) : { baseDmg:(w.dmg != null ? w.dmg : (e.dmg != null ? e.dmg : 10)) };
+        const dmgE2 = _shotDamageE2.baseDmg;
         if(tgt.isVehicle){
           /* rev-crit-per-part: 暴擊改由 _vHitVehicle 逐部件擲，此處傳未加成 eff。 */
           if(typeof window._vHitVehicle === 'function'){
