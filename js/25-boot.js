@@ -218,6 +218,9 @@ requestAnimationFrame(heroLoop);
 
 function _tickLiveSimulation(now){
   heroLoop(now);
+  /* 探索中的徒步／載具接觸戰有自己的 rAF；背景必須由同一心跳驅動，
+     否則它的 lastTick 會停在隱藏瞬間，並於前景一次補完所有歷史。 */
+  if(window._combat && window._combat.active && typeof _loop === 'function') _loop(now);
   if(typeof battle !== 'undefined' && battle && battle.active) battleLoop(now,battle._loopSerial);
   if(window.BTRSupport && window.BTRSupport.active) window.BTRSupport._loop(now);
   if(window._raidLiveActive && typeof window._raidLiveTick==='function')window._raidLiveTick(now);
