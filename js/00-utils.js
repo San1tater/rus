@@ -1067,16 +1067,18 @@ window.SceneFX = (function(){
 window._spawnHealPlus = function(){window.SceneFX.healPlus();};
 
 /* 戰鬥與探索共用的模擬時鐘。
-   rAF 停止不代表經過時間消失；每次以小步補算，渲染只在最後一步執行。
-   單次最多 64 步，未處理的時間留在原 lastTick，下一幀接續，絕不靜默丟棄。 */
+   背景每次最多 64 步且不渲染；可見時一次推進到真實現在，
+   攝像機只看當前世界，不在使用者眼前逐幀播放補算歷史。 */
 (function(){
   let simulationTime = null, stepping = 0, finalStep = true;
   function _simNow(){ return simulationTime === null ? performance.now() : simulationTime; }
   function _realNow(){ return performance.now(); }
-  function _simCanRender(){ return !document.hidden && (stepping === 0 || finalStep); }
+  function _simCanRender(){ return !document.hidden && !window._resumeCatchup && (stepping === 0 || finalStep); }
   function _advanceSimulation(now, state, key, stepMs, fn, maxSteps){
     if(!state || typeof fn !== 'function') return {steps:0,done:true,pendingMs:0};
-    stepMs = Math.max(1, stepMs || 50); maxSteps = Math.max(1, maxSteps || 64);
+    stepMs = Math.max(1, stepMs || 50);
+    if(maxSteps == null) maxSteps = document.hidden ? 64 : Infinity;
+    else maxSteps = Math.max(1, maxSteps);
     now = Number(now); if(!isFinite(now)) now = performance.now();
     let cursor = state[key];
     if(typeof cursor !== 'number' || !isFinite(cursor) || cursor > now){

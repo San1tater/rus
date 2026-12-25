@@ -218,16 +218,27 @@ requestAnimationFrame(heroLoop);
 
 /* 瀏覽器可自由節流這個低頻心跳；真正的經過時間由固定小步補齊。
    不在這裡建立第二條 rAF，也不因裝置刷新率改變模擬速度。 */
+function _tickLiveSimulation(now){
+  heroLoop(now);
+  if(typeof battle !== 'undefined' && battle && battle.active) battleLoop(now,battle._loopSerial);
+  if(window.BTRSupport && window.BTRSupport.active) window.BTRSupport._loop(now);
+  if(window._raidLiveActive && typeof window._raidLiveTick==='function')window._raidLiveTick(now);
+}
+function _resumeLiveSimulation(){
+  /* 先抵達真實現在，再允許攝像機畫出任何內容；不在前景播放補算過程。 */
+  window._resumeCatchup = true;
+  window._backgroundSimulationTick = true;
+  try { _tickLiveSimulation(performance.now()); }
+  catch(e){ console.warn('[resume simulation]',e); }
+  finally { window._backgroundSimulationTick = false; window._resumeCatchup = false; }
+}
+window._resumeLiveSimulation = _resumeLiveSimulation;
 window._backgroundSimulationTimer = setInterval(function(){
   if(!document.hidden) return;
   window._backgroundSimulationTick = true;
   const now = performance.now();
-  try {
-    heroLoop(now);
-    if(typeof battle !== 'undefined' && battle && battle.active) battleLoop(now,battle._loopSerial);
-    if(window.BTRSupport && window.BTRSupport.active) window.BTRSupport._loop(now);
-    if(window._raidLiveActive && typeof window._raidLiveTick==='function')window._raidLiveTick(now);
-  } catch(e){ console.warn('[background simulation]',e); }
+  try { _tickLiveSimulation(now); }
+  catch(e){ console.warn('[background simulation]',e); }
   finally { window._backgroundSimulationTick = false; }
 },100);
 
@@ -243,7 +254,7 @@ window.addEventListener('resize', () => {
 
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){ save(); }
-  else { offlineSettle({skipLiveExplore:true}); refreshPlayerStats(); save(); renderCurrentTab(); }
+  else { _resumeLiveSimulation(); offlineSettle({skipLiveExplore:true}); refreshPlayerStats(); save(); renderCurrentTab(); }
 });
 window.addEventListener('beforeunload', function(){
   if(window._syncExploreWorld)window._syncExploreWorld();
