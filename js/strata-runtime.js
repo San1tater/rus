@@ -729,16 +729,20 @@ function initStrataComposer(G) {
           if (!isFinite(sh3) || sh3 <= 0) sh3 = 1;
           sy3 = Math.max(0, Math.min(gih - 1, sy3));
           sh3 = Math.max(1, sh3);
-          /* 沿用 v1.45/v1.46 的穩定貼磚：每塊以整數螢幕座標落點，
-             避免浮點 pattern 在高刷新率小幀中反覆改變紋理採樣相位。 */
-          var wl2 = x + (0 - heroPx) / kp;
-          var n0b = Math.floor((Math.max(wl2, gs.x0) - gs.x0) / gm.w);
-          back.save(); back.beginPath(); back.rect(startX, row.y, endX - startX, row.h); back.clip();
-          for (var n2 = n0b; ; n2++) {
-            var dx2 = sx(gs.x0 + n2 * gm.w);
-            if (dx2 >= endX) break;
-            if (dx2 + twPx < 0) continue;
-            back.drawImage(gt2, 0, sy3, giw, sh3, Math.floor(dx2), row.y, Math.ceil(twPx) + 1, row.h);
+          /* 地面與牆面共用連續 pattern；世界原點不取整，避免逐像素跳格與大量小圖重繪。 */
+          var tileKey = gs.a + '@' + giw + 'x' + sh3 + '@' + sy3.toFixed(2), tile = _patternMap[tileKey];
+          if (!tile) {
+            var tc = mkCanvas(giw, sh3), tx = tc.getContext('2d');
+            if(!(tc.width > 0 && tc.height > 0)) throw new Error('地面紋理尺寸無效：' + gs.a + ' / ' + giw + '×' + sh3 + ' / ' + JSON.stringify({v:row.v,v2:row.v2,gih:gih,tcW:tc.width,tcH:tc.height}));
+            tx.drawImage(gt2, 0, sy3, giw, sh3, 0, 0, giw, sh3);
+            tile = _patternMap[tileKey] = back.createPattern(tc, 'repeat');
+          }
+          if (tile) {
+            if (typeof tile.setTransform === 'function' && typeof DOMMatrix !== 'undefined') {
+              tile.setTransform(new DOMMatrix().translate(sx(gs.x0), row.y).scale(twPx / giw, row.h / sh3));
+            }
+            back.save(); back.beginPath(); back.rect(startX, row.y, endX - startX, row.h); back.clip();
+            back.fillStyle = tile; back.fillRect(startX, row.y, endX - startX, row.h); back.restore();
           }
           back.restore();
         }
@@ -1189,20 +1193,16 @@ function initStrataRuntime(G) {
     frameSeam: function(z1, previous, next, seamX, worldX){
       var pr=routeOf(previous.region,previous.routeIdx||0),nr=routeOf(next.region,next.routeIdx||0);
       if(!pr||!nr)return API.frameNode(z1,previous,worldX);
-      const frameT=now()/1000;
       var out=API.frame({zone:z1,worldX:API.localX(previous,worldX),route:pr,
-        tier:/II$/.test(String(previous.region))?2:1,t:frameT});
+        tier:/II$/.test(String(previous.region))?2:1,t:now()/1000});
       if(!API.routeReady(nr)){API.preloadRoute(nr);return out;}
       var W=_W,H=_H,dpr=_dpr;if(!(W>0&&H>0))return out;
       if(!_seamBack){_seamBack=document.createElement('canvas');_seamFront=document.createElement('canvas');_seamNear=document.createElement('canvas');}
       var canvases=[_seamBack,_seamFront,_seamNear];
-      for(var i=0;i<canvases.length;i++){
-        if(canvases[i].width!==_back.width)canvases[i].width=_back.width;
-        if(canvases[i].height!==_back.height)canvases[i].height=_back.height;
-      }
+      for(var i=0;i<canvases.length;i++){canvases[i].width=_back.width;canvases[i].height=_back.height;}
       var bc=_seamBack.getContext('2d'),fc=_seamFront.getContext('2d'),nc=_seamNear.getContext('2d');
       bc.setTransform(dpr,0,0,dpr,0,0);fc.setTransform(dpr,0,0,dpr,0,0);nc.setTransform(dpr,0,0,dpr,0,0);
-      R.paint(bc,fc,{W:W,H:H,x:API.localX(next,worldX),route:nr,A:IMG,M:META,t:frameT,
+      R.paint(bc,fc,{W:W,H:H,x:API.localX(next,worldX),route:nr,A:IMG,M:META,t:now()/1000,
         tier:/II$/.test(String(next.region))?2:1,layers:{},nearCtx:nc});
       var sm=G.computeScreenMetrics(W,H),hr=typeof G.EXPLORE_HERO_X_RATIO==='number'?G.EXPLORE_HERO_X_RATIO:.25;
       var sx=(hr*W+(seamX-worldX)*sm.bgPixelsPerMeter)*dpr;
