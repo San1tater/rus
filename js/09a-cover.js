@@ -1,5 +1,5 @@
 /* 共享戰鬥掩體：世界槽位、方向遮蔽、接戰決策、彈道與結構損傷。
-   所有距離為公尺、穿深為 mm RHA 等效、時間為 performance.now() 的毫秒。 */
+   所有距離為公尺、穿深為 mm RHA 等效、時間為 _simNow() 的毫秒。 */
 
 const COVER_MATERIALS = {
   /* 沙包與沙填油桶共用沙質主體；金屬外殼不是空桶薄板。 */
@@ -157,7 +157,7 @@ function _coverReleaseOnly(unit){
 function _coverInterruptHealing(){
   const ex = window._explore;
   if(ex && ex.mode === 'healing' && typeof window._exHealInterrupt === 'function'){
-    window._exHealInterrupt(performance.now(), true);
+    window._exHealInterrupt(_simNow(), true);
   }
 }
 
@@ -231,7 +231,7 @@ function _coverTrial(attacker, target){
 function _coverMoveBound(unit, dt){
   const binding = unit._coverBinding;
   if(!binding || binding.arrived || unit.hp <= 0) return;
-  const now = performance.now();
+  const now = _simNow();
   if((unit._reloadEnd && unit._reloadEnd > now) || (unit._fireAnimUntil && unit._fireAnimUntil > now)) return;
   const targetX = _coverSlotWorld(binding.cover, binding.side, binding.index);
   const direction = _coverAdvanceSign(unit);
@@ -268,9 +268,22 @@ function _coverApplyLoss(cover, section, loss){
 }
 
 function _coverProjectileEnergy(bullet){
+  /* 02-data-items／05-data-vehicles 共用 D = 1394·√E_eff(MJ)。
+     先由「未加成」傷害還原該彈種的有效能量，再按實際傷害／基礎傷害線性縮放；
+     倍率不能在開平方的反推中再平方一次，也不把人物弱點暴擊拿來破壞掩體。 */
   const ammo = typeof AMMO !== 'undefined' ? AMMO[bullet.ammoId] : null;
+  let baseDamage = typeof bullet.coverBaseDamage === 'number' ? bullet.coverBaseDamage : (ammo && ammo.dmg);
+  const actualDamage = typeof bullet.coverDamage === 'number' ? bullet.coverDamage : null;
+  if(!(baseDamage > 0) && actualDamage > 0) baseDamage = actualDamage;
+  if(baseDamage > 0){
+    const rarity = bullet.ammoRarity || (ammo && ammo.rarity) || '一般';
+    const mult = actualDamage != null ? actualDamage / baseDamage
+      : (typeof RARITY_MULT !== 'undefined' ? (RARITY_MULT[rarity] || 1) : 1);
+    return Math.pow(baseDamage / 1394, 2) * 1e6 * Math.max(0, mult);
+  }
+  /* 未知彈體的相容後備；正式彈藥與所有車載武器都應在上方取得明確資料。 */
   const cal = ammo && ammo.cal ? ammo.cal : (typeof WEAPONS !== 'undefined' && WEAPONS[bullet.weaponId] ? WEAPONS[bullet.weaponId].cal : '7.62x39');
-  const massByCal = { '9mm': 0.008, '5.45x39': 0.0034, '5.56': 0.004, '7.62x39': 0.0096, '12g': 0.032, '14.5x114': 0.064 };
+  const massByCal = { '9x18':0.0061, '9x19':0.008, '5.45x39':0.0034, '7.62x39':0.0079, '7.62x54':0.0096, '9x39':0.0161, '12.7x55':0.017, '12.7x108':0.0483, '14.5x114':0.064 };
   const mass = massByCal[cal] || 0.0096;
   const speed = bullet.flightSpeed || (typeof _ammoSpeedForCal === 'function' ? _ammoSpeedForCal(cal) : 700);
   return 0.5 * mass * speed * speed;
@@ -689,7 +702,7 @@ const CoverSystem = {
       if(candidate) this.reserve(c, target, candidate.cover, attacker);
     }
     const binding = target._coverBinding;
-    if(binding && binding.arrived && (result.hpLost > 0 || result.armorLost > 0)) binding.idleSince = performance.now();
+    if(binding && binding.arrived && (result.hpLost > 0 || result.armorLost > 0)) binding.idleSince = _simNow();
     if(binding && binding.arrived && result.hpLost > 0){
       target._coverHpLoss = (target._coverHpLoss || 0) + result.hpLost;
       const threshold = Math.max(COVER_MIN_DRIVE_HP, (target.maxHp || 100) * COVER_DRIVE_FRACTION);

@@ -179,7 +179,15 @@ window._tickHeroWalkSwitch = function(now){
   if(typeof _updatePAnim === 'function') _updatePAnim(now);
 };
 
-function heroLoop(now){
+function heroLoop(now, fixedDt){
+  if(!heroLoop._simDriving){
+    heroLoop._simDriving=true;
+    try {
+      _advanceSimulation(now,heroLoop,'_lastTick',50,function(stepNow,stepDt){ heroLoop(stepNow,stepDt); });
+    } finally { heroLoop._simDriving=false; }
+    if(!window._backgroundSimulationTick)requestAnimationFrame(heroLoop);
+    return;
+  }
   /* 先完成本幀世界更新，再以實際位移決定動畫，最後推進幀號與繪製。 */
   if(typeof window._exploreTick === 'function'){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
@@ -187,8 +195,8 @@ function heroLoop(now){
   if(typeof window._tickHeroWalkSwitch === 'function') window._tickHeroWalkSwitch(now);
   updateHeroAnim(now);
   if(window.CombatFeedback) window.CombatFeedback.tick(now);
-  /* 视觉渲染只在 explore tab 跑 */
-  if(currentTab === 'explore'){
+  /* 可見的最後一步才渲染；背景補算不做無效繪製。 */
+  if(_simCanRender() && currentTab === 'explore'){
     renderExploreHeroCanvas();
   }
   if(!heroLoop._lastHpCheck || now - heroLoop._lastHpCheck > 500){
@@ -204,9 +212,24 @@ function heroLoop(now){
       if(_spEl.textContent !== _spText){ _spEl.textContent = _spText; }
     }
   }
-  requestAnimationFrame(heroLoop);
+  /* 最外層統一排程，避免背景補算產生多重 rAF。 */
 }
 requestAnimationFrame(heroLoop);
+
+/* 瀏覽器可自由節流這個低頻心跳；真正的經過時間由固定小步補齊。
+   不在這裡建立第二條 rAF，也不因裝置刷新率改變模擬速度。 */
+window._backgroundSimulationTimer = setInterval(function(){
+  if(!document.hidden) return;
+  window._backgroundSimulationTick = true;
+  const now = performance.now();
+  try {
+    heroLoop(now);
+    if(typeof battle !== 'undefined' && battle && battle.active) battleLoop(now,battle._loopSerial);
+    if(window.BTRSupport && window.BTRSupport.active) window.BTRSupport._loop(now);
+    if(window._raidLiveActive && typeof window._raidLiveTick==='function')window._raidLiveTick(now);
+  } catch(e){ console.warn('[background simulation]',e); }
+  finally { window._backgroundSimulationTick = false; }
+},100);
 
 /* ===== 視窗大小 / 可見性 / 卸載 ===== */
 window.addEventListener('resize', () => {
@@ -220,7 +243,7 @@ window.addEventListener('resize', () => {
 
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){ save(); }
-  else { offlineSettle(); refreshPlayerStats(); save(); renderCurrentTab(); }
+  else { offlineSettle({skipLiveExplore:true}); refreshPlayerStats(); save(); renderCurrentTab(); }
 });
 window.addEventListener('beforeunload', function(){
   if(window._syncExploreWorld)window._syncExploreWorld();
@@ -565,7 +588,7 @@ seals: _sealsGot
 }
 
 /* ===== 離線結算總調度 ===== */
-function offlineSettle(){
+function offlineSettle(options){
   var now = Date.now();
   var lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
   var baseTime = Math.max(state.lastSeen || 0, lastLogTime);
@@ -578,12 +601,16 @@ function offlineSettle(){
     if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now, baseTime);
   } catch(e){ console.warn('[offline] building', e); }
   if(typeof _gardenOfflineSettle === 'function'){
-    try{ _gardenOfflineSettle(now, baseTime); }catch(e){ console.warn('[offline] garden', e); }
+    try{ _gardenOfflineSettle(now, baseTime, {skipLiveRaid:!!window._raidLiveActive}); }catch(e){ console.warn('[offline] garden', e); }
   }
   var exploreResult = null;
-  try {
-    exploreResult = _offlineExploreSettle(now, baseTime);
-  } catch(e){ console.warn('[offline] explore', e); }
+  /* 分頁只是切到背景時，探索已由即時模擬完整推進，不能再離線結算第二次。
+     真正關閉後重新載入不傳此選項，仍走完整離線探索。 */
+  if(!(options&&options.skipLiveExplore)){
+    try {
+      exploreResult = _offlineExploreSettle(now, baseTime);
+    } catch(e){ console.warn('[offline] explore', e); }
+  }
   var overtime = elapsed > maxMs;
   var summary = '離線 ' + (elapsed/3600000).toFixed(1) + ' h。';
   if(buildingResults.radioCount > 0 || buildingResults.armoryCount > 0){

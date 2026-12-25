@@ -578,7 +578,7 @@ if(typeof cfg.aimY !== 'number' && typeof window._skillAimSolution === 'function
 var _tFace = 1;
 if(_box && _dist>0.01) _tFace = Math.max(0.05, (_dist-_box.L/2)/_dist);
 var _scat = window._calcWeaponScatter3D(cfg.weaponRange||15, _hrSkill, cfg.burstCount||1, _bf, _box, _tFace, _o);
-if(cfg.attacker)cfg.attacker._shotRecoil={mrad:_scat.sigmaRecoil,at:performance.now(),resetMs:cfg.attacker._chainResetMs||600,chain:cfg.burstCount||1};
+if(cfg.attacker)cfg.attacker._shotRecoil={mrad:_scat.sigmaRecoil,at:_simNow(),resetMs:cfg.attacker._chainResetMs||600,chain:cfg.burstCount||1};
 var _re = (typeof _scat.rangeErr==='number') ? _scat.rangeErr : 0;
 var _dR = (_re>0) ? (_gaussRand()*_re*_dist) : 0;
 var _flightEst = (_close0>1) ? Math.max(0.016, Math.abs(_dx0+_dR)/_close0) : _flightSec;
@@ -600,6 +600,10 @@ owner: cfg.owner,
 attacker: cfg.attacker || null,
 weaponId: cfg.weaponId,
 ammoId: cfg.ammoId,
+/* 在飛途中換匣不得改寫這一發；人物與掩體都讀同一份實彈資料。 */
+ammoRarity: cfg.ammoRarity || null,
+coverDamage: (typeof cfg.coverDamage === 'number' && isFinite(cfg.coverDamage)) ? Math.max(0, cfg.coverDamage) : null,
+coverBaseDamage: (typeof cfg.coverBaseDamage === 'number' && isFinite(cfg.coverBaseDamage)) ? Math.max(0, cfg.coverBaseDamage) : null,
 /* 場景層確認的本發穿深；掩體不能反查車載武器與彈種，必須隨實彈保存。 */
 penMM: (typeof cfg.penMM === 'number' && isFinite(cfg.penMM)) ? Math.max(0, cfg.penMM) : null,
 isGrenade: !!cfg.isGrenade,
@@ -617,7 +621,7 @@ manualDropError: _manualDropError,
 impactZ: ((typeof cfg.aimZ==='number') ? cfg.aimZ : _predictZ) + _scat.sz + (_scat.recoilZ || 0),
 recoilZ: _scat.recoilZ || 0,
 flightTimeSec: _flightSec,
-startTime: performance.now(),
+startTime: _simNow(),
 targetSnapshotX: _twx,
 targetSnapshotVx: _tvx0,
 targetSnapshotY: _ty,
@@ -625,7 +629,7 @@ targetSnapshotZ: _tz,
 targetSnapshotVz: _tvz,
 guidanceMode: cfg.guidanceMode || 'none',
 guidanceUpdateMs: cfg.guidanceUpdateMs || 0,
-lastGuidanceAt: performance.now(),
+lastGuidanceAt: _simNow(),
 hr: _hrSkill,
 burstCount: cfg.burstCount||1,
 burstFactor: _bf,
@@ -657,7 +661,7 @@ if(_bullet.isEnemyBullet && !_bullet.isRPG){
     var _srcYf = (_bullet.muzzleN && typeof _bullet.muzzleN.y === 'number') ? _bullet.muzzleN.y : 0.95 - (_bullet.startY || 1.3) * (_chff / _phmf);
     var _tipXf = EXPLORE_HERO_X_RATIO + (_bullet.impactX - _pWXf) / _ccF.sm.screenRightWorld * (1 - EXPLORE_HERO_X_RATIO);
     var _tipYf = 0.95 - _bullet.impactY * (_chff / _phmf);
-    _ccF.tracers.push({ sx:_srcXf, sy:_srcYf, tx:_tipXf, ty:_tipYf, born:performance.now(), dur:Math.max(200, _bullet.flightTimeSec * 1000), color:(_bullet.tracerColor || '#ffb300'), hit:true, _target:cfg.target, _bullet:_bullet });
+    _ccF.tracers.push({ sx:_srcXf, sy:_srcYf, tx:_tipXf, ty:_tipYf, born:_simNow(), dur:Math.max(200, _bullet.flightTimeSec * 1000), color:(_bullet.tracerColor || '#ffb300'), hit:true, _target:cfg.target, _bullet:_bullet });
     _bullet._tracerCreated = true;
   }
 }
@@ -817,7 +821,7 @@ return _partFromYRatio(r);
 window._tickWeaponBullets = function(owner, dt, allTargets){
   var _bullets = _wbsGet(owner);
   if(!_bullets.length) return;
-  var now = performance.now();
+  var now = _simNow();
   function _settle(b, tgt, box, hit){
     b._resolved = true; b._hitDetected = true;
     var _r = (hit.y - box.yFoot) / box.H;
@@ -859,7 +863,7 @@ window._tickWeaponBullets = function(owner, dt, allTargets){
         var _tipYe = 0.95 - _tracerY * (_chfe / _phme);
         var _trE = _ccE.tracers.find(function(t){ return t._bullet === b; });
         if(_trE){ _trE.tx=_tipXe; _trE.ty=_tipYe; _trE.hit=true; _trE._target=tgt; }
-        else _ccE.tracers.push({ sx:_srcXe, sy:_srcYe, tx:_tipXe, ty:_tipYe, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:true, _target:tgt, _bullet:b });
+        else _ccE.tracers.push({ sx:_srcXe, sy:_srcYe, tx:_tipXe, ty:_tipYe, born:_simNow(), dur:200, color:(b.tracerColor || '#ffb300'), hit:true, _target:tgt, _bullet:b });
       }
     }
     if(typeof b.onHit === 'function'){
@@ -1010,7 +1014,7 @@ b._trailT = _tEnd;
           var _tipYm = window.SceneModel.groundScreenY(_groundZ, .95, _groundPpm / _groundH);
           var _trM = _ccM.tracers.find(function(t){ return t._bullet === b; });
         if(_trM){ _trM.tx=_tipXm; _trM.ty=_tipYm; _trM.hit=false; _trM._target=null; _trM.depth=_groundZ; }
-        else _ccM.tracers.push({ sx:_srcXm, sy:_srcYm, tx:_tipXm, ty:_tipYm, born:performance.now(), dur:200, color:(b.tracerColor || '#ffb300'), hit:false, _target:null, depth:_groundZ, _bullet:b });
+        else _ccM.tracers.push({ sx:_srcXm, sy:_srcYm, tx:_tipXm, ty:_tipYm, born:_simNow(), dur:200, color:(b.tracerColor || '#ffb300'), hit:false, _target:null, depth:_groundZ, _bullet:b });
         }
       }
       /* 視覺終點與射失回調共用同一個截斷後落點。 */

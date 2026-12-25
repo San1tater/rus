@@ -155,7 +155,7 @@ window._collectSpottedEnemies = function(ex, px){
   if(!ex || !Array.isArray(ex.nodes)) return out;
   var base = (typeof px === 'number' && isFinite(px)) ? px : ex.worldX;
   /* 每幀都掃整張地圖太浪費：位移小於 0.5m 或 250ms 內直接沿用上一次結果。 */
-  var _now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  var _now = _simNow();
   if(_spottedCache.ex === ex && Math.abs(base - _spottedCache.px) < 0.5 && (_now - _spottedCache.t) < 250) return _spottedCache.list;
   for(var i = 0; i < ex.nodes.length; i++){
     var node = ex.nodes[i];
@@ -363,7 +363,7 @@ window.READY_WEAPON_ELEVATION = 25;
 window.RECOIL_VISUAL_GAIN = 6;
 window.PUPPET_DEPTH_PX_PER_M = 24;
 function _engageAimDuration(){var v=Number(window.ENGAGE_AIM_DURATION_MS);return isFinite(v)&&v>0?Math.max(50,Math.min(5000,v)):800;}
-function _engageNow(now){return typeof now==='number'?now:performance.now();}
+function _engageNow(now){return typeof now==='number'?now:_simNow();}
 function _engageEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
 function _engageAngleDelta(a,b){var d=a-b;while(d>180)d-=360;while(d<=-180)d+=360;return d;}
 function _unitWorldX(unit){
@@ -604,7 +604,7 @@ window._unitSetAttackTarget = function(unit, target){
 };
 window._battleCanPlayerMove = function(unit, now){
   if(!unit||unit!==battle||typeof unit.moveDir!=='number'||unit.moveDir===0)return false;
-  now=typeof now==='number'?now:performance.now();
+  now=typeof now==='number'?now:_simNow();
   const lock=typeof window._battleMoveLock==='function'?window._battleMoveLock(now):0;
   /* hitstop 期間雙向都停止實際位移，但保留本次搖桿輸入；時間到自然恢復。 */
   if(typeof unit._hurtMoveLockUntil==='number'&&now<unit._hurtMoveLockUntil)return false;
@@ -613,7 +613,7 @@ window._battleCanPlayerMove = function(unit, now){
 };
 window._bossHurtPlayer = function(b,duration){
   if(!b)return;
-  const now=performance.now(),ms=Math.max(0,duration||500);
+  const now=_simNow(),ms=Math.max(0,duration||500);
   b._hurtUntil=now+ms;
   b._hurtStart=now;
   /* 受擊只造成短暫 hitstop，與受擊動畫及本次搖桿輸入分離。 */
@@ -679,7 +679,7 @@ window._unitFaceTarget = function(unit, fallback){
     }
   }
   /* 實際可成立的搖桿位移優先於瞄準；開火使位移不能成立時才回到目標方向。 */
-  if(unit===battle&&window._battleCanPlayerMove(unit,performance.now())){
+  if(unit===battle&&window._battleCanPlayerMove(unit,_simNow())){
     unit._lastFaceFlip=unit.moveDir<0;return unit._lastFaceFlip;
   }
   const attacking=unit===battle&&(unit.firing||unit.fireHeld||unit.burstLeft>0||
@@ -1065,3 +1065,43 @@ window.SceneFX = (function(){
   return{activate:activate,isActive:isActive,healPlus:healPlus};
 })();
 window._spawnHealPlus = function(){window.SceneFX.healPlus();};
+
+/* 戰鬥與探索共用的模擬時鐘。
+   rAF 停止不代表經過時間消失；每次以小步補算，渲染只在最後一步執行。
+   單次最多 64 步，未處理的時間留在原 lastTick，下一幀接續，絕不靜默丟棄。 */
+(function(){
+  let simulationTime = null, stepping = 0, finalStep = true;
+  function _simNow(){ return simulationTime === null ? performance.now() : simulationTime; }
+  function _realNow(){ return performance.now(); }
+  function _simCanRender(){ return !document.hidden && (stepping === 0 || finalStep); }
+  function _advanceSimulation(now, state, key, stepMs, fn, maxSteps){
+    if(!state || typeof fn !== 'function') return {steps:0,done:true,pendingMs:0};
+    stepMs = Math.max(1, stepMs || 50); maxSteps = Math.max(1, maxSteps || 64);
+    now = Number(now); if(!isFinite(now)) now = performance.now();
+    let cursor = state[key];
+    if(typeof cursor !== 'number' || !isFinite(cursor) || cursor > now){
+      state[key] = now;
+      const previous = simulationTime; simulationTime = now; stepping++; finalStep = true;
+      try { fn(now, 0, true); } finally { stepping--; simulationTime = previous; finalStep = true; }
+      return {steps:1,done:true,pendingMs:0};
+    }
+    let steps = 0, stopped = false;
+    while(now - cursor > 0.000001 && steps < maxSteps && !stopped){
+      const dtMs = Math.min(stepMs, now - cursor);
+      cursor += dtMs;
+      const done = now - cursor <= 0.000001;
+      const previous = simulationTime;
+      simulationTime = cursor; stepping++; finalStep = done;
+      try { if(fn(cursor, dtMs / 1000, done) === false) stopped = true; }
+      finally { stepping--; simulationTime = previous; finalStep = true; }
+      state[key] = cursor; steps++;
+    }
+    /* 結束、清場或切換場景不需要追趕一個已失效的會話。 */
+    if(stopped){ state[key] = now; return {steps:steps,done:true,pendingMs:0}; }
+    return {steps:steps,done:now - cursor <= 0.000001,pendingMs:Math.max(0, now - cursor)};
+  }
+  window._simNow = _simNow;
+  window._realNow = _realNow;
+  window._simCanRender = _simCanRender;
+  window._advanceSimulation = _advanceSimulation;
+})();

@@ -33,7 +33,7 @@ function cfEsc(value){
     return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch];
   });
 }
-function cfNow(){ return performance.now(); }
+function cfNow(){ return _simNow(); }
 function cfBossActive(){
   return typeof battle !== 'undefined' && !!battle && !!(battle.active || battle.settling);
 }
@@ -249,8 +249,21 @@ function cfPresent(evt, priority){
   const scene = CF_STATE.current ? CF_STATE.current.scene : 'explore';
   if(!cfSceneVisible(scene)) return;
   cfMount(); cfRenderGrid();
-  const item = { event: evt, priority: priority, until: cfNow() + (priority >= 60 ? 1200 : 800) };
-  CF_STATE.liveStack.push(item);
+  const now = cfNow(), ttl = priority >= 60 ? 1200 : 800;
+  let item = null;
+  for(const candidate of CF_STATE.liveStack){
+    if(candidate.event.type === evt.type){ item = candidate; break; }
+  }
+  if(item){
+    /* 同類事件只續時與加數；原始事件仍逐筆入帳，不能為了少一條勛帶少算命中。 */
+    item.event.count += evt.count || 1;
+    item.event.elapsed = evt.elapsed;
+    item.event.at = evt.at;
+    item.until = now + ttl;
+  } else {
+    item = { event:Object.assign({}, evt, { count:evt.count || 1 }), priority:priority, until:now + ttl, node:null };
+    CF_STATE.liveStack.push(item);
+  }
   /* 優先級只改變即時展示順序，不影響任何事件的入帳與統計。 */
   CF_STATE.liveStack.sort(function(a,b){ return a.priority - b.priority || a.event.elapsed - b.event.elapsed; });
   CF_STATE.live = CF_STATE.liveStack[CF_STATE.liveStack.length - 1]; CF_STATE.liveUntil = CF_STATE.live.until;
@@ -276,7 +289,7 @@ function cfSnapshot(){
   const s = CF_STATE.current;
   return {
     current: s ? cfPublicSession(s) : null,
-    live: CF_STATE.live ? { type: CF_STATE.live.event.type, label: CF_STATE.live.event.label } : null,
+    live: CF_STATE.live ? { type: CF_STATE.live.event.type, label: CF_STATE.live.event.label, count: CF_STATE.live.event.count } : null,
     liveUntil: CF_STATE.liveUntil, liveCount: CF_STATE.liveStack.length,
     gridSignature: CF_STATE.lastGridSignature
   };
@@ -309,13 +322,40 @@ function cfMount(){
 function cfRenderLive(){
   if(!CF_STATE.root) return;
   const el = CF_STATE.root.querySelector('#combat-feedback-live'), stack = CF_STATE.liveStack;
-  if(!stack.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  if(!stack.length){
+    el.style.display = 'none';
+    while(el.firstChild) el.removeChild(el.firstChild);
+    return;
+  }
+  const keep = new Set();
+  for(let index = 0; index < stack.length; index++){
+    const item = stack[index], evt = item.event;
+    let node = item.node;
+    if(!node){
+      /* 建立一次，之後只改文字與位置；高幀率或連射都不重播進場動畫。 */
+      node = document.createElement('div');
+      node.className = 'cf-ribbon cf-live-ribbon cf-live-item cf-live-new';
+      node.dataset.type = evt.type;
+      node.innerHTML = '<span class="cf-icon">' + cfIcon(evt.type) + '</span><span class="cf-live-label">' + cfEsc(evt.label) + '</span><span class="cf-live-count"></span>';
+      node._cfCount = node.querySelector('.cf-live-count');
+      item.node = node;
+    }
+    keep.add(node);
+    const count = evt.count || 1;
+    if(node._cfCountValue !== count){
+      node._cfCountValue = count;
+      node._cfCount.textContent = count > 1 ? '×' + fmtNum(count) : '';
+    }
+    const depth = stack.length - 1 - index;
+    node.style.setProperty('--cf-shift', (-depth * 7) + 'px');
+    node.style.setProperty('--cf-opacity', Math.max(.42, 1 - depth * .14).toFixed(2));
+    node.style.zIndex = String(index + 1);
+    node.setAttribute('aria-label', evt.label + (count > 1 ? '×' + count : ''));
+    /* 同父節點內調整順序，不移除再建立；同類加數時通常連這一步也不需要。 */
+    if(el.children[index] !== node) el.insertBefore(node, el.children[index] || null);
+  }
+  Array.from(el.children).forEach(function(node){ if(!keep.has(node)) el.removeChild(node); });
   el.dataset.type = stack[stack.length - 1].event.type;
-  el.innerHTML = stack.map(function(item, index){
-    const evt = item.event, depth = stack.length - 1 - index;
-    const shift = -depth * 7, opacity = Math.max(.42, 1 - depth * .14).toFixed(2);
-    return '<div class="cf-ribbon cf-live-ribbon cf-live-item' + (depth === 0 ? ' cf-live-new' : '') + '" data-type="' + cfEsc(evt.type) + '" style="--cf-shift:' + shift + 'px;--cf-opacity:' + opacity + ';z-index:' + (index + 1) + '"><span class="cf-icon">' + cfIcon(evt.type) + '</span><span class="cf-live-label">' + cfEsc(evt.label) + '</span></div>';
-  }).join('');
   el.style.display = 'block';
 }
 function cfRenderGrid(){

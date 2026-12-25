@@ -1035,7 +1035,7 @@ function _gardenStartActorCanvasLoop(){
       return;
     }
     /* rev-fix-timebase-unify: 用 performance.now()，和 spawnBullet 的 _fireAnimStart 一致 */
-    _gardenRenderActors(performance.now());
+    _gardenRenderActors(_simNow());
     _gardenActorCanvasRAF = requestAnimationFrame(tick);
   };
   _gardenActorCanvasRAF = requestAnimationFrame(tick);
@@ -1139,7 +1139,7 @@ function _gardenDoOneMeal(g){
 }
 
 
-/* DELETED: rev-fix-del-offline-compost *//* DELETED: rev-fix-del-offline-farmer *//* DELETED: rev-fix-del-offline-do */function _gardenOfflineSettle(now, baseTime){
+/* DELETED: rev-fix-del-offline-compost *//* DELETED: rev-fix-del-offline-farmer *//* DELETED: rev-fix-del-offline-do */function _gardenOfflineSettle(now, baseTime, options){
   window._gardenOfflineSettleRunning = true;
   try {
   const g = _gardenMerchantInit();
@@ -1301,7 +1301,7 @@ function _gardenDoOneMeal(g){
       }
     }
     try {
-      if(typeof _offlineGardenRaidSettle === 'function') _offlineGardenRaidSettle(baseTime, now);
+      if(!(options&&options.skipLiveRaid)&&typeof _offlineGardenRaidSettle === 'function') _offlineGardenRaidSettle(baseTime, now);
     } catch(e){ console.warn('[offline raid]', e); }
   } catch(e){
     console.warn('[garden offline sim] err', e);

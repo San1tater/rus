@@ -488,7 +488,7 @@ var act=u._actor||null,px=(act&&typeof act.x==='number')?act.x:u.x,py=(act&&type
 if(typeof px!=='number'||typeof py!=='number')return null;
 var sc=(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0)?(window._gardenActorCharPx/386):scale;
 if(!(sc>0))return null;
-var an,fi=0,now=performance.now(),flip=window._unitFaceTarget(u,!!u._facingLeft),target=u._attackTarget||null;
+var an,fi=0,now=_simNow(),flip=window._unitFaceTarget(u,!!u._facingLeft),target=u._attackTarget||null;
 var point=_unitAutoAimPoint(u,target,wpId);
 _unitAimPointTrack(u,point,now);
 if(u.alive===false){an='dead';fi=u.animFrame|0;}
@@ -925,9 +925,9 @@ function _gardenRaidShowBattle(guards, enemies, region){
     /* rev-fix-corpse-timing: 獨立屍體數組 */
     const corpses = [];
     let battleState = 'combat';
-    let lastTickTime = performance.now();
+    let lastTickTime = _simNow();
     const brokenPlots = [];
-    const _t0 = performance.now();
+    const _t0 = _simNow();
     for(const g of guardUnits) g.nextFireAt = _t0 + 300 + Math.random() * 500;
     for(const e of enemyUnits) e.nextFireAt = _t0 + 800 + Math.random() * 500;
 
@@ -966,7 +966,6 @@ function _gardenRaidShowBattle(guards, enemies, region){
       if(!u.alive && u.animName !== 'death'){
         u.animName = 'death'; u.animFrame = 0; u.animNext = 0;
       }
-      tickAnim(u, now);
       let ox = 0;
       if(now < (u._hurtUntil || 0)){
         const t = 1 - (u._hurtUntil - now) / 220;
@@ -980,7 +979,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         ctx.scale(-1, 1);
         ctx.translate(-(u.x + ox), 0);
       }
-      const _fireFlip = (u._fireAnimUntil && performance.now() < u._fireAnimUntil) ? window._unitFaceTarget(u, true) : true;
+      const _fireFlip = (u._fireAnimUntil && _simNow() < u._fireAnimUntil) ? window._unitFaceTarget(u, true) : true;
       _raidDrawEnemy(ctx, u.x + ox, u.y, SCALE, u.animName, u.animFrame, u.id, _fireFlip, u);
       ctx.restore();
     }
@@ -1014,7 +1013,7 @@ function drawBullet(b){
 
     function spawnBullet(fromU, toU, hr, isEnemy){
   window._unitSetAttackTarget(fromU, toU);
-  const _pn = performance.now(), _wid = fromU.weaponId || (fromU.weaponDef && fromU.weaponDef.id) || null;
+  const _pn = _simNow(), _wid = fromU.weaponId || (fromU.weaponDef && fromU.weaponDef.id) || null;
   if(!_unitAimReady(fromU, _unitAutoAimPoint(fromU, toU, _wid), _pn)) return false;
   /* rev-unify: 走統一武器核心 —— 預判 + 3D 散佈 + 近邊緣 Y-Z 平面判定。
      與探索 / Boss / 載具同一條鏈；部位由引擎幾何判定後傳回 onBulletHit。
@@ -1026,8 +1025,8 @@ function drawBullet(b){
   const _animDef = (typeof GAME_ANIMS !== "undefined" && GAME_ANIMS[wAnim]) ? GAME_ANIMS[wAnim] : null;
   const _animDur = _animDef ? Math.round(_animDef.frameCount / _animDef.fps * 1000) : 250;
   fromU._fireAnimName = wAnim;
-  fromU._fireAnimStart = performance.now();
-  fromU._fireAnimUntil = performance.now() + _animDur;
+  fromU._fireAnimStart = _simNow();
+  fromU._fireAnimUntil = _simNow() + _animDur;
 
   let _mzPos = null;
   if(fromU.isGuard && typeof _getRaidMuzzleWorld === "function"){
@@ -1062,6 +1061,9 @@ function drawBullet(b){
       skillOwner: fromU.isGuard ? 'ally' : null,
       weaponId: _wid,
       ammoId: fromU.ammoId || null,
+      ammoRarity: _rar,
+      penMM: (fromU.ammoId && typeof AMMO !== 'undefined' && AMMO[fromU.ammoId]) ? (AMMO[fromU.ammoId].penMM || 0) : 0,
+      attacker: fromU,
       target: window._raidWpProxy(toU),
       startX: _fromWX,
       startY: 1.3,
@@ -1093,7 +1095,7 @@ function drawBullet(b){
         _pred = (_b.impactY >= _box.yFoot && _b.impactY <= _box.yFoot + _box.H && Math.abs(_b.impactZ || 0) <= _box.D / 2);
       }
       if(!window._raidTracers) window._raidTracers = [];
-      window._raidTracers.push({ sx: sx, sy: sy, tx: _tx, ty: _ty, born: performance.now(), dur: 200, color: _color, hit: _pred });
+      window._raidTracers.push({ sx: sx, sy: sy, tx: _tx, ty: _ty, born: _simNow(), dur: 200, color: _color, hit: _pred });
     }
   }
 
@@ -1155,7 +1157,7 @@ const _penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM :
   const _rpgDurMs = 400;
   bullets.push({
     sx: sx, sy: sy, tx: tx, ty: ty, x: sx, y: sy, t: 0,
-    startTime: performance.now(), duration: _rpgDurMs,
+    startTime: _simNow(), duration: _rpgDurMs,
     hit: hit, isEnemy: true, big: true, isRPG: true,
     fromU: e, toU: target, rarity: _rar,
     _onHit: function(){
@@ -1169,7 +1171,7 @@ const _penMM = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM :
       target.armor = Math.max(0, (target.armor || 0) - r.armorLost);
       const crit = r.crit;
       const dmg = Math.round(_baseDmg * (crit ? _cm : 1));
-      const _hurtAt = performance.now();
+      const _hurtAt = _simNow();
       target._hurtStart = _hurtAt;
       target._hurtUntil = _hurtAt + 180;
       target.animName = 'hurt'; target.animFrame = 0;
@@ -1221,7 +1223,7 @@ crit: { rate: (typeof calcCritRate === 'function') ? calcCritRate(_rar, _aRar) :
   if(!window._raidTracers) window._raidTracers = [];
   window._raidTracers.push({
     sx: sx, sy: sy, tx: tx, ty: ty,
-    born: performance.now(), dur: _rpgDurMs,
+    born: _simNow(), dur: _rpgDurMs,
     color: (typeof window._rarityBulletColor === 'function') ? window._rarityBulletColor(_rar) : '#ff6060',
     hit: hit
   });
@@ -1262,7 +1264,7 @@ function _raidRpgGroundBurst(b){
     onHit: function(g){
       if(g.hp <= 0){
         g.alive = false;
-        g._deathStart = performance.now();
+        g._deathStart = _simNow();
         if(g.srv){ g.srv.hp = 0; g.srv.injuredUntil = Date.now() + 4 * 3600 * 1000; g.srv._injuredDown = true; }
       }
     }
@@ -1278,7 +1280,7 @@ for(var _ei = 0; _ei < enemyUnits.length; _ei++){ _wpT.push(window._raidWpProxy(
 window._tickWeaponBullets(raidOwner, dt, _wpT);
 raidOwner.tracers.length = 0;
 }
-      const nowMs = performance.now();
+      const nowMs = _simNow();
       for(let i = bullets.length - 1; i >= 0; i--){
         const b = bullets[i];
         const _prevT = (typeof b.t === 'number') ? b.t : 0;
@@ -1378,12 +1380,12 @@ _raidArmorPart = _raidPart;
       /* rev-fix-anim-state-unified: 受伤时长从 GAME_ANIMS 计算，同时设两套时间戳 */
       const _hurtAnimDef = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? GAME_ANIMS.hurt : null;
       const _hurtDurVal = _hurtAnimDef ? Math.round(_hurtAnimDef.frameCount / _hurtAnimDef.fps * 1000) : 180;
-      toU._hurtStart = performance.now();
+      toU._hurtStart = _simNow();
       toU._hurtUntil = toU._hurtStart + _hurtDurVal;
       if(toU.hp <= 0){
         toU.alive = false;
         // [v208] 移除 animName = 'idle' 的強制覆蓋，保留死亡動畫狀態機
-        toU._deathStart = performance.now();
+        toU._deathStart = _simNow();
         /* rev-fix-raid-kill-vs-down: 守卫击杀敌人 →「擊殺」，敌人击杀守卫 →「被 X 用 Y 擊倒」 */
         if(window._raidActiveBattleEntry && b.fromU && b.toU){
           var _fromHtml, _wHtml, _toHtml, _logText;
@@ -1756,15 +1758,24 @@ const hc = _hb;
     }
 
     /* rev-worldsweep: renderLoop 重寫 — 修復自由變量 sx（ReferenceError）。曳光座標一律帶 tr. 前綴。 */
-function renderLoop(){
+function renderLoop(now, fixedDt){
   if(!window._raidLiveActive) return;
   if(!page.querySelector('#raid-overlay')) return;
-  var nowP = performance.now();
-  var dt = Math.min(0.05, (nowP - lastTickTime) / 1000);
+  if(!renderLoop._simDriving){
+    renderLoop._simDriving=true;
+    /* 建立畫布時已有 lastTickTime；第一次背景心跳也包含建立後的完整一秒。 */
+    if(typeof renderLoop._lastSimAt!=='number')renderLoop._lastSimAt=lastTickTime;
+    try {
+      _advanceSimulation(typeof now==='number'?now:_simNow(),renderLoop,'_lastSimAt',50,function(stepNow,stepDt){renderLoop(stepNow,stepDt);});
+    } finally { renderLoop._simDriving=false; }
+    if(window._raidLiveActive&&!window._backgroundSimulationTick)requestAnimationFrame(renderLoop);
+    return;
+  }
+  var nowP = typeof now==='number'?now:_simNow();
+  var dt = typeof fixedDt==='number'?fixedDt:Math.min(0.05,(nowP-lastTickTime)/1000);
   lastTickTime = nowP;
   tickCombat(nowP, dt);
   var nowD = Date.now();
-  ctx.clearRect(0, 0, wrapW, wrapH);
   var _PX_PER_METER = _RAID_PX_PER_M;
   if(battleState === 'combat'){
     for(var ui = 0; ui < enemyUnits.length; ui++){
@@ -1795,6 +1806,12 @@ function renderLoop(){
       if(!_isActionAnim) u.animName = _isMoving ? 'walk' : 'idle';
     }
   }
+  /* 動畫是命中輪廓的一部分，不是裝飾；背景也必須按同一時間推進。
+     drawUnit 只讀這裡已更新的狀態，不能在可見時另算一套。 */
+  for(const u of enemyUnits){if(!u.gone)tickAnim(u,nowP);}
+  /* 移動與實彈已在上方推進；只有可見的最後一步需要畫面與 DOM。 */
+  if(!_simCanRender())return;
+  ctx.clearRect(0, 0, wrapW, wrapH);
   var _corpses = (typeof corpses !== 'undefined') ? corpses : [];
   if(_corpses.length > 0 && enemyUnits.length === 0){
     for(var ci0 = 0; ci0 < _corpses.length; ci0++){ if(_corpses[ci0].fadeStartAt === 0) _corpses[ci0].fadeStartAt = nowD + 3000; }
@@ -1831,7 +1848,7 @@ var _fps = _deathAnim ? _deathAnim.fps : 12, _frameCount = _deathAnim ? _deathAn
   if(_owner && typeof _renderBattleFX === 'function') _renderBattleFX(ctx, _owner);
   for(var bi = 0; bi < bullets.length; bi++){ if(!bullets[bi].isFast) drawBullet(bullets[bi]); }
   if (window._raidTracers) {
-     const _trNow = performance.now();
+     const _trNow = _simNow();
      for (let i = window._raidTracers.length - 1; i >= 0; i--) {
        const tr = window._raidTracers[i];
        const age = _trNow - tr.born;
@@ -1866,8 +1883,9 @@ var _fps = _deathAnim ? _deathAnim.fps : 12, _frameCount = _deathAnim ? _deathAn
     }
     if(_bub.innerHTML !== _bh) _bub.innerHTML = _bh;
   }
-  requestAnimationFrame(renderLoop);
+  /* 最外層才排程；補算與背景心跳不產生第二條動畫循環。 */
 }
+    window._raidLiveTick=function(now){renderLoop(now);};
 
     /* rev-fix-raid-remove-noise: 戰鬥開始日誌移除（無意義） */
     requestAnimationFrame(renderLoop);

@@ -54,7 +54,7 @@ window._renderStealthWorld = function(){
   const view = _stealthCanvas();if(!view) return;
   const ex = window._explore, ctx = view.ctx, W = view.W, H = view.H;
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.clearRect(0,0,W,H);
-  const sm = computeScreenMetrics(W,H), cameraX = window._exploreViewX(ex), now = performance.now();
+  const sm = computeScreenMetrics(W,H), cameraX = window._exploreViewX(ex), now = _simNow();
   const playerR = getEntityDetectableR({isPlayer:true}), worldEnemies = [];
   for(const node of ex.nodes){
     for(const ev of node.events){
@@ -109,7 +109,7 @@ window._renderExploreEnemyIndicator = function(){
   window._renderEnemyDistanceFrames([], ex.worldX, window._exploreViewX(ex), sm);
 };
 function _clearWorldEnemyCombatState(){
-  const ex = window._explore, now = performance.now();
+  const ex = window._explore, now = _simNow();
   if(!ex || !Array.isArray(ex.nodes)) return;
   for(const node of ex.nodes){
     for(const ev of node.events){
@@ -412,7 +412,7 @@ function _hasLivingPassenger(c){
 function _combatHasLiveContact(c){
   if(!c || !c.active || c.resolved) return false;
   if(c.sceneType !== 'foot') return true;
-  const now = performance.now();
+  const now = _simNow();
   if(c._hurtUntil && now < c._hurtUntil) return true;
   if(c.bullets && c.bullets.some(function(b){ return !b._resolved; })) return true;
   const p = c.allies && c.allies[0];if(!p) return true;
@@ -535,6 +535,7 @@ function preloadExploreBackgrounds(){
 
 /* ============== 伴隨載員 ============== */
 function _updatePT(){
+  if(!_simCanRender())return;
   const ex = window._explore;
   const l = ex.passengersFollowing || [];
   if(!l.length){ ex._rotationOffset = 0; ex._lastRotateAt = 0; return; }
@@ -652,7 +653,7 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
   const _fxD = document.getElementById('explore-fx');
   const _smD = window.computeScreenMetrics(_viewW(_fxD), _viewH(_fxD));
   /* 出艙事件先完成本幀車體世界採樣，艙口與後續車體投影共用同一位置。 */
-  if(_btrD && _btrD.active && typeof _btrD._updateWorldMotion === 'function') _btrD._updateWorldMotion(performance.now());
+  if(_btrD && _btrD.active && typeof _btrD._updateWorldMotion === 'function') _btrD._updateWorldMotion(_simNow());
   /* 先由車體世界位置與實車艙口比例求世界座標，屏幕只負責投影。 */
   const _renderedVehicleLengthM = _btrD && _btrD.targetW > 0 ? _btrD.targetW / _smD.bgPixelsPerMeter : window.SceneModel.vehicleLengthMeters(vid);
   const _hatchWorldX = (_btrD && typeof _btrD.vehicleWorldX === 'number' && typeof _btrD.doorOffsetRatio === 'number')
@@ -660,7 +661,7 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
     : ex.worldX;
   const _newList = [];
   let _newCount = 0;
-  const _disembarkBaseAt = performance.now();
+  const _disembarkBaseAt = _simNow();
   for(let i = 0; i < st.passengers.length; i++){
     if(_newCount >= cap) break;
     const p = st.passengers[i];
@@ -711,7 +712,7 @@ if(_rideIds && _rideIds.indexOf(srv.id) < 0) continue;
     if(_combatDisembark && _combatDisembark.allies && _combatDisembark.allies[0]) _combatDisembark.allies[0].worldX = _hatchWorldX;
     ex._cameraTransition = {
       fromWorldX: _cameraFromX, toWorldX: _hatchWorldX, viewX: _cameraFromX,
-      startAt: performance.now(), duration: DISEMBARK_CLIP_MS
+      startAt: _simNow(), duration: DISEMBARK_CLIP_MS
     };
     if(typeof heroAnim !== 'undefined') heroAnim._motionWorldX = _hatchWorldX;
   }
@@ -761,7 +762,7 @@ function _evac(){
   if(!ex.passengersFollowing || !ex.passengersFollowing.length) return;
   if(ex.evacuatingPassengers) return;
   ex.evacuatingPassengers = true;
-  ex.evacuateStartAt = performance.now();
+  ex.evacuateStartAt = _simNow();
   /* rev145: 同步 _combat.allies 的 _retreating，讓 _autoFireFoot 載員循環跳過（停止射擊） */
   const _cEvac145 = window._combat;
   const _alliesBySrvId145 = {};
@@ -990,7 +991,7 @@ const _nowRp = Date.now();
     let _animO = null;
     let _legO = null;
     let _animStartOverride = null;
-    const _perfNow = performance.now();
+    const _perfNow = _simNow();
 
     /* 所有活載員共用實際世界位移閘門；跑步旗標只決定 gait，不能憑旗標原地播放。 */
     const _curWX228 = (typeof it._renderWorldX === 'number') ? it._renderWorldX : ((typeof it.worldX === 'number') ? it.worldX : ex.worldX);
@@ -1146,7 +1147,7 @@ function _ensureCorpseVisual(corpse){
     return true;
   }
   let r = null;
-  const frame = _corpseDeathFrame(corpse, performance.now());
+  const frame = _corpseDeathFrame(corpse, _simNow());
   try { r = (typeof _renderEnemyCorpseCanvas === 'function') ? _renderEnemyCorpseCanvas(corpse.enemy,_viewH(fx),frame) : null; }
   catch(e){ r = null; }
   if(!r) return false;
@@ -1172,7 +1173,7 @@ function _generateEnemyCorpse(en, ev){
   if(!ex || !en || en.isPlayer || en.isPassenger || en.isVehicle || !en.eid) return;
   if(en.hp > 0 || en.gone || en._corpseCreated) return;
   if(typeof en.worldX !== 'number' || !isFinite(en.worldX)) return;
-  if(typeof en._deathStart !== 'number') en._deathStart = performance.now();
+  if(typeof en._deathStart !== 'number') en._deathStart = _simNow();
   en._corpseCreated = true;
   const corpse = {
     worldX: en.worldX, enemy: en, looted: !!en._lootDone, deathAt: en._deathStart,
@@ -1189,7 +1190,7 @@ function _updateCorpsesLayout(){
   if(!ex.corpses || !ex.corpses.length) return;
   const z1 = document.getElementById('zone1'), fx = document.getElementById('explore-fx');
   if(!z1 || !fx) return;
-  const now = performance.now();
+  const now = _simNow();
   for(let i = ex.corpses.length - 1; i >= 0; i--){
     const c = ex.corpses[i];
     if(!_ensureCorpseVisual(c)) continue;
@@ -1367,8 +1368,8 @@ function _trigger(ev){
   }
   if(ev.type==='search'){
     /* 搜索是可中止動作：完成前不入庫，受到實際攻擊就放棄。 */
-    _beginLootPending('search',ev,2000,performance.now());
-    if(typeof heroAnim!=='undefined'){heroAnim.name='idle';heroAnim.frame=0;heroAnim.lastUpdate=performance.now();}
+    _beginLootPending('search',ev,2000,_simNow());
+    if(typeof heroAnim!=='undefined'){heroAnim.name='idle';heroAnim.frame=0;heroAnim.lastUpdate=_simNow();}
   } else if(ev.type==='empty') ev.cleared = true;
 }
 
@@ -1544,7 +1545,7 @@ pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無�
     if(state.player.hp > 0) state.player.hp = 0;
     state.player.deadUntil = Date.now() + 60000;
     ex.mode = 'dead';
-    ex.deadUntil = performance.now() + 60000;
+    ex.deadUntil = _simNow() + 60000;
     for(var ci2 = ex.corpses.length - 1; ci2 >= 0; ci2--){ try{ ex.corpses[ci2].wrap.remove(); }catch(e){} }
     ex.corpses = [];
     ex._corpseLootTriggered = false;
@@ -1781,7 +1782,7 @@ function _tick(now){
   _updateExploreCameraTransition(now);
 if(window._sweepLock) return; /* rev-sweep-freeze */
 if(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep) return; /* rev-sweep-bossfix2 */
-  const _fg = (typeof currentTab === 'undefined') || currentTab === 'explore';
+  const _fg = _simCanRender() && ((typeof currentTab === 'undefined') || currentTab === 'explore');
   _tickPassengerWorld(now);
   if(typeof _cleanupDeadEvents === 'function') _cleanupDeadEvents();
   /* 背景 dirty 與人物治療分開處理；治療只鎖移動，不凍結世界渲染。 */
@@ -2134,8 +2135,10 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
       }
     }
   }
-  window._renderStealthWorld();
-  window._renderExploreEnemyIndicator();
+  if(_fg){
+    window._renderStealthWorld();
+    window._renderExploreEnemyIndicator();
+  }
   if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){
     ex._lastSaveAt = now;
     _syncExploreWorld();

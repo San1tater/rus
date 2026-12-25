@@ -958,7 +958,7 @@ const BTRSupport = {
     spawnTracer(x, y, speed, type, layerOrder, angleDeg){
       /* rev-fix-mg-tracer: 机枪曳光长度 40→60、宽度 1.5→2，随速度提升更明显 */
       this.tracers.push({
-        startX: x, startY: y, born: performance.now(),
+        startX: x, startY: y, born: _simNow(),
         speed: speed,
         len: type === 'cannon' ? 80 : 60,
         width: type === 'cannon' ? 3 : 2,
@@ -1053,7 +1053,7 @@ const BTRSupport = {
     } catch(e){ this._ammoSnap = null; }
 
     this.active = true;
-    this.startTime = performance.now();
+    this.startTime = _simNow();
     this.x = -1.5;
     const bossAtStart = (window.BossModule && window.BossModule.battle) ? window.BossModule.battle : null;
     this.sessionOwner = (bossAtStart && bossAtStart.sweep) ? 'boss' : 'explore';
@@ -1080,6 +1080,7 @@ const BTRSupport = {
     this._engagedBraking = false;
     this._driveLastYOffset = 0;
     this._lastTick = null;
+    this._simLastTick = this.startTime;
     this.phase = 'enter';
     this.phaseT = 0;
     this.yOffset = 0; this.doorOpen = 0; this.shakeX = 0; this.shakeY = 0; this.sinkOffset = 0;
@@ -1184,7 +1185,18 @@ const BTRSupport = {
 
   _loop(t){
     if(!this.active) return;
-    const now = performance.now();
+    if(!this._simDriving){
+      this._simDriving=true;
+      const realNow=typeof t==='number'?t:_realNow();
+      try {
+        _advanceSimulation(realNow,this,'_simLastTick',50,function(stepNow){this._loop(stepNow);return this.active;}.bind(this));
+      } finally { this._simDriving=false; }
+      if(this.active&&!window._backgroundSimulationTick){
+        const self=this;this.raf=requestAnimationFrame(function(time){self._loop(time);});
+      }
+      return;
+    }
+    const now = typeof t==='number'?t:_simNow();
     const el = (now - this.startTime) / 1000;
     this._update(el, now);
     this._updateWorldMotion(now);
@@ -1200,11 +1212,8 @@ const BTRSupport = {
     }
     const ownsScene = (typeof currentTab === 'undefined' || currentTab === 'explore') ||
       (currentTab === 'combat' && window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep);
-    if(ownsScene) this._render(now);
-    if(this.active){
-      const self = this;
-      this.raf = requestAnimationFrame(function(t){ self._loop(t); });
-    }
+    if(_simCanRender()&&ownsScene) this._render(now);
+    /* 最外層才安排下一幀；補算步驟不建立額外循環。 */
   },
 
   _setPhase(phase, now){
@@ -1213,7 +1222,7 @@ const BTRSupport = {
     this.phase = phase;
     if(this._disembarkPlan && this._disembarkPlan.playerDone && this._disembarkPlan.readyIds.size >= this._disembarkPlan.ids.length && phase !== 'exit' && phase !== 'wreckPause') this._disembarkPlan = null;
     this.phaseT = 0;
-    this._phaseStartedAt = now == null ? performance.now() : now;
+    this._phaseStartedAt = now == null ? _simNow() : now;
     this._onPhaseEnter(phase);
     if(phase === 'wreck'){
       this.wreckStartTime = this._phaseStartedAt;
@@ -1377,7 +1386,7 @@ const BTRSupport = {
     if(this.phase === 'wreck' || this.phase === 'wreckPause') return;
     this.phase = 'wreckPause';
     this.phaseT = 0;
-    this._phaseStartedAt = performance.now();
+    this._phaseStartedAt = _simNow();
     this.wreckPauseStart = this._phaseStartedAt;
     this.wreckPauseDuration = 2000;
     this._disembarkReadyAt = null;
@@ -1397,7 +1406,7 @@ const BTRSupport = {
     /* 掃蕩不進入一般撤離下車相位，結束只能由 Boss 的 sweepOut 驅動。 */
     if(window._isBossSweep && window._isBossSweep()) return;
     if(this.phase === 'wreck' || this.phase === 'wreckPause' || this.phase === 'lift' || this.phase === 'exit' || this.phase === 'leave') return;
-    this._setPhase('lift', performance.now());
+    this._setPhase('lift', _simNow());
     for(let i = 0; i < this.muzzles.length; i++){
       this.muzzles[i].nextFireAt = Infinity;
     }
@@ -1939,7 +1948,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       if(typeof hasSkillEffect !== 'function' || !isEffective('vehicleLowSpeedFire')) return 0;
       return road > 0 ? Math.min(1, this._movingFireSpeed() / road) : 0;
     }
-    if(this._sManeuverReady(performance.now())) return road > 0 ? Math.min(1, this._offroadSpeed() / road) : 1;
+    if(this._sManeuverReady(_simNow())) return road > 0 ? Math.min(1, this._offroadSpeed() / road) : 1;
     return 1;
   },
 
@@ -2327,7 +2336,7 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
 _suspend(){
     if(!this.active) return null;
     const s = {
-      at: performance.now(),
+      at: _simNow(),
       sessionOwner: this.sessionOwner,
       vehicleId: this.vehicleId, startTime: this.startTime,
       phase: this.phase, phaseT: this.phaseT,
@@ -2373,7 +2382,7 @@ _suspend(){
     const s = this._suspended;
     if(!s) return false;
     this._suspended = null;
-    const gap = performance.now() - s.at;
+    const gap = _simNow() - s.at;
     this.sessionOwner = s.sessionOwner || 'explore';
     this.vehicleId = s.vehicleId;
     this.startTime = s.startTime + gap;
@@ -2408,11 +2417,11 @@ _suspend(){
     this.killCount = s.killCount || 0; this.weaponKills = s.weaponKills || {};
     this._finished = s._finished; this._supportReported = !!s._supportReported; this._cannonFirstShotDone = s._cannonFirstShotDone || {};
     this._snap = s._snap; this._ammoSnap = s._ammoSnap; this._disembarked = s._disembarked; this._rosterIds = s._rosterIds; this._disembarkPlan = s.disembarkPlan || null;
-    this.lastTickSec = s.lastTickSec; this._lastTick = performance.now();
+    this.lastTickSec = s.lastTickSec; this._lastTick = _simNow(); this._simLastTick = _realNow();
     this.wreckPauseStart = s.wreckPauseStart ? s.wreckPauseStart + gap : s.wreckPauseStart;
     this.wreckPauseDuration = s.wreckPauseDuration;
     this.wreckStartTime = s.wreckStartTime ? s.wreckStartTime + gap : s.wreckStartTime;
-    this._lastWreckTick = performance.now();
+    this._lastWreckTick = _simNow();
     this._wreckStartYOffset = s._wreckStartYOffset;
     for(const m of this.muzzles){
       if(isFinite(m.nextFireAt)) m.nextFireAt += gap;
@@ -2425,7 +2434,7 @@ _suspend(){
     if(s.combat && (!window._combat || !window._combat.active)){
       window._combat = s.combat;
       window._combatActive = s.combatActive;
-      s.combat.lastTick = performance.now();
+      s.combat.lastTick = _simNow();
     }
     if(window._explore){
       if(s.exMode) window._explore.mode = s.exMode;
@@ -2445,7 +2454,7 @@ _suspend(){
     if(this.phase === 'sweepOut') return;
     this.phase = 'sweepOut';
     this.phaseT = 0;
-    this._phaseStartedAt = performance.now();
+    this._phaseStartedAt = _simNow();
     this.doorOpen = 0;
     this.playerClipH = 0;
     this.playerXOffset = 0;

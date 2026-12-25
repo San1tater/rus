@@ -17,6 +17,7 @@ const BOSS_UNIT_CENTER = 0.6076;
 let battle = null;
 let _battleLoopSerial = 0;
 function _queueBattleLoop(serial){
+  if(window._backgroundSimulationTick || (battle && battle._simDriving)) return;
   requestAnimationFrame(function(now){ battleLoop(now,serial); });
 }
 
@@ -654,7 +655,7 @@ function renderBattleJoystick(z2){
     stick.style.top = (radius + dy) + 'px';
     stick.style.transform = 'translate(-50%,-50%)';
     battle.moveDir = dx / radius;
-    var _joyLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(performance.now()) : 0;
+    var _joyLock = (typeof window._battleMoveLock === 'function') ? window._battleMoveLock(_simNow()) : 0;
     if(battle.moveDir < 0 && battle.consuming && _joyLock < 2) interruptHeal(); /* rev-move-lock-graded: 前進等待，後退才中斷；受擊硬鎖不中斷 */
   }
   function end(e){
@@ -724,7 +725,7 @@ function refreshBattleControlsLive(){
     if(_label !== _bclPrev.label){ fb.textContent = _label; _bclPrev.label = _label; }
   }
   if(hb){
-    const now = performance.now();
+    const now = _simNow();
     const canHeal = !battle.consuming && !battle.reloading && now >= (battle.healDisabledUntil || 0) && battle.playerHp < battle.playerMaxHp;
     if(canHeal !== _bclPrev.heal){ hb.classList.toggle('disabled', !canHeal); _bclPrev.heal = canHeal; }
   }
@@ -833,8 +834,8 @@ function switchBattleWeapon(slot){
       battleHeroAnim.name = _swAnim;
       battleHeroAnim.frame = 0;
     }
-    battleHeroAnim.lastUpdate = performance.now();
-    battleHeroAnim.forcedEnd = performance.now() + _swDur;
+    battleHeroAnim.lastUpdate = _simNow();
+    battleHeroAnim.forcedEnd = _simNow() + _swDur;
   }
   renderBattleControls(document.getElementById('zone3'));
 }
@@ -862,7 +863,7 @@ function startPlayerFire(){
     battle._healToken = (battle._healToken || 0) + 1;
     battle.consuming = false;
     battle.autoHealing = false;
-    const now = performance.now();
+    const now = _simNow();
     if(now >= (battle.healDisabledUntil || 0)){
       battle.healDisabledUntil = now + 2000;
     }
@@ -872,7 +873,7 @@ function startPlayerFire(){
   const wdef = battle.weapon && battle.weapon.def;
   const rpm = (wdef && wdef.rpm) ? wdef.rpm : 600;
   const cdMs = 60000 / rpm;
-  const now = performance.now();
+  const now = _simNow();
   if(now - (battle.lastManualClick || 0) < cdMs) return;
   battle.lastManualClick = now;
 
@@ -929,7 +930,7 @@ function autoSwitchOnNoAmmo(){
 }
 
 window._bossPlayerWeaponForTarget = function(){
-  const selected = window._playerWeaponForTargets(battle, null, performance.now());
+  const selected = window._playerWeaponForTargets(battle, null, _simNow());
   return selected ? selected.weapon : null;
 };
 
@@ -950,11 +951,11 @@ function triggerReload(){
   if(battleHeroAnim.name !== 'reload'){
     battleHeroAnim.name = 'reload';
     battleHeroAnim.frame = 0;
-    battleHeroAnim.lastUpdate = performance.now();
+    battleHeroAnim.lastUpdate = _simNow();
   }
   const _reloadAnim = GAME_ANIMS.reload;
   const _reloadMs = _reloadAnim ? Math.round((_reloadAnim.frameCount / _reloadAnim.fps) * 1000) : 1000;
-  battleHeroAnim.forcedEnd = performance.now() + _reloadMs;
+  battleHeroAnim.forcedEnd = _simNow() + _reloadMs;
   const currentSlot = battle.weaponSlot;
   setTimeout(function(){
     if(!battle || !battle.active) return;
@@ -988,7 +989,7 @@ if(!switched){ battle.firing = false; battle.burstLeft = 0; }
 return false;
 }
 }
-battle.shotLockUntil = performance.now() + 350;
+battle.shotLockUntil = _simNow() + 350;
 /* rev-fix-boss-throw-anim: 投擲復用近戰 attack_melee */
 {
 const _isThrow = (battle.weaponSlot === 'throwable');
@@ -999,21 +1000,21 @@ const _amDur = _amAnim ? Math.round(_amAnim.frameCount / _amAnim.fps * 1000) : 6
 if(battle.weaponSlot === 'secondary'){
 battleHeroAnim.name = 'fire_secondary';
 battleHeroAnim.frame = 0;
-battleHeroAnim.lastUpdate = performance.now();
-battleHeroAnim.forcedEnd = performance.now() + 350;
+battleHeroAnim.lastUpdate = _simNow();
+battleHeroAnim.forcedEnd = _simNow() + 350;
 } else if(_isMelee || _isThrow){
 battleHeroAnim.name = 'attack_melee';
 battleHeroAnim.frame = 0;
-battleHeroAnim.lastUpdate = performance.now();
-battleHeroAnim.forcedEnd = performance.now() + _amDur;
+battleHeroAnim.lastUpdate = _simNow();
+battleHeroAnim.forcedEnd = _simNow() + _amDur;
 } else {
 battleHeroAnim.name = 'fire_primary';
 battleHeroAnim.frame = 0;
-battleHeroAnim.lastUpdate = performance.now();
-battleHeroAnim.forcedEnd = performance.now() + 350;
+battleHeroAnim.lastUpdate = _simNow();
+battleHeroAnim.forcedEnd = _simNow() + 350;
 }
 }
-const _effectiveMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(battle, performance.now()) : (battle.fireMode || '點射');
+const _effectiveMode = (typeof _getFireChainMode === 'function') ? _getFireChainMode(battle, _simNow()) : (battle.fireMode || '點射');
 /* ═══ rev-bossbox: 槍彈走統一武器核心（aimY/aimZ 幾何瞄準 + 散佈 → 部位） ═══ */
 if(def.cal){
 if(battle.ammoInMag <= 0){ triggerReload(); return false; }
@@ -1039,6 +1040,8 @@ window._weaponFire({
 owner: battle,
 weaponId: _wId,
 ammoId: _aId,
+ammoRarity: _aRar,
+penMM: ammoPenMM,
 target: battle.bossTarget,
 startX: battle.playerWorldX,
 startY: 1.3,
@@ -1128,7 +1131,7 @@ if(!_parS) return false;
 const _dirS = (_aimWXS >= _wsxS) ? 1 : -1;
 const _landS = _wsxS + _dirS * _parS.vx * _parS.T;
 const _amS = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee) ? GAME_ANIMS.attack_melee : null;
-const _relS = performance.now() + (_amS ? Math.round(5 / _amS.fps * 1000) : 357);
+const _relS = _simNow() + (_amS ? Math.round(5 / _amS.fps * 1000) : 357);
 const _txS = _mS.px + (_landS - battle.playerWorldX) / _mS.srw * (1 - _mS.px);
 const _gDS = def, _gRS = w.rarity || '一般', _gWS = w;
 battle.bullets.push({
@@ -1220,7 +1223,7 @@ function manualHeal(){
   if(battle.settling) return;
   stopBattleMovement();
   if(battle.consuming || battle.reloading) return;
-  if(performance.now() < (battle.healDisabledUntil || 0)) return;
+  if(_simNow() < (battle.healDisabledUntil || 0)) return;
   if(battle.playerHp >= battle.playerMaxHp) return;
   const item = findNextConsumable();
   if(!item) return;
@@ -1233,8 +1236,8 @@ function manualHeal(){
   if(typeof battleHeroAnim !== 'undefined'){
     battleHeroAnim.name = 'heal_melee';
     battleHeroAnim.frame = 0;
-    battleHeroAnim.lastUpdate = performance.now();
-    battleHeroAnim.forcedEnd = performance.now() + 2100;
+    battleHeroAnim.lastUpdate = _simNow();
+    battleHeroAnim.forcedEnd = _simNow() + 2100;
     battleHeroAnim.healItem = item.id;
     /* rev-fix-preload-heal-item-boss */
     if(typeof getHeroImg === 'function'){
@@ -1303,7 +1306,7 @@ function _syncBattleActorGeometry(){
   updateFighterPos();
 }
 
-function battleLoop(now,serial){
+function battleLoop(now,serial,fixedDt){
 if(!battle||serial!==battle._loopSerial)return;
 if(battle&&battle._corpseAnimUntil){
   if(now<battle._corpseAnimUntil){
@@ -1317,6 +1320,17 @@ if(battle&&battle._corpseAnimUntil){
 }
 if(!battle) return;
 if(currentTab!=='combat'){battle.lastTime=now;_queueBattleLoop(serial);return;}
+if(!battle._simDriving){
+  battle._simDriving=true;
+  try {
+    _advanceSimulation(now,battle,'lastTime',50,function(stepNow,stepDt){
+      battleLoop(stepNow,serial,stepDt);
+      return !!battle&&serial===battle._loopSerial&&battle.active;
+    });
+  } finally { if(battle)battle._simDriving=false; }
+  if(battle&&serial===battle._loopSerial)_queueBattleLoop(serial);
+  return;
+}
 /* 備彈自動補位 / 空匣自動裝填 */
 if(!battle.settling && battle.weapon && battle.weapon.def && battle.weapon.def.cal){
 if(!battle.ammoRef || battle.ammoRef.count <= 0){
@@ -1332,7 +1346,7 @@ triggerReload();
 }
 }
 if(!battle.active) return;
-const dt = Math.min(0.05, Math.max(0, (now - battle.lastTime) / 1000));
+const dt = typeof fixedDt==='number'?fixedDt:Math.min(0.05,Math.max(0,(now-battle.lastTime)/1000));
 battle.lastTime = now;
 _syncBattleActorGeometry();
 if(battle.sweep){ _sweepBattleTick(now, dt); _queueBattleLoop(serial); return; }
@@ -1375,7 +1389,7 @@ battle.px = (typeof EXPLORE_HERO_X_RATIO === 'number') ? EXPLORE_HERO_X_RATIO : 
 const _srw = battle.sm.screenRightWorld || 4.2;
 battle.bx = battle.px + (battle.bossWorldX - battle.playerWorldX) / _srw * (1 - battle.px);
 battle.bgPixelsPerMeter = battle.sm.bgPixelsPerMeter || 88;
-renderBossStrata(document.getElementById('zone1'), battle, now);
+if(_simCanRender())renderBossStrata(document.getElementById('zone1'), battle, now);
 }
 /* rev-anim-single-clock: 幀唯一擁有者 = updateBattleHeroAnim（依當前動畫自身 fps）。
    舊版 _walkFrame 恆以 walk.fps(10) 推進，updateBattleHeroAnim 再依 run.fps(16) 推一次，
@@ -1416,12 +1430,11 @@ if(typeof updateBossBullets === 'function') updateBossBullets(dt);
 if(!battle) return;
 /* 煙火只更新一次；繪製由 renderBossBattleCanvas 單層完成，避免同粒子重疊。 */
 if(window.MuzzleFX)window.MuzzleFX.update(dt);
-updateFighterPos();
+if(_simCanRender())updateFighterPos();
 updateBattleHeroAnim(now);
 updateBattleBossAnim(now);
 if(!battle) return;
-renderBattleHeroCanvas();
-renderBossBattleCanvas();
+if(_simCanRender()){renderBattleHeroCanvas();renderBossBattleCanvas();}
 /* 狀態條寬度 */
 const _hhp = document.getElementById('hero-hp'), _hap = document.getElementById('hero-ap');
 const _bhp = document.getElementById('boss-hp'), _bap = document.getElementById('boss-ap'), _bsh = document.getElementById('boss-shield');
@@ -1432,9 +1445,11 @@ if(_bap) _bap.style.width = Math.max(0, battle.bossArmor / battle.bossMaxArmor *
 if(_bsh && battle.shieldMaxHp > 0) _bsh.style.width = Math.max(0, battle.shieldHp / battle.shieldMaxHp * 100) + '%';
 /* rev-fire-live: 每幀重算攻擊／治療可用性 —— 射程與發現狀態連續變化，
    離散事件重算會讓玩家走進射程後按鈕仍灰。DOM 寫入已在函式內做變更偵測。 */
-refreshBattleControlsLive();
-try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
-if(window.BossDoorways) window.BossDoorways.updateUI(battle);
+if(_simCanRender()){
+  refreshBattleControlsLive();
+  try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
+  if(window.BossDoorways) window.BossDoorways.updateUI(battle);
+}
 if(window._bossExtractionTick)window._bossExtractionTick(now);
 _queueBattleLoop(serial);
 }
@@ -1526,13 +1541,13 @@ function startBossBattle(bid, opts){
   battle._lastFaceFlip = false;
   battle._attackTarget = null;
   battleHeroAnim.frame = 0;
-  battleHeroAnim.lastUpdate = performance.now();
+  battleHeroAnim.lastUpdate = _simNow();
   battleHeroAnim.forcedEnd = 0;
   battleHeroAnim.eqSlot = null;
   battleHeroAnim.healItem = null;
   battleBossAnim.name = 'idle';
   battleBossAnim.frame = 0;
-  battleBossAnim.lastUpdate = performance.now();
+  battleBossAnim.lastUpdate = _simNow();
   battleBossAnim.forcedEnd = 0;
   if(battle.sweep){
     battle.weapon = null; battle.weaponSlot = null;
@@ -1593,7 +1608,7 @@ function startBossBattle(bid, opts){
   }
   /* 場景已建立後再切換會話，避免舊探索事件與即時堆疊進入 Boss 區域一。 */
   if(window.CombatFeedback && typeof window.CombatFeedback.begin === 'function') window.CombatFeedback.begin('boss');
-  battle.lastTime = performance.now();
+  battle.lastTime = _simNow();
   battle._loopSerial = ++_battleLoopSerial;
   _syncBattleActorGeometry();
   try{ if(window._bossOffscreenUpdate) window._bossOffscreenUpdate(); }catch(e){}
@@ -1622,7 +1637,7 @@ function startBossBattle(bid, opts){
   if(cvs.width !== W || cvs.height !== H){ cvs.width = W; cvs.height = H; }
   var ctx = cvs.getContext('2d');
   ctx.clearRect(0, 0, W, H);
-  var nowMs = performance.now();
+  var nowMs = _simNow();
   var _chf = (typeof CHAR_HEIGHT_FACTOR === 'number') ? CHAR_HEIGHT_FACTOR : 0.58;
   var _phm = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
   var _ppm = (typeof battle.bgPixelsPerMeter === 'number' && battle.bgPixelsPerMeter > 0) ? battle.bgPixelsPerMeter : H * _chf / _phm;
@@ -1671,7 +1686,7 @@ function startBossBattle(bid, opts){
    * spawnHitFx 只負責畫傷害數字；火花如需獨立顯示，應在結算點（applyBossDamage / tryHitPlayer）單獨觸發。 */
 
   /* 独立 rAF（Boss 战没有统一 tick 帧循环处理 bullets 绘制） */
-  let _bossFxLastTime = performance.now();
+  let _bossFxLastTime = _simNow();
   function _bossBulletFxLoop(){
     requestAnimationFrame(_bossBulletFxLoop);
     if(!battle || !battle.active){
@@ -1679,7 +1694,7 @@ function startBossBattle(bid, opts){
       if(cvs && cvs.parentNode) cvs.parentNode.removeChild(cvs);
       return;
     }
-    var now = performance.now();
+    var now = _simNow();
     var dt = Math.min(0.05, Math.max(0, (now - _bossFxLastTime) / 1000));
     _bossFxLastTime = now;
     if(typeof _tickBattleFX === 'function') _tickBattleFX(battle, dt);

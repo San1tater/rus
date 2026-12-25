@@ -1066,8 +1066,10 @@ function initStrataRuntime(G) {
       }
       function coverDefinition(cover) {
         var def = META[cover.a];
+        /* META 已是世界公尺；CoverSystem.render 才統一乘人物尺寸係數。
+           若在此先乘 GEO.SIZE_K，碰撞、槽位與畫面會一起被二次放大。 */
         return { id: cover.id, asset: cover.a, worldX: cover.x,
-          width: def.w * GEO.SIZE_K, height: def.h * GEO.SIZE_K, depth: 'walk' };
+          width: def.w, height: def.h, depth: 'walk' };
       }
       for (var i = 0; i < rt.nodes.length; i++) {
         var n = rt.nodes[i], evs = [];

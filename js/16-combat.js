@@ -30,7 +30,7 @@ const FOOT_RANGE_DEFAULT = 15;
 
 function _notePassengerDown(unit, now){
   if(!unit) return;
-  const at = (typeof now === 'number') ? now : performance.now();
+  const at = (typeof now === 'number') ? now : _simNow();
   unit._injuredDown = true;
   if(!unit._deathStart) unit._deathStart = at;
   if(unit.srv){
@@ -338,7 +338,7 @@ window.MuzzleFX = {
       for(let j = 0; j < 3; j++){
         blobs.push({ ox: (Math.random() - 0.5) * 8 * scale, oy: (Math.random() - 0.5) * 8 * scale, r: (12 + Math.random() * 4) * scale });
       }
-      this.fireFx.push({ x: _baseX + 12 * scale * _ac, y: _baseY + 12 * scale * _as, startTime: performance.now(), blobs: blobs, _owner: _owner, _world: _world, _fallback: _fallback });
+      this.fireFx.push({ x: _baseX + 12 * scale * _ac, y: _baseY + 12 * scale * _as, startTime: _simNow(), blobs: blobs, _owner: _owner, _world: _world, _fallback: _fallback });
     }
   },
   update: function(dt){
@@ -351,7 +351,7 @@ window.MuzzleFX = {
       p.life -= p.rate * dt;
       if(p.life <= 0) this.smokes.splice(i, 1);
     }
-    const nowMs = performance.now();
+    const nowMs = _simNow();
     for(let i = this.fireFx.length - 1; i >= 0; i--){
       if(nowMs > this.fireFx[i].startTime + 60) this.fireFx.splice(i, 1);
     }
@@ -406,7 +406,7 @@ window.MuzzleFX = {
       }
       ctx.restore();
     }
-    const nowMs = performance.now();
+    const nowMs = _simNow();
     for(let i = 0; i < this.fireFx.length; i++){
       const f = this.fireFx[i];
       if(owner && f._owner !== owner) continue;
@@ -468,7 +468,7 @@ function _start(cfg){
   const cw = z1 ? _viewW(z1) : 400;
   const ch = z1 ? _viewH(z1) : 500;
   const sm = computeScreenMetrics(cw, ch);
-  const now = performance.now();
+  const now = _simNow();
   const pf = (cfg.firstSide === 'player');
 
   window._combat = {
@@ -1136,7 +1136,7 @@ function _clearCombatAim(c,now){
 function _cleanup(){
 /* rev-arm45: 不清除 dead —— 舊版把倒地重置成 walk，玩家/守衛會「站著不動」。 */
 const oldCombat = window._combat;
-_clearCombatAim(oldCombat,performance.now());
+_clearCombatAim(oldCombat,_simNow());
 if(oldCombat && window.CoverSystem){
   const _allies = Array.isArray(oldCombat.allies) ? oldCombat.allies : [];
   const _enemies = Array.isArray(oldCombat.enemies) ? oldCombat.enemies : [];
@@ -1157,7 +1157,7 @@ if(legacyFl) legacyFl.remove();
 if(typeof heroAnim !== 'undefined' && heroAnim.name !== 'walk' && heroAnim.name !== 'idle' && heroAnim.name !== 'dead'){
 heroAnim.name = 'walk';
 heroAnim.frame = 0;
-heroAnim.lastUpdate = performance.now();
+heroAnim.lastUpdate = _simNow();
 }
 }
 
@@ -1192,17 +1192,26 @@ function _updateEnemyVx(c, dt){
 }
 
 
-function _loop(now){
+function _loop(now, fixedDt){
   const c = window._combat;
   if(!c) return;
   /* 真人 Boss 編組由 battleLoop 驅動；舊探索 rAF 不得接管或注入舊事件。 */
   if(c.sceneType === 'boss') return;
   if(!c.active){ _cleanup(); return; }
+  if(!c._simDriving){
+    c._simDriving = true;
+    try {
+      _advanceSimulation(now, c, 'lastTick', 50, function(stepNow, stepDt){
+        _loop(stepNow, stepDt);
+        return window._combat === c && c.active;
+      });
+    } finally { c._simDriving = false; }
+    if(c.active && !window._backgroundSimulationTick) requestAnimationFrame(_loop);
+    return;
+  }
 
-  /* rev145: 允許在背景繼續戰鬥，僅跳過渲染 */
-
-
-  const dt = Math.min(0.05, Math.max(0, (now - c.lastTick) / 1000));
+  /* 背景只省渲染；固定小步保留完整經過時間。 */
+  const dt = typeof fixedDt === 'number' ? fixedDt : Math.min(0.05, Math.max(0, (now - c.lastTick) / 1000));
   c.lastTick = now;
 
   if(!c.resolved){
@@ -1257,12 +1266,11 @@ function _loop(now){
     }
   }
 
-  if(typeof currentTab === 'undefined' || currentTab === 'explore' || c.sweep){
+  if(_simCanRender() && (typeof currentTab === 'undefined' || currentTab === 'explore' || c.sweep)){
     _render();
     _renderFrames();
   }
-
-  requestAnimationFrame(_loop);
+  /* 下一次 rAF 只由最外層排程，補算步驟不得各自建立循環。 */
 }
 
 function _playHurt(now){
@@ -1462,7 +1470,7 @@ function _syncWorldEnemies(now){
         }
         if(!discovered) continue;
         window._setEnemyEvent(en, ev);
-        if(typeof en._nextFireAt !== 'number') en._nextFireAt = performance.now() + 600;
+        if(typeof en._nextFireAt !== 'number') en._nextFireAt = _simNow() + 600;
         c.enemies.push(en);
         _activeSet.add(en);
       }
@@ -1801,7 +1809,7 @@ if(!it)return null;
 /* rev-passenger-muzzle-pose: 動作姿勢以戰鬥 ally 為權威，不讀渲染快取。
    開火瞬間 _renderPass 尚未更新 it._lastAnimN / it.animFrame，讀 it 會拿到開火前姿勢。
    移動（walk / run）仍讀 it：由世界位移逐幀推導，無事件時序問題。 */
-var now=performance.now(),an,fi=0;
+var now=_simNow(),an,fi=0;
 if(a._injuredDown||a.hp<=0){an='dead';fi=it.animFrame|0;}
 else if(a._reloadEnd&&now<a._reloadEnd){an='reload';fi=Math.floor(Math.max(0,now-(a._reloadAnimStart||now))/(1000/R.fps('reload')));}
 else if(a._fireAnimUntil&&a._fireAnimUntil>now){an='fire_primary';fi=Math.floor(Math.max(0,now-(a._fireAnimStart||now))/(1000/R.fps('fire_primary')));}
@@ -1830,7 +1838,7 @@ var sx=(EXPLORE_HERO_X_RATIO+(rel/(sm.screenRightWorld||2))*(1-EXPLORE_HERO_X_RA
 var _rpgL=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
 var aw=(isRPG&&e.hasRPG&&_rpgL&&_rpgL.w)?{id:_rpgL.w,slot:'primary'}:_pmActiveWeapon(e);
 if(!aw)return{x:sx/W,y:0.55};
-var now=performance.now();
+var now=_simNow();
 var as=(typeof getUnitAnimState==='function')?getUnitAnimState(e,now):{name:'idle',startTime:now};
 var an=(as.name==='death')?'dead':as.name;
 var fi=Math.floor(Math.max(0,now-as.startTime)/(1000/R.fps(an)));
@@ -1943,12 +1951,17 @@ function _firePlayer(p, t, now, w){
     const _shotFxP=_shotMuzzleFx(p,window._unitFaceTarget(p,t),w.id,mz);
     if(window.MuzzleFX) window.MuzzleFX.spawn(mz.x * (_fxElP? _fxElP.clientWidth : 400), mz.y * (_fxElP? _fxElP.clientHeight : 500), w.def.type === '機槍' ? 1.2 : 1.0, false, 'explore', window._unitShotDirection(p,t), _shotFxP.world, _shotFxP.angle);
     const _burstCountF = (c._chainShots || 1);
+    const _shotAmmoF = (c._playerMag && c._playerMag.ammoRef) ? {
+      id:c._playerMag.ammoRef.id, rarity:c._playerMag.ammoRef.rarity, def:c._playerMag.ammoRef.def
+    } : null;
     if(window.CoverSystem) window.CoverSystem.noteShot(p, t, c._playerMag.inMag + 1);
     window._weaponFire({
       owner: c,
       skillOwner: 'player',
       weaponId: w.id,
-      ammoId: (c._playerMag && c._playerMag.ammoRef) ? c._playerMag.ammoRef.id : null,
+      ammoId: _shotAmmoF ? _shotAmmoF.id : null,
+      ammoRarity: _shotAmmoF ? _shotAmmoF.rarity : '一般',
+      penMM: _shotAmmoF && _shotAmmoF.def ? (_shotAmmoF.def.penMM || 0) : (w.def.penMM || 0),
       target: t,
       attacker: p,
       startX: p.worldX,
@@ -1961,7 +1974,7 @@ function _firePlayer(p, t, now, w){
       guidanceMode: 'none',
       onHit: function(hitX, hitY, tgt){
         if(!tgt || tgt.hp <= 0) return;
-        const a2 = c._playerMag && c._playerMag.ammoRef;
+        const a2 = _shotAmmoF;
         const r = _resolveSingleAttack({
           ammoId: a2 ? a2.id : null,
           ammoRarity: a2 ? a2.rarity : '一般',
@@ -1976,8 +1989,8 @@ function _firePlayer(p, t, now, w){
         _reportCombatOutcome(tgt, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { result:r });
         if(tgt.hp > 0){
           const _hurtDurP = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? Math.round(GAME_ANIMS.hurt.frameCount / GAME_ANIMS.hurt.fps * 1000) : 500;
-          tgt._hurtStart = performance.now();
-          tgt._hurtUntil = performance.now() + _hurtDurP;
+          tgt._hurtStart = _simNow();
+          tgt._hurtUntil = _simNow() + _hurtDurP;
         }
         if(tgt.hp <= 0){
           const _en = (typeof ENEMIES !== 'undefined' && ENEMIES[tgt.eid]) ? ENEMIES[tgt.eid].name : tgt.eid;
@@ -2120,7 +2133,7 @@ taken++;
     a._magazine.def = firstAmmo.def;
     if(a._magInit){
       a._reloadEnd = now + 1000;
-      a._reloadAnimStart = performance.now();
+      a._reloadAnimStart = _simNow();
       if(a.srv){ a.srv._standStart = Date.now(); a.srv._standUntil = Date.now() + 150; }
       return;
     }
@@ -2134,7 +2147,7 @@ taken++;
 
   /* rev-fix-passenger-anim-dur: 时长从 GAME_ANIMS.fire_primary 计算，改 fps/帧数时自动跟随，
    * 避免 v314 引入的「载员 busy 静止」因动画缩短而误判。 */
-  const _perfNow = performance.now();
+  const _perfNow = _simNow();
   const _wallNow = Date.now();
   const _fpAnimDef = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.fire_primary) ? GAME_ANIMS.fire_primary : null;
   const _fpDur = _fpAnimDef ? Math.round(_fpAnimDef.frameCount / _fpAnimDef.fps * 1000) : 250;
@@ -2163,6 +2176,8 @@ taken++;
       skillOwner: 'ally',
       weaponId: w.id,
       ammoId: am.id,
+      ammoRarity: am.rarity,
+      penMM: am.def ? (am.def.penMM || 0) : 0,
       target: t,
       attacker: a,
       startX: a.worldX,
@@ -2190,8 +2205,8 @@ taken++;
         _reportCombatOutcome(tgt, '-' + shown + (crit ? '!' : ''), crit ? 'crit' : (r.hpLost > 0 ? '' : 'armor'), { hitWorldX: hitX, hitWorldY: hitY, result:r });
         if(tgt.hp > 0){
           const _hurtDurPs = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.hurt) ? Math.round(GAME_ANIMS.hurt.frameCount / GAME_ANIMS.hurt.fps * 1000) : 500;
-          tgt._hurtStart = performance.now();
-          tgt._hurtUntil = performance.now() + _hurtDurPs;
+          tgt._hurtStart = _simNow();
+          tgt._hurtUntil = _simNow() + _hurtDurPs;
         }
         if(tgt.hp <= 0){
           const eName = (typeof ENEMIES !== 'undefined' && ENEMIES[tgt.eid]) ? ENEMIES[tgt.eid].name : tgt.eid;
@@ -2323,7 +2338,7 @@ if(w){
         p.armor = Math.max(0, (p.armor || 0) - r.armorLost);
         if(p.isPlayer){
           state.player.hp = p.hp; state.player.armor = p.armor;
-          _playHurt(performance.now());
+          _playHurt(_simNow());
           _reportCombatOutcome(p, '-' + (r.hpLost + r.armorLost), r.crit ? 'crit' : '', { hitWorldX:_msM.x, hitWorldY:_msM.y, result:r });
           if(p.hp <= 0 && !c._playerKiller){
             var _eNameKm = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
@@ -2334,7 +2349,7 @@ if(w){
             state.player.deadUntil = Date.now() + 60000;
             if(window._explore){
               window._explore.mode = 'dead';
-              window._explore.deadUntil = performance.now() + 60000;
+              window._explore.deadUntil = _simNow() + 60000;
               window._explore.combatEvent = null;
             }
             if(typeof window._playHeroDeath === 'function') window._playHeroDeath();
@@ -2407,6 +2422,8 @@ if(w){
       owner: c,
       weaponId: w.id,
       ammoId: _ammoIdE2,
+      ammoRarity: _aRarE2,
+      penMM: _penMME2,
       target: p,
       attacker: e,
       startX: e.worldX,
@@ -2451,7 +2468,7 @@ if(w){
           tgt.armor = Math.max(0, (tgt.armor || 0) - rE2.armorLost);
           state.player.hp = tgt.hp;
           state.player.armor = tgt.armor;
-          _playHurt(performance.now());
+          _playHurt(_simNow());
           _reportCombatOutcome(tgt, '-' + (rE2.hpLost + rE2.armorLost), rE2.crit ? 'crit' : '', { hitWorldX: hitX, hitWorldY: hitY, result:rE2 });
           if(tgt.hp <= 0 && !c._playerKiller){
             var _eNameK2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
@@ -2463,7 +2480,7 @@ if(w){
             state.player.deadUntil = Date.now() + 60000;
             if(window._explore){
               window._explore.mode = 'dead';
-              window._explore.deadUntil = performance.now() + 60000;
+              window._explore.deadUntil = _simNow() + 60000;
               window._explore.combatEvent = null;
             }
             if(typeof window._playHeroDeath === 'function') window._playHeroDeath();
@@ -2584,6 +2601,8 @@ const _wNameR2 = (typeof WEAPONS !== 'undefined' && WEAPONS[_wIdR2] && WEAPONS[_
       owner: c,
       weaponId: _wIdR2,
       ammoId: _aIdR2,
+      ammoRarity: aRarR2,
+      penMM: penMMR2,
       target: p,
       attacker: e,
       startX: e.worldX,
@@ -2647,7 +2666,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
           if(window.CoverSystem) window.CoverSystem.noteExplosionHit(e, tgt, resR2);
           state.player.hp = tgt.hp;
           state.player.armor = tgt.armor;
-          _playHurt(performance.now());
+          _playHurt(_simNow());
           if(tgt.hp <= 0 && !c._playerKiller){
             var _eNameK2R = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
             c._playerKiller = { name: _eNameK2R, weapon: _wNameR2, wRarity: rarR2 || '一般', aRarity: aRarR2 };
@@ -2658,7 +2677,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
             state.player.deadUntil = Date.now() + 60000;
             if(window._explore){
               window._explore.mode = 'dead';
-              window._explore.deadUntil = performance.now() + 60000;
+              window._explore.deadUntil = _simNow() + 60000;
               window._explore.combatEvent = null;
             }
             if(typeof window._playHeroDeath === 'function') window._playHeroDeath();
@@ -2718,7 +2737,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
             if(tgS.isPlayer){
               state.player.hp = tgS.hp;
               state.player.armor = tgS.armor;
-              _playHurt(performance.now());
+              _playHurt(_simNow());
               if(tgS.hp <= 0 && !c._playerKiller){
                 var _eNameKS2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
                 c._playerKiller = { name: _eNameKS2, weapon: _wNameR2, wRarity: rarR2 || '一般', aRarity: aRarR2 };
@@ -2726,7 +2745,7 @@ if(!(_vResR2 && _vResR2.intercepted) && typeof _doRpgFx === 'function') _doRpgFx
               if(tgS.hp <= 0){
                 state.player.hp = 0;
                 state.player.deadUntil = Date.now() + 60000;
-                if(window._explore){ window._explore.mode = 'dead'; window._explore.deadUntil = performance.now() + 60000; window._explore.combatEvent = null; }
+                if(window._explore){ window._explore.mode = 'dead'; window._explore.deadUntil = _simNow() + 60000; window._explore.combatEvent = null; }
                 if(typeof window._playHeroDeath === 'function') window._playHeroDeath();
               }
               if(tgS.hp <= 0 && typeof _evac === 'function' && !(window._explore && window._explore.evacuatingPassengers)){
@@ -3057,7 +3076,7 @@ function _passengerThrowGrenade(a, t, gDef, gRar, now, gid){
     _target: t,
     worldStartX: worldStartX, H0: H0, dir: dirSign,
     vx: params.vx, vy: params.vy, T: params.T,
-    start: performance.now(), duration: params.T * 1000,
+    start: _simNow(), duration: params.T * 1000,
     sx: handPos.x, sy: handPos.y, tx: 0, ty: 0.95, hit: true,
         _onHit: function(){
       const _aRar = (a.srv && a.srv.rarity) ? a.srv.rarity : '一般';
@@ -3072,8 +3091,8 @@ function _passengerThrowGrenade(a, t, gDef, gRar, now, gid){
   });
   const _ptAnimDef = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.fire_primary) ? GAME_ANIMS.fire_primary : null;
   const _ptDur = _ptAnimDef ? Math.round(_ptAnimDef.frameCount / _ptAnimDef.fps * 1000) : 400;
-  a._fireAnimStart = performance.now();
-  a._fireAnimUntil = performance.now() + _ptDur;
+  a._fireAnimStart = _simNow();
+  a._fireAnimUntil = _simNow() + _ptDur;
   if(a.srv){ a.srv._standStart = Date.now(); a.srv._standUntil = Date.now() + _ptDur; }
 }
 
@@ -3111,7 +3130,7 @@ function _enemyThrowGrenade(e, p, now){
     _target: p,
     worldStartX: worldStartX, H0: H0, dir: dirSign,
     vx: params.vx, vy: params.vy, T: params.T,
-    start: performance.now(), duration: params.T * 1000,
+    start: _simNow(), duration: params.T * 1000,
     sx: mz.x, sy: mz.y, tx: 0, ty: 0.95, hit: true,
     _onHit: function(){
       const targets = c.allies.filter(function(a){ return a.hp > 0 && !a._retreating; });
@@ -3139,7 +3158,7 @@ function _enemyThrowGrenade(e, p, now){
         if(r.target.isPlayer){
           state.player.hp = r.target.hp;
           state.player.armor = r.target.armor;
-          _playHurt(performance.now());
+          _playHurt(_simNow());
           if(r.target.hp <= 0 && !c._playerKiller){
             var _eNameK3 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
             c._playerKiller = { name: _eNameK3, weapon: (gDef && gDef.name) || '手榴彈', wRarity: gRar || '一般', aRarity: e.rarity || '一般' };
@@ -3171,7 +3190,7 @@ function _enemyThrowGrenade(e, p, now){
 function _tickBullets(dt){
   const c = window._combat;
   if(!c) return;
-  const now = performance.now();
+  const now = _simNow();
   if(!c.rpgSmoke) c.rpgSmoke = [];
   
   for(let i = c.bullets.length - 1; i >= 0; i--){
@@ -3239,7 +3258,7 @@ if(_sp.age > _lfA) c.rpgSmoke.splice(k, 1);
 }
   if(window.MuzzleFX) window.MuzzleFX.update(dt);
   if(c.tracers){
-    const nowMs = performance.now();
+    const nowMs = _simNow();
     for(let i = c.tracers.length - 1; i >= 0; i--){
       if(nowMs - c.tracers[i].born > c.tracers[i].dur) c.tracers.splice(i, 1);
     }
@@ -3364,7 +3383,7 @@ function _clearGroundDepthFx(W, H){
 
 function _renderTracers(c, ctx, W, H, layer){
   if(!c.tracers || !c.tracers.length) return;
-  const now = performance.now();
+  const now = _simNow();
   const _isBottom = (layer !== 'top');
   for(let i = c.tracers.length - 1; i >= 0; i--){
     const tr = c.tracers[i];
@@ -3420,7 +3439,7 @@ function _render(){
 
   const px = (typeof window._exploreViewX === 'function') ? window._exploreViewX() : (c.allies[0] ? c.allies[0].worldX : 0);
   const sm = c.sm;
-  const _renderNow = performance.now();
+  const _renderNow = _simNow();
 
   for(let i = 0; i < c.enemies.length; i++){
     const e = c.enemies[i];
@@ -3470,7 +3489,7 @@ if(window.MuzzleFX) window.MuzzleFX.render(ctx, 'explore', function(w){ return _
 
     let bx, by;
     if(bb.isGrenade && typeof bb.worldStartX === 'number' && typeof bb.vx === 'number' && bb.T > 0){
-      const nowMs = performance.now();
+      const nowMs = _simNow();
       if(bb.releaseAt && nowMs < bb.releaseAt){
         /* rev-fix-throw-delay-release: 釋放前手雷跟隨當前動畫幀的手部位置 */
         const hp = _getPlayerHandPos();
@@ -3526,7 +3545,7 @@ if(typeof window._getWeaponBullets === 'function'){
   var _phmR2 = (typeof PLAYER_HEIGHT_M === 'number') ? PLAYER_HEIGHT_M : 1.7;
   var _srwR2 = (c.sm && c.sm.screenRightWorld) || 2;
   var _p0R2 = c.allies[0] ? c.allies[0].worldX : 0;
-  var _nowR2 = performance.now();
+  var _nowR2 = _simNow();
   var _kxR2 = (1 - _hrR2) / _srwR2, _kyR2 = _chfR2 / _phmR2;
   for(var _wiR = 0; _wiR < _wbR.length; _wiR++){
     var _wb = _wbR[_wiR];
@@ -3680,7 +3699,7 @@ function _resolve(win){
   c.resolved = true;
   c.victory = win;
   /* 解決當幀即退戒備，不再保留無法觸發交戰的遠處目標。 */
-  _clearCombatAim(c,performance.now());
+  _clearCombatAim(c,_simNow());
 
   if(win){
     const ex = window._explore;
@@ -3713,7 +3732,7 @@ function _resolve(win){
 
   if(win){
     if(typeof c.onVictoryStart === 'function'){ try { c.onVictoryStart(); } catch(e){} }
-    c.lootUntil = performance.now() + 0;
+    c.lootUntil = _simNow() + 0;
   } else {
     c.active = false;
     /* rev-fix-player-killer-resolve: 保存 killer 到 ex，供 onResolve 使用 */
@@ -3750,7 +3769,7 @@ window._playerShouldStandStill = function(){
   }
 
   /* 時序兜底（保留原邏輯，作為安全網） */
-  const _now = performance.now();
+  const _now = _simNow();
   if(c._playerAnimUntil && _now < c._playerAnimUntil) return true;
   if(c._playerReloadEnd && _now < c._playerReloadEnd) return true;
   if(c._playerSwitchEnd && _now < c._playerSwitchEnd) return true;
@@ -3870,7 +3889,7 @@ var shown = res.hpLost > 0 ? res.hpLost : res.armorLost;
 if(a.isPlayer){
 state.player.hp = a.hp;
 state.player.armor = a.armor;
-if(typeof _playHurt === 'function') _playHurt(performance.now());
+if(typeof _playHurt === 'function') _playHurt(_simNow());
 if(a.hp <= 0 && !c._playerKiller){
 c._playerKiller = { name: eName, weapon: _wNameG, wRarity: rarR || '一般', aRarity: aRar || '一般' };
 }
@@ -3879,7 +3898,7 @@ state.player.hp = 0;
 state.player.deadUntil = Date.now() + 60000;
 if(window._explore){
 window._explore.mode = 'dead';
-window._explore.deadUntil = performance.now() + 60000;
+window._explore.deadUntil = _simNow() + 60000;
 window._explore.combatEvent = null;
 }
 if(typeof window._playHeroDeath === 'function') window._playHeroDeath();

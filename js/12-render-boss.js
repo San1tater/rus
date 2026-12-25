@@ -59,7 +59,7 @@ function prepareBossStrata(z1,bossId){
 }
 function renderBossStrata(z1,b,now){
   const scene=(b.playerRouteId==='branch'&&b._branchScene)?b._branchScene:getBossStrataScene(b.bossId);if(!scene||!z1)return;
-  window.STRATA.frame({zone:z1,region:scene.region,routeIdx:scene.routeIdx,route:scene.route,worldX:scene.worldX+(b.playerWorldX||0),tier:scene.tier,t:(now||performance.now())/1000});
+  window.STRATA.frame({zone:z1,region:scene.region,routeIdx:scene.routeIdx,route:scene.route,worldX:scene.worldX+(b.playerWorldX||0),tier:scene.tier,t:(now||_simNow())/1000});
 }
 function updateFighterPos(){
   if(typeof battle==='undefined'||!battle)return;

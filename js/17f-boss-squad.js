@@ -17,11 +17,11 @@
     init:function(b){
       const s=squadOf(b);if(!s)return;
       s.contacts={player:new Map(),squad:new Map(),lastSquad:new Map()};
-      this.refresh(b,performance.now());
+      this.refresh(b,_simNow());
     },
     refresh:function(b,now){
       const s=squadOf(b);if(!s||!s.contacts)return;
-      now=typeof now==='number'?now:performance.now();
+      now=typeof now==='number'?now:_simNow();
       const px=b.playerWorldX,pr=b.playerRouteId||'main',previousRoute=s.contacts.playerRoute||pr,previousSquad=s.contacts.squad;
       if(previousRoute!==pr){
         for(const entry of previousSquad.entries()){
@@ -56,7 +56,7 @@
     },
     playerRouteChanged:function(b,from,to){
       const s=squadOf(b);if(!s||!s.contacts)return;
-      const now=performance.now();
+      const now=_simNow();
       /* 玩家穿過門洞時保留最後已知路線；否則支路 AI 永遠以為玩家仍在原路線。 */
       for(const entry of s.contacts.lastSquad.values()){
         if(entry.routeId!==from)continue;
@@ -68,9 +68,14 @@
     squadContact:function(b,a){return a&&squadOf(b)&&squadOf(b).contacts?squadOf(b).contacts.squad.get(a.id)||null:null;},
     lastSquadContact:function(b,a){
       const entry=a&&squadOf(b)&&squadOf(b).contacts?squadOf(b).contacts.lastSquad.get(a.id)||null:null;
-      return entry&&performance.now()-entry.seenAt<=8000?entry:null;
+      return entry&&_simNow()-entry.seenAt<=8000?entry:null;
     },
-    targets:function(b){const self=this;return aliveActors(b).filter(function(a){return self.playerHas(b,a);});}
+    targets:function(b){
+      const self=this,s=squadOf(b),active=b&&b.sweep&&s&&s.combat?new Set(s.combat.enemies):null;
+      /* 掃蕩已知全員位置，但眼前可選、可見的人員必須屬於目前實彈階段；
+         支路仍由門洞坍塌結算，不能作為主路的無效人偶穿場。 */
+      return aliveActors(b).filter(function(a){return self.playerHas(b,a)&&(!active||active.has(a));});
+    }
   };
   window.BossContacts=Contacts;
 
@@ -136,9 +141,9 @@
     a.worldZ=0;
     Object.defineProperty(a,'_ballisticZ',{ configurable:true, get:function(){return this.worldZ||0;}, set:function(v){this.worldZ=v;} });
     a._vx=0; a._lastWorldX=a.worldX;
-    a._nextFireAt=performance.now()+600+index*170;
-    a._nextRepositionAt=performance.now()+1500+index*300;a._patrolAnchorX=a.worldX;a._patrolStage=index%2;
-    a._moveAnimName='idle'; a._moveAnimStart=performance.now();
+    a._nextFireAt=_simNow()+600+index*170;
+    a._nextRepositionAt=_simNow()+1500+index*300;a._patrolAnchorX=a.worldX;a._patrolStage=index%2;
+    a._moveAnimName='idle'; a._moveAnimStart=_simNow();
     a._behavior=Object.assign({},source.behavior,{gearRarity:a.rarity});
     a.hitBase=a._behavior.hitBase;
     a.detectableR=window.getEntityDetectableR(a);
@@ -216,7 +221,7 @@
   function syncSelected(b){
     const s=squadOf(b); if(!s) return;
     const a=selected(b);
-    if(!a){b.bossTarget=null;window._unitAimPointTrack(b,null,performance.now());const fighter=document.getElementById('fighter-boss');if(fighter)fighter.style.display='none';syncPlayerDepth(b);return;}
+    if(!a){b.bossTarget=null;window._unitAimPointTrack(b,null,_simNow());const fighter=document.getElementById('fighter-boss');if(fighter)fighter.style.display='none';syncPlayerDepth(b);return;}
     b.bossTarget=a; b.bossName=a.name;
     b.bossHp=Math.max(0,a.hp); b.bossMaxHp=a.maxHp;
     b.bossArmor=Math.max(0,a.armor); b.bossMaxArmor=a.maxArmor;
@@ -225,7 +230,7 @@
     if(s.combat) s.combat.sm=b.sm;
     const aimKey=a.id+'|'+(b.aimSource||'auto')+'|'+(b.aimLocal?(b.aimLocal.part+','+b.aimLocal.u+','+b.aimLocal.v):'');
     const forceReacquire=b.aimSource==='manual'&&b._aimManualKey!==aimKey;b._aimManualKey=aimKey;
-    window._unitAimPointTrack(b,window._unitAutoAimPoint(b,a,b.weapon&&b.weapon.id),performance.now(),forceReacquire);
+    window._unitAimPointTrack(b,window._unitAutoAimPoint(b,a,b.weapon&&b.weapon.id),_simNow(),forceReacquire);
     syncPlayerDepth(b);
   }
   function mountSquadCanvas(b){
@@ -292,7 +297,7 @@
   }
   /* 輸入命中使用實際人偶與武器邊界；瞄準幾何仍沿用原 actorRect。 */
   function actorPointerRect(b,a){
-    const r=actorRect(b,a),now=performance.now(),an=actorAnim(a,now),frame=computeAnimFrame(an.name,an.startTime,now);
+    const r=actorRect(b,a),now=_simNow(),an=actorAnim(a,now),frame=computeAnimFrame(an.name,an.startTime,now);
     const m=window._bossScreenMetrics(),eq=equipForRender(a),w=(typeof _enemyActiveWeapon==='function')?_enemyActiveWeapon(a):a.primaryWeapon;
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
     const flip=window._unitFaceTarget(a,a.worldX>=b.playerWorldX);
@@ -309,7 +314,7 @@
     return eq;
   }
   function corpseVisual(b,a){
-    const m=window._bossScreenMetrics(),r=actorRect(b,a),frame=computeAnimFrame('dead',a._deathStart||performance.now(),performance.now());
+    const m=window._bossScreenMetrics(),r=actorRect(b,a),frame=computeAnimFrame('dead',a._deathStart||_simNow(),_simNow());
     if(!a._corpseVisual)a._corpseVisual=_renderEnemyCorpseCanvas(a,m.H,frame);
     const v=a._corpseVisual;if(!v)return null;
     if(typeof v.draw==='function')v.draw(frame);
@@ -323,7 +328,7 @@
       /* 背板為 2×，輸出必須使用邏輯尺寸；不得把屍體放大兩倍。 */
       ctx.drawImage(v.canvas,left,top,v.drawW,v.drawH);return;
     }
-    const now=performance.now(), an=actorAnim(a,now), frame=computeAnimFrame(an.name,an.startTime,now);
+    const now=_simNow(), an=actorAnim(a,now), frame=computeAnimFrame(an.name,an.startTime,now);
     const m=window._bossScreenMetrics(), r=actorRect(b,a);
     const eq=equipForRender(a), w=(typeof _enemyActiveWeapon==='function')?_enemyActiveWeapon(a):a.primaryWeapon;
     const slot=w?(a.primaryWeapon===w?'primary':(a.secondaryWeapon===w?'secondary':'melee')):null;
@@ -705,9 +710,8 @@
       if(!battle.sweep&&!a._seenByPlayer)continue;
       drawActor(deadCtx,battle,a,false);
     }
-    for(const a of actorsOf(battle)){
-      if(a.hp<=0)continue;
-      if(!battle.sweep&&!Contacts.playerHas(battle,a))continue;
+    const visibleActors=battle.sweep?Contacts.targets(battle):aliveActors(battle).filter(function(a){return Contacts.playerHas(battle,a);});
+    for(const a of visibleActors){
       const r=actorRect(battle,a);if(r.x+r.w<-80||r.x>W+80||r.groundY<-80||r.y>H+80)continue;
       drawActor(ctx,battle,a,false);
     }
@@ -770,7 +774,7 @@
   function actorDeath(b,a){
     if(a&&a.isStructure){collapseDoorway(b,a);return;}
     if(!a || a._deathReported) return;
-    a._deathReported=true;a._deathStart=performance.now();a._healUntil=0;a._vx=0;a._deathFlip=window._unitCorpseFlip(a,a.worldX>=b.playerWorldX);
+    a._deathReported=true;a._deathStart=_simNow();a._healUntil=0;a._vx=0;a._deathFlip=window._unitCorpseFlip(a,a.worldX>=b.playerWorldX);
     /* 死亡當下只記錄狀態；掉落品級等到全滅、撤離或彈盡結算時才隨機。 */
     if(window.CoverSystem)window.CoverSystem.release(a,false);
     const s=squadOf(b);if(!s)return;
@@ -785,7 +789,7 @@
     if(!battle||!squadOf(battle))return null;
     const b=battle,ctx=window._hitCtx&&window._hitCtx.target;
     const a=ctx&&ctx.isSquadMember?ctx:selected(b);if(!a||a.hp<=0)return null;
-    a._hurtUntil=performance.now()+250;a._hurtStart=performance.now();a._alertUntil=performance.now()+5000;a._alertX=b.playerWorldX;
+    a._hurtUntil=_simNow()+250;a._hurtStart=_simNow();a._alertUntil=_simNow()+5000;a._alertX=b.playerWorldX;
     const proxy={hp:a.hp,armor:a.armor},actualHp0=a.hp,actualArmor0=a.armor;
     const res=applyDamage(proxy,dmg,penMM||0,{armorProvider:window._armorProviderFor(a),part:part||null,fleshDmg:(typeof fleshDmg==='number'&&isFinite(fleshDmg))?fleshDmg:null});
     a.hp=proxy.hp;a.armor=proxy.armor;
@@ -811,13 +815,13 @@
     const def=w.def;if(!def.cal)return legacy.playerShoot();
     window._unitSetAttackTarget(b,b.bossTarget);
     if(!isAimPartInRange())return false;
-    const _aimNow=performance.now();if(!window._unitAimReady(b,window._unitAutoAimPoint(b,b.bossTarget,w.id),_aimNow))return null;
+    const _aimNow=_simNow();if(!window._unitAimReady(b,window._unitAutoAimPoint(b,b.bossTarget,w.id),_aimNow))return null;
     if(b.ammoInMag<=0){
       if(!(b.ammoRef&&b.ammoRef.count>0)){const switched=autoSwitchOnNoAmmo();if(!switched){b.firing=false;b.burstLeft=0;}return false;}
       triggerReload();return false;
     }
-    b.shotLockUntil=performance.now()+350;
-    battleHeroAnim.name=b.weaponSlot==='secondary'?'fire_secondary':'fire_primary';battleHeroAnim.frame=0;battleHeroAnim.lastUpdate=performance.now();battleHeroAnim.forcedEnd=performance.now()+350;
+    b.shotLockUntil=_simNow()+350;
+    battleHeroAnim.name=b.weaponSlot==='secondary'?'fire_secondary':'fire_primary';battleHeroAnim.frame=0;battleHeroAnim.lastUpdate=_simNow();battleHeroAnim.forcedEnd=_simNow()+350;
     b.ammoInMag--;
     const mz=getPlayerMuzzlePos(),fx=document.getElementById('battle-fx');
     const mw=(typeof window._bossMuzzleWorldFromN==='function')?window._bossMuzzleWorldFromN(b,mz):null;
@@ -827,7 +831,7 @@
     const ammoId=ref?ref.id:null,ammoRarity=ref?ref.rarity:'一般',weaponRarity=w.rarity,weaponId=w.id,fbDmg=def.dmg||20;
     const chain=(b._chainShots||1),range=b.playerWeaponRangeM||30,aim=(typeof window._bossAimMeters==='function')?window._bossAimMeters():{aimY:.85,aimZ:0};
     for(let pi=0;pi<pellets;pi++){
-      window._weaponFire({owner:b,weaponId:weaponId,ammoId:ammoId,target:b.bossTarget,attacker:b,
+      window._weaponFire({owner:b,weaponId:weaponId,ammoId:ammoId,ammoRarity:ammoRarity,penMM:pen,target:b.bossTarget,attacker:b,
         startX:b.playerWorldX,startY:1.3,startZ:b.playerWorldZ||0,targetWorldX:b.bossTarget.worldX,targetVx:0,targetY:0,
         flightSpeed:spd,hr:hitRate,burstCount:chain,weaponRange:range,aimY:aim.aimY,aimZ:aim.aimZ,
         guidanceMode:'none',isEnemyBullet:false,
@@ -877,7 +881,7 @@
     const muzzleWorld=(typeof window._bossMuzzleWorldFromN==='function')?window._bossMuzzleWorldFromN(a,muzzle):null;
     if(window.MuzzleFX)window.MuzzleFX.spawn(muzzle.x*(fx?_viewW(fx):400),muzzle.y*(fx?_viewH(fx):500),wd.type==='機槍'?1.2:1,true,'boss',window._unitShotDirection(a,p),muzzleWorld,window._unitWeaponPose(a,window._unitFaceTarget(a,true),w.id).worldAngle);
     if(window.CoverSystem)window.CoverSystem.noteShot(a,p,(w.ammoInMag||0)+1);
-    window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,target:p,attacker:a,startX:a.worldX,startY:1.3,startZ:a.worldZ||0,
+    window._weaponFire({owner:b,weaponId:w.id,ammoId:ammo.id,ammoRarity:ammo.rarity,penMM:ammo.def.penMM||0,target:p,attacker:a,startX:a.worldX,startY:1.3,startZ:a.worldZ||0,
       flightSpeed:_ammoSpeedForCal(wd.cal),hr:hr,burstCount:(a._chainShots||1),weaponRange:_rangeOfWeaponDef(wd),guidanceMode:'none',isEnemyBullet:true,muzzleN:muzzle,
       onHit:function(hx,hy,tgt){
         if(!battle||battle.settling||!tgt||tgt.hp<=0)return;
@@ -895,7 +899,7 @@
 
   window.updateBossBullets=function(dt){
     const b=battle;if(!b||!squadOf(b))return;
-    const now=performance.now();
+    const now=_simNow();
     for(let i=b.bullets.length-1;i>=0;i--){
       const bullet=b.bullets[i];if(bullet.startTime&&bullet.duration)bullet.t=(now-bullet.startTime)/bullet.duration;else bullet.t=(bullet.t||0)+dt*3.5;
       if(bullet.t>=1){
@@ -1073,7 +1077,7 @@
       document.getElementById('boss-extraction-bub').addEventListener('pointerdown',function(e){
         if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();
         if(!battle||battle.sweep||battle.settling||battle._extraction||Math.abs(battle.playerWorldX-battle.extractionX)>1)return;
-        battle._extraction={startAt:performance.now(),duration:EXTRACTION_MS};
+        battle._extraction={startAt:_simNow(),duration:EXTRACTION_MS};
       },{passive:false});
     }
     return el;
@@ -1129,8 +1133,11 @@
     if(c)c.sm=b.sm;
     syncSelected(b);
     b.bx=b.px+(b.bossWorldX-b.playerWorldX)/b.sm.screenRightWorld*(1-b.px);
-    renderBossStrata(document.getElementById('zone1'),b,now);
-    updateFighterPos();updateBattleHeroAnim(now);updateBattleBossAnim(now);renderBattleHeroCanvas();renderBossBattleCanvas();
+    updateBattleHeroAnim(now);updateBattleBossAnim(now);
+    if(_simCanRender()){
+      renderBossStrata(document.getElementById('zone1'),b,now);
+      updateFighterPos();renderBattleHeroCanvas();renderBossBattleCanvas();
+    }
     if(window.MuzzleFX)window.MuzzleFX.update(dt);
     const dist=Math.abs(b.bossWorldX-b.playerWorldX),tot=actorsOf(b).reduce(function(n,a){return n+a.maxHp+a.maxArmor;},0),cur=aliveActors(b).reduce(function(n,a){return n+Math.max(0,a.hp)+Math.max(0,a.armor||0);},0),pct=Math.round(cur/Math.max(1,tot)*100);
     const key=(b.sweepOut?'sweepOut':(ph||'idle')),ammoOut=!!(b.resultData&&b.resultData.outcome==='ammo'),txt={enter:'載具出擊',arrive:'準備登車',sink:'登車完成',center:'前往目標',support:'交戰中',sweepOut:ammoOut?'彈藥耗盡，正在返回':'編組已清除，正在返回',idle:'待命'}[key]||key;
@@ -1237,7 +1244,7 @@
     /* 結算必須等最後一個倒地動畫播完，不得提前移除實體畫布。 */
     const deathDef=(typeof GAME_ANIMS!=='undefined'&&GAME_ANIMS.dead)||{frameCount:12,fps:12};
     const deathMs=Math.max(0,Math.ceil(deathDef.frameCount/deathDef.fps*1000));
-    let corpseUntil=performance.now();
+    let corpseUntil=_simNow();
     for(const a of actorsOf(b)){
       if(typeof a._deathStart==='number')corpseUntil=Math.max(corpseUntil,a._deathStart+deathMs);
     }

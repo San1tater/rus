@@ -69,7 +69,7 @@ window._humanRigParts=function(tgt,box,now){
   var R=window.PuppetRig;
   if(!R||!tgt||tgt.isVehicle||tgt.isBoss||tgt.isStructure)return null;
   box=box||window._getTargetBox(tgt);if(!box)return null;
-  now=(typeof now==='number')?now:performance.now();
+  now=(typeof now==='number')?now:_simNow();
   var anim=_resolveAnim(tgt,now),flip=_resolveFlip(tgt);
   var key=[anim.name,anim.frame,flip,tgt.worldX||0,box.yFoot||0,box.zCenter||0].join('|');
   var cached=_HUMAN_RIG_CACHE.get(tgt);

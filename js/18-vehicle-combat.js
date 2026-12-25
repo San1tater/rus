@@ -734,6 +734,10 @@ const _bulletRef = window._weaponFire({
       vid: p.vehicleId,
       weaponId: wid,
       ammoId: _usedAmmoId,
+      ammoRarity: VEHICLE_AMMO_RARITY,
+      /* 與這發直擊相同的未暴擊傷害；掩體按統一能量式反推，不能再猜彈種質量。 */
+      coverDamage: baseDmg,
+      coverBaseDamage: stats.dmg,
       target: target,
       targetWorldX: target.isStructure&&typeof window._bossStructureAimX==='function'?window._bossStructureAimX(target):target.worldX,
       attacker: p,
@@ -768,7 +772,7 @@ const _bulletRef = window._weaponFire({
               supportId:_supportShotId,
               wid:wid,ammoId:_usedAmmoId,blastKey:_spMainW?_spMainW.fragKey:_usedAmmoId,mixIsHE:_mixIsHE,preset:_preset30,
               /* 統一傷害模型：動能傷害值與破片資料 */
-              dmg:(typeof dmg==='number')?dmg:0, directPenMM:(typeof penMM==='number')?penMM:0,
+              dmg:baseDmg, directPenMM:penMM,
               /* 直擊穿透（炮彈）的大孔洞 → 截面削弱；破片同時崩落 */
               fragments:(_spMainW&&_spMainW.frags)?_spMainW.frags:0,
               fragEff:(_spMainW&&_spMainW.eff)?Math.round(_spMainW.eff*_LEG_MULT):0
@@ -1719,7 +1723,7 @@ if(_srvD){ _srvD.hp = 0; _srvD.injuredUntil = _now + 4 * 3600 * 1000; _srvD._inj
 }state.player.hp = 0;
   state.player.deadUntil = _now + 60000;
   const _ex = window._explore;
-  if(_ex){ _ex.mode = 'dead'; _ex.deadUntil = performance.now() + 60000; _ex._currentSpeed = 0; _ex.combatEvent = null; }
+  if(_ex){ _ex.mode = 'dead'; _ex.deadUntil = _simNow() + 60000; _ex._currentSpeed = 0; _ex.combatEvent = null; }
   if(typeof window._playHeroDeath === 'function') window._playHeroDeath(); /* rev-fix-detonate-death */
 
   if(state.vehicleAmmo && state.vehicleAmmo[vid]){
@@ -1767,7 +1771,7 @@ function _forceLeave(vid, veh, reason){
   const b = window.BTRSupport;
   if(c && c.active && c.sceneType === 'vehicle'){
     if(!c._forceLeaveReason || _sev(reason) > _sev(c._forceLeaveReason)) c._forceLeaveReason = reason;
-    if(!c._forceLeaveAt) c._forceLeaveAt = performance.now();
+    if(!c._forceLeaveAt) c._forceLeaveAt = _simNow();
     const _cannotDrive = _sev(c._forceLeaveReason) >= 2;
     if(b && b.active){
       if(_cannotDrive){ if(typeof b.enterWreckMode === 'function') b.enterWreckMode(); }
@@ -1886,7 +1890,7 @@ c._forceLeaveAt = 0;
     if(reason === 'player_dead'){
       if(typeof window._playHeroDeath === 'function') window._playHeroDeath(); /* rev-fix-veh-death */
       const _ex = window._explore;
-      if(_ex){ _ex.mode = 'dead'; _ex.deadUntil = performance.now() + 60000; _ex.combatEvent = null; }
+      if(_ex){ _ex.mode = 'dead'; _ex.deadUntil = _simNow() + 60000; _ex.combatEvent = null; }
       state.player.deadUntil = Date.now() + 60000;
       return;
     }
@@ -1911,7 +1915,7 @@ c._forceLeaveAt = 0;
       armorLevel: state.player.armorLevel || 0,
       worldX: (window._explore && typeof window._explore.worldX === 'number') ? window._explore.worldX : 0,
       weapon: _pw,
-      _nextFireAt: performance.now() + 800
+      _nextFireAt: _simNow() + 800
     }];
     /* 車毀出艙統一由 13 的 wreckPause 在車體回到下車平面後觸發；
        此處不得提前重建載員，否則會被仍在前景深度的車體遮住。 */

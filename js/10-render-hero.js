@@ -344,8 +344,8 @@ if(heroAnim.name === 'dead') return;
 heroAnim._deathFlip=window._unitCorpseFlip(window._combat&&window._combat.allies?window._combat.allies[0]:null,false);
 heroAnim.name = 'dead';
 heroAnim.frame = 0;
-heroAnim.lastUpdate = performance.now();
-heroAnim._deathStart = performance.now();
+heroAnim.lastUpdate = _simNow();
+heroAnim._deathStart = _simNow();
 heroAnim.forcedEnd = Infinity;
 heroAnim.eqSlot = null;
 heroAnim.healItem = null;
@@ -514,7 +514,7 @@ function renderExploreHeroCanvas(){
     /* rev-fix-hero-death-progress: dead 状态基于 _deathStart 计算倒地进度 0→1（350ms） */
     let _fallProgressH = 1;
     if(heroAnim.name === 'dead' && heroAnim._deathStart){
-      _fallProgressH = Math.min(1, (performance.now() - heroAnim._deathStart) / 350);
+      _fallProgressH = Math.min(1, (_simNow() - heroAnim._deathStart) / 350);
     }
     const _playerUnit = _explorePlayerUnit();
     const _attackAnim = heroAnim.name === 'fire_primary' || heroAnim.name === 'fire_secondary' || heroAnim.name === 'attack_melee';
