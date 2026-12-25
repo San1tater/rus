@@ -5,6 +5,7 @@ const CF_TYPES = {
   penetration: { cat:'hit', label:'擊穿', priority:20 },
   shatter:     { cat:'hit', label:'碎彈', priority:12 },
   fragment:    { cat:'hit', label:'破片', priority:16 },
+  coverHit:    { cat:'hit', label:'掩體', priority:18 },
   splash:      { cat:'hit', label:'濺射', priority:14 },
   trauma:      { cat:'crit', label:'弱點', priority:52 },
   critical:    { cat:'crit', label:'暴擊', priority:50 },
@@ -85,6 +86,7 @@ function cfIcon(kind){
     penetration:'<path d="M2 13h19V7l9 9-9 9v-6H2Z"/><path d="M7 3h4v7H7ZM7 22h4v7H7ZM14 3h3v4h-3ZM14 25h3v4h-3Z"/>',
     shatter:'<path d="M13 2h6l2 11-5 7-5-7Z"/><path d="m5 6 6 4-5 5-5-4Zm21-1-5 5 5 4 5-5ZM4 20l7 1-2 7-7-2Zm19 1 7-2 2 7-7 3ZM14 24h5l-1 7h-4Z"/>',
     fragment:'<path d="m5 5 8 3-4 8-8-4Zm17-3 8 6-6 7-7-8Zm-4 18 10-3 3 9-9 5ZM3 21l8-2 3 9-8 3Z"/><path d="m14 12 5-2 2 5-5 3Z"/>',
+    coverHit:'<path d="M3 20h26v7H3ZM5 13h9v6H5Zm11 0h11v6H16ZM10 6h12v6H10Z"/>',
     splash:'<path d="M3 28a13 13 0 0 1 26 0h-6a7 7 0 0 0-14 0Z"/><path d="M16 2c-2 5-6 8-6 12a6 6 0 0 0 12 0c0-4-4-7-6-12ZM5 8C4 11 1 13 1 16a4 4 0 0 0 8 0c0-3-3-5-4-8Zm22 0c-1 3-4 5-4 8a4 4 0 0 0 8 0c0-3-3-5-4-8Z"/>',
     kill:'<path d="m16 3 11 6v14l-11 6-11-6V9Z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m11 11 10 10m0-10L11 21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
     annihilation:'<path d="m10 2 7 4v8l-7 4-7-4V6Z" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="m22 8 7 4v8l-7 4-7-4v-8Z" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="m16 16 8 5v9l-8 4-8-4v-9Z" fill="none" stroke="currentColor" stroke-width="2.1"/>',
@@ -209,6 +211,8 @@ function cfOutcome(target, result, opts){
     if(result.penetrated === false || (hpLost <= 0 && armorLost > 0)) cfEmit('armorBlock', opts);
     return;
   }
+  /* 掩體是實體命中目標，不是人物 miss；沿用同一發彈與同一掩體的去重。 */
+  if(result.coverHit){ cfEmit('coverHit', opts); return; }
 
   /* 每個成立條件獨立入帳；致死不再吞掉弱點、暴擊、破甲、破片或濺射。 */
   const part = result.part || opts.part || (window._hitCtx && window._hitCtx.part);

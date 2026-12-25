@@ -41,9 +41,14 @@
       const sub=(sa<0?SUBSCRIPTION_ORDER.length:sa)-(sb<0?SUBSCRIPTION_ORDER.length:sb);
       if(sub)return sub;
     }
-    /* 品類內沿用全遊戲物品規則：稀有度降序 → 顯示名稱 → ID。 */
-    if(typeof sortItemEntries==='function')return sortItemEntries(a,b);
-    return String(a.name||a.id).localeCompare(String(b.name||b.id),'zh-Hant')||String(a.id).localeCompare(String(b.id));
+    /* 品類內：稀有度降序 → 物品全稱 → ID；卡片簡稱只負責顯示，不參與排序。 */
+    const rarity=(typeof sortByRarityDesc==='function')?sortByRarityDesc(a,b):0;
+    if(rarity)return rarity;
+    function fullName(it){
+      const id=it.itemIconId||it.id,def=id&&typeof itemDef==='function'?itemDef(id):null;
+      return String(it.fullName||(def&&def.name)||it.name||id||'');
+    }
+    return fullName(a).localeCompare(fullName(b),'zh-Hant')||String(a.id).localeCompare(String(b.id));
   }
 
   /* ── 狀態 ── */

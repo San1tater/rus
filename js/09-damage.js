@@ -274,18 +274,18 @@ window._getTargetBox = function(tgt){
    hr 只改變射手相關項；gun 是機械散佈；bf／握把／瞄具只作用於後續彈。
    rangeErr 不混入彈著散佈，另用於移動目標領前與手動抬高修正。 */
 var _AIM_PLATFORM = {
-  handheld:{ ref:50,  aim:0.15, rangeErr:0.20, gun:0.5 },
-  tripod:  { ref:150, aim:0.08, rangeErr:0.15, gun:0.8 },
-  vehicle: { ref:500, aim:0.03, rangeErr:0.02, gun:0.3 }
+  /* aim＝瞄具／安裝的固定零位残差（P.ref 米處的米），不是射手晃動。
+     射手晃動由熟練度曲線決定；槍械機械散佈由實際武器資料決定。 */
+  handheld:{ ref:50,  aim:0.015, rangeErr:0.20, expert:2.0 },
+  tripod:  { ref:150, aim:0.020, rangeErr:0.15, expert:1.0 },
+  vehicle: { ref:500, aim:0.010, rangeErr:0.02, expert:1.0 }
 };
 var _AIM_K_RECOIL = 20;
 var _AIM_MEDIAN_TO_SIGMA = 1 / 0.6744897501960817;
-/* 固定角量模型：100 m 實戰條件誤差表標定，200 m 同族數據交叉核對。
-   sharedY/Z：整組共有誤差的中位角（歸零、測距、風、溫濕度、目標角、武器傾斜等）。
+/* 固定角量模型：共有瞄準誤差由各平台的熟練標定與固定米制誤差合成。
    first/next：首發與後續彈的中位技術散佈角；delta：後續彈群中心偏移角。
    距離只參與幾何與飛行計算，不能再按距離另設命中率或散佈表。 */
 var _AIM_ANGULAR = {
-  sharedY:4.13, sharedZ:4.13,
   firstY:0.40, firstZ:0.20,
   nextY:0.60, nextZ:0.80,
   delta:1.10
@@ -295,41 +295,14 @@ var _AIM_REF_SPEED = 19.4;
 window._humanSilhouetteBands = function(){
 return (typeof window._humanRigReferenceBands==='function') ? window._humanRigReferenceBands() : [];
 };
-function _aimErf(x){
-var s = x<0 ? -1 : 1; x = Math.abs(x);
-var t = 1/(1+0.3275911*x);
-var y = 1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
-return s*y; }
-function _aimPhi(z){ return 0.5*(1+_aimErf(z/Math.SQRT2)); }
-function _aimBandP(y0,y1,hw,aimY,sig){
-if(!(sig>0)) return 0;
-var py=_aimPhi((y1-aimY)/sig)-_aimPhi((y0-aimY)/sig);
-var pz=2*_aimPhi(hw/sig)-1;
-return Math.max(0,py)*Math.max(0,pz); }
-window._aimSilP = function(aimY,sig){
-var B=window._humanSilhouetteBands(), s=0;
-for(var i=0;i<B.length;i++) s+=_aimBandP(B[i].y0,B[i].y1,B[i].hw,aimY,sig);
-return Math.min(1,s); };
-var _AIM_SIG_TABLE = {};
-/* 回傳射手角誤差（mrad）。75 以下沿用原二分表；高於 75 在函式入口反平方延伸。 */
+/* 回傳射手角誤差（mrad）。不再以某距離的目標命中率反推。
+   expert 是 hr=75 的射手項：手持 2 mrad，穩定平台 1 mrad；
+   hr=50 為其 4 倍。沿用原本高熟練的反平方延伸，專精不會變成零誤差。 */
 function _aimShooterSigma(plat,hrN){
-/* hr 高於 75 後改用反平方延伸。原曲線受平台命中率上限影響，
-   在約 80 時直接回傳 0，會把專精誤寫成無誤差必中。 */
-if(hrN>.75)return _aimShooterSigma(plat,.75)*Math.pow(.75/hrN,2);
 var P=_AIM_PLATFORM[plat]||_AIM_PLATFORM.handheld;
-var T=_AIM_SIG_TABLE[plat];
-if(!T){ T=_AIM_SIG_TABLE[plat]=[];
-for(var h=1;h<=99;h++){
-var lo=0, hi=200, tg=h/100;
-for(var it=0;it<60;it++){ var mid=(lo+hi)/2;
-var tot=Math.sqrt(mid*mid+P.gun*P.gun)/1000;
-var sg=Math.sqrt(P.aim*P.aim+(P.ref*tot)*(P.ref*tot));
-if(window._aimSilP(0.85,sg)>tg) lo=mid; else hi=mid; }
-T.push((lo+hi)/2); } }
-var p=Math.min(99,Math.max(1,hrN*100));
-var lo2=Math.max(1,Math.min(98,Math.floor(p)));
-var f=Math.max(0,Math.min(1,p-lo2));
-return T[lo2-1]+(T[lo2]-T[lo2-1])*f; }
+var skill=Math.min(.99,Math.max(.05,(typeof hrN==='number'&&isFinite(hrN))?hrN:.5));
+return Math.min(12,P.expert*.5625/(skill*skill));
+}
 window._aimShooterSigmaMrad = _aimShooterSigma;
 window._aimPlatformSpec = function(p){ return _AIM_PLATFORM[p]||_AIM_PLATFORM.handheld; };
 function _aimGunSigma(o){
@@ -384,11 +357,12 @@ if(!shared){
 
 var sharedMradY=0, sharedMradZ=0, techMradY=0, techMradZ=0;
 var recoilMradY=0, recoilMradZ=0, sigmaRecoil=0;
+/* 三種平台共用同一條基礎瞄準式：射手 mrad 與平台固定米制誤差轉角後合成。 */
+var platformMrad=P.aim/Math.max(1,P.ref)*1000*M.aim;
+var baseSharedMrad=Math.sqrt(sg*sg+platformMrad*platformMrad);
 if(plat==='handheld'){
-  var expert=_aimShooterSigma('handheld',.75), A=_AIM_ANGULAR;
-  var proficiency=expert>1e-9?sg/expert:0;
-  sharedMradY=A.sharedY*proficiency*_AIM_MEDIAN_TO_SIGMA;
-  sharedMradZ=A.sharedZ*proficiency*_AIM_MEDIAN_TO_SIGMA;
+  var A=_AIM_ANGULAR;
+  sharedMradY=sharedMradZ=baseSharedMrad;
   var gunScale=gun/0.5, burstScale=bf*M.burst/0.08;
   var firstY=A.firstY*gunScale, firstZ=A.firstZ*gunScale;
   var addY=Math.sqrt(Math.max(0,A.nextY*A.nextY-A.firstY*A.firstY))*burstScale;
@@ -398,10 +372,8 @@ if(plat==='handheld'){
   if(n>1){ recoilMradY=A.delta*burstScale; recoilMradZ=A.delta*burstScale; }
   sigmaRecoil=Math.sqrt((addY*addY+addZ*addZ)/2)*_AIM_MEDIAN_TO_SIGMA;
 }else{
-  /* sg 已是射手角誤差（mrad）；P.aim 則是 P.ref 米處的平台固定誤差（米）。
-     只有 P.aim 需要除以參考距離換成 mrad。實槍 gun 只在下方技術散佈計一次。 */
-  var platformMrad=P.aim/Math.max(1,P.ref)*1000*M.aim;
-  sharedMradY=sharedMradZ=Math.sqrt(sg*sg+platformMrad*platformMrad);
+  /* 實槍 gun 與平台後座只在技術散佈計一次，不重複進入 baseSharedMrad。 */
+  sharedMradY=sharedMradZ=baseSharedMrad;
   var rec=_AIM_K_RECOIL*bf*M.burst*Math.sqrt(n-1);
   techMradY=techMradZ=Math.sqrt(gun*gun+rec*rec+mv*mv);
   sigmaRecoil=rec;

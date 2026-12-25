@@ -736,6 +736,12 @@ const CoverSystem = {
     const event = { cover:cover, section:hit.section, loss:loss, applied:false };
     bullet._coverDeferred.push(event);
     bullet._coverPenRemaining = Math.max(0, remaining);
+    /* 撞到掩體也是實體命中；每發彈對同一掩體只記一次，穿透與停彈共用。 */
+    if(window.CombatFeedback && typeof window.CombatFeedback.legacyOutcome === 'function'){
+      window.CombatFeedback.legacyOutcome(cover, remaining > 0 ? '' : 'armor', {
+        attackId:bullet, result:{ coverHit:true, penetrated:remaining > 0 }
+      });
+    }
     return { stopped:remaining <= 0, remaining:Math.max(0, remaining), equivalent:equivalent, event:event };
   },
 
