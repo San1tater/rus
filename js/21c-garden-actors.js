@@ -299,6 +299,7 @@ function _gardenFindSeedToPlant(setting){
 
 
 /* DELETED: rev-fix-del-exec */function _gardenActorTick(){
+  if(document.hidden) return;
   const p = document.getElementById('garden-page');
   if(!p || !p.classList.contains('on')) return;
   if(!window._raidLiveActive && _gardenActors.length){
@@ -1362,9 +1363,11 @@ function _gardenDoOneMeal(g){
   const summary = parts.length
     ? ('離線 ' + hours + ' h' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
     : ('離線 ' + hours + ' h' + _overtimeNote + '，後院無活動。');
-  if(!state.garden.log) state.garden.log = [];
-  state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });
-  if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);
+  if(!(options&&options.background)){
+    if(!state.garden.log) state.garden.log = [];
+    state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });
+    if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);
+  }
   try { if(typeof _gardenStorageRotCheck === "function") _gardenStorageRotCheck(); } catch(e){ console.warn("[offline rot]", e); }
   } finally {
     window._gardenOfflineSettleRunning = false;

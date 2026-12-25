@@ -1041,6 +1041,7 @@ _startMerchantLiveTimer();
 /* ===== 商人 5 s主循環（源自 08-garden-core.js） ===== */
 if(!window.__merchantTimer){
   window.__merchantTimer = setInterval(function(){
+    if(document.hidden) return;
     try{
       if(typeof state !== 'undefined' && state.garden && state.garden.merchant){ _gardenMerchantTick(); }
     }catch(e){ console.warn('[merchant tick error]', e); }

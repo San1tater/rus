@@ -45,7 +45,7 @@ function _applySceneFadeIn(){
   }, 320);
 }
 
-async function renderCurrentTab(){
+async function renderCurrentTab(options){
   if(window.SceneFX)SceneFX.activate(currentTab);
   const scene=document.getElementById('zone1');
   if(currentTab === 'explore'){
@@ -58,7 +58,7 @@ async function renderCurrentTab(){
   else if(currentTab === 'combat') renderCombat();
   else if(currentTab === 'base') renderBase();
   if(scene)scene.style.visibility='';
-  _applySceneFadeIn();
+  if(!(options&&options.resume)) _applySceneFadeIn();
 }
 
 /* ===== tab 切換 ===== */
@@ -154,7 +154,7 @@ const curIdx = TABS.indexOf(currentTab);
 initializeMainTabSwipe();
 
 /* ===== 每 30 s建築 tick ===== */
-setInterval(function(){ buildingTick(); }, 30000);
+setInterval(function(){ if(!document.hidden) buildingTick(); }, 30000);
 
 /* ===== 玩家面板實時刷新 ===== */
 function updatePlayerStatPanel(){
@@ -216,24 +216,24 @@ function heroLoop(now, fixedDt){
 }
 requestAnimationFrame(heroLoop);
 
-function _tickLiveSimulation(now){
-  heroLoop(now);
-  /* 探索中的徒步／載具接觸戰有自己的 rAF；背景必須由同一心跳驅動，
-     否則它的 lastTick 會停在隱藏瞬間，並於前景一次補完所有歷史。 */
-  if(window._combat && window._combat.active && typeof _loop === 'function') _loop(now);
-  if(typeof battle !== 'undefined' && battle && battle.active) battleLoop(now,battle._loopSerial);
-  if(window.BTRSupport && window.BTRSupport.active) window.BTRSupport._loop(now);
-  if(window._raidLiveActive && typeof window._raidLiveTick==='function')window._raidLiveTick(now);
+function _backgroundWorldDue(force){
+  const last = state.lastSeen || 0;
+  return !!force || (last > 0 && Date.now() - last >= 60000);
+}
+function _settleBackgroundWorld(force){
+  if(!_backgroundWorldDue(force)) return false;
+  /* 背景與冷啟動離線共用同一個現有入口及其全部系統規則。 */
+  offlineSettle({background:true,force:!!force});
+  return true;
 }
 
-/* 背景時鐘放在獨立 Worker，避免隱藏頁面的 window 計時器被節流後，
-   把大量固定步一次留到前景補算。Worker 只負責報時，世界狀態仍由原模組推進。 */
+/* 背景時鐘只決定何時呼叫現有離線結算；不建立另一套背景產出邏輯。 */
 function _runBackgroundSimulationTick(){
-  if(!document.hidden || _runBackgroundSimulationTick.busy) return;
+  if(!document.hidden || _runBackgroundSimulationTick.busy || !_backgroundWorldDue(false)) return;
   _runBackgroundSimulationTick.busy = true;
   window._backgroundSimulationTick = true;
-  try { _tickLiveSimulation(performance.now()); }
-  catch(e){ console.warn('[background simulation]',e); }
+  try { _settleBackgroundWorld(false); }
+  catch(e){ console.warn('[background settlement]',e); }
   finally {
     window._backgroundSimulationTick = false;
     _runBackgroundSimulationTick.busy = false;
@@ -267,13 +267,26 @@ function _startBackgroundSimulationClock(){
 }
 _startBackgroundSimulationClock();
 
+function _resetLiveSceneAfterSettlement(now){
+  heroLoop._lastTick = now;
+  if(window._explore) window._explore.lastTick = now;
+  if(window._combat) window._combat.lastTick = now;
+  if(typeof battle !== 'undefined' && battle) battle.lastTime = now;
+  if(window.BTRSupport) window.BTRSupport._simLastTick = now;
+  /* 進行中的後院襲擊已由同一離線襲擊規則結算，不讓舊 rAF 再補一次。 */
+  if(window._raidLiveActive){
+    window._raidLiveActive = false;
+    if(typeof _raidCleanupAll === 'function') _raidCleanupAll();
+  }
+}
 function _resumeLiveSimulation(){
-  /* 背景報時已持續推進世界；這裡只補最後一小段。
-     不設渲染禁令：固定步中的最後一步就是當前幀，必須立即畫出。 */
   window._backgroundSimulationTick = true;
-  try { _tickLiveSimulation(performance.now()); }
-  catch(e){ console.warn('[resume simulation]',e); }
-  finally { window._backgroundSimulationTick = false; }
+  try { _settleBackgroundWorld(true); }
+  catch(e){ console.warn('[resume settlement]',e); }
+  finally {
+    window._backgroundSimulationTick = false;
+    _resetLiveSceneAfterSettlement(performance.now());
+  }
 }
 window._resumeLiveSimulation = _resumeLiveSimulation;
 
@@ -290,11 +303,11 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){ save(); }
   else {
-    /* 模擬最後一步已直接輸出當前幀；不重建場景，也不重新播放淡入。 */
+    /* 最後一個不足 60 秒的區間也由同一 offlineSettle 補齊。 */
     _resumeLiveSimulation();
-    offlineSettle({skipLiveExplore:true});
     refreshPlayerStats();
     save();
+    renderCurrentTab({resume:true});
   }
 });
 window.addEventListener('beforeunload', function(){
@@ -649,7 +662,7 @@ function offlineSettle(options){
   var lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
   var baseTime = Math.max(state.lastSeen || 0, lastLogTime);
   var elapsed = now - baseTime;
-  if(elapsed < 60000){ state.lastSeen = now; return 0; }
+  if(elapsed <= 0 || (elapsed < 60000 && !(options&&options.force))){ state.lastSeen = now; return 0; }
   var maxMs = 8 * 3600 * 1000;
   var effMs = Math.min(elapsed, maxMs);
   var buildingResults = { radioCount: 0, armoryCount: 0 };
@@ -657,11 +670,11 @@ function offlineSettle(options){
     if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now, baseTime);
   } catch(e){ console.warn('[offline] building', e); }
   if(typeof _gardenOfflineSettle === 'function'){
-    try{ _gardenOfflineSettle(now, baseTime, {skipLiveRaid:!!window._raidLiveActive}); }catch(e){ console.warn('[offline] garden', e); }
+    try{ _gardenOfflineSettle(now, baseTime, {background:!!(options&&options.background)}); }catch(e){ console.warn('[offline] garden', e); }
   }
   var exploreResult = null;
-  /* 分頁只是切到背景時，探索已由即時模擬完整推進，不能再離線結算第二次。
-     真正關閉後重新載入不傳此選項，仍走完整離線探索。 */
+  /* 背景與真正離線都使用同一個 _offlineExploreSettle；只有呼叫者明確
+     已在同一區間推進探索時，才允許跳過，避免雙倍結算。 */
   if(!(options&&options.skipLiveExplore)){
     try {
       exploreResult = _offlineExploreSettle(now, baseTime);
@@ -698,10 +711,12 @@ _ep.push('<b class="win">' + _rNameS + ' 信物 ×' + fmtNum(exploreResult.seals
     if(_ep.length) summary += ' ' + exploreResult.region + '：' + _ep.join(' · ') + '。';
   }
   if(overtime) summary += '（超過 8 h，已進入休息模式）';
-  pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
+  if(!(options&&options.background)){
+    pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
+  }
   state.lastSeen = now;
   save();
-  if(exploreResult && exploreResult.extraSealInfo && state.logs.length){
+  if(!(options&&options.background) && exploreResult && exploreResult.extraSealInfo && state.logs.length){
     var info = exploreResult.extraSealInfo;
     var last = state.logs[state.logs.length - 1];
     if(last && last.type === 'offline'){
