@@ -1174,12 +1174,11 @@
 
   window._rollSweepLoot=function(bid){
     const s=window._lastSweepSquad;if(!s||s.bid!==bid)return[];
-    if(!s.lootSettled){
-      const b=battle&&battle._squad===s?battle:{_squad:s};
-      s.settledLoot=collectDeadLoot(b,false).slice();s.lootSettled=true;
-    }
-    /* 同一場只生成一次；每一次掃蕩份額各自入帳，避免畫面 N 份、庫存一份。 */
-    const result=s.settledLoot||[];
+    const b=battle&&battle._squad===s?battle:{_squad:s};
+    /* 每一輪都重新抽一次：實體死亡時只記狀態，不把第一輪的
+       _pendingLoot 複製成 N 份。全滅彈藥獎勵仍走原 collectDeadLoot。 */
+    for(const a of actorsOf(b))if(a.hp<=0)delete a._pendingLoot;
+    const result=collectDeadLoot(b,false).slice();
     for(const d of result)invAdd(d.id,d.rarity,d.count);
     return result;
   };

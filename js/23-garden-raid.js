@@ -1552,6 +1552,19 @@ _raidArmorPart = _raidPart;
       if(battleState === 'combat'){
         for(const g of guardUnits){
           if(!g.alive) continue;
+          /* 守衛在敵人接近時就先沿用共用瞄準狀態機追蹤最近目標；
+             800ms 對準與射程／開火冷卻並行，不等到可擊發才開始舉槍。 */
+          const _preAim = enemyUnits.filter(function(e){
+            if(!e.alive) return false;
+            const _detectR = (typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[e.rarity]) ? ENEMY_DETECTABLE_R[e.rarity] : 225;
+            return Math.abs((typeof e.worldX==='number'?e.worldX:0)-(typeof g.worldX==='number'?g.worldX:0)) <= _detectR;
+          });
+          if(_preAim.length){
+            _preAim.sort(function(a,b){return Math.abs(a.worldX-g.worldX)-Math.abs(b.worldX-g.worldX);});
+            const _aimTarget = _preAim[0];
+            window._unitSetAttackTarget(g,_aimTarget);
+            _unitAimPointTrack(g,_unitAutoAimPoint(g,_aimTarget,g.weaponId),now);
+          }
           if(now < g.nextFireAt) continue;
           const _guardRangeM = (typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(g.weaponDef) : 15);
           const _gWX = (typeof g.worldX === 'number') ? g.worldX : 0;
