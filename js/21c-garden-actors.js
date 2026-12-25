@@ -1140,6 +1140,34 @@ function _gardenDoOneMeal(g){
 }
 
 
+/* 後院離線報告格式化，不改變任何生產結算。 */
+function _formatGardenOfflineSummary(detail, hours, overtimeNote){
+  const merchant = detail.merchant || {foodBatches:0,seed:{},throw:{},ammo:{}};
+  const seedCount = Object.keys(merchant.seed||{}).reduce(function(s,k){return s+merchant.seed[k].count;},0);
+  const throwCount = Object.keys(merchant.throw||{}).reduce(function(s,k){return s+merchant.throw[k].count;},0);
+  const ammoCount = Object.keys(merchant.ammo||{}).reduce(function(s,k){return s+merchant.ammo[k].count;},0);
+  const merchantHas = merchant.foodBatches>0 || seedCount>0 || throwCount>0 || ammoCount>0;
+  const parts = [];
+  if(detail.harvest) parts.push('收穫 '+fmtNum(detail.harvest)+' 次');
+  if(detail.plant) parts.push('種植 '+fmtNum(detail.plant)+' 次');
+  if(detail.clean) parts.push('清理 '+fmtNum(detail.clean)+' 次');
+  if(detail.fertilize) parts.push('施肥 '+fmtNum(detail.fertilize)+' 次');
+  if(detail.leaves) parts.push(detail.leaves+' 名僕人離開');
+  if(merchantHas){
+    const mp=[];
+    if(merchant.foodBatches>0)mp.push('食物+'+merchant.foodBatches);
+    if(seedCount)mp.push('{seed}+'+seedCount);
+    if(throwCount)mp.push('{grenade}+'+throwCount);
+    if(ammoCount)mp.push('彈藥+'+ammoCount);
+    parts.push('產線 '+mp.join(' '));
+  }
+  const liquor=Object.keys(detail.liquor||{}).reduce(function(s,k){return s+detail.liquor[k];},0);
+  if(liquor)parts.push('私酒+'+liquor);
+  const hourText = Number(hours||0).toFixed(1);
+  return parts.length
+    ? ('離線 '+hourText+' h'+(overtimeNote||'')+'，後院：'+parts.join('、')+'。 點擊檢視 →')
+    : ('離線 '+hourText+' h'+(overtimeNote||'')+'，後院無活動。');
+}
 /* DELETED: rev-fix-del-offline-compost *//* DELETED: rev-fix-del-offline-farmer *//* DELETED: rev-fix-del-offline-do */function _gardenOfflineSettle(now, baseTime, options){
   window._gardenOfflineSettleRunning = true;
   try {
@@ -1332,42 +1360,18 @@ function _gardenDoOneMeal(g){
     if(_mAl.ammoLv > 0  && (now - _mAl.lastAmmo)  > _maxSafe) _mAl.lastAmmo  = _baseAl;
   }
   if(typeof _gardenCompostDecayTick === 'function'){ try { _gardenCompostDecayTick(now); } catch(e){} }
-  const _mSeed = Object.keys(merchantAccum.seed).reduce(function(s,k){ return s + merchantAccum.seed[k].count; }, 0);
-  const _mThrow = Object.keys(merchantAccum.throw).reduce(function(s,k){ return s + merchantAccum.throw[k].count; }, 0);
-  const _mAmmo = Object.keys(merchantAccum.ammo).reduce(function(s,k){ return s + merchantAccum.ammo[k].count; }, 0);
-  const _merchantHas = (merchantAccum.foodBatches > 0 || _mSeed > 0 || _mThrow > 0 || _mAmmo > 0);
-  const hours = _actualHours.toFixed(1);
+  const hours = _actualHours;
   const detail = {
     type: 'offline_garden',
-    hours: hours,
+    hours: hours.toFixed(1),
     harvest: totalHarvest, plant: totalPlant, clean: totalClean, leaves: totalLeaves, fertilize: totalFert,
     crops: cropsOut, seeds: seedsOut, mats: matsOut, liquor: liquorOut,
     merchant: merchantAccum
   };
-  const parts = [];
-  if(totalHarvest) parts.push('收穫 ' + fmtNum(totalHarvest) + ' 次');
-  if(totalPlant) parts.push('種植 ' + fmtNum(totalPlant) + ' 次');
-  if(totalClean) parts.push('清理 ' + fmtNum(totalClean) + ' 次');
-  if(totalFert) parts.push('施肥 ' + fmtNum(totalFert) + ' 次');
-  if(totalLeaves) parts.push(totalLeaves + ' 名僕人離開');
-  if(_merchantHas){
-    const _mp = [];
-    if(merchantAccum.foodBatches > 0) _mp.push('食物+' + merchantAccum.foodBatches);
-    if(_mSeed) _mp.push('{seed}+' + _mSeed);
-    if(_mThrow) _mp.push('{grenade}+' + _mThrow);
-    if(_mAmmo) _mp.push('彈藥+' + _mAmmo);
-    parts.push('產線 ' + _mp.join(' '));
-  }
-  const _liqTotal = Object.keys(liquorOut).reduce(function(s, k){ return s + liquorOut[k]; }, 0);
-  if(_liqTotal) parts.push('私酒+' + _liqTotal);
-  const summary = parts.length
-    ? ('離線 ' + hours + ' h' + _overtimeNote + '，後院：' + parts.join('、') + '。 點擊檢視 →')
-    : ('離線 ' + hours + ' h' + _overtimeNote + '，後院無活動。');
-  if(!(options&&options.background)){
-    if(!state.garden.log) state.garden.log = [];
-    state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });
-    if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);
-  }
+  const summary = _formatGardenOfflineSummary(detail,hours,_overtimeNote);
+  if(!state.garden.log) state.garden.log = [];
+  state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });
+  if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);
   try { if(typeof _gardenStorageRotCheck === "function") _gardenStorageRotCheck(); } catch(e){ console.warn("[offline rot]", e); }
   } finally {
     window._gardenOfflineSettleRunning = false;

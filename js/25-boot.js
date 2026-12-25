@@ -223,7 +223,7 @@ function _backgroundWorldDue(force){
 function _settleBackgroundWorld(force){
   if(!_backgroundWorldDue(force)) return false;
   /* 背景與冷啟動離線共用同一個現有入口及其全部系統規則。 */
-  offlineSettle({background:true,force:!!force});
+  offlineSettle();
   return true;
 }
 
@@ -656,31 +656,8 @@ seals: _sealsGot
   return result;
 }
 
-/* ===== 離線結算總調度 ===== */
-function offlineSettle(options){
-  var now = Date.now();
-  var lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
-  var baseTime = Math.max(state.lastSeen || 0, lastLogTime);
-  var elapsed = now - baseTime;
-  if(elapsed <= 0 || (elapsed < 60000 && !(options&&options.force))){ state.lastSeen = now; return 0; }
-  var maxMs = 8 * 3600 * 1000;
-  var effMs = Math.min(elapsed, maxMs);
-  var buildingResults = { radioCount: 0, armoryCount: 0 };
-  try {
-    if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now, baseTime);
-  } catch(e){ console.warn('[offline] building', e); }
-  if(typeof _gardenOfflineSettle === 'function'){
-    try{ _gardenOfflineSettle(now, baseTime, {background:!!(options&&options.background)}); }catch(e){ console.warn('[offline] garden', e); }
-  }
-  var exploreResult = null;
-  /* 背景與真正離線都使用同一個 _offlineExploreSettle；只有呼叫者明確
-     已在同一區間推進探索時，才允許跳過，避免雙倍結算。 */
-  if(!(options&&options.skipLiveExplore)){
-    try {
-      exploreResult = _offlineExploreSettle(now, baseTime);
-    } catch(e){ console.warn('[offline] explore', e); }
-  }
-  var overtime = elapsed > maxMs;
+/* 離線報告格式化；只處理呈現，不參與任何結算。 */
+function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime){
   var summary = '離線 ' + (elapsed/3600000).toFixed(1) + ' h。';
   if(buildingResults.radioCount > 0 || buildingResults.armoryCount > 0){
     var parts = [];
@@ -689,34 +666,53 @@ function offlineSettle(options){
     summary += ' 建築產出：' + parts.join('、') + '。';
   }
   if(exploreResult && exploreResult.totalEvents > 0){
-    var _ep = [];
-    if(exploreResult.wins + exploreResult.losses > 0) _ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
-    if(exploreResult.searchCount > 0) _ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
+    var ep = [];
+    if(exploreResult.wins + exploreResult.losses > 0) ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
+    if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
     if(exploreResult.items.length > 0){
-      var _cnt = 0;
-      for(var _i = 0; _i < exploreResult.items.length; _i++) _cnt += exploreResult.items[_i].count;
-      _ep.push('獲 ' + fmtNum(_cnt) + ' 件');
+      var count = 0;
+      for(var i = 0; i < exploreResult.items.length; i++) count += exploreResult.items[i].count;
+      ep.push('獲 ' + fmtNum(count) + ' 件');
     }
-    if(exploreResult.exp > 0) _ep.push('經驗 +' + fmtNum(exploreResult.exp));
-if(exploreResult.seals){
-var _rNameS = (typeof REGIONS !== 'undefined' && REGIONS[exploreResult.region]) ? REGIONS[exploreResult.region].name : exploreResult.region;
-for(var _skS in exploreResult.seals){
-_ep.push('<b class="win">' + _rNameS + ' 信物 ×' + fmtNum(exploreResult.seals[_skS]) + '</b>');
-}
-}
+    if(exploreResult.exp > 0) ep.push('經驗 +' + fmtNum(exploreResult.exp));
+    if(exploreResult.seals){
+      var regionName = (typeof REGIONS !== 'undefined' && REGIONS[exploreResult.region]) ? REGIONS[exploreResult.region].name : exploreResult.region;
+      for(var key in exploreResult.seals) ep.push('<b class="win">' + regionName + ' 信物 ×' + fmtNum(exploreResult.seals[key]) + '</b>');
+    }
     if(exploreResult.servant){
-      var _sdef = (typeof SERVANT_TYPES !== 'undefined' && SERVANT_TYPES[exploreResult.servant.type]) ? SERVANT_TYPES[exploreResult.servant.type] : null;
-      _ep.push('招募了 <b class="r-' + exploreResult.servant.rarity + '">' + (_sdef ? _sdef.name : '僕人') + '</b>');
+      var def = (typeof SERVANT_TYPES !== 'undefined' && SERVANT_TYPES[exploreResult.servant.type]) ? SERVANT_TYPES[exploreResult.servant.type] : null;
+      ep.push('招募了 <b class="r-' + exploreResult.servant.rarity + '">' + (def ? def.name : '僕人') + '</b>');
     }
-    if(_ep.length) summary += ' ' + exploreResult.region + '：' + _ep.join(' · ') + '。';
+    if(ep.length) summary += ' ' + exploreResult.region + '：' + ep.join(' · ') + '。';
   }
   if(overtime) summary += '（超過 8 h，已進入休息模式）';
-  if(!(options&&options.background)){
-    pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
+  return summary;
+}
+/* ===== 離線結算總調度 ===== */
+function offlineSettle(){
+  var now = Date.now();
+  var lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
+  var baseTime = Math.max(state.lastSeen || 0, lastLogTime);
+  var elapsed = now - baseTime;
+  if(elapsed <= 0){ state.lastSeen = now; return 0; }
+  var maxMs = 8 * 3600 * 1000;
+  var effMs = Math.min(elapsed, maxMs);
+  var buildingResults = { radioCount: 0, armoryCount: 0 };
+  try {
+    if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now, baseTime);
+  } catch(e){ console.warn('[offline] building', e); }
+  if(typeof _gardenOfflineSettle === 'function'){
+    try{ _gardenOfflineSettle(now, baseTime); }catch(e){ console.warn('[offline] garden', e); }
   }
+  var exploreResult = null;
+  try { exploreResult = _offlineExploreSettle(now, baseTime); }
+  catch(e){ console.warn('[offline] explore', e); }
+  var overtime = elapsed > maxMs;
+  var summary = _formatOfflineSummary(elapsed,buildingResults,exploreResult,overtime);
+  pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
   state.lastSeen = now;
   save();
-  if(!(options&&options.background) && exploreResult && exploreResult.extraSealInfo && state.logs.length){
+  if(exploreResult && exploreResult.extraSealInfo && state.logs.length){
     var info = exploreResult.extraSealInfo;
     var last = state.logs[state.logs.length - 1];
     if(last && last.type === 'offline'){
