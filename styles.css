@@ -1252,8 +1252,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 #combat-feedback .cf-live-ribbon{position:absolute;left:0;top:0;width:84px;height:34px;pointer-events:none;opacity:var(--cf-opacity,1);transform:translateY(var(--cf-shift,0));transition:transform .12s ease-out,opacity .12s ease-out}
 #combat-feedback .cf-live-ribbon .cf-icon{left:10px;width:20px;height:20px}
 #combat-feedback .cf-live-new{animation:cfRibbonIn .14s ease-out}
-#combat-feedback .cf-live-label{position:absolute;left:34px;right:24px;top:50%;z-index:1;transform:translateY(-50%);color:#fff;font-size:11px;line-height:1;font-weight:bold;letter-spacing:1px;text-align:left;text-shadow:0 1px 2px #000}
-#combat-feedback .cf-live-count{position:absolute;right:3px;bottom:2px;z-index:2;color:#fff;font-size:9px;line-height:10px;font-weight:bold;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;pointer-events:none}
+#combat-feedback .cf-live-label{position:absolute;left:34px;right:8px;top:50%;z-index:1;transform:translateY(-50%);color:#fff;font-size:11px;line-height:1;font-weight:bold;letter-spacing:1px;text-align:left;text-shadow:0 1px 2px #000;white-space:nowrap;word-break:keep-all}
 @keyframes cfRibbonIn{from{opacity:0;transform:translateY(-4px)}to{opacity:var(--cf-opacity,1);transform:translateY(var(--cf-shift,0))}}
 
 /* 戰績統計：大類與其小類均保留勛帶圖標，不含事件明細 */

@@ -336,8 +336,8 @@ function cfRenderLive(){
       node = document.createElement('div');
       node.className = 'cf-ribbon cf-live-ribbon cf-live-item cf-live-new';
       node.dataset.type = evt.type;
-      node.innerHTML = '<span class="cf-icon">' + cfIcon(evt.type) + '</span><span class="cf-live-label">' + cfEsc(evt.label) + '</span><span class="cf-live-count"></span>';
-      node._cfCount = node.querySelector('.cf-live-count');
+      node.innerHTML = '<span class="cf-icon">' + cfIcon(evt.type) + '</span><span class="cf-live-label">' + cfEsc(evt.label) + '</span><span class="cf-count"></span>';
+      node._cfCount = node.querySelector('.cf-count');
       item.node = node;
     }
     keep.add(node);
