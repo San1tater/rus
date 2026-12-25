@@ -1067,13 +1067,13 @@ window.SceneFX = (function(){
 window._spawnHealPlus = function(){window.SceneFX.healPlus();};
 
 /* 戰鬥與探索共用的模擬時鐘。
-   背景每次最多 64 步且不渲染；可見時一次推進到真實現在，
-   攝像機只看當前世界，不在使用者眼前逐幀播放補算歷史。 */
+   背景每次最多 64 步且不渲染；恢復前景時雖可連續補齊，
+   但只有抵達真實現在的最後一步可繪製，歷史步驟不會出現在攝像機中。 */
 (function(){
   let simulationTime = null, stepping = 0, finalStep = true;
   function _simNow(){ return simulationTime === null ? performance.now() : simulationTime; }
   function _realNow(){ return performance.now(); }
-  function _simCanRender(){ return !document.hidden && !window._resumeCatchup && (stepping === 0 || finalStep); }
+  function _simCanRender(){ return !document.hidden && (stepping === 0 || finalStep); }
   function _advanceSimulation(now, state, key, stepMs, fn, maxSteps){
     if(!state || typeof fn !== 'function') return {steps:0,done:true,pendingMs:0};
     stepMs = Math.max(1, stepMs || 50);

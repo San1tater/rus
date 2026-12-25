@@ -216,31 +216,63 @@ function heroLoop(now, fixedDt){
 }
 requestAnimationFrame(heroLoop);
 
-/* 瀏覽器可自由節流這個低頻心跳；真正的經過時間由固定小步補齊。
-   不在這裡建立第二條 rAF，也不因裝置刷新率改變模擬速度。 */
 function _tickLiveSimulation(now){
   heroLoop(now);
   if(typeof battle !== 'undefined' && battle && battle.active) battleLoop(now,battle._loopSerial);
   if(window.BTRSupport && window.BTRSupport.active) window.BTRSupport._loop(now);
   if(window._raidLiveActive && typeof window._raidLiveTick==='function')window._raidLiveTick(now);
 }
+
+/* 背景時鐘放在獨立 Worker，避免隱藏頁面的 window 計時器被節流後，
+   把大量固定步一次留到前景補算。Worker 只負責報時，世界狀態仍由原模組推進。 */
+function _runBackgroundSimulationTick(){
+  if(!document.hidden || _runBackgroundSimulationTick.busy) return;
+  _runBackgroundSimulationTick.busy = true;
+  window._backgroundSimulationTick = true;
+  try { _tickLiveSimulation(performance.now()); }
+  catch(e){ console.warn('[background simulation]',e); }
+  finally {
+    window._backgroundSimulationTick = false;
+    _runBackgroundSimulationTick.busy = false;
+  }
+}
+function _startBackgroundSimulationClock(){
+  function fallback(){
+    if(window._backgroundSimulationTimer) return;
+    window._backgroundSimulationTimer = setInterval(_runBackgroundSimulationTick,100);
+  }
+  if(typeof window.Worker === 'function' && typeof window.Blob === 'function' &&
+     window.URL && typeof window.URL.createObjectURL === 'function'){
+    try {
+      const source = "setInterval(function(){postMessage('tick');},50);";
+      const url = window.URL.createObjectURL(new window.Blob([source],{type:'text/javascript'}));
+      const worker = new window.Worker(url);
+      setTimeout(function(){window.URL.revokeObjectURL(url);},0);
+      worker.onmessage = function(event){
+        if(event.data === 'tick') _runBackgroundSimulationTick();
+      };
+      worker.onerror = function(){
+        worker.terminate();
+        if(window._backgroundSimulationWorker === worker) window._backgroundSimulationWorker = null;
+        fallback();
+      };
+      window._backgroundSimulationWorker = worker;
+      return;
+    } catch(e){ console.warn('[background clock]',e); }
+  }
+  fallback();
+}
+_startBackgroundSimulationClock();
+
 function _resumeLiveSimulation(){
-  /* 先抵達真實現在，再允許攝像機畫出任何內容；不在前景播放補算過程。 */
-  window._resumeCatchup = true;
+  /* 背景報時已持續推進世界；這裡只補最後一小段。
+     不設渲染禁令：固定步中的最後一步就是當前幀，必須立即畫出。 */
   window._backgroundSimulationTick = true;
   try { _tickLiveSimulation(performance.now()); }
   catch(e){ console.warn('[resume simulation]',e); }
-  finally { window._backgroundSimulationTick = false; window._resumeCatchup = false; }
+  finally { window._backgroundSimulationTick = false; }
 }
 window._resumeLiveSimulation = _resumeLiveSimulation;
-window._backgroundSimulationTimer = setInterval(function(){
-  if(!document.hidden) return;
-  window._backgroundSimulationTick = true;
-  const now = performance.now();
-  try { _tickLiveSimulation(now); }
-  catch(e){ console.warn('[background simulation]',e); }
-  finally { window._backgroundSimulationTick = false; }
-},100);
 
 /* ===== 視窗大小 / 可見性 / 卸載 ===== */
 window.addEventListener('resize', () => {
@@ -254,9 +286,19 @@ window.addEventListener('resize', () => {
 
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){ save(); }
-  else { _resumeLiveSimulation(); offlineSettle({skipLiveExplore:true}); refreshPlayerStats(); save(); renderCurrentTab(); }
+  else {
+    /* 模擬最後一步已直接輸出當前幀；不重建場景，也不重新播放淡入。 */
+    _resumeLiveSimulation();
+    offlineSettle({skipLiveExplore:true});
+    refreshPlayerStats();
+    save();
+  }
 });
 window.addEventListener('beforeunload', function(){
+  if(window._backgroundSimulationWorker){
+    window._backgroundSimulationWorker.terminate();
+    window._backgroundSimulationWorker = null;
+  }
   if(window._syncExploreWorld)window._syncExploreWorld();
   save();
 });
