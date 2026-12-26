@@ -1075,8 +1075,6 @@ const BTRSupport = {
     this._lastAnimWorldZ = null;
     this._driveLastX = this.x;
     this._driveMotionRatio = 0;
-    this._suspensionY = 0;
-    this._suspensionLastAt = null;
     this._engagementTarget = null;
     this._engagementRange = 0;
     this._engagedBraking = false;
@@ -1529,17 +1527,8 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
   },
 
   _updateSupport(phaseT, now){
-    /* 行進反應由實際行駛距離激勵，垂直阻尼只在繪製層合成；
-       不以牆鐘時間推動車體水平位置，開火反應由 fireShakes 獨立處理。 */
-    const travel = Math.max(0, this._driveAnimTime || 0);
-    const dt = this._suspensionLastAt == null ? 0 : Math.max(0, Math.min(.1, (now - this._suspensionLastAt) / 1000));
-    const target = Math.sin(travel * 1.7) * .42 + Math.sin(travel * .61) * .22;
-    const response = 1 - Math.exp(-dt * 12);
-    const current = typeof this._suspensionY === 'number' ? this._suspensionY : 0;
-    this._suspensionY = current + (target - current) * response;
-    this._suspensionLastAt = now;
-    this.shakeX = 0;
-    this.shakeY = this._suspensionY;
+    this.shakeX = Math.sin(now / 40) * 1.5;
+    this.shakeY = Math.cos(now / 55) * 1.2;
     this._fireReadyMuzzles(now);
   },
   _muzzleRangeM(m){
@@ -1606,26 +1595,15 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(const m of _ready){ this._fireMuzzle(m, now); }
   },
 
-  _kickCameraShake(weaponId, now, muzzle){
+  _kickCameraShake(weaponId, now){
     let amp = 0.85, duration = 120;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ amp = 2.2; duration = 260; }
     else if(weaponId === '2a70'){ amp = 2.0; duration = 250; }
     else if(weaponId === '2a28'){ amp = 1.8; duration = 240; }
     else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.45; duration = 190; }
     else if(weaponId === 'atgm'){ amp = 0.9; duration = 180; }
-    let dirX = -1, dirY = -.28, attenuation = 1;
-    if(muzzle && this.width > 0 && this.height > 0){
-      const baseX = _vehicleScreenX(this) * this.width + (this.shakeX || 0);
-      const baseY = this.height * .95 - (this._contentBottomRatio || 1) * this.targetH + this.yOffset + (this.shakeY || 0);
-      const mx = baseX + muzzle.mx * this.targetW, my = baseY + muzzle.my * this.targetH;
-      const anchorX = (typeof EXPLORE_HERO_X_RATIO === 'number' ? EXPLORE_HERO_X_RATIO : .25) * this.width;
-      const anchorY = this.height * .95;
-      const dx = anchorX - mx, dy = anchorY - my, distance = Math.max(1, Math.hypot(dx, dy));
-      dirX = dx / distance; dirY = dy / distance;
-      attenuation = 1 / (1 + distance / Math.max(1, this.width * .65));
-    }
     if(!this.cameraShakes) this.cameraShakes = [];
-    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp * attenuation, dirX:dirX, dirY:dirY });
+    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp });
     if(this.cameraShakes.length > 10) this.cameraShakes.splice(0, this.cameraShakes.length - 10);
   },
   _cameraShakeOffset(now){
@@ -1634,9 +1612,16 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      const envelope = (1 - t) * (1 - t);
-      x += s.amp * (s.dirX == null ? -1 : s.dirX) * envelope * Math.cos(t * Math.PI * 3);
-      y += s.amp * (s.dirY == null ? -.28 : s.dirY) * envelope * Math.cos(t * Math.PI * 4);
+      if(t < 0.12){
+        const kick = t / 0.12;
+        x -= s.amp * kick;
+        y -= s.amp * 0.28 * kick;
+      } else {
+        const recovery = (t - 0.12) / 0.88;
+        const envelope = (1 - recovery) * (1 - recovery);
+        x -= s.amp * envelope * Math.cos(recovery * Math.PI * 3);
+        y -= s.amp * 0.28 * envelope * Math.cos(recovery * Math.PI * 4);
+      }
       shakes[write++] = s;
     }
     shakes.length = write;
@@ -1663,22 +1648,17 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     /* 一次平移整個世界相機；所有世界物件保持相對位置，HUD 不動，世界座標不變。 */
     root.style.translate = offset.x.toFixed(2) + 'px ' + offset.y.toFixed(2) + 'px';
   },
-  _kickVehicleBody(weaponId, now, muzzle){
-    /* 所有成功開火都有獨立車體與相機反應；行進懸架不代替開火效果。 */
-    this._kickCameraShake(weaponId, now, muzzle);
+  _kickVehicleBody(weaponId, now){
+    /* 所有車載武器都可有鏡頭衝量；只有主炮才把逐發衝量傳給整個車體。 */
+    this._kickCameraShake(weaponId, now);
     const isMain = (weaponId === '2a46' || weaponId === '2a46m1' || weaponId === '2a70' || weaponId === '2a28');
-    let ratio = 0.0035, duration = 150, minAmp = 0.45, yRatio = 0.28;
-    if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){
-      ratio = 0.0045; duration = 190; minAmp = 0.65;
-    }
-    if(isMain){
-      ratio = 0.014; duration = 520; minAmp = 2.4; yRatio = 0.46;
-      if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
-      else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
-    }
+    if(!isMain) return;
+    let ratio = 0.014, duration = 520, minAmp = 2.4;
+    if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
+    else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
     const ampX = Math.max(minAmp, this.targetW * ratio);
     if(!this.fireShakes) this.fireShakes = [];
-    this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * yRatio });
+    this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * 0.46 });
     if(this.fireShakes.length > 8) this.fireShakes.splice(0, this.fireShakes.length - 8);
   },
   _fireShakeOffset(now){
@@ -1741,7 +1721,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       return;
     }
     m.lastFireAt = now;
-    this._kickVehicleBody(m.weaponId, now, m);
+    this._kickVehicleBody(m.weaponId, now);
     const ann = VEHICLE_ANNOTATIONS[this.vehicleId];
     const fireShake = this._fireShakeOffset(now);
     const basePx = _vehicleScreenX(this) * this.width + (this.shakeX || 0) + fireShake.x;

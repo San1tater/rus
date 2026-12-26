@@ -281,7 +281,10 @@ function _resetLiveSceneAfterSettlement(now){
 }
 function _resumeLiveSimulation(){
   window._backgroundSimulationTick = true;
-  try { _settleBackgroundWorld(true); }
+  try {
+    _settleBackgroundWorld(true);
+    _closeOfflineReportSession();
+  }
   catch(e){ console.warn('[resume settlement]',e); }
   finally {
     window._backgroundSimulationTick = false;
@@ -328,6 +331,7 @@ async function init(){
     if(elapsed > 60000){
       offlineSettle();
     }
+    _closeOfflineReportSession();
   } else {
     state.preferences.stealthMode=true;
     invAddRaw('6kh2','一般',1);
@@ -688,6 +692,53 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
   if(overtime) summary += '（超過 8 h，已進入休息模式）';
   return summary;
 }
+let _offlineReportSerial = 0;
+function _updateOfflineReport(baseTime, now, buildingResults, exploreResult){
+  var report = state.offlineReportDraft;
+  if(!report || !report.open){
+    report = {open:true,reportId:'offline-'+now+'-'+(++_offlineReportSerial),startedAt:baseTime,endedAt:now,buildingResults:{radioCount:0,armoryCount:0},exploreResult:null,extraSealInfo:null};
+  }
+  report.endedAt = now;
+  report.buildingResults.radioCount += buildingResults.radioCount || 0;
+  report.buildingResults.armoryCount += buildingResults.armoryCount || 0;
+  if(exploreResult){
+    if(!report.exploreResult) report.exploreResult = {region:exploreResult.region,totalDist:0,totalEvents:0,wins:0,losses:0,searchCount:0,emptyCount:0,items:[],exp:0,servant:null,seals:{}};
+    var out = report.exploreResult;
+    out.region = exploreResult.region || out.region;
+    for(var key of ['totalDist','totalEvents','wins','losses','searchCount','emptyCount','exp']) out[key] += exploreResult[key] || 0;
+    var items = {};
+    for(var i = 0; i < out.items.length; i++) items[out.items[i].id+'@'+out.items[i].rarity] = out.items[i];
+    for(var j = 0; j < (exploreResult.items||[]).length; j++){
+      var item = exploreResult.items[j], itemKey = item.id+'@'+item.rarity;
+      if(!items[itemKey]) items[itemKey] = {id:item.id,rarity:item.rarity,count:0};
+      items[itemKey].count += item.count;
+    }
+    out.items = Object.keys(items).map(function(key){return items[key];});
+    for(var seal in (exploreResult.seals||{})) out.seals[seal] = (out.seals[seal]||0) + exploreResult.seals[seal];
+    if(exploreResult.servant) out.servant = exploreResult.servant;
+    if(exploreResult.extraSealInfo){
+      if(!report.extraSealInfo) report.extraSealInfo = {name:exploreResult.extraSealInfo.name,count:0};
+      report.extraSealInfo.count += exploreResult.extraSealInfo.count || 0;
+    }
+  }
+  var elapsed = Math.max(0, report.endedAt - report.startedAt);
+  var html = '<b style="color:#4a90d9">[離線摘要]</b> ' + _formatOfflineSummary(elapsed,report.buildingResults,report.exploreResult,elapsed > 8*3600*1000);
+  if(report.extraSealInfo) html += ' <span class="win">獲得 ' + report.extraSealInfo.name + ' 信物 ×' + fmtNum(report.extraSealInfo.count) + '</span>';
+  var entry = null;
+  for(var li = state.logs.length - 1; li >= 0; li--){if(state.logs[li].reportId === report.reportId){entry = state.logs[li];break;}}
+  var reportItems = report.exploreResult ? report.exploreResult.items : [];
+  if(entry){entry.t = Date.now();entry.html = html;entry.items = reportItems;}
+  else {
+    pushLog(html,reportItems,'offline',{scene:'explore',reportId:report.reportId});
+    if(state.logs.length) state.logs[state.logs.length-1].reportId = report.reportId;
+  }
+  state.offlineReportDraft = report;
+}
+function _closeOfflineReportSession(){
+  if(state.offlineReportDraft) state.offlineReportDraft.open = false;
+  if(typeof window._closeGardenOfflineReport === 'function') window._closeGardenOfflineReport();
+}
+
 /* ===== 離線結算總調度 ===== */
 function offlineSettle(){
   var now = Date.now();
@@ -695,8 +746,6 @@ function offlineSettle(){
   var baseTime = Math.max(state.lastSeen || 0, lastLogTime);
   var elapsed = now - baseTime;
   if(elapsed <= 0){ state.lastSeen = now; return 0; }
-  var maxMs = 8 * 3600 * 1000;
-  var effMs = Math.min(elapsed, maxMs);
   var buildingResults = { radioCount: 0, armoryCount: 0 };
   try {
     if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now, baseTime);
@@ -707,18 +756,9 @@ function offlineSettle(){
   var exploreResult = null;
   try { exploreResult = _offlineExploreSettle(now, baseTime); }
   catch(e){ console.warn('[offline] explore', e); }
-  var overtime = elapsed > maxMs;
-  var summary = _formatOfflineSummary(elapsed,buildingResults,exploreResult,overtime);
-  pushLog('<b style="color:#4a90d9">[離線摘要]</b> ' + summary,exploreResult ? exploreResult.items : [],'offline',{scene:'explore'});
+  _updateOfflineReport(baseTime,now,buildingResults,exploreResult);
   state.lastSeen = now;
   save();
-  if(exploreResult && exploreResult.extraSealInfo && state.logs.length){
-    var info = exploreResult.extraSealInfo;
-    var last = state.logs[state.logs.length - 1];
-    if(last && last.type === 'offline'){
-      last.html += ' <span class="win">獲得 ' + info.name + ' 信物 ×' + fmtNum(info.count) + '</span>';
-    }
-  }
   return 0;
 }
 

@@ -1168,6 +1168,31 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
     ? ('離線 '+hourText+' h'+(overtimeNote||'')+'，後院：'+parts.join('、')+'。 點擊檢視 →')
     : ('離線 '+hourText+' h'+(overtimeNote||'')+'，後院無活動。');
 }
+var _gardenOfflineReportSerial = 0;
+function _updateGardenOfflineReport(detail, hours, overtimeNote){
+  let report=state.garden.offlineReportDraft;
+  if(!report||!report.open)report={open:true,reportId:'garden-offline-'+Date.now()+'-'+(++_gardenOfflineReportSerial),hours:0,detail:{type:'offline_garden',harvest:0,plant:0,clean:0,leaves:0,fertilize:0,crops:{},seeds:{},mats:{},liquor:{},merchant:{foodBatches:0,seed:{},throw:{},ammo:{}}}};
+  report.hours+=hours;
+  for(const key of ['harvest','plant','clean','leaves','fertilize'])report.detail[key]+=detail[key]||0;
+  for(const group of ['crops','seeds','mats','liquor'])for(const key in (detail[group]||{}))report.detail[group][key]=(report.detail[group][key]||0)+detail[group][key];
+  report.detail.merchant.foodBatches+=(detail.merchant&&detail.merchant.foodBatches)||0;
+  for(const group of ['seed','throw','ammo'])for(const key in ((detail.merchant&&detail.merchant[group])||{})){
+    const item=detail.merchant[group][key];
+    if(!report.detail.merchant[group][key])report.detail.merchant[group][key]={id:item.id,rarity:item.rarity,count:0};
+    report.detail.merchant[group][key].count+=item.count;
+  }
+  report.detail.hours=Number(report.hours||0).toFixed(1);
+  const summary=_formatGardenOfflineSummary(report.detail,report.hours,overtimeNote);
+  if(!state.garden.log)state.garden.log=[];
+  let entry=null;
+  for(let i=state.garden.log.length-1;i>=0;i--){if(state.garden.log[i].reportId===report.reportId){entry=state.garden.log[i];break;}}
+  if(entry){entry.t=Date.now();entry.text=summary;entry.detail=report.detail;}
+  else state.garden.log.push({t:Date.now(),text:summary,cls:'offline',detail:report.detail,reportId:report.reportId});
+  if(state.garden.log.length>100)state.garden.log.splice(0,state.garden.log.length-100);
+  state.garden.offlineReportDraft=report;
+}
+window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlineReportDraft)state.garden.offlineReportDraft.open=false;};
+
 /* DELETED: rev-fix-del-offline-compost *//* DELETED: rev-fix-del-offline-farmer *//* DELETED: rev-fix-del-offline-do */function _gardenOfflineSettle(now, baseTime, options){
   window._gardenOfflineSettleRunning = true;
   try {
@@ -1368,10 +1393,7 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
     crops: cropsOut, seeds: seedsOut, mats: matsOut, liquor: liquorOut,
     merchant: merchantAccum
   };
-  const summary = _formatGardenOfflineSummary(detail,hours,_overtimeNote);
-  if(!state.garden.log) state.garden.log = [];
-  state.garden.log.push({ t: Date.now(), text: summary, cls: 'offline', detail: detail });
-  if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);
+  _updateGardenOfflineReport(detail,hours,_overtimeNote);
   try { if(typeof _gardenStorageRotCheck === "function") _gardenStorageRotCheck(); } catch(e){ console.warn("[offline rot]", e); }
   } finally {
     window._gardenOfflineSettleRunning = false;

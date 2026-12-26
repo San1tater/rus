@@ -1860,7 +1860,6 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
   if(window._combat && window._combat.active && window._combat.sceneType === 'foot'){
     _tickAlliesPositions(now);
   }
-  if(_fg && ex.passengersFollowing && ex.passengersFollowing.length) _renderPass(now);
 
   if(ex.mode === 'dead'){
     /* rev-fix-tick-hero-death: 统一走 _playHeroDeath（含 _deathStart 记录） */
@@ -1870,6 +1869,7 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
     if(_deadRemain > 0){
       ex._currentSpeed = 0;
       if(_fg){
+        if(ex.passengersFollowing && ex.passengersFollowing.length) _renderPass(now);
         _updateBgTransform();
         _updateCorpsesLayout();
       }
@@ -1884,6 +1884,7 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
     window._combatActive = false;
     window._combat = null;
     ex._currentSpeed = _getPlayerWalkSpeed();
+    if(_fg && ex.passengersFollowing && ex.passengersFollowing.length) _renderPass(now);
     _updateBgTransform();
     return;
   }
@@ -2091,6 +2092,9 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
   const prev = ex._curNodeIdx || 0;
   const curr = _curNodeIdx();
   if(prev !== curr){ ex._curNodeIdx = curr; ex._bgDirty = true; }
+  /* 載員與背景必須使用本幀已更新完成的同一個 ex.worldX；
+     不得在玩家位移前投影載員、位移後才滾動背景。 */
+  if(_fg && ex.passengersFollowing && ex.passengersFollowing.length) _renderPass(now);
   if(_fg) _updateBgTransform();
 
   _finishLootPending(now);
