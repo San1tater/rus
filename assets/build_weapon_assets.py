@@ -69,7 +69,11 @@ def build_entry(name, source, original):
     offset = ((width - width * factor) / 2, (height - height * factor) / 2)
     offset = (round(offset[0]), round(offset[1]))
     geometry_path = WORK / "geometry" / f"{name}.json"
-    if not geometry_path.is_file():
+    geometry = read_json(geometry_path) if geometry_path.is_file() else None
+    needs_geometry = not geometry or geometry.get("geometryVersion") != 2
+    if geometry and original["type"] == "primary" and "stock_rear" not in geometry["views"].get("right", {}) and "body_rear" not in geometry["views"].get("right", {}):
+        needs_geometry = True
+    if needs_geometry:
         geometry_path.parent.mkdir(parents=True, exist_ok=True)
         proc = subprocess.run([
             str(BLENDER), "-b", "-noaudio", "--factory-startup", "--python-exit-code", "1",
@@ -78,7 +82,7 @@ def build_entry(name, source, original):
         (WORK / "geometry.log").open("a", encoding="utf-8").write(f"\n=== {name} ===\n" + proc.stdout + proc.stderr)
         if proc.returncode or not geometry_path.is_file():
             raise RuntimeError(f"Geometry extraction failed: {name}")
-    geometry = read_json(geometry_path)
+        geometry = read_json(geometry_path)
 
     def combined(point_name, required=False):
         points = [point_local(geometry, point_name, side, factor, offset, crop, width) for side in ("left", "right")]
@@ -102,6 +106,10 @@ def build_entry(name, source, original):
         trigger_source = "mod_pistol_grip_slot_fallback"
     muzzle = combined("fireport", required=True)
     stock = combined("stock_rear")
+    stock_source = geometry["selection"]["stockMesh"]
+    if stock is None and original["type"] == "primary":
+        stock = combined("body_rear")
+        stock_source = geometry["selection"].get("bodyParts")
     support = combined("support")
     grip = combined("grip")
     prefix = "icons/weapons/named/" if source["kind"] == "modified" else "icons/weapons/"
@@ -109,11 +117,13 @@ def build_entry(name, source, original):
     left_path = WORK / prefix / "left" / f"{name}.png"
     right_path.parent.mkdir(parents=True, exist_ok=True)
     left_path.parent.mkdir(parents=True, exist_ok=True)
-    right.save(right_path, optimize=True)
-    left.save(left_path, optimize=True)
+    # Store the visible union, not a mostly transparent 1536x512 canvas. The
+    # game uses the cropped image directly and all anchors are already crop-local.
+    right.crop(crop).save(right_path, optimize=True)
+    left.crop(crop).save(left_path, optimize=True)
     project = {
         "type": original["type"], "scale": SOURCE["globalRigScale"], "rotation": original["rotation"],
-        "trim": {"x": crop[0], "y": crop[1], "w": crop_w, "h": crop_h},
+        "trim": {"x": 0, "y": 0, "w": crop_w, "h": crop_h},
         "R": {"tu": trigger[0]/crop_w, "tv": trigger[1]/crop_h-0.5},
         "L": {"tu": trigger[0]/crop_w, "tv": trigger[1]/crop_h-0.5},
         "stock": None if stock is None else {"x": stock[0], "y": stock[1]},
@@ -122,11 +132,11 @@ def build_entry(name, source, original):
     }
     return {
         "kind": source["kind"], "gun": source["gun"], "model": source["model"],
-        "oldOrtho": old_ortho, "factor": factor, "crop": project["trim"],
+        "oldOrtho": old_ortho, "factor": factor, "crop": {"x": crop[0], "y": crop[1], "w": crop_w, "h": crop_h},
         "right": right_path.relative_to(WORK).as_posix(), "left": left_path.relative_to(WORK).as_posix(),
         "muzzle": {"x": muzzle[0], "y": muzzle[1], "source": geometry["selection"]["muzzleNode"]},
         "trigger": {"x": trigger[0], "y": trigger[1], "source": trigger_source},
-        "stock": None if stock is None else {"x": stock[0], "y": stock[1], "source": geometry["selection"]["stockMesh"]},
+        "stock": None if stock is None else {"x": stock[0], "y": stock[1], "source": stock_source},
         "support": None if support is None else {"x": support[0], "y": support[1], "source": geometry["selection"]["supportSlot"]},
         "grip": None if grip is None else {"x": grip[0], "y": grip[1], "source": geometry["selection"]["gripMesh"]},
         "project": project,
@@ -146,7 +156,8 @@ def main():
         if index % 10 == 0 or index == len(names):
             print(f"BUILD {index}/{len(names)}", flush=True)
     manifest = {
-        "version": 1,
+        "version": 2,
+        "output": "shared_crop_visible_union",
         "canvas": [1536, 512],
         "orthoScale": SOURCE["fixedOrtho"],
         "globalRigScale": SOURCE["globalRigScale"],

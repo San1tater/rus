@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT.parent
@@ -28,6 +29,19 @@ for name, row in manifest["weapons"].items():
             raise SystemExit(f"Missing generated image: {source}")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
+
+part_manifest = TOOL / "output/mod-part-png/manifest.json"
+parts = json.loads(read_text(part_manifest))["parts"]
+if len(parts) != 14:
+    raise SystemExit(f"Expected 14 validated modification parts, got {len(parts)}")
+for part in parts:
+    source = TOOL / "output/mod-part-png" / part["file"]
+    target = ROOT / part["file"]
+    with Image.open(source) as image:
+        if image.size != (512, 512) or image.mode != "RGBA" or not image.getchannel("A").getbbox():
+            raise SystemExit(f"Invalid modification part: {source}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
 
 subprocess.run([sys.executable, str(ROOT / "assets/refine_puppet_geometry.py")], cwd=ROOT, check=True)
 
@@ -96,4 +110,4 @@ write_text(index_path, index)
 
 subprocess.run([sys.executable, str(ROOT / "assets/build_manifest.py")], cwd=ROOT, check=True)
 subprocess.run([sys.executable, str(ROOT / "assets/build_manifest.py"), "--check"], cwd=ROOT, check=True)
-print(json.dumps({"applied": len(manifest["weapons"]), "manifest": str(ROOT / "js/asset-manifest.js")}, ensure_ascii=False))
+print(json.dumps({"applied": len(manifest["weapons"]), "parts": len(parts), "manifest": str(ROOT / "js/asset-manifest.js")}, ensure_ascii=False))
