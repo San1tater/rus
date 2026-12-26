@@ -295,6 +295,14 @@ window._fmtDistN = function(d){
   var v = (typeof d === "number" && isFinite(d)) ? Math.abs(d) : 0;
   return v < 1 ? v.toFixed(1) : String(Math.round(v));
 };
+/* 全域與後院共用離開時長；不把不足 6 分鐘四捨五入成「0.0 h」。 */
+window._fmtElapsed = function(ms){
+  var seconds = Math.max(0,Math.floor((Number(ms)||0)/1000));
+  var hours = Math.floor(seconds/3600), minutes = Math.floor((seconds%3600)/60), secs = seconds%60;
+  if(hours > 0) return hours+' 小時'+(minutes?' '+minutes+' 分':'');
+  if(minutes > 0) return minutes+' 分'+(secs?' '+secs+' 秒':'');
+  return secs+' 秒';
+};
 /* ===== rev-unify:end ===== */
 
 /* ===== 事件歸屬（執行期索引，不進存檔物件圖） =====
@@ -511,7 +519,7 @@ function _updateWeaponCompression(unit,target){
   if(!unit) return;
   if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-_unitWorldX(unit)) > 2){ unit._weaponCompression = 0; return; }
   let w = null;
-  if(unit.isPlayer) w = _getPW();
+  if(unit.isPlayer) w = _getPW(null,unit);
   else if(unit.isPassenger) w = unit.weapon;
   else { const active = _pmActiveWeapon(unit), id = active && active.id, def = id && ((typeof WEAPONS !== 'undefined') ? WEAPONS[id] : null); if(def) w = {id:id,slot:active.slot,def:def}; }
   if(w) _muzzleClearOfTarget(unit,target,w);
@@ -541,7 +549,7 @@ function _preferredWeaponSlot(){
   return 'primary';
 }
 function _playerWeaponForTargets(p,alive,now){
-  const boss = typeof battle !== 'undefined' && p === battle, c = boss ? null : window._combat;
+  const boss = typeof battle !== 'undefined' && p === battle, c = boss ? null : ((p&&p._combatSession)||window._combat);
   const previousSlot = boss ? p.weaponSlot : (c && c._activeSlot) || 'primary';
   /* 選定槽位（玩家手動／預設）與當前生效槽位是兩件事：
      應急鏈（無彈、槍口受阻）只改生效槽位；應急結束後自動回到選定槽位。 */
@@ -557,7 +565,7 @@ function _playerWeaponForTargets(p,alive,now){
       /* 選定槽位超出射程只停火，不把「打不到」當成自動切槍理由。 */
       if(!isAimPartInRange()) return slot === preferredSlot ? {weapon:w,target:null} : null;
     } else {
-      w = _getPW(slot);if(!w) return null;
+      w = _getPW(slot,p);if(!w) return null;
       if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = slot;
     }
     const target = boss ? p.bossTarget : _playerTargetForWeapon(p,w,alive);
@@ -576,7 +584,7 @@ function _playerWeaponForTargets(p,alive,now){
     if(boss){p.weapon = previousWeapon;p.weaponSlot = previousSlot;p.playerWeaponRangeM = previousRange;}
     else {c._activeSlot = previousSlot;if(typeof heroAnim !== 'undefined') heroAnim.eqSlot = previousEq;}
     p._weaponCompression = previousCompression;
-    selected = boss ? null : {weapon:_getPW(previousSlot),target:null};
+    selected = boss ? null : {weapon:_getPW(previousSlot,p),target:null};
   }
   return selected;
 }

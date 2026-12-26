@@ -206,6 +206,8 @@ function _gardenRaidSimulateOffline(guards, region, enemies){
 
 function _offlineGardenRaidSettle(baseTime, now){
   const raid = _gardenRaidInit();
+  const results = [];
+  window._gardenOfflineRaidResults = results;
   if(raid.lastAt === 0){ raid.lastAt = baseTime; }
   let curLast = raid.lastAt;
   if(curLast < baseTime) curLast = baseTime;
@@ -227,7 +229,8 @@ function _offlineGardenRaidSettle(baseTime, now){
     if(!gen.enemies.length) continue;
     const sim = _gardenRaidSimulateOffline(guards, gen.region, gen.enemies);
     try {
-      _gardenRaidApplyResult(sim, gen.region);
+      const entry = _gardenRaidApplyResult(sim,gen.region);
+      if(entry) results.push(entry);
     } catch(e){
       console.warn('[offline raid]', e);
     }
@@ -500,10 +503,11 @@ function _gardenRaidApplyResult(sim, region){
     }
     sim.loot = loot;
   }
-  _gardenRaidLogBattle(sim, region);
+  const entry = _gardenRaidLogBattle(sim,region);
   save();
   renderGardenGrid();
   renderGardenContent();
+  return entry;
 }
 
 /* ===== 戰鬥日誌記錄 ===== */
@@ -557,6 +561,7 @@ function _gardenRaidLogBattle(sim, region){
   _entry.win = sim.win;
   _entry.summary = _summary;
   window._raidActiveBattleEntry = null;
+  return _entry;
 }
 
 /* ===== 戰鬥中狀態（僅標記，不再收集實時日誌） ===== */

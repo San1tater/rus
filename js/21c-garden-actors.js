@@ -1163,15 +1163,23 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
   }
   const liquor=Object.keys(detail.liquor||{}).reduce(function(s,k){return s+detail.liquor[k];},0);
   if(liquor)parts.push('私酒+'+liquor);
-  const hourText = Number(hours||0).toFixed(1);
+  const raids=detail.raids||{};
+  if(raids.count){
+    const rp=['防禦戰 '+raids.count+' 次（'+(raids.wins||0)+'勝/'+(raids.losses||0)+'敗）'];
+    if(raids.ammoUsed)rp.push('彈藥 '+raids.ammoUsed+' 發');
+    if(raids.guardDown)rp.push('守衛倒地 '+raids.guardDown+' 名');
+    if(raids.broken)rp.push('損壞地塊 '+raids.broken+' 處');
+    parts.push(rp.join('，'));
+  }
+  const elapsedText=typeof window!=='undefined'&&typeof window._fmtElapsed==='function'?window._fmtElapsed(Number(hours||0)*3600000):Number(hours||0).toFixed(1)+' h';
   return parts.length
-    ? ('離線 '+hourText+' h'+(overtimeNote||'')+'，後院：'+parts.join('、')+'。 點擊檢視 →')
-    : ('離線 '+hourText+' h'+(overtimeNote||'')+'，後院無活動。');
+    ? ('離線 '+elapsedText+(overtimeNote||'')+'，後院：'+parts.join('、')+'。 點擊檢視 →')
+    : ('離線 '+elapsedText+(overtimeNote||'')+'，後院無農務、產線或防禦戰結算。');
 }
 var _gardenOfflineReportSerial = 0;
 function _updateGardenOfflineReport(detail, hours, overtimeNote){
   let report=state.garden.offlineReportDraft;
-  if(!report||!report.open)report={open:true,reportId:'garden-offline-'+Date.now()+'-'+(++_gardenOfflineReportSerial),hours:0,detail:{type:'offline_garden',harvest:0,plant:0,clean:0,leaves:0,fertilize:0,crops:{},seeds:{},mats:{},liquor:{},merchant:{foodBatches:0,seed:{},throw:{},ammo:{}}}};
+  if(!report||!report.open)report={open:true,reportId:'garden-offline-'+Date.now()+'-'+(++_gardenOfflineReportSerial),hours:0,detail:{type:'offline_garden',harvest:0,plant:0,clean:0,leaves:0,fertilize:0,crops:{},seeds:{},mats:{},liquor:{},merchant:{foodBatches:0,seed:{},throw:{},ammo:{}},raids:{count:0,wins:0,losses:0,ammoUsed:0,guardDown:0,broken:0}}};
   report.hours+=hours;
   for(const key of ['harvest','plant','clean','leaves','fertilize'])report.detail[key]+=detail[key]||0;
   for(const group of ['crops','seeds','mats','liquor'])for(const key in (detail[group]||{}))report.detail[group][key]=(report.detail[group][key]||0)+detail[group][key];
@@ -1181,6 +1189,8 @@ function _updateGardenOfflineReport(detail, hours, overtimeNote){
     if(!report.detail.merchant[group][key])report.detail.merchant[group][key]={id:item.id,rarity:item.rarity,count:0};
     report.detail.merchant[group][key].count+=item.count;
   }
+  if(!report.detail.raids)report.detail.raids={count:0,wins:0,losses:0,ammoUsed:0,guardDown:0,broken:0};
+  for(const key of ['count','wins','losses','ammoUsed','guardDown','broken'])report.detail.raids[key]+=((detail.raids&&detail.raids[key])||0);
   report.detail.hours=Number(report.hours||0).toFixed(1);
   const summary=_formatGardenOfflineSummary(report.detail,report.hours,overtimeNote);
   if(!state.garden.log)state.garden.log=[];
@@ -1197,6 +1207,7 @@ window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlin
   window._gardenOfflineSettleRunning = true;
   try {
   const g = _gardenMerchantInit();
+  const raidEntries = [];
   if(typeof g.lastCompostDecayAt !== 'number' || g.lastCompostDecayAt > baseTime){
     g.lastCompostDecayAt = Math.floor(baseTime / GARDEN_MEAL_INTERVAL_MS) * GARDEN_MEAL_INTERVAL_MS;
   }
@@ -1355,7 +1366,10 @@ window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlin
       }
     }
     try {
-      if(!(options&&options.skipLiveRaid)&&typeof _offlineGardenRaidSettle === 'function') _offlineGardenRaidSettle(baseTime, now);
+      if(!(options&&options.skipLiveRaid)&&typeof _offlineGardenRaidSettle === 'function'){
+        _offlineGardenRaidSettle(baseTime,now);
+        for(const entry of window._gardenOfflineRaidResults||[])raidEntries.push(entry);
+      }
     } catch(e){ console.warn('[offline raid]', e); }
   } catch(e){
     console.warn('[garden offline sim] err', e);
@@ -1372,6 +1386,14 @@ window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlin
       const _after = _s[_k] || 0;
       if(_after > _before) liquorOut[_k] = _after - _before;
     }
+  }
+  const raidSummary = {count:0,wins:0,losses:0,ammoUsed:0,guardDown:0,broken:0};
+  for(const entry of raidEntries){
+    const s = entry.summary || {};
+    raidSummary.count++; if(entry.win)raidSummary.wins++;else raidSummary.losses++;
+    raidSummary.ammoUsed += s.ammoUsed || 0;
+    raidSummary.guardDown += Math.max(0,(s.guardTotal||0)-(s.guardAlive||0));
+    raidSummary.broken += (s.broken||[]).length;
   }
   g.lastMealAt = Math.floor(now / GARDEN_MEAL_INTERVAL_MS) * GARDEN_MEAL_INTERVAL_MS;
   /* rev-fix-offline-align-v2: 只在 lastX 落後 > 500 週期（times 會被截斷）時才對齊，避免正常情況額外生產 */
@@ -1391,7 +1413,8 @@ window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlin
     hours: hours.toFixed(1),
     harvest: totalHarvest, plant: totalPlant, clean: totalClean, leaves: totalLeaves, fertilize: totalFert,
     crops: cropsOut, seeds: seedsOut, mats: matsOut, liquor: liquorOut,
-    merchant: merchantAccum
+    merchant: merchantAccum,
+    raids: raidSummary
   };
   _updateGardenOfflineReport(detail,hours,_overtimeNote);
   try { if(typeof _gardenStorageRotCheck === "function") _gardenStorageRotCheck(); } catch(e){ console.warn("[offline rot]", e); }

@@ -167,7 +167,7 @@ function _coverAdvanceSign(unit){
 
 function _coverWeaponRange(unit){
   if(unit && unit.isPlayer){
-    const weapon = typeof _getPW === 'function' ? _getPW() : null;
+    const weapon = typeof _getPW === 'function' ? _getPW(null,unit) : null;
     return weapon && weapon.def && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(weapon.def) : 0;
   }
   if(unit && unit.isPassenger){
@@ -588,8 +588,7 @@ const CoverSystem = {
     for(const enemy of c.enemies){
       if(enemy.hp > 0 && this.hasExplosiveTarget(player, enemy)) return 0;
     }
-    const weapon = typeof _getPW === 'function' ? _getPW() : null;
-    const range = weapon && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(weapon.def) : 30;
+    const weapon = typeof _getPW === 'function' ? _getPW(null,player) : null;
     for(const enemy of c.enemies){
       if(enemy.hp <= 0 || this.protectingCover(enemy, player)) continue;
       const d = Math.abs(enemy.worldX - player.worldX);

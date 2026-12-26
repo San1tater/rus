@@ -1374,7 +1374,7 @@ function _trigger(ev){
 }
 
 
-function _startCombat(ev, first){
+function _startCombat(ev, first, options){
   const ex = window._explore;
   /* [v192 F2] 車戰判定改白名單。
      原：phase !== 'wreck' → wreckPause / enter / leave 都被當成在車上。
@@ -1477,7 +1477,9 @@ grenades: passengerGrenadeRefs(p)
 
   /* 跨事件收集：所有被發現的敵人（引用不複製） */
   const enemies = [];
-  for(const _node of ex.nodes){
+  const _combatNodes = ex.nodes.slice();
+  if(options && options.planOnly && !_combatNodes.some(function(n){return n&&n.events&&n.events.indexOf(ev)>=0;})) _combatNodes.push({events:[ev]});
+  for(const _node of _combatNodes){
     for(const _e of _node.events){
       if(_e.cleared || _e.type !== 'combat' || !_e.content || !_e.content.length) continue;
       for(let _j = 0; _j < _e.content.length; _j++){
@@ -1500,6 +1502,8 @@ grenades: passengerGrenadeRefs(p)
   }
   if(!enemies.length){ ev.cleared = true; ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return; }
   if(typeof window._combatStart !== 'function'){ ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; ev.cleared = true; return; }
+  const plan = {sceneType:sceneType,allies:allies,enemies:enemies};
+  if(options && options.planOnly) return plan;
   /* 接戰優先於搜索：真正建立交戰時取消搜索，不讓兩者並行。 */
   ex._searchEvent = null;
   ex._lootingUntil = 0;

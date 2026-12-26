@@ -437,84 +437,51 @@ window.WastelandGame = {
   get assetVersion(){ return ASSET_VERSION; }
 };
 
-function _offlinePlayerScore(){
-    var score = 0;
-    var eq = state.player.equipped;
-    for(var slot in eq){
-      if(!eq[slot]) continue;
-      var d = itemDef(eq[slot]);
-      if(!d) continue;
-      var rar = state.player.equippedRarity[slot] || '一般';
-      var m = RARITY_MULT[rar] || 1;
-      if(d.cal && typeof getDefaultAmmo === 'function' && typeof AMMO !== 'undefined'){
-        var _defAmmoId = getDefaultAmmo(d.cal);
-        if(_defAmmoId && AMMO[_defAmmoId] && AMMO[_defAmmoId].dmg){
-          score += AMMO[_defAmmoId].dmg * m * 2;
-        }
-      }
-      if(d.dmg != null) score += d.dmg * m * 2;
-      if(d.rpm) score += d.rpm * 0.05;
-      if(typeof equipArmorValue === 'function'){
-        if(d.slot === 'head' || d.slot === 'top' || d.slot === 'pants' || d.slot === 'shoes'){
-          score += equipArmorValue(eq[slot], rar) * 1.2;
-        }
-      }
-    }
-    var lvMult = 1 + (state.player.level - 1) * 0.1;
-    return Math.max(10, score * lvMult);
-  }
-
 /* ===== 離線探索結算 ===== */
-function _offlineStaticScore(){
-    var _s = 0;
-    var _eq = state.player.equipped;
-    for(var _slot in _eq){
-      if(!_eq[_slot]) continue;
-      var _d = itemDef(_eq[_slot]);
-      if(!_d) continue;
-      var _r = state.player.equippedRarity[_slot] || '一般';
-      var _m = RARITY_MULT[_r] || 1;
-      if(_d.dmg != null) _s += _d.dmg * _m * 2;
-      if(_d.rpm) _s += _d.rpm * 0.05;
-      if(typeof equipArmorValue === 'function'){
-        if(_d.slot === 'head' || _d.slot === 'top' || _d.slot === 'pants' || _d.slot === 'shoes'){
-          _s += equipArmorValue(_eq[_slot], _r) * 1.2;
-        }
-      }
-    }
-    var _lvM = 1 + (state.player.level - 1) * 0.1;
-    return Math.max(10, _s * _lvM);
-  }
+/* 以現有探索開戰計畫及主戰鬥核心結算；不再用戰力分數抽勝敗。 */
+function _simulateOfflineCombatEvent(ev, first){
+  const plan = typeof _startCombat === 'function' ? _startCombat(ev,first,{planOnly:true}) : null;
+  if(!plan || !plan.enemies || !plan.enemies.length) return {win:null,unresolved:true,steps:0,session:null};
+  const start = _simNow();
+  const c = _createCombatSession({sceneType:plan.sceneType,firstSide:first,allies:plan.allies,enemies:plan.enemies,headless:true});
+  for(const unit of c.allies.concat(c.enemies)) unit._nextFireAt = 0;
+  c.lastTick = start;
+  let outcome = null, steps = 0;
+  _advanceSimulation(start+300000,c,'lastTick',50,function(now,dt){
+    steps++;
+    _advanceCombatCore(c,dt,now);
+    if(!c.enemies.some(function(e){return e.hp > 0;})){outcome = true; return false;}
+    const player = c.allies[0];
+    if(!player || player.hp <= 0){outcome = false; return false;}
+    return true;
+  },6000);
+  c.active = false;
+  return {win:outcome,unresolved:outcome===null,steps:steps,session:c};
+}
 
 function _offlineExploreSettle(now, baseTime){
   var region = state.activeRegion || ((typeof getActiveRegions === 'function') ? getActiveRegions()[0] : '廢棄工廠');
   if(!region || !REGIONS[region]) return null;
   var R = REGIONS[region];
-  var elapsedMs = Math.min(now - baseTime, 8 * 3600 * 1000);
+  var requestedMs = Math.max(0,now-baseTime);
+  var elapsedMs = Math.min(requestedMs,8*3600*1000);
   if(elapsedMs < 60000) return null;
   var walkSpeed = 1.4;
   var totalDist = (elapsedMs / 1000) * walkSpeed;
   var avgInterval = 24.5;
-  var totalEvents = Math.floor(totalDist / avgInterval);
+  var uncappedEvents = Math.floor(totalDist/avgInterval);
+  var totalEvents = uncappedEvents;
   var MAX_EVENTS = 300;
   if(totalEvents > MAX_EVENTS) totalEvents = MAX_EVENTS;
   if(totalEvents <= 0) return null;
   var regionTier = region.endsWith('II') ? 2 : 1;
-  var _playerScore = _offlinePlayerScore();
-  var _enemyScore = function(inst){
-    var _dmg = (inst.dmg != null) ? inst.dmg
-             : (inst.primaryWeapon && inst.primaryWeapon.dmg != null) ? inst.primaryWeapon.dmg
-             : (inst.secondaryWeapon && inst.secondaryWeapon.dmg != null) ? inst.secondaryWeapon.dmg
-             : 10;
-    var _hp = inst.maxHp || 0;
-    var _ar = inst.maxArmor || 0;
-    return Math.max(1, _hp * 0.8 + _ar * 1.5 + _dmg * 3);
-  };
-  var wins = 0, losses = 0;
+  var wins = 0, losses = 0, unresolved = 0;
 var _sealsGot = {};
   var offlineServantGained = null;
+  var offlineServants = [];
   var allLoot = {};
   var searchCount = 0;
+  var stealthCount = 0;
   var emptyCount = 0;
   var _lootAdd = function(loot){
     for(var li = 0; li < loot.length; li++){
@@ -524,91 +491,47 @@ var _sealsGot = {};
       allLoot[k].count += loot[li].count;
     }
   };
-  /* rev-fix-offline-ammo: 靜態裝備分數（不含彈藥）+ 主武器口徑 */
-  var _staticScore = _offlineStaticScore();
-  var _mainCal = null;
-  var _pw = state.player.equipped.primary;
-  var _sw = state.player.equipped.secondary;
-  if(_pw){ var _pd = itemDef(_pw); if(_pd && _pd.cal) _mainCal = _pd.cal; }
-  if(!_mainCal && _sw){ var _sd = itemDef(_sw); if(_sd && _sd.cal) _mainCal = _sd.cal; }
-
+  var processedEvents = 0;
   for(var i = 0; i < totalEvents; i++){
+    processedEvents++;
     var r = Math.random();
     if(r < 0.60){
       if(window._isStealthMode && window._isStealthMode()){
+        stealthCount++;
         _stealthToll({_stealthTollDone:false});
         continue;
       }
       var n=(window._enemyCountForRegion?window._enemyCountForRegion(region):(1+Math.floor(Math.random()*3)));
-      var eventScore = 0;
       var eventEnemies = [];
       for(var ei = 0; ei < n; ei++){
         var eid = pick(R.enemies);
-        var inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(eid, regionTier, (R && R.enemyHpMult) || 1, region) : null;
-        if(!inst) continue;
-        eventScore += _enemyScore(inst);
-        eventEnemies.push(inst);
+        var inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(eid,regionTier,(R&&R.enemyHpMult)||1,region) : null;
+        if(inst) eventEnemies.push(inst);
       }
       if(!eventEnemies.length) continue;
-      if(!isFinite(eventScore) || eventScore <= 0) eventScore = 100;
-      /* [v309] 按单敌平均分对比 + 数量惩罚，避免 1vN 胜率过低 */
-      const _avgEnemyScore = eventScore / eventEnemies.length;
-      /* rev-fix-offline-ammo: 用偏好彈藥計算戰力 */
-      var _ammoRef = null;
-      if(_mainCal && typeof pickAmmoByPreferenceOrOrder === 'function'){
-        _ammoRef = pickAmmoByPreferenceOrOrder(_mainCal, 'explore');
-      }
-      /* rev-fix-offline-ammo-ratio: 先算彈藥覆蓋率，不足時戰力打折 + 近戰補足 */
-      var _needAmmo = Math.ceil(n * 5);
-      var _haveAmmo = _ammoRef ? _ammoRef.count : 0;
-      var _ammoRatio = (_needAmmo > 0) ? Math.min(1, _haveAmmo / _needAmmo) : 1;
-      var _eventPlayerScore = _staticScore;
-      var _mDef = null, _mMult = 1;
-      if(state.player.equipped.melee){
-        _mDef = itemDef(state.player.equipped.melee);
-        if(_mDef){
-          var _mRar = state.player.equippedRarity.melee || '一般';
-          _mMult = RARITY_MULT[_mRar] || 1;
-        }
-      }
-      if(_ammoRef && _ammoRef.def){
-        var _aM = RARITY_MULT[_ammoRef.rarity] || 1;
-        var _remoteScore = _ammoRef.def.dmg * _aM * 2 + (_ammoRef.def.penMM || 0) * 5;
-        _eventPlayerScore += _remoteScore * _ammoRatio;
-        if(_ammoRatio < 1 && _mDef){
-          _eventPlayerScore += (_mDef.dmg || 25) * _mMult * 2 * (1 - _ammoRatio);
-        }
-      } else if(_mDef){
-        _eventPlayerScore += (_mDef.dmg || 25) * _mMult * 2;
-      }
-      var winRate = _eventPlayerScore / (_eventPlayerScore + _avgEnemyScore);
-      winRate *= Math.pow(0.85, eventEnemies.length - 1);
-      if(!isFinite(winRate)) winRate = 0.5;
-      if(winRate < 0.05) winRate = 0.05;
-      if(winRate > 0.95) winRate = 0.95;
-      if(Math.random() < winRate){
+      const ex = window._explore || {worldX:0};
+      const combatEvent = {type:'combat',content:eventEnemies,worldX:(ex.worldX||0)+10,cleared:false};
+      const outcome = _simulateOfflineCombatEvent(combatEvent,Math.random()<0.5?'player':'enemy');
+      if(outcome.win === true){
         wins++;
-        /* rev-fix-offline-ammo-ratio: 按實際持有扣彈（不足時不超過持有量） */
-        if(_ammoRef){
-          if(_haveAmmo > 0) invRemove(_ammoRef.id, _ammoRef.rarity, Math.min(_haveAmmo, _needAmmo));
-        }
-        /* rev-fix-offline-servant: 2% 掉僕人（與在線一致） */
+        /* 彈藥已由共用射擊核心按實際擊發扣除，不再另扣估算量。 */
         if(Math.random() < 0.02 && typeof grantRandomServant === 'function'){
           var _srv = grantRandomServant();
-          if(_srv && !offlineServantGained) offlineServantGained = _srv;
+          if(_srv){
+            offlineServants.push(_srv);
+            if(!offlineServantGained) offlineServantGained = _srv;
+          }
         }
-        /* 離線戰鬥事件與在線同語義：每個事件 roll 一次區域信物（I / II 皆適用） */
-if(R.seal && R.sealRate && Math.random() < R.sealRate){
-state.seals[R.seal] = Math.max(0, parseInt(state.seals[R.seal] || 0, 10)) + 1;
-_sealsGot[R.seal] = (_sealsGot[R.seal] || 0) + 1;
-}
-for(var ei2 = 0; ei2 < eventEnemies.length; ei2++){
-          var loot = (typeof rollEnemyLoot === 'function') ? rollEnemyLoot(eventEnemies[ei2]) : [];
-          _lootAdd(loot);
+        if(R.seal && R.sealRate && Math.random() < R.sealRate){
+          state.seals[R.seal] = Math.max(0,parseInt(state.seals[R.seal]||0,10))+1;
+          _sealsGot[R.seal] = (_sealsGot[R.seal]||0)+1;
         }
-      } else {
-        losses++;
-      }
+        for(const enemy of eventEnemies){
+          if(enemy.hp > 0) continue;
+          _lootAdd(typeof rollEnemyLoot === 'function' ? rollEnemyLoot(enemy) : []);
+        }
+      } else if(outcome.win === false){ losses++; break; }
+      else { unresolved++; break; }
     } else if(r < 0.85){
       /* rev-fix-offline-search: 與在線一致，1~3 種 */
       searchCount++;
@@ -636,16 +559,26 @@ for(var ei2 = 0; ei2 < eventEnemies.length; ei2++){
   }
   var result = {
     region: region,
-    elapsedMs: elapsedMs,
-    totalDist: Math.round(totalDist),
-    totalEvents: totalEvents,
+    elapsedMs:elapsedMs,
+    requestedMs:requestedMs,
+    simulatedMs:elapsedMs,
+    uncappedEvents:uncappedEvents,
+    cappedByTime:requestedMs>elapsedMs&&processedEvents>=totalEvents,
+    cappedByEvents:uncappedEvents>totalEvents&&processedEvents>=totalEvents,
+    eventLimit:MAX_EVENTS,
+    totalDist:Math.round(Math.min(totalDist,processedEvents*avgInterval)),
+    totalEvents:processedEvents,
+    plannedEvents:totalEvents,
     wins: wins,
     losses: losses,
-    searchCount: searchCount,
+    unresolved:unresolved,
+    searchCount:searchCount,
+    stealthCount:stealthCount,
     emptyCount: emptyCount,
     items: items,
     exp: exp,
-    servant: offlineServantGained,
+    servant:offlineServantGained,
+    servants:offlineServants,
 seals: _sealsGot
   };
   /* 保留現行第二次信物判定及其隨機順序，只移除執行期函數覆蓋。 */
@@ -667,7 +600,7 @@ seals: _sealsGot
 
 /* 離線報告格式化；只處理呈現，不參與任何結算。 */
 function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime){
-  var summary = '離線 ' + (elapsed/3600000).toFixed(1) + ' h。';
+  var summary = '離線 ' + (typeof window !== 'undefined' && typeof window._fmtElapsed === 'function' ? window._fmtElapsed(elapsed) : (elapsed/3600000).toFixed(1)+' h') + '。';
   if(buildingResults.radioCount > 0 || buildingResults.armoryCount > 0){
     var parts = [];
     if(buildingResults.radioCount > 0) parts.push('無線電×' + fmtNum(buildingResults.radioCount));
@@ -677,7 +610,10 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
   if(exploreResult && exploreResult.totalEvents > 0){
     var ep = [];
     if(exploreResult.wins + exploreResult.losses > 0) ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
+    if(exploreResult.unresolved > 0) ep.push('未決 ' + fmtNum(exploreResult.unresolved) + ' 次');
     if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
+    if(exploreResult.stealthCount > 0) ep.push('潛行通過 ' + fmtNum(exploreResult.stealthCount) + ' 次');
+    if(exploreResult.emptyCount > 0) ep.push('無發現 ' + fmtNum(exploreResult.emptyCount) + ' 次');
     if(exploreResult.items.length > 0){
       var count = 0;
       for(var i = 0; i < exploreResult.items.length; i++) count += exploreResult.items[i].count;
@@ -688,13 +624,17 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
       var regionName = (typeof REGIONS !== 'undefined' && REGIONS[exploreResult.region]) ? REGIONS[exploreResult.region].name : exploreResult.region;
       for(var key in exploreResult.seals) ep.push('<b class="win">' + regionName + ' 信物 ×' + fmtNum(exploreResult.seals[key]) + '</b>');
     }
-    if(exploreResult.servant){
-      var def = (typeof SERVANT_TYPES !== 'undefined' && SERVANT_TYPES[exploreResult.servant.type]) ? SERVANT_TYPES[exploreResult.servant.type] : null;
-      ep.push('招募了 <b class="r-' + exploreResult.servant.rarity + '">' + (def ? def.name : '僕人') + '</b>');
-    }
+    var recruited = exploreResult.servants && exploreResult.servants.length ? exploreResult.servants : (exploreResult.servant ? [exploreResult.servant] : []);
+    if(recruited.length === 1){
+      var srv = recruited[0];
+      var def = (typeof SERVANT_TYPES !== 'undefined' && SERVANT_TYPES[srv.type]) ? SERVANT_TYPES[srv.type] : null;
+      ep.push('招募了 <b class="r-' + srv.rarity + '">' + (def ? def.name : '僕人') + '</b>');
+    } else if(recruited.length > 1) ep.push('招募僕人 ×'+fmtNum(recruited.length));
     if(ep.length) summary += ' ' + exploreResult.region + '：' + ep.join(' · ') + '。';
   }
-  if(overtime) summary += '（超過 8 h，已進入休息模式）';
+  if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || !exploreResult.totalEvents)) summary += ' 無探索或建築結算產出。';
+  if(exploreResult && exploreResult.cappedByTime) summary += '（探索按 8 小時上限結算）';
+  if(exploreResult && exploreResult.cappedByEvents) summary += '（探索按 300 次事件上限結算）';
   return summary;
 }
 let _offlineReportSerial = 0;
@@ -707,10 +647,13 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult){
   report.buildingResults.radioCount += buildingResults.radioCount || 0;
   report.buildingResults.armoryCount += buildingResults.armoryCount || 0;
   if(exploreResult){
-    if(!report.exploreResult) report.exploreResult = {region:exploreResult.region,totalDist:0,totalEvents:0,wins:0,losses:0,searchCount:0,emptyCount:0,items:[],exp:0,servant:null,seals:{}};
+    if(!report.exploreResult) report.exploreResult = {region:exploreResult.region,totalDist:0,totalEvents:0,wins:0,losses:0,unresolved:0,searchCount:0,stealthCount:0,emptyCount:0,items:[],exp:0,servant:null,servants:[],seals:{},requestedMs:0,simulatedMs:0,uncappedEvents:0,cappedByTime:false,cappedByEvents:false,eventLimit:300};
     var out = report.exploreResult;
     out.region = exploreResult.region || out.region;
-    for(var key of ['totalDist','totalEvents','wins','losses','searchCount','emptyCount','exp']) out[key] += exploreResult[key] || 0;
+    for(var key of ['totalDist','totalEvents','wins','losses','unresolved','searchCount','stealthCount','emptyCount','exp','requestedMs','simulatedMs','uncappedEvents']) out[key] = (out[key]||0) + (exploreResult[key]||0);
+    out.cappedByTime = !!(out.cappedByTime || exploreResult.cappedByTime);
+    out.cappedByEvents = !!(out.cappedByEvents || exploreResult.cappedByEvents);
+    out.eventLimit = exploreResult.eventLimit || out.eventLimit || 300;
     var items = {};
     for(var i = 0; i < out.items.length; i++) items[out.items[i].id+'@'+out.items[i].rarity] = out.items[i];
     for(var j = 0; j < (exploreResult.items||[]).length; j++){
@@ -720,7 +663,9 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult){
     }
     out.items = Object.keys(items).map(function(key){return items[key];});
     for(var seal in (exploreResult.seals||{})) out.seals[seal] = (out.seals[seal]||0) + exploreResult.seals[seal];
-    if(exploreResult.servant) out.servant = exploreResult.servant;
+    var gained = exploreResult.servants && exploreResult.servants.length ? exploreResult.servants : (exploreResult.servant ? [exploreResult.servant] : []);
+    if(!Array.isArray(out.servants)) out.servants = [];
+    for(const srv of gained){out.servants.push(srv);out.servant=srv;}
     if(exploreResult.extraSealInfo){
       if(!report.extraSealInfo) report.extraSealInfo = {name:exploreResult.extraSealInfo.name,count:0};
       report.extraSealInfo.count += exploreResult.extraSealInfo.count || 0;
