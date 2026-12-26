@@ -174,6 +174,7 @@ function updatePlayerStatPanel(){
 }
 
 /* ===== 主循環 ===== */
+window._vehicleFrameDriven = true;
 /* 探索世界更新後，由戰鬥模組的共同動畫入口讀取玩家實際世界位移。 */
 window._tickHeroWalkSwitch = function(now){
   if(typeof _updatePAnim === 'function') _updatePAnim(now);
@@ -189,6 +190,10 @@ function heroLoop(now, fixedDt){
     return;
   }
   /* 先完成本幀世界更新，再以實際位移決定動畫，最後推進幀號與繪製。 */
+  /* 載具是唯一世界位移來源時，必須先完成本步，再讓探索、背景、載員與戰鬥投影。 */
+  if(window.BTRSupport && BTRSupport.active && typeof BTRSupport._loop === 'function'){
+    try { BTRSupport._loop(now,true); } catch(e){ console.warn('[vehicle frame]',e); }
+  }
   if(typeof window._exploreTick === 'function'){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
   }

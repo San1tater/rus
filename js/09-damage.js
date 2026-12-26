@@ -1095,7 +1095,7 @@ var box = window._getTargetBox(tgt);
 if(!box) return null;
 if(window.CoverSystem && !P._coverProcessed){
   P._coverProcessed = true;
-  window.CoverSystem.explosionAt(window._combat, P, opts.chargeKg || 0);
+  window.CoverSystem.explosionAt(tgt._combatSession || window._combat,P,opts.chargeKg||0);
 }
 /* rev-frag-rays: 破片模式 —— 每片一次穿透事件（自帶完整破片穿深），
    不是「一發爆炸拆成 N 帶、每帶各拿完整穿深」。帶模式保留給未轉換的呼叫端。 */

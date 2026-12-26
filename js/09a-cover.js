@@ -457,6 +457,7 @@ const CoverSystem = {
     if(!c) return [];
     /* Boss 掃蕩不是探索事件：不得把探索節點掩體帶進彈道，提前攔截開場射擊。 */
     if(c.sweep || c._sweep){ c.covers = []; return c.covers; }
+    if(c.sceneType === 'raid'){ if(!c.covers) c.covers = []; return c.covers; }
     /* 真人編組戰只使用 Boss 場景明確建立的掩體，不混入探索舊節點。 */
     if(c.sceneType === 'boss'){ if(!c.covers) c.covers = []; return c.covers; }
     if(!c.covers) c.covers = [];
@@ -612,8 +613,9 @@ const CoverSystem = {
     target = target || (attacker && attacker._coverTrial ? attacker._coverTrial.target : null);
     const cover = target ? this.protectingCover(target, attacker) : null;
     let eq = cover ? _coverEquivalent(cover, 1) : 10;
-    if(!cover && window._combat){
-      for(const enemy of window._combat.enemies){
+    if(!cover){
+      const session = attacker && attacker._combatSession ? attacker._combatSession : window._combat;
+      for(const enemy of (session && session.enemies) || []){
         const candidate = this.protectingCover(enemy, attacker);
         if(candidate){ eq = _coverEquivalent(candidate, 1); break; }
       }

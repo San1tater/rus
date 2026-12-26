@@ -1183,9 +1183,11 @@ const BTRSupport = {
   }catch(_e3){}
 },
 
-  _loop(t){
+  _loop(t, externalStep){
     if(!this.active) return;
-    if(!this._simDriving){
+    if(!this._simDriving && externalStep !== true){
+      /* 主畫面循環先推進載具世界，再統一投影所有圖層；不得另開 rAF 改寫相機。 */
+      if(window._vehicleFrameDriven) return;
       this._simDriving=true;
       const realNow=typeof t==='number'?t:_realNow();
       try {

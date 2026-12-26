@@ -485,6 +485,8 @@ window._withUnitWeaponPose = function(unit,flip,slot,weaponId,fn){
 function _muzzleClearOfTarget(unit,target,w,useCompression){
   if(!w||!w.def||w.def.slot==='melee') return {clear:true,compression:0};
   const previous = unit._weaponCompression || 0;
+  const session = unit._combatSession;
+  if(session && typeof session.getMuzzleClearance === 'function') return session.getMuzzleClearance(unit,target,w,useCompression);
   if(!useCompression) unit._weaponCompression = 0;
   let mz = null;
   if(typeof battle !== 'undefined' && unit === battle) mz = getPlayerMuzzlePos();
@@ -753,7 +755,7 @@ window._fxProjectPx = function(q, W){
    相機在 life 秒內前進 spd*life，加上可視右半窗 srw，即為可達距離。
    更遠的煙在相機抵達前就已消散，沉積它們只是浪費。 */
 window._rpgTrailDeposit = function(owner, b, t0, t1, P, plowTgt){
-  if(!owner || !b || !(t1 > t0)) return;
+  if(!owner || owner.visualEffects === false || !b || !(t1 > t0)) return;
   P = P || window._RPG27; if(!P) return;
   if(!owner.rpgSmoke) owner.rpgSmoke = [];
   if(owner.rpgSmoke.length > 900) return;
