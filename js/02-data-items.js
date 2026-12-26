@@ -370,7 +370,7 @@ const AMMO_ICON_BY_CAL = {
 };
 
 const WEAPON_MOD_RULES={
-  aks74u:{mags:[45,60],scopes:[],grips:['RK-1']},aks74un:{mags:[45,60],scopes:['1P87','PSO-1'],grips:['RK-1']},
+  aks74u:{mags:[60],scopes:[],grips:['RK-1']},aks74un:{mags:[60],scopes:['1P87','PSO-1'],grips:['RK-1']},
   ak74:{mags:[60,95],scopes:[],grips:['RK-1']},
   ak74n:{mags:[60,95],scopes:['1P87','PSO-1'],grips:['RK-1']},ak74m:{mags:[60,95],scopes:['1P87','PSO-1'],grips:['RK-1']},
   akm:{mags:[75],scopes:[],grips:['RK-1']},akms:{mags:[75],scopes:[],grips:['RK-1']},akmn:{mags:[75],scopes:['1P87','PSO-1'],grips:['RK-1']},

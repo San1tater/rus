@@ -591,26 +591,34 @@
       const w = W[wid];
       if (!w) continue;
       const add = function (kind, id, name, cal) {
+        /* 原廠彈匣不是改造商品；與離線配件清單共用同一排除規則。 */
+        const stockMag=(typeof WEAPONS!=='undefined'&&WEAPONS[wid]&&WEAPONS[wid].mag)||(typeof TK_MAG!=='undefined'&&TK_MAG[wid]);
+        if(kind==='mag'&&String(stockMag)===String(id))return;
         const rawCal=kind==='mag'?String(cal||''):'';
         const calKey=rawCal.replace(/[^a-zA-Z0-9]+/g,'_');
         const key=kind+':'+calKey+':'+id;
         if (!id || seen[key]) return;
         seen[key] = true;
         const calText=rawCal.replace(/x/g,'×');
+        const itemId=kind==='mag'?'mod_mag_'+calKey+'_'+id:'mod_'+kind+'_'+id;
+        const partIcon='icons/items/'+itemId+'.png';
+        const hasPartIcon=window.WASTELAND_ASSET_MANIFEST&&window.WASTELAND_ASSET_MANIFEST.assets[partIcon];
         MS.register({
-          id: kind==='mag'?'mod_mag_'+calKey+'_'+id:'mod_'+kind+'_'+id,
+          id: itemId,
           category: '配件', modPart: true,
           partKind: kind, partId: id, cal:calText,
           name: kind==='mag'?calText+'-'+id:(name||id),
           desc: kind==='mag'?id+' 發彈匣':'解鎖後可在工作台使用',
-          iconPath:'icons/workbench/'+kind+'.png',
+          iconPath:hasPartIcon?partIcon:'icons/workbench/'+kind+'.png',
           rarity: '一般', price: kind === 'scope' ? 120 : (kind === 'grip' ? 60 : 40), currency: 'food'
         });
       };
       const base=(typeof WEAPONS!=='undefined'&&WEAPONS[wid])||{};
       for (const g of (w.grips || [])) add('grip', g, g);
       for (const s2 of (w.scopes || [])) add('scope', s2, s2);
-      for (const mm of (w.mags || [])) add('mag', String(mm), '', base.cal||w.cal||'');
+      /* 與工作台共用實際彈匣選項，不能讓舊 WEAPON_MOD_RULES 重新引入 45 發等無效商品。 */
+      const magOptions=typeof getMagOptionsForWeapon==='function'?getMagOptionsForWeapon(wid):(w.mags||[]);
+      for (const mm of magOptions) add('mag', String(mm), '', base.cal||w.cal||'');
     }
   }
 
