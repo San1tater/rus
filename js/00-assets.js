@@ -32,7 +32,9 @@ var AssetStore = {
       bytes: 0,
       group: this.groupFor(path),
       source: true,
-      optional: path.indexOf('icons/weapons/named/') === 0,
+      /* Only hashed base-manifest files are required. Source-only references may
+         have their own UI fallback; one missing optional icon must not block activation. */
+      optional: true,
       revision: revision
     };
     if(this.autoSync && !this.syncTimer){

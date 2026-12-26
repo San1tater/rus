@@ -501,6 +501,16 @@ function fmtNum(n){
   return sign + Math.round(v / 1000000) + "M";
 }
 
+window.getItemIconPathForSide = function(id, flip){
+  var base = window.getItemIconPath(id);
+  if(!flip || !base) return base;
+  var match = /^icons\/weapons\/(named\/)?([^/]+)\.png$/i.exec(base);
+  if(!match) return base;
+  var left = 'icons/weapons/' + (match[1] || '') + 'left/' + match[2] + '.png';
+  var assets = window.WASTELAND_ASSET_MANIFEST && window.WASTELAND_ASSET_MANIFEST.assets;
+  return assets && assets[left] ? left : base;
+};
+
 window.getItemIconPath = function(id){
   /* rev-fix-iconpath: 具名武器路径 */
   var _pn_ic = (typeof parseNamedId === "function") ? parseNamedId(id) : null;
