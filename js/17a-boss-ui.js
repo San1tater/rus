@@ -1320,6 +1320,8 @@ if(battle&&battle._corpseAnimUntil){
 }
 if(!battle) return;
 if(currentTab!=='combat'){battle.lastTime=now;_queueBattleLoop(serial);return;}
+/* 長時段世界分批尚未交接完成時，Boss 與探索一樣只保留畫面，不另跑一條時間軸。 */
+if(state.offlineWorldJob){battle.lastTime=now;_queueBattleLoop(serial);return;}
 if(!battle._simDriving){
   battle._simDriving=true;
   try {

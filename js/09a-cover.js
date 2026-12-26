@@ -167,7 +167,7 @@ function _coverAdvanceSign(unit){
 
 function _coverWeaponRange(unit){
   if(unit && unit.isPlayer){
-    const weapon = typeof _getPW === 'function' ? _getPW(null,unit) : null;
+    const weapon = typeof _getPW === 'function' ? _getPW() : null;
     return weapon && weapon.def && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(weapon.def) : 0;
   }
   if(unit && unit.isPassenger){
@@ -588,7 +588,8 @@ const CoverSystem = {
     for(const enemy of c.enemies){
       if(enemy.hp > 0 && this.hasExplosiveTarget(player, enemy)) return 0;
     }
-    const weapon = typeof _getPW === 'function' ? _getPW(null,player) : null;
+    const weapon = typeof _getPW === 'function' ? _getPW() : null;
+    const range = weapon && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(weapon.def) : 30;
     for(const enemy of c.enemies){
       if(enemy.hp <= 0 || this.protectingCover(enemy, player)) continue;
       const d = Math.abs(enemy.worldX - player.worldX);
@@ -693,7 +694,7 @@ const CoverSystem = {
   noteHit: function(target, result){
     if(!target || !result) return;
     if(target.isPlayer) _coverInterruptHealing();
-    const c = window._combat, ctx = window._hitCtx;
+    const c = (target&&target._combatSession)||window._combat, ctx = window._hitCtx;
     const attacker = ctx && ctx.attacker;
     /* 受擊且無法攻擊威脅時走同一既有掩體路徑；canEngage 已同時涵蓋射程不足與未發現。
        玩家與 NPC 共用此判斷，位移仍由各自世界積分器執行。 */
@@ -798,7 +799,7 @@ const CoverSystem = {
   },
 
   blastScale: function(target, P){
-    const c = window._combat;
+    const c = (target&&target._combatSession)||window._combat;
     if(!c || !target || !P || target.isVehicle || target.isBoss) return 1;
     const binding = target._coverBinding;
     if(!binding || !binding.arrived || !binding.cover.active) return 1;

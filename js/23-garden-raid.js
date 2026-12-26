@@ -101,7 +101,8 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
       helmet:src.helmet || null, body:src.body || null, helmetRarity:src.helmetRarity || '一般', bodyRarity:src.bodyRarity || '一般', rarity:src.rarity || '一般',
       ammoId:(src.primaryWeapon && src.primaryWeapon.ammoId) || null, weaponId:(src.primaryWeapon && src.primaryWeapon.id) || 'ak74',
       homeX:homeX, homeY:sy, x:wrapW, targetX:homeX, targetY:sy, screenY:sy, y:0,
-      worldX:typeof src.worldX === 'number' ? src.worldX : 50, hp:src.maxHp, maxHp:src.maxHp,
+      /* 後院使用自己的來襲距離；generateEnemyInstance 的探索 worldX=0 不得帶入。 */
+      worldX:50, hp:src.maxHp, maxHp:src.maxHp,
       armor:src.armor || 0, maxArmor:src.maxArmor || 0, alive:true, isGuard:false, isPassenger:false,
       walkSpeed:1.4, hasRPG:!!src.hasRPG, rpgAmmo:src.rpgAmmo || 0, rpgRarity:src.rpgRarity || null,
       rpgWeaponId:src.rpgWeaponId || null, rpgAmmoId:src.rpgAmmoId || null, rpgDmg:src.rpgDmg || 0, rpgPenMM:src.rpgPenMM || 0,

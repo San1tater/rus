@@ -329,7 +329,8 @@ function defaultState(){
       globalExp:0,camo:{},extraExp:{}
     },
     vehicleAmmo:{},
-    vehicleDamage:{}
+    vehicleDamage:{},
+    support:null
   };
 }
 
@@ -350,7 +351,7 @@ window.getActiveRegions = function(){
 };
 
 /* 存檔只保留世界資料；掩體槽位、彈道代理等運行期側表不得進入 JSON 物件圖。 */
-const SAVE_TRANSIENT_KEYS = new Set(['wrap','canvas','sprite','_coverBinding','_coverTrial','_coverApproachTarget','_wpProxy']);
+const SAVE_TRANSIENT_KEYS = new Set(['wrap','canvas','sprite','_coverBinding','_coverTrial','_coverApproachTarget','_wpProxy','_combatSession']);
 function _saveCopy(value, path){
   if(!value || typeof value!=='object') return value;
   if(path.has(value)) return undefined;
@@ -368,14 +369,15 @@ function _saveCopy(value, path){
 }
 
 function save(){
-  state.lastSeen = Date.now();
+  /* 分批結算尚未抵達終點時，保存點必須停在已完成的遊標；不能讓現實現在越過未結算區間。 */
+  if(!state.offlineWorldJob) state.lastSeen = Date.now();
   /* rev-save-quota-heal: 配額滿時逐級自愈，不再靜默失敗。
      舊版 catch(e){} 讓研發／選車／換裝備／彈藥配置全部無聲不保存。
      順序：清自家舊版存檔鍵 → 無損合併批次 → 日誌上限 → 每步重試。 */
   function _put(){
+    if(typeof window._captureSupportWorldState==='function')window._captureSupportWorldState();
     const persistent=_saveCopy(state,new WeakSet());
-    /* 刷新會重置並重新隨機本局地圖；探索運行資料不進長期存檔，切頁仍保留記憶體狀態。 */
-    if(persistent) delete persistent.explore;
+    /* 探索世界座標、路線、事件與資源後果屬於持續世界，必須保存。 */
     localStorage.setItem(SAVE_KEY, JSON.stringify(persistent));
   }
   try { _put(); return; } catch(e){}
@@ -438,8 +440,7 @@ function load(){
     const defaults = defaultState();
     state = Object.assign(defaults, saved);
     state.logs = (Array.isArray(state.logs) ? state.logs : []).map(normalizeLogEntry);
-    /* 刷新重新選線是既定功能，不保留誤加的路線固定欄位。 */
-    delete state.activeRouteIdx;
+    /* 有效地區與路線由探索存檔恢復，不在讀檔時另選。 */
 
     state.player = Object.assign(defaults.player, saved.player || {});
     state.player.equipped = Object.assign(defaults.player.equipped, (saved.player && saved.player.equipped) || {});

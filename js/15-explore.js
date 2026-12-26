@@ -30,12 +30,12 @@ window._explore = {
 const RADIO_COOLDOWN_MS = 1 * 60 * 1000;
 
 window._isStealthMode = function(){ return !!(state.preferences && state.preferences.stealthMode); };
-function _stealthCanvas(){
+function _worldEnemyCanvas(){
   const zone = document.getElementById('zone1');
   if(!zone) return null;
-  let cv = document.getElementById('stealth-world-canvas');
+  let cv = document.getElementById('explore-world-enemy-canvas');
   if(!cv){
-    cv = document.createElement('canvas');cv.id = 'stealth-world-canvas';
+    cv = document.createElement('canvas');cv.id = 'explore-world-enemy-canvas';
     cv.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5;';
     zone.appendChild(cv);
   }
@@ -46,12 +46,14 @@ function _stealthCanvas(){
   }
   return {cv:cv,ctx:cv.getContext('2d'),W:W,H:H,dpr:dpr};
 }
-window._renderStealthWorld = function(){
-  const enabled = window._isStealthMode() && (typeof currentTab === 'undefined' || currentTab === 'explore') && window._explore && window._explore.active;
+window._renderExploreWorldEnemies = function(){
+  /* 這是探索中的世界敵人層，不是潛行專屬畫布；顯示與否不得由行為模式切換。 */
+  const c=window._combat;
+  const enabled = (typeof currentTab === 'undefined' || currentTab === 'explore') && window._explore && window._explore.active && !(c&&c.active&&!c.resolved);
   if(!enabled){
-    const old = document.getElementById('stealth-world-canvas');if(old) old.remove();return;
+    const old = document.getElementById('explore-world-enemy-canvas');if(old) old.remove();return;
   }
-  const view = _stealthCanvas();if(!view) return;
+  const view = _worldEnemyCanvas();if(!view) return;
   const ex = window._explore, ctx = view.ctx, W = view.W, H = view.H;
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.clearRect(0,0,W,H);
   const sm = computeScreenMetrics(W,H), cameraX = window._exploreViewX(ex), now = _simNow();
@@ -82,9 +84,7 @@ window._renderStealthWorld = function(){
       }
     }
   }
-  /* 氣泡只表達已發現的敵人；與戰鬥共用同一容器、定位與生成入口。 */
-  window._ensureCombatFrameLayers();
-  window._renderEnemyDistanceFrames(worldEnemies, ex.worldX, cameraX, sm);
+  /* 本函式只畫世界敵人；氣泡由下方統一指示器處理，避免兩層重複寫入。 */
 };
 
 /* rev-fix-detect-bubble: 探索（非隱蔽）模式也要有「已發現敵人」的距離氣泡。
@@ -98,7 +98,6 @@ window._renderExploreEnemyIndicator = function(){
   };
   if(!ex || !ex.active) return;
   if(typeof currentTab !== 'undefined' && currentTab !== 'explore'){ _clear(); return; }
-  if(typeof window._isStealthMode === 'function' && window._isStealthMode()) return;
   const c = window._combat;
   if(c && c.active && !c.resolved) return;
   const z1 = document.getElementById('zone1');
@@ -127,6 +126,7 @@ function _clearWorldEnemyCombatState(){
 }
 window._setStealthMode = function(enabled){
   const next = !!enabled, ex = window._explore, support = window.BTRSupport;
+  if(next===window._isStealthMode())return true;
   if(next){
     if(ex && ex.passengersFollowing && ex.passengersFollowing.length) _evac();
     if(support && support.active){
@@ -144,7 +144,8 @@ window._setStealthMode = function(enabled){
   if(ex){ex.combatEvent = null;if(ex.mode === 'combat') ex.mode = 'walk';}
   save();
   if(typeof currentTab !== 'undefined' && currentTab === 'explore' && typeof renderEquipZone === 'function') renderEquipZone(document.getElementById('zone2'));
-  window._renderStealthWorld();
+  window._renderExploreWorldEnemies();
+  window._renderExploreEnemyIndicator();
   return true;
 };
 
@@ -254,6 +255,25 @@ function _genMap(region, pi){
   const covers = authored && authored.covers ? authored.covers.map(function(cover){ return Object.assign({}, cover); }) : [];
   return { nodes: nodes, covers: covers, totalLen: cur, mapRevision: authored ? authored.revision : null };
 }
+
+/* 世界延伸只由地圖邊界決定；潛行、步戰、載具與離線結算都呼叫同一入口。 */
+function _appendExploreMap(ex){
+  if(!ex||!Array.isArray(ex.nodes))return false;
+  const regions=typeof getActiveRegions==='function'?getActiveRegions():[state.activeRegion||'廢棄工廠'];
+  const valid=regions.filter(function(r){return r&&ROUTES[r]&&ROUTES[r].length;});
+  if(!valid.length)return false;
+  const region=valid[Math.floor(Math.random()*valid.length)],routes=ROUTES[region],route=Math.floor(Math.random()*routes.length),m=_genMap(region,route);
+  if(!m||!m.nodes||!m.nodes.length)return false;
+  const off=ex.totalLen||0;
+  for(const node of m.nodes){
+    node.startX+=off;node.endX+=off;
+    for(const ev of node.events||[]){ev.worldX+=off;if(ev.cover)ev.cover.worldX+=off;}
+  }
+  for(const cover of m.covers||[]){if(typeof cover.worldX==='number')cover.worldX+=off;}
+  ex.nodes=ex.nodes.concat(m.nodes);ex.covers=(ex.covers||[]).concat(m.covers||[]);ex.totalLen=off+(m.totalLen||0);
+  _syncExploreWorld();return true;
+}
+window._appendExploreMap=_appendExploreMap;
 
 function _ensureES(region, ri){
   if(!state.explore) state.explore = {};
@@ -1374,7 +1394,7 @@ function _trigger(ev){
 }
 
 
-function _startCombat(ev, first, options){
+function _startCombat(ev, first){
   const ex = window._explore;
   /* [v192 F2] 車戰判定改白名單。
      原：phase !== 'wreck' → wreckPause / enter / leave 都被當成在車上。
@@ -1477,9 +1497,7 @@ grenades: passengerGrenadeRefs(p)
 
   /* 跨事件收集：所有被發現的敵人（引用不複製） */
   const enemies = [];
-  const _combatNodes = ex.nodes.slice();
-  if(options && options.planOnly && !_combatNodes.some(function(n){return n&&n.events&&n.events.indexOf(ev)>=0;})) _combatNodes.push({events:[ev]});
-  for(const _node of _combatNodes){
+  for(const _node of ex.nodes){
     for(const _e of _node.events){
       if(_e.cleared || _e.type !== 'combat' || !_e.content || !_e.content.length) continue;
       for(let _j = 0; _j < _e.content.length; _j++){
@@ -1502,8 +1520,6 @@ grenades: passengerGrenadeRefs(p)
   }
   if(!enemies.length){ ev.cleared = true; ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return; }
   if(typeof window._combatStart !== 'function'){ ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; ev.cleared = true; return; }
-  const plan = {sceneType:sceneType,allies:allies,enemies:enemies};
-  if(options && options.planOnly) return plan;
   /* 接戰優先於搜索：真正建立交戰時取消搜索，不讓兩者並行。 */
   ex._searchEvent = null;
   ex._lootingUntil = 0;
@@ -1962,36 +1978,10 @@ return;
   }
   const _searchStopX = _searchWorldBlocked ? Infinity : _nextSearchStopX();
   if(isFinite(_searchStopX) && ex.worldX + Math.max(0,ex._currentSpeed)*dt >= _searchStopX) ts=0;
-  /* 車速由載具相位機統一發佈。 */
-  /* [v178 R3] 缺陷B：載具戰期間 ex.combatEvent 被鎖住，也要允許拼新地圖，
-     否則載具 22m/s 跑幾十秒就把整張地圖甩到身後 → 後半段無敵人 */
+  /* 車速由載具相位機統一發佈。世界延伸不在這裡按潛行／戰鬥另寫生成規則。 */
   const _vehCombatActive178 = !!(window._combatActive && window._combat
     && window._combat.sceneType === 'vehicle' && !window._combat.resolved);
-  if(!ex.combatEvent || _vehCombatActive178){
-    const _ne = _nextEvent();
-    if(!_ne){
-      const _rs = getActiveRegions();
-      const _newR = _rs[Math.floor(Math.random() * _rs.length)];
-      if(_newR && ROUTES[_newR]){
-        const _newRi = Math.floor(Math.random() * ROUTES[_newR].length);
-        const _m = _genMap(_newR, _newRi);
-        /* 地圖在世界中首尾相接；不能用單位位置加空隙代替地圖邊界。 */
-        const _off = ex.totalLen;
-        for(let ni = 0; ni < _m.nodes.length; ni++){
-          _m.nodes[ni].startX += _off;
-          _m.nodes[ni].endX += _off;
-          for(let ei = 0; ei < _m.nodes[ni].events.length; ei++){
-            const _shiftedEvent = _m.nodes[ni].events[ei];
-            _shiftedEvent.worldX += _off;
-            if(_shiftedEvent.cover) _shiftedEvent.cover.worldX += _off;
-          }
-        }
-        ex.nodes = ex.nodes.concat(_m.nodes);
-        ex.totalLen = _off + _m.totalLen;
-        _syncExploreWorld();
-      }
-    }
-  }
+  if((!ex.combatEvent || _vehCombatActive178) && !_nextEvent()) _appendExploreMap(ex);
 
   let _delta = 0;
   if(_btrOwnsSpeed){
@@ -2144,7 +2134,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     }
   }
   if(_fg){
-    window._renderStealthWorld();
+    window._renderExploreWorldEnemies();
     window._renderExploreEnemyIndicator();
   }
   if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){

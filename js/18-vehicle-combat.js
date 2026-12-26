@@ -493,6 +493,14 @@ function _vehicleCombatFeedback(absWorldX, text, cls){
 
 }
 
+window._vehicleGunnerHitRate = function(vid, ammoId){
+  const g = _currentVehicleGunner(), lv = g ? (g.lv||1) : 1;
+  let hr = ((typeof VEHICLE_BASE_HR !== 'undefined' && VEHICLE_BASE_HR[vid]) || 50) + (lv-1)*0.8;
+  if(g && Array.isArray(g.talents) && g.talents.indexOf('gunner_mastery')>=0) hr += 10+(lv-1)*0.15;
+  if(ammoId && typeof VEHICLE_ATGM_AMMO !== 'undefined' && VEHICLE_ATGM_AMMO[ammoId]) hr += VEHICLE_ATGM_AMMO[ammoId].hrBonus||0;
+  return clamp(hr,0,75);
+};
+
 window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount){
   const c = window._combat;
   if(!c || !c.active || c.resolved || c.sceneType !== 'vehicle') return false;
@@ -633,17 +641,7 @@ window._onBTRFire = function(wid, now, syncGroup, preselectedTarget, burstCount)
     // [v206] 目標死了依然要把砲彈打出去，讓它落到原定位置爆炸
   }
 
-  const g = _currentVehicleGunner();
-  const _gLv = g ? (g.lv || 1) : 1;
-  const _vehBase = (typeof VEHICLE_BASE_HR !== 'undefined' && VEHICLE_BASE_HR[p.vehicleId]) || 50;
-  let hr = _vehBase + (_gLv - 1) * 0.8;
-  if(g && Array.isArray(g.talents) && g.talents.indexOf('gunner_mastery') >= 0) hr += 10 + (_gLv - 1) * 0.15;
-  /* rev-atgm-guidance: 按制導方式加成（無線電指令/激光駕束） */
-  if(_usedAmmoId && typeof VEHICLE_ATGM_AMMO !== 'undefined' && VEHICLE_ATGM_AMMO[_usedAmmoId] && VEHICLE_ATGM_AMMO[_usedAmmoId].hrBonus){
-    hr += VEHICLE_ATGM_AMMO[_usedAmmoId].hrBonus;
-  }
-  if(hr > 75) hr = 75;
-  if(hr < 0) hr = 0;
+  let hr = window._vehicleGunnerHitRate(p.vehicleId,_usedAmmoId);
 
   let _mixIsHE = null;
   let _preset30 = null;
@@ -1189,7 +1187,7 @@ function _vEnsureDamage(vid){
       const _sidS = _crewS[_roleS];
       if(!_sidS){ d.members[_roleS] = 0; continue; }
       const _srvS = (state.servants || []).find(function(s){ return s.id === _sidS; });
-      if(!_srvS || (_srvS.injuredUntil && _srvS.injuredUntil > Date.now())){ d.members[_roleS] = 0; continue; }
+      if(!_srvS || (_srvS.injuredUntil && _srvS.injuredUntil > window._worldTimestamp())){ d.members[_roleS] = 0; continue; }
       d.members[_roleS] = (_srvS.hp > 0) ? 1 : 0;
     }
   }
@@ -1420,7 +1418,7 @@ function _vApplyComponentHit(vid, veh, d, hit, hitPart){
   var out = { component:hit.comp, internal:hit.internal, seat:hit.seat || null, part:hit.part || null, damagePart:hit.damagePart || null, armorPart:hit.armorPart || null,
     weaponId:hit.weaponId || null, dmg:dmg, destroyed:false, decisive:false, detonated:false };
   if(hit.comp === 'obstacle' || dmg <= 0){ out.dmg = 0; return out; }
-  var now = Date.now();
+  var now = window._worldTimestamp();
   var REPAIR = 4*3600*1000;
 
   if(hit.comp === 'crew'){
@@ -1664,7 +1662,7 @@ function _detonate(vid, veh, hitPart){
   const d = _vEnsureDamage(vid);
   d.destroyed = true;
   d.disabled = true;
-  d.repairUntil = Date.now() + 8 * 3600 * 1000;
+  d.repairUntil = window._worldTimestamp() + 8 * 3600 * 1000;
   d.ammoRackDamage = _vAmmoRackMax();
   d.members.driver = 0;
   d.members.gunner = 0;
@@ -1694,7 +1692,7 @@ function _detonate(vid, veh, hitPart){
     return;
   }
 
-  const _now = Date.now();
+  const _now = window._worldTimestamp();
   const _liveStDet = window._getLiveStation();
   const _crew = _liveStDet && _liveStDet.crew;
   if(_crew){
@@ -1891,7 +1889,7 @@ c._forceLeaveAt = 0;
       if(typeof window._playHeroDeath === 'function') window._playHeroDeath(); /* rev-fix-veh-death */
       const _ex = window._explore;
       if(_ex){ _ex.mode = 'dead'; _ex.deadUntil = _simNow() + 60000; _ex.combatEvent = null; }
-      state.player.deadUntil = Date.now() + 60000;
+      state.player.deadUntil = window._worldTimestamp() + 60000;
       return;
     }
     if(typeof cb === 'function') cb(false);
@@ -2254,7 +2252,7 @@ function _vBlastAttenuation(vid, directPenMM){
 /* 車內人員（乘員／載員／玩家）與部件一起吃超壓；不動個人護甲與其耐久。 */
 function _vApplyBlastInside(d, vid, dmg){
   if(!d || !(dmg > 0)) return 0;
-  var now = Date.now(), applied = 0;
+  var now = window._worldTimestamp(), applied = 0;
   var REPAIR_MS = 4*3600*1000;   /* 乘員重傷修復時長（與乘員陣亡同一常數） */
   var st = (typeof window._getLiveStation === 'function') ? window._getLiveStation() : null;
   var seats = ['driver','gunner','commander'];

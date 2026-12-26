@@ -191,10 +191,10 @@ function heroLoop(now, fixedDt){
   }
   /* 先完成本幀世界更新，再以實際位移決定動畫，最後推進幀號與繪製。 */
   /* 載具是唯一世界位移來源時，必須先完成本步，再讓探索、背景、載員與戰鬥投影。 */
-  if(window.BTRSupport && BTRSupport.active && typeof BTRSupport._loop === 'function'){
+  if(!state.offlineWorldJob && window.BTRSupport && BTRSupport.active && typeof BTRSupport._loop === 'function'){
     try { BTRSupport._loop(now,true); } catch(e){ console.warn('[vehicle frame]',e); }
   }
-  if(typeof window._exploreTick === 'function'){
+  if(!state.offlineWorldJob && typeof window._exploreTick === 'function'){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
   }
   if(typeof window._tickHeroWalkSwitch === 'function') window._tickHeroWalkSwitch(now);
@@ -223,7 +223,7 @@ requestAnimationFrame(heroLoop);
 
 function _backgroundWorldDue(force){
   const last = state.lastSeen || 0;
-  return !!force || (last > 0 && Date.now() - last >= 60000);
+  return !!state.offlineWorldJob || !!force || (last > 0 && Date.now() - last >= 60000);
 }
 function _settleBackgroundWorld(force){
   if(!_backgroundWorldDue(force)) return false;
@@ -287,8 +287,16 @@ function _resetLiveSceneAfterSettlement(now){
 function _resumeLiveSimulation(){
   window._backgroundSimulationTick = true;
   try {
-    _settleBackgroundWorld(true);
-    _closeOfflineReportSession();
+    const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
+    const last = Math.max(state.lastSeen||0,lastLogTime);
+    if(state.offlineWorldJob || Date.now()-last>60000){
+      _queueOfflineWorld(Date.now());
+      _closeOfflineReportSession();
+      _scheduleOfflineSettlementPump();
+    } else {
+      _settleBackgroundWorld(true);
+      _closeOfflineReportSession();
+    }
   }
   catch(e){ console.warn('[resume settlement]',e); }
   finally {
@@ -316,6 +324,7 @@ document.addEventListener('visibilitychange', () => {
     refreshPlayerStats();
     save();
     renderCurrentTab({resume:true});
+    _restoreSupportWorldState();
   }
 });
 window.addEventListener('beforeunload', function(){
@@ -333,8 +342,10 @@ async function init(){
   const loaded = load();
   if(loaded){
     const elapsed = Date.now() - (state.lastSeen || Date.now());
-    if(elapsed > 60000){
-      offlineSettle();
+    if(state.offlineWorldJob || elapsed > 60000){
+      if(!state.offlineWorldJob) _queueOfflineWorld(Date.now());
+      /* 刷新時即使 save 時間已接近現在，仍要續接已保存的未完成工作。 */
+      _scheduleOfflineSettlementPump();
     }
     _closeOfflineReportSession();
   } else {
@@ -352,17 +363,19 @@ async function init(){
     pushLog('<span class="pl">玩家</span> 在廢土中醒來，身上只有一把 <span class="r-一般">6Kh2 刺刀</span> 和一個 <span class="r-傳奇">探險背包</span>。',[],'explore');
   }
   refreshPlayerStats();
-  if(state.player.hp <= 0) state.player.hp = state.player.maxHp;
+  if(state.player.hp <= 0 && Date.now() >= (state.player.deadUntil||0)) state.player.hp = state.player.maxHp;
   state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
-  /* 每次頁面初始化才從已選池抽取；切頁與回到前頁不再重抽。 */
-  const _pool = (typeof getActiveRegions==='function') ? getActiveRegions() : ['廢棄工廠'];
-  if(_pool.length) state.activeRegion = _pool[Math.floor(Math.random()*_pool.length)];
+  /* 有效存檔沿用目前地區與路線；只有新遊戲或失效選擇才另選地區。 */
+  const _pool = (typeof getActiveRegions==='function')?getActiveRegions():['廢棄工廠'];
+  if(!_pool.length) state.activeRegion='廢棄工廠';
+  else if(!state.activeRegion || _pool.indexOf(state.activeRegion)<0) state.activeRegion = _pool[Math.floor(Math.random()*_pool.length)];
   _effectiveExploreRegion();
   save();
   if(window.AssetStore)await window.AssetStore.ready;
   if(window.preloadHealingIcons)await window.preloadHealingIcons();
   if(typeof state.activeRegion==='string')await _preloadExploreRegionRoutes(state.activeRegion);
   await renderCurrentTab();
+  _restoreSupportWorldState();
   /* 先同步完整 PNG 目錄，再解碼首屏群組；收集過程本身不建立 Image。 */
   setTimeout(async function(){
     try{
@@ -438,168 +451,316 @@ window.WastelandGame = {
 };
 
 /* ===== 離線探索結算 ===== */
-/* 以現有探索開戰計畫及主戰鬥核心結算；不再用戰力分數抽勝敗。 */
-function _simulateOfflineCombatEvent(ev, first){
-  const plan = typeof _startCombat === 'function' ? _startCombat(ev,first,{planOnly:true}) : null;
-  if(!plan || !plan.enemies || !plan.enemies.length) return {win:null,unresolved:true,steps:0,session:null};
-  const start = _simNow();
-  const c = _createCombatSession({sceneType:plan.sceneType,firstSide:first,allies:plan.allies,enemies:plan.enemies,headless:true});
-  for(const unit of c.allies.concat(c.enemies)) unit._nextFireAt = 0;
-  c.lastTick = start;
-  let outcome = null, steps = 0;
-  _advanceSimulation(start+300000,c,'lastTick',50,function(now,dt){
-    steps++;
-    _advanceCombatCore(c,dt,now);
-    if(!c.enemies.some(function(e){return e.hp > 0;})){outcome = true; return false;}
-    const player = c.allies[0];
-    if(!player || player.hp <= 0){outcome = false; return false;}
-    return true;
-  },6000);
-  c.active = false;
-  return {win:outcome,unresolved:outcome===null,steps:steps,session:c};
+/* 載具／載員支援以絕對世界截止時間保存，離線不延長。 */
+window._captureSupportWorldState = function(){
+  const b=window.BTRSupport;
+  /* 分批回放期間 state.support 已是對應世界時點的狀態，不可再用前景物件覆寫並延長。 */
+  if(state.offlineWorldJob || !b||!b.active)return;
+  const vid=b.vehicleId||'btr80',total=((VEHICLES[vid]&&VEHICLES[vid].supportDuration)||30)*1000;
+  let elapsed=0;
+  if(b.phase==='support')elapsed=Math.max(0,_simNow()-(b._phaseStartedAt||_simNow()));
+  else if(['lift','exit','leave','wreck','wreckPause'].indexOf(b.phase)>=0)elapsed=total;
+  state.support={vehicleId:vid,endsAt:Date.now()+Math.max(0,total-elapsed),hp:window._combat&&window._combat.sceneType==='vehicle'&&window._combat.allies[0]?window._combat.allies[0].hp:((VEHICLES[vid]&&VEHICLES[vid].hp)||500),killCount:b.killCount||0,kills:b.kills||{},loot:b.loot||[],weaponKills:b.weaponKills||{},reported:!!b._supportReported,
+    muzzles:(b.muzzles||[]).map(function(m){return{weaponId:m.weaponId,current:m.magazine&&typeof m.magazine.current==='number'?m.magazine.current:0};})};
+};
+function _finishOfflineSupport(){
+  const support=state.support;if(!support)return;
+  const b=window.BTRSupport;
+  if(b&&b.active){
+    b.killCount=support.killCount||b.killCount||0;b.kills=support.kills||b.kills||{};b.loot=support.loot||b.loot||[];b.weaponKills=support.weaponKills||b.weaponKills||{};
+    try{b._finishSupportAndLog();}catch(e){}
+    try{b._cleanup();}catch(e){}
+    b.active=false;b.phase=null;
+  }else if(!support.reported&&typeof pushLog==='function')pushLog('<span class="pl">'+((VEHICLES[support.vehicleId]&&VEHICLES[support.vehicleId].name)||'載具')+'</span> 支援結束',[],'explore');
+  if(window._explore&&_explore.passengersFollowing&&_explore.passengersFollowing.length&&typeof _evac==='function'){try{_evac();}catch(e){}}
+  state.support=null;
+}
+function _restoreSupportWorldState(){
+  const support=state.support;if(!support)return;
+  if(Date.now()>=(support.endsAt||0)){_finishOfflineSupport();return;}
+  const b=window.BTRSupport;if(!b)return;
+  if(!b.active){
+    b.start(support.vehicleId);
+    const now=_simNow(),total=((VEHICLES[support.vehicleId]&&VEHICLES[support.vehicleId].supportDuration)||30)*1000,remaining=Math.max(0,support.endsAt-Date.now());
+    b._setPhase('support',now);b._phaseStartedAt=now-Math.max(0,total-remaining);
+  }
+  b.killCount=support.killCount||0;b.kills=support.kills||{};b.loot=support.loot||[];b.weaponKills=support.weaponKills||{};
+  for(const saved of support.muzzles||[]){
+    const m=(b.muzzles||[]).find(function(x){return x.weaponId===saved.weaponId;});
+    if(m&&m.magazine&&typeof saved.current==='number')m.magazine.current=saved.current;
+  }
 }
 
-function _offlineExploreSettle(now, baseTime){
-  var region = state.activeRegion || ((typeof getActiveRegions === 'function') ? getActiveRegions()[0] : '廢棄工廠');
-  if(!region || !REGIONS[region]) return null;
-  var R = REGIONS[region];
-  var requestedMs = Math.max(0,now-baseTime);
-  var elapsedMs = Math.min(requestedMs,8*3600*1000);
-  if(elapsedMs < 60000) return null;
-  var walkSpeed = 1.4;
-  var totalDist = (elapsedMs / 1000) * walkSpeed;
-  var avgInterval = 24.5;
-  var uncappedEvents = Math.floor(totalDist/avgInterval);
-  var totalEvents = uncappedEvents;
-  var MAX_EVENTS = 300;
-  if(totalEvents > MAX_EVENTS) totalEvents = MAX_EVENTS;
-  if(totalEvents <= 0) return null;
-  var regionTier = region.endsWith('II') ? 2 : 1;
-  var wins = 0, losses = 0, unresolved = 0;
-var _sealsGot = {};
-  var offlineServantGained = null;
-  var offlineServants = [];
-  var allLoot = {};
-  var searchCount = 0;
-  var stealthCount = 0;
-  var emptyCount = 0;
-  var _lootAdd = function(loot){
-    for(var li = 0; li < loot.length; li++){
-      if(!loot[li] || !loot[li].id) continue;
-      var k = loot[li].id + '@' + loot[li].rarity;
-      if(!allLoot[k]) allLoot[k] = { id: loot[li].id, rarity: loot[li].rarity, count: 0 };
-      allLoot[k].count += loot[li].count;
+/* 離線使用真實地圖與粗粒度戰鬥；簡化呈現，不省略 HP／資源因果。 */
+function _offlineParty(ex,worldNow){
+  const party = [state.player];
+  state.player.isPlayer = true;
+  state.player.worldX = ex.worldX;
+  for(const item of ex.passengersFollowing || []){
+    const srv = item && item.srv, p = item && item.p;
+    if(!srv || item._retreating || (srv.injuredUntil && srv.injuredUntil>worldNow) || (typeof srv.hp==='number'&&srv.hp<=0)) continue;
+    const eq = typeof window._passengerEq==='function' ? window._passengerEq(srv.id,p||{}) : {};
+    const def = eq.primaryWeapon ? itemDef(eq.primaryWeapon) : null;
+    let armor = 0;
+    for(const slot of ['helmet','body']){
+      const id=eq[slot];if(id)armor+=equipArmorValue(id,slot==='helmet'?(eq.helmetRarity||'一般'):(eq.bodyRarity||'一般'));
     }
-  };
-  var processedEvents = 0;
-  for(var i = 0; i < totalEvents; i++){
-    processedEvents++;
-    var r = Math.random();
-    if(r < 0.60){
-      if(window._isStealthMode && window._isStealthMode()){
-        stealthCount++;
-        _stealthToll({_stealthTollDone:false});
-        continue;
+    party.push({isPassenger:true,srv:srv,hp:typeof srv.hp==='number'?srv.hp:servantMaxHp(srv),maxHp:servantMaxHp(srv),armor:armor,maxArmor:armor,worldX:typeof item.worldX==='number'?item.worldX:ex.worldX,
+      weapon:def?{id:eq.primaryWeapon,def:def,rarity:eq.primaryWeaponRarity||'一般',slot:'primary'}:null,
+      equipData:{head:eq.helmet||null,top:eq.body||null},ammoPouch:p&&p.ammoPouch||null,_publicPool:[],_follow:item});
+  }
+  const support=state.support,damage=support&&state.vehicleDamage&&state.vehicleDamage[support.vehicleId];
+  if(support&&support.endsAt>worldNow&&!(damage&&damage.destroyed)){
+    const vid=support.vehicleId,currentHp=typeof support.hp==='number'?support.hp:((VEHICLES[vid]&&VEHICLES[vid].hp)||500);
+    party.push({isSupport:true,isVehicle:true,isPassenger:true,vehicleId:vid,support:support,hp:currentHp,maxHp:currentHp,armor:0,worldX:ex.worldX});
+  }
+  return party;
+}
+function _offlineWeapon(unit){
+  if(unit.isSupport){
+    for(const m of unit.support.muzzles||[]){
+      if(!(m.current>0))continue;
+      if(typeof window._isVehicleWeaponUsable==='function'&&!window._isVehicleWeaponUsable(m.weaponId,unit.vehicleId))continue;
+      const stats=VEHICLE_WEAPON_STATS[m.weaponId],profile=MUZZLE_PROFILES[m.weaponId]||MUZZLE_PROFILES.default;
+      if(!stats)continue;
+      return{id:m.weaponId,def:{dmg:stats.dmg,penMM:stats.penMM,rpm:60000/Math.max(1,profile.intervalMs||100),slot:'primary',type:'機槍'},rarity:'一般',support:true,source:m};
+    }
+    return null;
+  }
+  if(unit.hasRPG && unit.rpgAmmo>0 && unit.rpgWeaponId && WEAPONS[unit.rpgWeaponId]) return {id:unit.rpgWeaponId,def:WEAPONS[unit.rpgWeaponId],rarity:unit.rpgRarity||unit.rarity||'一般',slot:'rpg',rpg:true};
+  if(unit.isPlayer){
+    for(const slot of ['primary','secondary','melee']){
+      const id=state.player.equipped[slot],def=id?itemDef(id):null;if(!def)continue;
+      let ammo=null;
+      if(def.cal){
+        const current=unit._offlineAmmoRef;
+        ammo=current&&current.def&&current.def.cal===def.cal?current:pickAmmoByPreferenceOrOrder(def.cal,'explore');
+        if(!ammo)continue;
       }
-      var n=(window._enemyCountForRegion?window._enemyCountForRegion(region):(1+Math.floor(Math.random()*3)));
-      var eventEnemies = [];
-      for(var ei = 0; ei < n; ei++){
-        var eid = pick(R.enemies);
-        var inst = (typeof generateEnemyInstance === 'function') ? generateEnemyInstance(eid,regionTier,(R&&R.enemyHpMult)||1,region) : null;
-        if(inst) eventEnemies.push(inst);
-      }
-      if(!eventEnemies.length) continue;
-      const ex = window._explore || {worldX:0};
-      const combatEvent = {type:'combat',content:eventEnemies,worldX:(ex.worldX||0)+10,cleared:false};
-      const outcome = _simulateOfflineCombatEvent(combatEvent,Math.random()<0.5?'player':'enemy');
-      if(outcome.win === true){
-        wins++;
-        /* 彈藥已由共用射擊核心按實際擊發扣除，不再另扣估算量。 */
-        if(Math.random() < 0.02 && typeof grantRandomServant === 'function'){
-          var _srv = grantRandomServant();
-          if(_srv){
-            offlineServants.push(_srv);
-            if(!offlineServantGained) offlineServantGained = _srv;
-          }
-        }
-        if(R.seal && R.sealRate && Math.random() < R.sealRate){
-          state.seals[R.seal] = Math.max(0,parseInt(state.seals[R.seal]||0,10))+1;
-          _sealsGot[R.seal] = (_sealsGot[R.seal]||0)+1;
-        }
-        for(const enemy of eventEnemies){
-          if(enemy.hp > 0) continue;
-          _lootAdd(typeof rollEnemyLoot === 'function' ? rollEnemyLoot(enemy) : []);
-        }
-      } else if(outcome.win === false){ losses++; break; }
-      else { unresolved++; break; }
-    } else if(r < 0.85){
-      /* rev-fix-offline-search: 與在線一致，1~3 種 */
-      searchCount++;
-      var _nSearch = 1 + Math.floor(Math.random() * 3);
-      for(var _si = 0; _si < _nSearch; _si++){
-        var drop = (typeof rollRegionDrop === 'function') ? rollRegionDrop(region) : null;
-        if(drop){
-          var cnt = 1 + Math.floor(Math.random() * 3);
-          _lootAdd([{ id: drop.id, rarity: drop.rarity, count: cnt }]);
-        }
-      }
-    } else {
-      emptyCount++;
+      return{id:id,def:def,rarity:state.player.equippedRarity[slot]||'一般',slot:slot,ammo:ammo};
+    }
+    return null;
+  }
+  if(unit.isPassenger)return unit.weapon||null;
+  const w=typeof _enemyActiveWeapon==='function'?_enemyActiveWeapon(unit):(unit.primaryWeapon||unit.secondaryWeapon||unit.melee);
+  if(!w||!w.id||!WEAPONS[w.id])return null;
+  return{id:w.id,def:WEAPONS[w.id],rarity:w.rarity||unit.rarity||'一般',slot:unit.melee===w?'melee':(unit.secondaryWeapon===w?'secondary':'primary'),source:w};
+}
+function _offlineAmmoPickup(unit, w){
+  if(unit.isPlayer)return pickAmmoByPreferenceOrOrder(w.def.cal,'explore');
+  const pouch=unit.ammoPouch;
+  if(pouch&&pouch.count>0){const d=AMMO[pouch.ammoId];if(d&&d.cal===w.def.cal)return{id:pouch.ammoId,rarity:pouch.rarity||d.rarity||'一般',count:pouch.count,def:d,pouch:pouch};}
+  for(const pool of unit._publicPool||[]){if(pool.cal===w.def.cal&&pool.count>0)return{id:pool.id,rarity:pool.rarity,count:pool.count,def:AMMO[pool.id],pool:pool};}
+  return null;
+}
+function _offlineShot(attacker,target,now){
+  if(!attacker||!target||attacker.hp<=0||target.hp<=0)return false;
+  const w=_offlineWeapon(attacker);if(!w)return false;
+  const range=w.rpg?(typeof RPG_COMBAT_RANGE!=='undefined'?RPG_COMBAT_RANGE:150):_rangeOfWeaponDef(w.def),dist=Math.abs(target.worldX-attacker.worldX);
+  if(!window.canEngage(range,target,dist)){
+    attacker.worldX += Math.sign(target.worldX-attacker.worldX)*Math.min(dist,1.4*0.1);
+    return false;
+  }
+  if(window.CoverSystem&&!CoverSystem.canFireAt(attacker,target,range)){
+    if(CoverSystem.shouldAdvance(attacker))attacker.worldX+=Math.sign(target.worldX-attacker.worldX)*Math.min(dist,1.4*0.1);
+    return false;
+  }
+  if(now<(attacker._offlineNextAt||0)||now<(attacker._offlineReloadUntil||0))return false;
+  const cap=_skillPointCap(w.def,target,attacker);
+  if(!_skillFireGate(attacker,cap,now)){attacker._offlineNextAt=(attacker._chainLast||0)+(attacker._chainResetMs||600);return false;}
+  let ammo=w.ammo||null;
+  if(w.support){if(!(w.source.current>0))return false;w.source.current--;}
+  else if(w.rpg){attacker.rpgAmmo--;ammo={id:attacker.rpgAmmoId,def:AMMO[attacker.rpgAmmoId],rarity:attacker.rpgAmmoRarity||attacker.rarity||'一般'};}
+  else if(w.source&&w.def.cal){
+    const fire=_enemyTryFire(attacker,now);if(!fire.ok)return false;
+    w.source=fire.weapon;w.id=w.source.id;w.def=WEAPONS[w.id];w.source.ammoInMag=Math.max(0,(w.source.ammoInMag||0)-1);
+    ammo={id:w.source.ammoId,def:AMMO[w.source.ammoId],rarity:w.source.ammoRarity||w.rarity};
+  } else if(w.def.cal){
+    if(!attacker._offlineMag||attacker._offlineMag.weaponId!==w.id)attacker._offlineMag={weaponId:w.id,inMag:0,ammoRef:null,initialized:false};
+    const mag=attacker._offlineMag;
+    if(mag.inMag<=0){
+      ammo=_offlineAmmoPickup(attacker,w);if(!ammo){if(attacker.isPassenger){attacker._retreating=true;if(attacker._follow)attacker._follow._retreating=true;}attacker._offlineNextAt=now+500;return false;}
+      const take=Math.min(w.def.mag||30,ammo.count||0);if(take<=0)return false;
+      if(ammo.pouch)ammo.pouch.count-=take;else if(ammo.pool){ammo.pool.count-=take;if(ammo.pool._src)ammo.pool._src.count=ammo.pool.count;}else invRemove(ammo.id,ammo.rarity,take);
+      mag.inMag=take;mag.ammoRef={id:ammo.id,rarity:ammo.rarity,def:ammo.def};
+      if(mag.initialized){attacker._offlineReloadUntil=now+1000;attacker._offlineNextAt=now+1000;return false;}
+      mag.initialized=true;
+    }
+    mag.inMag--;ammo=mag.ammoRef;
+  }
+  attacker._offlineNextAt=now+Math.max(120,60000/(w.def.rpm||120));
+  let hr=attacker.isSupport?window._vehicleGunnerHitRate(attacker.vehicleId,w.id):(attacker.isPlayer?getHitRate(w.def.type):(attacker.isPassenger?servantHitRate(attacker.srv):Math.round((attacker.hitBase||0.55)*100)));
+  if(typeof _getFireChainMode==='function')_getFireChainMode(attacker,now);
+  const box=_getTargetBox(target);if(!box)return true;
+  const chain=attacker._chainShots||1;
+  let bf=_getWeaponBurstFactor(w.id,null);
+  if(attacker.isPassenger&&chain>1&&hasSkillEffect('passengerShootBurst','ally'))bf*=0.75;
+  let aimY=_getWeaponAimY(w.id,ammo&&ammo.id,null,target);
+  if(typeof _skillAimSolution==='function'){
+    const solved=_skillAimSolution(w.id,ammo&&ammo.id,target,attacker,aimY,hr,attacker.isPlayer?'player':(attacker.isPassenger?'ally':'enemy'));
+    aimY=solved.aimY;hr=solved.hr;
+  }
+  const face=Math.max(.05,(dist-box.L/2)/Math.max(.001,dist));
+  const scatter=_calcWeaponScatter3D(range,hr,chain,bf,box,face,{weaponId:w.id,weaponType:w.def.type,scope:w.def.scope||null,platform:'handheld',dist:dist,chainStore:attacker,chainTarget:target});
+  const impactX=target.worldX,impactY=aimY+(scatter.sy||0)+(scatter.recoilY||0),impactZ=(scatter.sz||0)+(scatter.recoilZ||0);
+  const hit=_raySegFrontFace(attacker.worldX,1.3,0,impactX,impactY,impactZ,0,box,target);
+  const session=attacker._combatSession;
+  const bullet={startX:attacker.worldX,startY:1.3,impactX:impactX,impactY:impactY,weaponId:w.id,ammoId:ammo&&ammo.id,ammoRarity:ammo&&ammo.rarity||'一般',penMM:ammo&&ammo.def?ammo.def.penMM||0:w.def.penMM||0,flightSpeed:ammo&&ammo.def&&ammo.def.cal?_ammoSpeedForCal(ammo.def.cal):500};
+  if(session&&window.CoverSystem)CoverSystem.noteShot(attacker,target,attacker._offlineMag?attacker._offlineMag.inMag+1:(w.source?w.source.ammoInMag+1:1));
+  if(session&&window.CoverSystem){
+    const coverHit=CoverSystem.findBulletHit(session,bullet,hit?hit.t:1);
+    if(coverHit){
+      const coverResult=CoverSystem.hitBullet(coverHit,bullet);CoverSystem.applyDeferred(bullet);
+      if(coverResult.stopped)return true;
+      bullet.penMM=coverResult.remaining;
     }
   }
-  var items = [];
-  for(var k in allLoot){
-    var it = allLoot[k];
-    invAdd(it.id, it.rarity, it.count);
-    items.push(it);
+  if(!hit)return true;
+  if(target.isSupport&&typeof window._vHitVehicle==='function'){
+    const calc=_calcAttackDamage({ammoId:ammo&&ammo.id,ammoRarity:ammo&&ammo.rarity||'一般',weaponRarity:w.rarity||attacker.rarity||'一般',penMM:bullet.penMM,fallbackDmg:w.def.dmg||20});
+    const res=window._vHitVehicle(target,calc.baseDmg,bullet.penMM,ammo&&ammo.id,attacker.name||attacker.eid,w.id,w.rarity||'一般',attacker.rarity||'一般',bullet.flightSpeed,0);
+    target.hp=Math.max(0,target.hp-(res&&res.damage||0));
+    attacker.dmgDone=(attacker.dmgDone||0)+(res&&res.damage||0);
+    const supportEnded=!!(res&&(res.destroyed||(res.hits||[]).some(function(h){return h.decisive;})));
+    if(supportEnded){target.hp=0;if(res.destroyed)target.support.destroyed=true;_finishOfflineSupport();}
+    return true;
   }
-  var exp = wins * 3;
-  if(exp > 0 && typeof addExp === 'function'){
-    try{ addExp(exp); }catch(e){}
+  const r=_resolveSingleAttack({ammoId:ammo&&ammo.id,ammoRarity:ammo&&ammo.rarity||'一般',weaponRarity:w.rarity||attacker.rarity||'一般',penMM:bullet.penMM,fallbackDmg:w.def.dmg||20},target,{part:hit.part||'top',armorPart:hit.armorPart||hit.part||'top'});
+  target.hp=Math.max(0,target.hp-r.hpLost);target.armor=Math.max(0,(target.armor||0)-r.armorLost);
+  attacker.dmgDone=(attacker.dmgDone||0)+r.totalShown;
+  if(attacker.isSupport&&target.hp<=0&&!target._offlineSupportKillCounted){
+    target._offlineSupportKillCounted=true;
+    attacker.support.killCount=(attacker.support.killCount||0)+1;
+    attacker.support.kills=attacker.support.kills||{};attacker.support.kills[target.eid||target.id]=(attacker.support.kills[target.eid||target.id]||0)+1;
   }
-  var result = {
-    region: region,
-    elapsedMs:elapsedMs,
-    requestedMs:requestedMs,
-    simulatedMs:elapsedMs,
-    uncappedEvents:uncappedEvents,
-    cappedByTime:requestedMs>elapsedMs&&processedEvents>=totalEvents,
-    cappedByEvents:uncappedEvents>totalEvents&&processedEvents>=totalEvents,
-    eventLimit:MAX_EVENTS,
-    totalDist:Math.round(Math.min(totalDist,processedEvents*avgInterval)),
-    totalEvents:processedEvents,
-    plannedEvents:totalEvents,
-    wins: wins,
-    losses: losses,
-    unresolved:unresolved,
-    searchCount:searchCount,
-    stealthCount:stealthCount,
-    emptyCount: emptyCount,
-    items: items,
-    exp: exp,
-    servant:offlineServantGained,
-    servants:offlineServants,
-seals: _sealsGot
-  };
-  /* 保留現行第二次信物判定及其隨機順序，只移除執行期函數覆蓋。 */
-  try{
-    if(result.wins > 0 && R.seal && R.sealRate > 0){
-      var extraGot = 0;
-      for(var extraIndex = 0; extraIndex < result.wins; extraIndex++){
-        if(Math.random() < R.sealRate) extraGot++;
-      }
-      if(extraGot > 0){
-        state.seals[R.seal] = Math.max(0, parseInt(state.seals[R.seal] || 0, 10)) + extraGot;
-        result.seals = extraGot;
-        result.extraSealInfo = { name:(R.name || result.region), count:extraGot };
+  return true;
+}
+function _offlineCombatAdvance(ev,budgetMs,ex,worldNow){
+  const enemies=(ev.content||[]).filter(function(e){return e&&e.hp>0;});
+  const allies=_offlineParty(ex,worldNow);
+  const session={active:true,sceneType:'offline',allies:allies,enemies:enemies,covers:[],pendingActions:[]};
+  for(const unit of allies.concat(enemies))Object.defineProperty(unit,'_combatSession',{value:session,writable:true,configurable:true,enumerable:false});
+  if(window.CoverSystem)CoverSystem.initialize(session);
+  let now=ev._offlineElapsed||0;const started=now,until=now+Math.max(0,budgetMs);
+  const previousWorldTime=window._offlineSettlementNow;
+  try {
+  while(now<until){
+    now+=100;
+    window._offlineSettlementNow=worldNow+(now-started);
+    for(const a of allies){
+      if(a.isSupport&&state.support&&state.support.endsAt<=worldNow+(now-started)){a.hp=0;_finishOfflineSupport();}
+    }
+    if(window.CoverSystem)CoverSystem.tick(session,.1,now);
+    for(const a of allies){
+      if(a.hp<=0||a._retreating)continue;
+      const alive=enemies.filter(function(e){return e.hp>0;});if(!alive.length)break;
+      alive.sort(function(x,y){return Math.abs(x.worldX-a.worldX)-Math.abs(y.worldX-a.worldX);});
+      _offlineShot(a,alive[0],now);
+    }
+    for(const e of enemies){
+      if(e.hp<=0)continue;
+      const alive=allies.filter(function(a){return a.hp>0&&!a._retreating;});if(!alive.length)break;
+      alive.sort(function(x,y){return Math.abs(x.worldX-e.worldX)-Math.abs(y.worldX-e.worldX);});
+      _offlineShot(e,alive[0],now);
+    }
+    if(!enemies.some(function(e){return e.hp>0;}))break;
+    if(!allies.some(function(a){return a.hp>0;}))break;
+  }
+  } finally {
+    if(typeof previousWorldTime==='number')window._offlineSettlementNow=previousWorldTime;
+    else delete window._offlineSettlementNow;
+  }
+  ev._offlineElapsed=now;
+  const player=allies[0];ex.worldX=player.worldX;
+  for(const a of allies.slice(1)){
+    if(!a.srv)continue;
+    a.srv.hp=a.hp;
+    if(a.hp<=0){a.srv.injuredUntil=worldNow+(now-started)+4*3600*1000;a.srv._injuredDown=true;}
+  }
+  const win=!enemies.some(function(e){return e.hp>0;}),loss=!allies.some(function(a){return a.hp>0;});
+  return{win:win?true:(loss?false:null),unresolved:!win&&!loss,elapsedMs:now-started,combatNow:now};
+}
+function _offlineAppendMap(ex){
+  window._appendExploreMap(ex);
+}
+function _offlineExploreSettle(now,baseTime){
+  const ex=window._explore,region=ex.region||state.activeRegion||getActiveRegions()[0];
+  if(!ex||!region||!REGIONS[region])return null;
+  if(!ex.nodes||!ex.nodes.length){
+    const route=ex.routeIdx||0,persisted=_ensureES(region,route);
+    ex.region=region;ex.routeIdx=route;ex.nodes=persisted.nodes;ex.covers=persisted.covers||[];ex.totalLen=persisted.totalLen||0;
+    ex.worldX=Math.max(ex.worldX||0,persisted.worldX||0);ex.active=true;
+  }
+  const requestedMs=Math.max(0,now-baseTime);if(requestedMs<=0)return null;
+  const startX=ex.worldX||0,speed=Math.max(.1,_getPlayerWalkSpeed());let cursor=baseTime;
+  let wins=0,losses=0,unresolved=0,searchCount=0,stealthCount=0,emptyCount=0,processedEvents=0;
+  const allLoot={},seals={},servants=[];let servant=null;
+  function addLoot(items){for(const it of items||[]){if(!it||!it.id)continue;invAdd(it.id,it.rarity,it.count);const k=it.id+'@'+it.rarity;if(!allLoot[k])allLoot[k]={id:it.id,rarity:it.rarity,count:0};allLoot[k].count+=it.count;}}
+  function nextEvent(){let best=null;for(const node of ex.nodes){for(const ev of node.events||[]){if(ev.cleared)continue;if(ev.worldX<ex.worldX-.5)continue;if(ev.type==='combat'&&ev.content&&!ev.content.some(function(e){return e&&e.hp>0;}))continue;if(!best||ev.worldX<best.worldX)best=ev;}}return best;}
+  while(cursor<now){
+    if(state.player.hp<=0){
+      if(now<(state.player.deadUntil||0)){cursor=now;break;}
+      state.player.hp=state.player.maxHp;state.player.armor=state.player.maxArmor;state.player.deadUntil=0;ex.mode='walk';
+    }
+    if(state.player.hp>0&&state.player.hp<state.player.maxHp){
+      const med=typeof findNextConsumable==='function'?findNextConsumable():null;
+      if(med){
+        const lv=typeof getBuildingLv==='function'?getBuildingLv('medbay'):0,heal=calcConsumableHeal(med,lv);
+        if(heal>0){
+          if(cursor+2000>now)break;
+          ex.mode='healing';ex._healPending=[{id:med.id,rarity:med.rarity,heal:heal}];
+          _exHealComplete(cursor+2000);cursor+=2000;
+        }
       }
     }
-  }catch(e){ console.warn('[offline seal]', e); }
-  return result;
+    const ev=nextEvent();
+    if(!ev){
+      const remain=now-cursor,nextX=ex.worldX+speed*remain/1000;
+      if(nextX<ex.totalLen){ex.worldX=nextX;cursor=now;break;}
+      cursor=Math.min(now,cursor+Math.max(0,ex.totalLen-ex.worldX)/speed*1000);ex.worldX=ex.totalLen;_offlineAppendMap(ex,region);continue;
+    }
+    for(let i=0;i<(ev.content||[]).length;i++)if(ev.content[i]&&ev.content[i].eid)_ensureWorldEnemyPosition(ev.content[i],ev,i);
+    let contactX=ev.worldX;
+    if(ev.type==='combat'&&ev.content){
+      const pd=getEntityDetectableR({isPlayer:true}),pw=_getPW(),range=pw&&pw.def?_rangeOfWeaponDef(pw.def):0;
+      contactX=Infinity;
+      for(const en of ev.content){if(!en||en.hp<=0)continue;const threshold=Math.max(pd,Math.min(range,getEntityDetectableR(en)));contactX=Math.min(contactX,en.worldX-threshold);}
+      if(!isFinite(contactX))contactX=ev.worldX;
+    }
+    contactX=Math.max(ex.worldX,contactX);
+    const travelMs=Math.max(0,contactX-ex.worldX)/speed*1000;
+    if(cursor+travelMs>now){ex.worldX+=speed*(now-cursor)/1000;cursor=now;break;}
+    cursor+=travelMs;ex.worldX=contactX;processedEvents++;
+    if(ev.type==='empty'){ev.cleared=true;emptyCount++;continue;}
+    if(ev.type==='search'){
+      if(cursor+2000>now){ex._searchEvent={_pendingType:'search',target:ev,ends:cursor+2000};break;}
+      cursor+=2000;ev.cleared=true;searchCount++;addLoot(ev.content);continue;
+    }
+    if(ev.type!=='combat'){ev.cleared=true;continue;}
+    if(_isStealthMode()){stealthCount++;_stealthToll(ev);ev.cleared=true;continue;}
+    const outcome=_offlineCombatAdvance(ev,now-cursor,ex,cursor);cursor=Math.min(now,cursor+Math.max(0,outcome.elapsedMs));
+    if(outcome.win===true){
+      wins++;ev.cleared=true;addLoot((ev.content||[]).map(function(e){return rollEnemyLoot(e);}).reduce(function(a,b){return a.concat(b);},[]));
+      if(Math.random()<0.02&&typeof grantRandomServant==='function'){const srv=grantRandomServant();if(srv){servants.push(srv);servant=servant||srv;}}
+      const R=REGIONS[region];if(R.seal&&R.sealRate&&Math.random()<R.sealRate){state.seals[R.seal]=Math.max(0,parseInt(state.seals[R.seal]||0,10))+1;seals[R.seal]=(seals[R.seal]||0)+1;}
+    }else if(outcome.win===false){
+      losses++;state.player.hp=0;state.player.deadUntil=cursor+60000;ex.mode='dead';ex.deadUntil=state.player.deadUntil;
+      ex.combatEvent=null;ex._searchEvent=null;ex._lootingUntil=0;ex._corpseLootTriggered=false;
+      for(const corpse of ex.corpses||[]){try{if(corpse.wrap)corpse.wrap.remove();}catch(e){}}
+      ex.corpses=[];state.player.armor=state.player.maxArmor;
+      if(ex.passengersFollowing&&ex.passengersFollowing.length) _evac();
+      if(state.support)_finishOfflineSupport();
+      cursor=now;break;
+    }else{unresolved++;break;}
+  }
+  const items=Object.keys(allLoot).map(function(k){return allLoot[k];}),exp=wins*3;
+  if(exp>0)addExp(exp);
+  _syncExploreWorld();
+  return{region:region,elapsedMs:cursor-baseTime,requestedMs:requestedMs,simulatedMs:cursor-baseTime,uncappedEvents:processedEvents,cappedByTime:false,cappedByEvents:false,eventLimit:0,totalDist:Math.max(0,Math.round(ex.worldX-startX)),totalEvents:processedEvents,plannedEvents:processedEvents,wins:wins,losses:losses,unresolved:unresolved,searchCount:searchCount,stealthCount:stealthCount,emptyCount:emptyCount,items:items,exp:exp,servant:servant,servants:servants,seals:seals};
 }
 
 /* 離線報告格式化；只處理呈現，不參與任何結算。 */
-function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime){
+function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime, pending){
   var summary = '離線 ' + (typeof window !== 'undefined' && typeof window._fmtElapsed === 'function' ? window._fmtElapsed(elapsed) : (elapsed/3600000).toFixed(1)+' h') + '。';
   if(buildingResults.radioCount > 0 || buildingResults.armoryCount > 0){
     var parts = [];
@@ -607,8 +768,9 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     if(buildingResults.armoryCount > 0) parts.push('軍械庫×' + fmtNum(buildingResults.armoryCount));
     summary += ' 建築產出：' + parts.join('、') + '。';
   }
-  if(exploreResult && exploreResult.totalEvents > 0){
+  if(exploreResult && (exploreResult.totalEvents > 0 || exploreResult.totalDist > 0)){
     var ep = [];
+    if(exploreResult.totalDist > 0) ep.push('推進 '+fmtNum(exploreResult.totalDist)+' m');
     if(exploreResult.wins + exploreResult.losses > 0) ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
     if(exploreResult.unresolved > 0) ep.push('未決 ' + fmtNum(exploreResult.unresolved) + ' 次');
     if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
@@ -635,10 +797,11 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
   if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || !exploreResult.totalEvents)) summary += ' 無探索或建築結算產出。';
   if(exploreResult && exploreResult.cappedByTime) summary += '（探索按 8 小時上限結算）';
   if(exploreResult && exploreResult.cappedByEvents) summary += '（探索按 300 次事件上限結算）';
+  if(pending) summary += '（分批結算中）';
   return summary;
 }
 let _offlineReportSerial = 0;
-function _updateOfflineReport(baseTime, now, buildingResults, exploreResult){
+function _updateOfflineReport(baseTime, now, buildingResults, exploreResult, pending){
   var report = state.offlineReportDraft;
   if(!report || !report.open){
     report = {open:true,reportId:'offline-'+now+'-'+(++_offlineReportSerial),startedAt:baseTime,endedAt:now,buildingResults:{radioCount:0,armoryCount:0},exploreResult:null,extraSealInfo:null};
@@ -671,8 +834,9 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult){
       report.extraSealInfo.count += exploreResult.extraSealInfo.count || 0;
     }
   }
+  report.pending = !!pending;
   var elapsed = Math.max(0, report.endedAt - report.startedAt);
-  var html = '<b style="color:#4a90d9">[離線摘要]</b> ' + _formatOfflineSummary(elapsed,report.buildingResults,report.exploreResult,elapsed > 8*3600*1000);
+  var html = '<b style="color:#4a90d9">[離線摘要]</b> ' + _formatOfflineSummary(elapsed,report.buildingResults,report.exploreResult,elapsed > 8*3600*1000,report.pending);
   if(report.extraSealInfo) html += ' <span class="win">獲得 ' + report.extraSealInfo.name + ' 信物 ×' + fmtNum(report.extraSealInfo.count) + '</span>';
   var entry = null;
   for(var li = state.logs.length - 1; li >= 0; li--){if(state.logs[li].reportId === report.reportId){entry = state.logs[li];break;}}
@@ -685,30 +849,68 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult){
   state.offlineReportDraft = report;
 }
 function _closeOfflineReportSession(){
+  if(state.offlineWorldJob){ state.offlineReportCloseRequested = true; return; }
+  state.offlineReportCloseRequested = false;
   if(state.offlineReportDraft) state.offlineReportDraft.open = false;
   if(typeof window._closeGardenOfflineReport === 'function') window._closeGardenOfflineReport();
 }
 
-/* ===== 離線結算總調度 ===== */
+/* ===== 離線結算總調度：長時段按現有 60 秒區間分批，不阻塞首幀 ===== */
+function _queueOfflineWorld(now){
+  if(state.offlineWorldJob) return state.offlineWorldJob;
+  const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
+  const cursor = Math.max(state.lastSeen||0,lastLogTime);
+  if(now<=cursor) return null;
+  state.offlineWorldJob = {endsAt:now,cursor:cursor};
+  return state.offlineWorldJob;
+}
+function _scheduleOfflineSettlementPump(){
+  const hidden=typeof document!=='undefined'&&document.hidden,scheduled=typeof window!=='undefined'&&window._offlineSettlePump;
+  if(!state.offlineWorldJob || hidden || scheduled) return;
+  if(typeof window==='undefined'||typeof setTimeout!=='function')return;
+  window._offlineSettlePump = setTimeout(function(){
+    window._offlineSettlePump = null;
+    offlineSettle();
+  },16);
+}
 function offlineSettle(){
-  var now = Date.now();
-  var lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
-  var baseTime = Math.max(state.lastSeen || 0, lastLogTime);
-  var elapsed = now - baseTime;
-  if(elapsed <= 0){ state.lastSeen = now; return 0; }
-  var buildingResults = { radioCount: 0, armoryCount: 0 };
-  try {
-    if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now, baseTime);
-  } catch(e){ console.warn('[offline] building', e); }
+  const actualNow = Date.now();
+  let job = state.offlineWorldJob;
+  let now = job ? job.endsAt : actualNow;
+  let baseTime;
+  if(job) baseTime = job.cursor;
+  else {
+    const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
+    baseTime = Math.max(state.lastSeen||0,lastLogTime);
+    const elapsed = now-baseTime;
+    if(elapsed <= 0){state.lastSeen = now;return 0;}
+    if(elapsed > 60000){
+      job = _queueOfflineWorld(now);
+    }
+  }
+  if(job) now = job.endsAt;
+  const chunkEnd = job ? Math.min(now,job.cursor+60000) : now;
+  if(job) baseTime = job.cursor;
+  var buildingResults = {radioCount:0,armoryCount:0};
+  try {if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(chunkEnd,baseTime);}
+  catch(e){console.warn('[offline] building',e);}
   if(typeof _gardenOfflineSettle === 'function'){
-    try{ _gardenOfflineSettle(now, baseTime); }catch(e){ console.warn('[offline] garden', e); }
+    try{_gardenOfflineSettle(chunkEnd,baseTime);}catch(e){console.warn('[offline] garden',e);}
   }
   var exploreResult = null;
-  try { exploreResult = _offlineExploreSettle(now, baseTime); }
-  catch(e){ console.warn('[offline] explore', e); }
-  _updateOfflineReport(baseTime,now,buildingResults,exploreResult);
-  state.lastSeen = now;
+  try{exploreResult = _offlineExploreSettle(chunkEnd,baseTime);}
+  catch(e){console.warn('[offline] explore',e);}
+  const pending = chunkEnd < now;
+  _updateOfflineReport(baseTime,chunkEnd,buildingResults,exploreResult,pending);
+  if(state.support&&state.support.endsAt<=chunkEnd)_finishOfflineSupport();
+  state.lastSeen = chunkEnd;
+  if(job){
+    job.cursor = chunkEnd;
+    if(!pending) delete state.offlineWorldJob;
+  }
   save();
+  if(!pending && state.offlineReportCloseRequested) _closeOfflineReportSession();
+  _scheduleOfflineSettlementPump();
   return 0;
 }
 
