@@ -108,6 +108,7 @@ index = index.replace("js/02-data-items.js?v=2763ecdf0b", "js/02-data-items.js?v
 index = index.replace("js/00-assets.js?v=3667a0be78", "js/00-assets.js?v=puppet-assets-1")
 write_text(index_path, index)
 
+subprocess.run([sys.executable, str(ROOT / "assets/build_icon_geometry.py")], cwd=ROOT, check=True)
 subprocess.run([sys.executable, str(ROOT / "assets/build_manifest.py")], cwd=ROOT, check=True)
 subprocess.run([sys.executable, str(ROOT / "assets/build_manifest.py"), "--check"], cwd=ROOT, check=True)
 print(json.dumps({"applied": len(manifest["weapons"]), "parts": len(parts), "manifest": str(ROOT / "js/asset-manifest.js")}, ensure_ascii=False))
