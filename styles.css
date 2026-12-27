@@ -1490,7 +1490,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   text-shadow:0 1px 2px rgba(0,0,0,.85);overflow:hidden;padding:0;white-space:nowrap;text-overflow:ellipsis;display:block}
 /* 圖標區：從名稱下方一直延伸到卡片底部（數值疊在它上面），圖標在區內水平＋垂直居中。
    這樣圖標能用到整張卡片的高度，不再被名稱與數值擠成一小塊；武器也一樣限制在區內。 */
-.ui-card-ic{position:absolute;left:4px;right:4px;top:calc(4px + var(--ui-name-h));bottom:4px;display:flex;align-items:center;justify-content:center;container-type:size}
+.ui-card-ic{position:absolute;left:4px;right:4px;top:calc(4px + var(--ui-name-h));bottom:calc(4px + var(--ui-name-h));display:flex;align-items:center;justify-content:center;container-type:size}
 .ui-card-ic img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
 .ui-card-fl{position:absolute;left:6px;right:6px;bottom:4px;z-index:2;text-align:left;font-size:10px;font-size:10cqw;line-height:1.3;color:#c8b89a;
   text-shadow:0 1px 2px rgba(0,0,0,.9)}
@@ -1499,18 +1499,14 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ui-card-fsub{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
 /* 同一個靜態幾何出口：內容框居中並等比填滿，不修改 PNG、不在載入後重新縮放。 */
 .ui-fit-box{container-type:size}
-.ui-fit-box>img[data-icon-fit]{position:absolute;left:50%;top:44%;width:var(--ui-iw)!important;height:auto!important;
+.ui-fit-box img[data-icon-fit]{position:absolute;left:50%;--ui-icon-anchor:50%;
+  /* 先取理想錨點，再用實際不透明內容高度限制，任何類別都不得穿出圖標區。 */
+  top:min(max(var(--ui-icon-anchor),var(--ui-hh)),calc(100% - var(--ui-hh)));
+  width:var(--ui-iw)!important;height:auto!important;
   max-width:none;max-height:none;padding:0!important;box-sizing:border-box;object-fit:contain;
   transform:translate(var(--ui-tx),var(--ui-ty))!important;transform-origin:0 0}
-/* 改造配件不依賴來源像素偏移；固定以容器中心做響應式 contain。 */
-.ui-fit-box img.mod-part-icon{position:absolute;left:50%;top:50%;width:68%!important;height:96%!important;
-  max-width:none;max-height:none;padding:0!important;box-sizing:border-box;object-fit:contain;
-  transform:translate(-50%,-50%)!important;transform-origin:0 0}
-/* 斜向彈藥與材料的視覺重心偏低，使用更靠上的類別錨點。 */
-.ui-card[data-cat="ammo"] .ui-card-ic>img[data-icon-fit]{top:30%}
-.ui-card[data-cat="material"] .ui-card-ic>img[data-icon-fit]{top:34%}
-/* 槽位與交易區不是卡片：圖片必須真正居中，不沿用卡片上移。 */
-.st-pd-slot-icon.ui-fit-box>img[data-icon-fit],.mch-trade-ic.ui-fit-box>img[data-icon-fit]{top:50%}
+/* 非卡片容器以 50% 為理想錨點，仍套用同一組內容邊界。 */
+.st-pd-slot-icon.ui-fit-box img[data-icon-fit],.mch-trade-ic.ui-fit-box img[data-icon-fit]{--ui-icon-anchor:50%}
 .ui-card-fsub .ui-card-f{flex:1 1 auto;min-width:0}
 .ui-card-cnt{flex:0 0 auto;margin-left:auto;font-size:12px;font-size:12cqw;font-weight:bold;color:#fff}
 /* 動作卡（卸下／清空）：與物品卡同尺寸，圖標文字垂直居中 */

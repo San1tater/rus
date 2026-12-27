@@ -369,8 +369,8 @@ function _saveCopy(value, path){
 }
 
 function save(){
-  /* 分批結算尚未抵達終點時，保存點必須停在已完成的遊標；不能讓現實現在越過未結算區間。 */
-  if(!state.offlineWorldJob) state.lastSeen = Date.now();
+  /* 世界結算一律在保存前完成；不在存檔中留下待追算的時間債。 */
+  state.lastSeen = Date.now();
   /* rev-save-quota-heal: 配額滿時逐級自愈，不再靜默失敗。
      舊版 catch(e){} 讓研發／選車／換裝備／彈藥配置全部無聲不保存。
      順序：清自家舊版存檔鍵 → 無損合併批次 → 日誌上限 → 每步重試。 */

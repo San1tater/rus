@@ -200,7 +200,7 @@ function uiItemIconBadge(id,rarity,size,iconHtml){
 function uiServantIconBadge(srv,size){
   const px = size || 30, type = srv && srv.type || 'farmer', rarity = srv && srv.rarity || '一般';
   const src = 'icons/servants/' + type + '.png';
-  return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity)) + ';flex:0 0 auto"><img src="' + src + assetSuffix(src) + '" style="width:100%;height:100%;object-fit:contain" alt=""></span>';
+  return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity)) + ';flex:0 0 auto">' + itemIconImage(src,px) + '</span>';
 }
 /* 彈藥簡稱（卡片用）：去掉口徑前綴；剩下的超過兩段時取彈種簡稱
    （例：9×18mm PM PBM gzh → PBM；7.62×39mm MAI AP → MAI AP；23×75mmR Shrapnel-10 → Shrapnel-10）。 */
@@ -1012,7 +1012,12 @@ function openItemDetail(id, rarity, returnFn){
   const iconBox = uiItemIconBadge(id,rarity,34,itemIcon(id,30));
   let body = '<div class="detail-title ' + rarityClass(rarity) + '">' + iconBox + ' ' + d.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
 
-  if(d.cal) body += uiStatLine('口徑',d.cal);
+  if(d.modPart){
+    body += uiStatLine('類型',({scope:'瞄具',grip:'握把',mag:'彈匣'})[d.partKind]||'配件');
+    if(d.cal) body += uiStatLine('適用口徑',d.cal);
+    const unlocked=!!(state.merchantShop&&state.merchantShop.unlockedParts&&state.merchantShop.unlockedParts[id]);
+    body += uiStatLine('狀態',unlocked?'已在商店解鎖':'尚未解鎖',{valueStyle:unlocked?'color:#4caf50':'color:#a89a85'});
+  } else if(d.cal) body += uiStatLine('口徑',d.cal);
   if(d.slot === 'throwable'){
     body += uiStatLine('破片數',d.fragments || 1);
     body += uiStatLine('每片傷害',Math.round(d.fragmentDamage || d.dmg || 0));
@@ -1031,11 +1036,11 @@ function openItemDetail(id, rarity, returnFn){
   if(d.slot === 'melee') body += uiStatLine('每輪攻擊',getMeleeHits(d.rpm) + ' 次');
   if(d.armor != null) body += uiStatLine('護甲值',armorBreakdownText(id,rarity));
   if(d.detectableMult != null) body += uiStatLine('被發現距離',formatDetectableMult(getDisplayStat(id,rarity,'detectableMult')));
-  if(!AMMO[id]) body += uiStatLine('重量',getItemWeight(id,rarity).toFixed(2) + ' kg');
+  if(!AMMO[id] && !d.modPart) body += uiStatLine('重量',getItemWeight(id,rarity).toFixed(2) + ' kg');
   if(d.explosive) body += uiStatLine('特性','爆炸群傷',{valueStyle:'color:#e05252'});
   if(d.fixed) body += uiStatLine('固定','不可卸下',{valueStyle:'color:#4a90d9'});
   /* 可堆疊物品顯示庫存；唯一裝備實例不顯示數量。 */
-  var _stackable = !d.slot || d.slot === 'throwable';
+  var _stackable = !d.modPart && (!d.slot || d.slot === 'throwable');
   if(_stackable) body += uiStatLine('庫存',invCount(id,rarity));
   const ft = el('div', 'modal-ft');
   if(d.slot && !d.fixed) ft.innerHTML = '<button class="btn primary" id="m-equip">裝備</button>';

@@ -8,12 +8,12 @@
  * 以 var = window.xxx = 形式暴露。 */
 
 function _getPlotTypeIconHtml(type, size, flexNone, fill){
-  const _flex = flexNone ? ';flex:0 0 auto' : '';
   const _t = GARDEN_PLOT_TYPES[type];
-  if(!_t) return '<span style="font-size:' + size + 'px' + _flex + '">?</span>';
+  if(!_t) return '<span style="font-size:' + size + 'px' + (flexNone ? ';flex:0 0 auto' : '') + '">?</span>';
   const _file = _t.imgIcon || _t.bg || type;
   if(fill) return '<img src="icons/garden/' + _file + '.png' + assetSuffix('icons/garden/' + _file + '.png') + '" style="width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;border-radius:3px" alt="">';
-  return '<img src="icons/garden/' + _file + '.png' + assetSuffix('icons/garden/' + _file + '.png') + '" style="width:' + size + 'px;height:' + size + 'px;object-fit:contain' + _flex + '" alt="">';
+  const html=itemIconImage('icons/garden/' + _file + '.png',size);
+  return flexNone ? html.replace('object-fit:contain','object-fit:contain;flex:0 0 auto') : html;
 }
 
 
@@ -181,7 +181,11 @@ function _ensureGardenPage(){
       };
     });
   window.addEventListener('resize', function(){
-    if(p.classList.contains('on')) _fitGardenGrid();
+    if(!p.classList.contains('on')) return;
+    if(typeof _gardenInvalidateActorGeometry === 'function') _gardenInvalidateActorGeometry();
+    for(const actor of window._gardenActors || []) actor.initialized = false;
+    _fitGardenGrid();
+    if(typeof _gardenActorTick === 'function') _gardenActorTick();
   });
   return p;
 }
@@ -934,6 +938,8 @@ function openGarden(){
   p.classList.add('on');
   p.style.visibility = 'hidden';
   if(typeof _gardenInvalidateActorGeometry === 'function') _gardenInvalidateActorGeometry();
+  /* 地塊縮放與演員座標必須使用同一份已完成版面，不能先取未縮放 rect。 */
+  if(typeof _fitGardenGrid === 'function') _fitGardenGrid();
   if(typeof _gardenActorTick === 'function') _gardenActorTick();
   if(typeof _gardenRenderActors === 'function') _gardenRenderActors(_simNow());
   p.style.visibility = '';

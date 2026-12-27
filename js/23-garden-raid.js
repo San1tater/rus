@@ -618,7 +618,8 @@ function _gardenRaidShowBattle(guards, enemies, region){
     canvas.style.height = wrapH + 'px';
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     /* rev-fix-raid-log-unify: 改用 pushLog 寫入 state.logs */
     const logEntries = [];

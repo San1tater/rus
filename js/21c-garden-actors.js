@@ -422,8 +422,8 @@ function _gardenFindSeedToPlant(setting){
         }
       }
       a.initialized = true;
-      a.idleUntil = now + 800 + Math.random() * 1200;
-      continue;
+      /* 初始化只是建立座標，不額外凍結 0.8–2 秒；本 tick 即可接取正常工作。 */
+      a.idleUntil = now;
     }
 
     if(a.assignedPlots && a.assignedPlots.length > 0 && a._srv && a.alive !== false && a.stamina > 0){
@@ -840,7 +840,8 @@ canvas.style.height = h + 'px';
 }
 const ctx = canvas.getContext('2d');
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-ctx.imageSmoothingEnabled = false;
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = 'high';
 ctx.clearRect(0, 0, w, h);
 if(typeof _raidDrawHuman !== 'function') return;
 const SCALE = GARDEN_CHAR_PX / 386;

@@ -191,10 +191,10 @@ function heroLoop(now, fixedDt){
   }
   /* 先完成本幀世界更新，再以實際位移決定動畫，最後推進幀號與繪製。 */
   /* 載具是唯一世界位移來源時，必須先完成本步，再讓探索、背景、載員與戰鬥投影。 */
-  if(!state.offlineWorldJob && window.BTRSupport && BTRSupport.active && typeof BTRSupport._loop === 'function'){
+  if(window.BTRSupport && BTRSupport.active && typeof BTRSupport._loop === 'function'){
     try { BTRSupport._loop(now,true); } catch(e){ console.warn('[vehicle frame]',e); }
   }
-  if(!state.offlineWorldJob && typeof window._exploreTick === 'function'){
+  if(typeof window._exploreTick === 'function'){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
   }
   if(typeof window._tickHeroWalkSwitch === 'function') window._tickHeroWalkSwitch(now);
@@ -223,7 +223,7 @@ requestAnimationFrame(heroLoop);
 
 function _backgroundWorldDue(force){
   const last = state.lastSeen || 0;
-  return !!state.offlineWorldJob || !!force || (last > 0 && Date.now() - last >= 60000);
+  return !!force || (last > 0 && Date.now() - last >= 60000);
 }
 function _settleBackgroundWorld(force){
   if(!_backgroundWorldDue(force)) return false;
@@ -287,16 +287,9 @@ function _resetLiveSceneAfterSettlement(now){
 function _resumeLiveSimulation(){
   window._backgroundSimulationTick = true;
   try {
-    const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
-    const last = Math.max(state.lastSeen||0,lastLogTime);
-    if(state.offlineWorldJob || Date.now()-last>60000){
-      _queueOfflineWorld(Date.now());
-      _closeOfflineReportSession();
-      _scheduleOfflineSettlementPump();
-    } else {
-      _settleBackgroundWorld(true);
-      _closeOfflineReportSession();
-    }
+    /* 回到前景只做一次有上限的等效結算；即時世界從本幀直接接手。 */
+    _settleBackgroundWorld(true);
+    _closeOfflineReportSession();
   }
   catch(e){ console.warn('[resume settlement]',e); }
   finally {
@@ -343,9 +336,9 @@ async function init(){
   if(loaded){
     const elapsed = Date.now() - (state.lastSeen || Date.now());
     if(state.offlineWorldJob || elapsed > 60000){
-      if(!state.offlineWorldJob) _queueOfflineWorld(Date.now());
-      /* 刷新時即使 save 時間已接近現在，仍要續接已保存的未完成工作。 */
-      _scheduleOfflineSettlementPump();
+      /* 舊版分批工作不再續接；從其已保存遊標直接等效結算到現在。 */
+      delete state.offlineWorldJob;
+      offlineSettle();
     }
     _closeOfflineReportSession();
   } else {
@@ -454,8 +447,8 @@ window.WastelandGame = {
 /* 載具／載員支援以絕對世界截止時間保存，離線不延長。 */
 window._captureSupportWorldState = function(){
   const b=window.BTRSupport;
-  /* 分批回放期間 state.support 已是對應世界時點的狀態，不可再用前景物件覆寫並延長。 */
-  if(state.offlineWorldJob || !b||!b.active)return;
+  /* 等效結算寫入的是目前世界狀態，保存時不可再用舊前景快照覆蓋。 */
+  if(window._offlineSettlementActive || !b||!b.active)return;
   const vid=b.vehicleId||'btr80',total=((VEHICLES[vid]&&VEHICLES[vid].supportDuration)||30)*1000;
   let elapsed=0;
   if(b.phase==='support')elapsed=Math.max(0,_simNow()-(b._phaseStartedAt||_simNow()));
@@ -491,7 +484,11 @@ function _restoreSupportWorldState(){
   }
 }
 
-/* 離線使用真實地圖與粗粒度戰鬥；簡化呈現，不省略 HP／資源因果。 */
+/* 離線使用真實地圖與粗粒度戰鬥；簡化呈現，不省略 HP／資源因果。
+   每次恢復只結算一次：最多 300 個世界步驟，單場戰鬥最多 60 個 1 秒步長。 */
+const OFFLINE_EVENT_LIMIT = 300;
+const OFFLINE_COMBAT_STEP_MS = 1000;
+const OFFLINE_COMBAT_MAX_MS = 60000;
 function _offlineParty(ex,worldNow){
   const party = [state.player];
   state.player.isPlayer = true;
@@ -558,11 +555,11 @@ function _offlineShot(attacker,target,now){
   const w=_offlineWeapon(attacker);if(!w)return false;
   const range=w.rpg?(typeof RPG_COMBAT_RANGE!=='undefined'?RPG_COMBAT_RANGE:150):_rangeOfWeaponDef(w.def),dist=Math.abs(target.worldX-attacker.worldX);
   if(!window.canEngage(range,target,dist)){
-    attacker.worldX += Math.sign(target.worldX-attacker.worldX)*Math.min(dist,1.4*0.1);
+    attacker.worldX += Math.sign(target.worldX-attacker.worldX)*Math.min(dist,1.4*(OFFLINE_COMBAT_STEP_MS/1000));
     return false;
   }
   if(window.CoverSystem&&!CoverSystem.canFireAt(attacker,target,range)){
-    if(CoverSystem.shouldAdvance(attacker))attacker.worldX+=Math.sign(target.worldX-attacker.worldX)*Math.min(dist,1.4*0.1);
+    if(CoverSystem.shouldAdvance(attacker))attacker.worldX+=Math.sign(target.worldX-attacker.worldX)*Math.min(dist,1.4*(OFFLINE_COMBAT_STEP_MS/1000));
     return false;
   }
   if(now<(attacker._offlineNextAt||0)||now<(attacker._offlineReloadUntil||0))return false;
@@ -641,16 +638,16 @@ function _offlineCombatAdvance(ev,budgetMs,ex,worldNow){
   const session={active:true,sceneType:'offline',allies:allies,enemies:enemies,covers:[],pendingActions:[]};
   for(const unit of allies.concat(enemies))Object.defineProperty(unit,'_combatSession',{value:session,writable:true,configurable:true,enumerable:false});
   if(window.CoverSystem)CoverSystem.initialize(session);
-  let now=ev._offlineElapsed||0;const started=now,until=now+Math.max(0,budgetMs);
+  let now=ev._offlineElapsed||0;const started=now,until=now+Math.min(Math.max(0,budgetMs),OFFLINE_COMBAT_MAX_MS);
   const previousWorldTime=window._offlineSettlementNow;
   try {
   while(now<until){
-    now+=100;
+    now+=OFFLINE_COMBAT_STEP_MS;
     window._offlineSettlementNow=worldNow+(now-started);
     for(const a of allies){
       if(a.isSupport&&state.support&&state.support.endsAt<=worldNow+(now-started)){a.hp=0;_finishOfflineSupport();}
     }
-    if(window.CoverSystem)CoverSystem.tick(session,.1,now);
+    if(window.CoverSystem)CoverSystem.tick(session,OFFLINE_COMBAT_STEP_MS/1000,now);
     for(const a of allies){
       if(a.hp<=0||a._retreating)continue;
       const alive=enemies.filter(function(e){return e.hp>0;});if(!alive.length)break;
@@ -684,8 +681,9 @@ function _offlineAppendMap(ex){
   window._appendExploreMap(ex);
 }
 function _offlineExploreSettle(now,baseTime){
-  const ex=window._explore,region=ex.region||state.activeRegion||getActiveRegions()[0];
-  if(!ex||!region||!REGIONS[region])return null;
+  const ex=window._explore;if(!ex)return null;
+  const region=ex.region||state.activeRegion||getActiveRegions()[0];
+  if(!region||!REGIONS[region])return null;
   if(!ex.nodes||!ex.nodes.length){
     const route=ex.routeIdx||0,persisted=_ensureES(region,route);
     ex.region=region;ex.routeIdx=route;ex.nodes=persisted.nodes;ex.covers=persisted.covers||[];ex.totalLen=persisted.totalLen||0;
@@ -696,10 +694,13 @@ function _offlineExploreSettle(now,baseTime){
   if(ex.mode==='healing'){ex.mode='walk';ex._healPending=null;ex._healCdUntil=0;}
   const startX=ex.worldX||0,speed=Math.max(.1,_getPlayerWalkSpeed());let cursor=baseTime;
   let wins=0,losses=0,unresolved=0,searchCount=0,stealthCount=0,emptyCount=0,processedEvents=0,healCount=0,healAmount=0;
+  let worldSteps=0,cappedByEvents=false;
   const allLoot={},seals={},servants=[];let servant=null;
   function addLoot(items){for(const it of items||[]){if(!it||!it.id)continue;invAdd(it.id,it.rarity,it.count);const k=it.id+'@'+it.rarity;if(!allLoot[k])allLoot[k]={id:it.id,rarity:it.rarity,count:0};allLoot[k].count+=it.count;}}
   function nextEvent(){let best=null;for(const node of ex.nodes){for(const ev of node.events||[]){if(ev.cleared)continue;if(ev.worldX<ex.worldX-.5)continue;if(ev.type==='combat'&&ev.content&&!ev.content.some(function(e){return e&&e.hp>0;}))continue;if(!best||ev.worldX<best.worldX)best=ev;}}return best;}
   while(cursor<now){
+    /* 地圖延伸也算世界步驟，避免大量空路段令恢復長時間占用主執行緒。 */
+    if(worldSteps++>=OFFLINE_EVENT_LIMIT){cappedByEvents=true;break;}
     if(state.player.hp<=0){
       if(now<(state.player.deadUntil||0)){cursor=now;break;}
       state.player.hp=state.player.maxHp;state.player.armor=state.player.maxArmor;state.player.deadUntil=0;ex.mode='walk';
@@ -751,13 +752,14 @@ function _offlineExploreSettle(now,baseTime){
       ex.corpses=[];state.player.armor=state.player.maxArmor;
       if(ex.passengersFollowing&&ex.passengersFollowing.length) _evac();
       if(state.support)_finishOfflineSupport();
-      cursor=now;break;
+      /* 死亡只令世界等待到 deadUntil；若本次離線已越過冷卻，下一圈會復活並重試同一事件。 */
+      continue;
     }else{unresolved++;break;}
   }
   const items=Object.keys(allLoot).map(function(k){return allLoot[k];}),exp=wins*3;
   if(exp>0)addExp(exp);
   _syncExploreWorld();
-  return{region:region,elapsedMs:cursor-baseTime,requestedMs:requestedMs,simulatedMs:cursor-baseTime,uncappedEvents:processedEvents,cappedByTime:false,cappedByEvents:false,eventLimit:0,totalDist:Math.max(0,Math.round(ex.worldX-startX)),totalEvents:processedEvents,plannedEvents:processedEvents,wins:wins,losses:losses,unresolved:unresolved,searchCount:searchCount,stealthCount:stealthCount,emptyCount:emptyCount,healCount:healCount,healAmount:healAmount,items:items,exp:exp,servant:servant,servants:servants,seals:seals};
+  return{region:region,elapsedMs:cursor-baseTime,requestedMs:requestedMs,simulatedMs:cursor-baseTime,uncappedEvents:processedEvents,cappedByTime:false,cappedByEvents:cappedByEvents,eventLimit:OFFLINE_EVENT_LIMIT,totalDist:Math.max(0,Math.round(ex.worldX-startX)),totalEvents:processedEvents,plannedEvents:processedEvents,wins:wins,losses:losses,unresolved:unresolved,searchCount:searchCount,stealthCount:stealthCount,emptyCount:emptyCount,healCount:healCount,healAmount:healAmount,items:items,exp:exp,servant:servant,servants:servants,seals:seals};
 }
 
 /* 離線報告格式化；只處理呈現，不參與任何結算。 */
@@ -796,7 +798,7 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     } else if(recruited.length > 1) ep.push('招募僕人 ×'+fmtNum(recruited.length));
     if(ep.length) summary += ' ' + exploreResult.region + '：' + ep.join(' · ') + '。';
   }
-  if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || !exploreResult.totalEvents)) summary += ' 無探索或建築結算產出。';
+  if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || (!exploreResult.totalEvents && !exploreResult.totalDist && !exploreResult.healCount))) summary += ' 無探索或建築結算產出。';
   if(exploreResult && exploreResult.cappedByTime) summary += '（探索按 8 小時上限結算）';
   if(exploreResult && exploreResult.cappedByEvents) summary += '（探索按 300 次事件上限結算）';
   if(pending) summary += '（分批結算中）';
@@ -851,68 +853,38 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult, pen
   state.offlineReportDraft = report;
 }
 function _closeOfflineReportSession(){
-  if(state.offlineWorldJob){ state.offlineReportCloseRequested = true; return; }
   state.offlineReportCloseRequested = false;
   if(state.offlineReportDraft) state.offlineReportDraft.open = false;
   if(typeof window._closeGardenOfflineReport === 'function') window._closeGardenOfflineReport();
 }
 
-/* ===== 離線結算總調度：長時段按現有 60 秒區間分批，不阻塞首幀 ===== */
-function _queueOfflineWorld(now){
-  if(state.offlineWorldJob) return state.offlineWorldJob;
-  const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
-  const cursor = Math.max(state.lastSeen||0,lastLogTime);
-  if(now<=cursor) return null;
-  state.offlineWorldJob = {endsAt:now,cursor:cursor};
-  return state.offlineWorldJob;
-}
-function _scheduleOfflineSettlementPump(){
-  const hidden=typeof document!=='undefined'&&document.hidden,scheduled=typeof window!=='undefined'&&window._offlineSettlePump;
-  if(!state.offlineWorldJob || hidden || scheduled) return;
-  if(typeof window==='undefined'||typeof setTimeout!=='function')return;
-  window._offlineSettlePump = setTimeout(function(){
-    window._offlineSettlePump = null;
-    offlineSettle();
-  },16);
-}
+/* ===== 離線結算總調度：一次有上限的等效結算，立即交接即時世界 ===== */
 function offlineSettle(){
-  const actualNow = Date.now();
-  let job = state.offlineWorldJob;
-  let now = job ? job.endsAt : actualNow;
-  let baseTime;
-  if(job) baseTime = job.cursor;
-  else {
-    const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
-    baseTime = Math.max(state.lastSeen||0,lastLogTime);
-    const elapsed = now-baseTime;
-    if(elapsed <= 0){state.lastSeen = now;return 0;}
-    if(elapsed > 60000){
-      job = _queueOfflineWorld(now);
+  const now = Date.now();
+  /* 兼容舊存檔：分批游標已體現在 lastSeen，舊工作本身不再保留。 */
+  if(state.offlineWorldJob) delete state.offlineWorldJob;
+  const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
+  const baseTime = Math.max(state.lastSeen||0,lastLogTime);
+  if(now-baseTime <= 0){state.lastSeen = now;return 0;}
+  window._offlineSettlementActive = true;
+  try {
+    var buildingResults = {radioCount:0,armoryCount:0};
+    try {if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(now,baseTime);}
+    catch(e){console.warn('[offline] building',e);}
+    if(typeof _gardenOfflineSettle === 'function'){
+      try{_gardenOfflineSettle(now,baseTime);}catch(e){console.warn('[offline] garden',e);}
     }
+    var exploreResult = null;
+    try{exploreResult = _offlineExploreSettle(now,baseTime);}
+    catch(e){console.warn('[offline] explore',e);}
+    _updateOfflineReport(baseTime,now,buildingResults,exploreResult,false);
+    if(state.support&&state.support.endsAt<=now)_finishOfflineSupport();
+    /* 達到事件上限的尾段直接休息，不形成下一幀或下次登入的補算欠帳。 */
+    state.lastSeen = now;
+    save();
+  } finally {
+    window._offlineSettlementActive = false;
   }
-  if(job) now = job.endsAt;
-  const chunkEnd = job ? Math.min(now,job.cursor+60000) : now;
-  if(job) baseTime = job.cursor;
-  var buildingResults = {radioCount:0,armoryCount:0};
-  try {if(typeof _offlineBuildingSettle === 'function') buildingResults = _offlineBuildingSettle(chunkEnd,baseTime);}
-  catch(e){console.warn('[offline] building',e);}
-  if(typeof _gardenOfflineSettle === 'function'){
-    try{_gardenOfflineSettle(chunkEnd,baseTime);}catch(e){console.warn('[offline] garden',e);}
-  }
-  var exploreResult = null;
-  try{exploreResult = _offlineExploreSettle(chunkEnd,baseTime);}
-  catch(e){console.warn('[offline] explore',e);}
-  const pending = chunkEnd < now;
-  _updateOfflineReport(baseTime,chunkEnd,buildingResults,exploreResult,pending);
-  if(state.support&&state.support.endsAt<=chunkEnd)_finishOfflineSupport();
-  state.lastSeen = chunkEnd;
-  if(job){
-    job.cursor = chunkEnd;
-    if(!pending) delete state.offlineWorldJob;
-  }
-  save();
-  if(!pending && state.offlineReportCloseRequested) _closeOfflineReportSession();
-  _scheduleOfflineSettlementPump();
   return 0;
 }
 

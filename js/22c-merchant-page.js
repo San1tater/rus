@@ -104,6 +104,7 @@
   }
   function tradeCardCat(it){
     if(it.subscriptionLine)return 'subscription';
+    if(it.modPart)return 'mod';
     if(it.ammoPack)return 'ammo';
     const id=it.itemIconId,d=id&&typeof itemDef==='function'?itemDef(id):null;
     if(id&&typeof AMMO!=='undefined'&&AMMO[id])return 'ammo';
@@ -552,14 +553,14 @@
   function registerSubscriptionItems(){
     const MS=G.MerchantShop;if(!MS)return;
     const defs=[
-      {line:'food',name:'食物產線'},
-      {line:'seed',name:'種子產線'},
-      {line:'throw',name:'投擲產線'},
-      {line:'ammo',name:'彈藥產線'}
+      {line:'food',name:'食物產線',iconPath:'icons/currency/food.png'},
+      {line:'seed',name:'種子產線',iconPath:'icons/ui/seed.png'},
+      {line:'throw',name:'投擲產線',iconPath:'icons/ui/grenade.png'},
+      {line:'ammo',name:'彈藥產線',iconPath:'icons/currency/ammo.png'}
     ];
     for(const d of defs)MS.register({
       id:'subscription_'+d.line,category:'訂閱',name:d.name,desc:'',
-      subscriptionLine:d.line,iconPath:'icons/merchant/lines/'+d.line+'.png',currency:'food'
+      subscriptionLine:d.line,iconPath:d.iconPath,currency:'food'
     });
   }
   function registerExchangeItems() {

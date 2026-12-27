@@ -481,8 +481,7 @@ function _gardenStorageItemIcon(id, size, fallbackIcon){
   if(typeof SEEDS !== 'undefined' && SEEDS[id]) return seedImgHtml(id, size);
   if(typeof CROPS !== 'undefined' && CROPS[id]) return cropImgHtml(id, size);
   if(typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id]){
-    var _p = 'icons/garden/' + GARDEN_EXTRAS[id].img + '.png';
-    return '<img src="' + _p + assetSuffix(_p) + '" style="width:' + size + 'px;height:' + size + 'px;object-fit:contain;display:block" alt="">';
+    return itemIconImage('icons/garden/' + GARDEN_EXTRAS[id].img + '.png',size);
   }
   return fallbackIcon || '?';
 }
@@ -495,7 +494,25 @@ const LEGEND_THROW_POOL = ["f1","rgd5","rgo","rgn","vog17","vog25"];
 
 const ALL_ITEMS={};
 Object.assign(ALL_ITEMS,ARMOR,WEAPONS,AMMO,CONSUMABLES,MATERIALS,SEEDS,CROPS);
-function itemDef(id){return ALL_ITEMS[id]||null;}
+/* 商店配件與一般物品共用唯一定義入口；詳情、圖標和名稱不再各自判斷。 */
+function _modPartItemDef(id){
+  const key=String(id||'');
+  let kind='',partId='',cal='';
+  if(key.startsWith('mod_scope_')){kind='scope';partId=key.slice(10);}
+  else if(key.startsWith('mod_grip_')){kind='grip';partId=key.slice(9);}
+  else if(key.startsWith('mod_mag_')){
+    kind='mag';const parts=key.slice(8).split('_');partId=parts.pop()||'';
+    cal=parts.join('_').replace(/x/g,'×').replace(/_/g,'.');
+  }else return null;
+  if(!partId)return null;
+  return {id:key,name:window.modPartDisplayName(key),modPart:true,partKind:kind,partId:partId,cal:cal,rarity:window.modPartRarity(kind,partId)};
+}
+function itemDef(id){
+  if(ALL_ITEMS[id])return ALL_ITEMS[id];
+  const def=_modPartItemDef(id);
+  if(def)ALL_ITEMS[id]=def;
+  return def||null;
+}
 function resolveIconId(id){
   if(!id) return '';
   /* rev-fix-id-suffix: 清理误加的 .png 后缀（导出数据问题） */
@@ -606,12 +623,12 @@ window.getItemIconPath = function(id){
   return 'icons/items/' + id + '.png';
 };
 
-function itemIconImage(path,size){
+function itemIconImage(path,size,fallbackPath){
   const s=size||24,g=window.ITEM_ICON_GEOMETRY&&window.ITEM_ICON_GEOMETRY[path];
   const suffix=assetSuffix(path),revision=path.indexOf('icons/consumables/')===0?((suffix?'&':'?')+'v=20261223-original'):'';
-  const modPart=path.indexOf('icons/items/mod_')===0;
-  const fit=g&&!modPart ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
-  return `<img${modPart?' class="mod-part-icon"':''} src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+  const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-hh:calc(var(--ui-iw)*'+g[6]+'/2);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
+  const fallback=fallbackPath ? ' onerror="this.onerror=null;this.src=\''+fallbackPath+assetSuffix(fallbackPath)+'\'"' : '';
+  return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain"${fallback} alt="">`;
 }
 function uiIconHtml(key,size,path,kind){
   const p=path||('icons/ui/'+key+'.png'),s=size||16,type=kind||'ui';
@@ -664,15 +681,13 @@ function seedImgHtml(seedId, size){
   const s = (typeof SEEDS !== 'undefined') ? SEEDS[seedId] : null;
   if(!s) return uiIconHtml('seed',size||16,'icons/ui/seed.png','seed');
   const img = s.img || seedId;
-  const _p = "icons/garden/seeds/" + img + ".png";
-  return `<img src="${_p}${assetSuffix(_p)}" style="width:${size}px;height:${size}px;object-fit:contain;display:block" alt="">`;
+  return itemIconImage("icons/garden/seeds/" + img + ".png",size||24);
 }
 function cropImgHtml(cropId, size){
   const c = (typeof CROPS !== 'undefined') ? CROPS[cropId] : null;
   if(!c) return '?';
   const img = c.img || cropId;
-  const _p = "icons/garden/crops/" + img + ".png";
-  return `<img src="${_p}${assetSuffix(_p)}" style="width:${size}px;height:${size}px;object-fit:contain;display:block" alt="">`;
+  return itemIconImage("icons/garden/crops/" + img + ".png",size||24);
 }
 function cropStageImgHtml(cropId, stage, size){
   const c = (typeof CROPS !== 'undefined') ? CROPS[cropId] : null;
@@ -682,16 +697,13 @@ function cropStageImgHtml(cropId, stage, size){
   if(stage === 'sprout'){ folder = 'sprouts'; file = 'sprout_' + img; }
   else if(stage === 'rotten'){ folder = 'rotten'; file = 'rotten_' + img; }
   else { folder = 'mature'; file = 'mature_' + img; }
-  const _fallback = (stage === 'mature')
-    ? ` onerror="this.onerror=null;this.src='icons/garden/crops/${img}.png${assetSuffix('icons/garden/crops/' + img + '.png')}'"`
-    : '';
   const _p = "icons/garden/" + folder + "/" + file + ".png";
-  return `<img src="${_p}${assetSuffix(_p)}"${_fallback} style="width:${size}px;height:${size}px;object-fit:contain;display:block" alt="">`;
+  const fallback = stage === 'mature' ? 'icons/garden/crops/' + img + '.png' : null;
+  return itemIconImage(_p,size||24,fallback);
 }
 function buildingIcon(id){
   const _p="icons/buildings/"+id+".png";
-  /* 一律帶內容雜湊後綴：同名檔被替換後，service worker 會比對雜湊不一致並接受新版本，
-     不帶後綴反而會一直命中舊快取。 */
+  /* 建築圖示用於建築場景與一般列表，不套用物品卡片像素幾何。 */
   return `<img src="${_p}${assetSuffix(_p)}" alt="">`;
 }
 
@@ -716,7 +728,7 @@ async function probeAssetVersion(force){
   return true;
 }
 
-function itemCat(id){if(typeof SEEDS!=='undefined'&&SEEDS[id])return 'seed';if(typeof CROPS!=='undefined'&&CROPS[id])return 'crop';if(ARMOR[id])return 'armor';if(WEAPONS[id])return 'weapon';if(AMMO[id])return 'ammo';if(CONSUMABLES[id])return 'consume';if(MATERIALS[id])return 'material';const d=ALL_ITEMS[id];if(d&&d.named)return 'weapon';return 'misc';}
+function itemCat(id){if(typeof SEEDS!=='undefined'&&SEEDS[id])return 'seed';if(typeof CROPS!=='undefined'&&CROPS[id])return 'crop';if(ARMOR[id])return 'armor';if(WEAPONS[id])return 'weapon';if(AMMO[id])return 'ammo';if(CONSUMABLES[id])return 'consume';if(MATERIALS[id])return 'material';const d=ALL_ITEMS[id];if(d&&d.named)return 'weapon';if(d&&d.modPart)return 'mod';return 'misc';}
 function hasVariableRarity(id){const d=ALL_ITEMS[id];if(d&&d.named)return false;const c=itemCat(id);return c==='armor'||c==='weapon'||c==='consume'||c==='material';}
 function rollRarity(){const r=Math.random();if(r<0.35)return '破舊';if(r<0.65)return '一般';if(r<0.85)return '庫存';if(r<0.97)return '精品';return '傳奇';}
 function isFixedItem(id){const d=ARMOR[id];return d&&d.fixed===true;}

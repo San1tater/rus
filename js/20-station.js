@@ -707,7 +707,7 @@ function _stPickBelt(vid, wid){
       id:null,name:pr.name,sub:_rowDesc,iconBackground:false,
       attrs:{'data-preset':k},countText:on?'✓':'',
       style:on?'border-color:#e8a33d;background:#2a1f10':'',
-      iconHtml:'<img src="icons/vehicle-ammo/belts/belt_' + pr.img + '.png' + assetSuffix('icons/vehicle-ammo/belts/belt_' + pr.img + '.png') + '" style="width:100%;height:100%;object-fit:contain" alt="">'
+      iconHtml:itemIconImage('icons/vehicle-ammo/belts/belt_' + pr.img + '.png',32)
     });
   }
   const bd = openModal({ title: '彈鏈預設', body: body, onClose: function(){ closeModal(); _stRefresh(); } });
@@ -934,7 +934,7 @@ function _stPickCrew(role){
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
-      iconHtml:'<img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain">',
+      iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
       nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? ' 🌱工作中' : ''),
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name)
     });
@@ -998,7 +998,7 @@ function _stPickPassenger(){
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
-      iconHtml:'<img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain">',
+      iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
       nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? ' 🌱工作中' : ''),
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name) + ts
     });
@@ -1552,7 +1552,7 @@ function _stSwapPassenger(idx){
     const _stnMark = _inGarden ? ' 🌱工作中' : '';
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
-      iconHtml:'<img src="icons/servants/' + sv.type + '.png' + assetSuffix('icons/servants/' + sv.type + '.png') + '" style="width:100%;height:100%;object-fit:contain">',
+      iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
       nameHtml:escapeHtml(servantLabel(sv)) + _stnMark,
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name)
     });

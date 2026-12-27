@@ -1223,10 +1223,6 @@ function _loop(now, fixedDt){
   if(!c) return;
   /* 真人 Boss 編組由 battleLoop 驅動；舊探索 rAF 不得接管或注入舊事件。 */
   if(c.sceneType === 'boss') return;
-  if(state.offlineWorldJob){
-    if(!c._simDriving && !window._backgroundSimulationTick) requestAnimationFrame(_loop);
-    return;
-  }
   if(!c.active){ _cleanup(); return; }
   if(!c._simDriving){
     c._simDriving = true;

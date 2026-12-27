@@ -58,13 +58,12 @@ function _gardenPickServantForPlot(idx, type){
       const isFull = cur >= maxSlots;
       const alreadyHere = (s.assignedPlots || []).indexOf(idx) !== -1;
       const _inStn = _isServantInStation(s.id);
-      const _img = 'icons/servants/' + s.type + '.png' + assetSuffix('icons/servants/' + s.type + '.png');
       const dis = alreadyHere || (isFull && !_isExclusiveList);
       const _stnMark = _inStn ? ' 🚂工作中' : '';
       body += uiItemRow({
         id:null, rarity:s.rarity, className:dis ? 'disabled' : '',
         attrs:{'data-sid':s.id},
-        iconHtml:'<img src="' + _img + '" style="width:100%;height:100%;object-fit:contain" alt="">',
+        iconHtml:itemIconImage('icons/servants/' + s.type + '.png',32),
         nameHtml:escapeHtml(servantLabel(s)) + _stnMark,
         fields:[['Lv.' + s.lv + ' · ' + cur + '/' + maxSlots + ' 格' + (alreadyHere ? ' · 已在此地塊' : (isFull ? ' · 已滿' : '')),'']]
       });
@@ -726,13 +725,12 @@ if(!list.length) h += '<div class="empty-hint">沒有其他可用的僕人</div>
 for(var i = 0; i < list.length; i++){
 var s = list[i], n = (s.assignedPlots || []).length, mx = _gpSlots(s);
 var ip = 'icons/servants/' + s.type + '.png';
-var sf = (typeof assetSuffix === 'function') ? assetSuffix(ip) : '';
 var mark = '';
 if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) mark = ' <span style="color:#39d7e6;font-size:9px">🚂車站中</span>';
 else if(n) mark = ' <span style="color:#b6f24a;font-size:9px">🌱工作中</span>';
 h += uiItemRow({
   id:null, rarity:s.rarity, attrs:{'data-gp-pick':_gpEsc(s.id)},
-  iconHtml:'<img src="' + ip + sf + '" style="width:100%;height:100%;object-fit:contain" alt="">',
+  iconHtml:itemIconImage(ip,32),
   nameHtml:_gpEsc(servantLabel(s)) + mark,
   sub:'Lv.' + (s.lv || 1),
   countText:n + '/' + mx
