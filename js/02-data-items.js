@@ -437,6 +437,16 @@ const GRIP_NAME = { 'RK-1': 'RK-1 戰術握把' };
 const GRIP_ID_SHORT = { 'RK-1': 'g' };
 
 const SCOPE_NAME={'1P87':'1P87 全息','PSO-1':'PSO-1 光學','PS320':'PS320 光學','EKP-8-02':'EKP-8-02 紅點','PK-06':'PK-06 紅點','1P59':'1P59 Hyperion 高倍鏡'};
+window.modPartDisplayName=function(id){
+  const key=String(id||'');
+  if(key.startsWith('mod_scope_')){const part=key.slice(10);return (typeof SCOPE_NAME!=='undefined'&&SCOPE_NAME[part])||part;}
+  if(key.startsWith('mod_grip_')){const part=key.slice(9);return (typeof GRIP_NAME!=='undefined'&&GRIP_NAME[part])||part;}
+  if(key.startsWith('mod_mag_')){
+    const parts=key.slice(8).split('_'),count=parts.pop(),cal=parts.join('_').replace(/x/g,'×').replace(/_/g,'.');
+    return cal+' '+count+' 發彈匣';
+  }
+  return key;
+};
 
 const SEEDS = {
   seed_potato: { name:'馬鈴薯種子', cropId:'crop_potato', growMs:1200000, baseYield:3, rotMs:1800000, autoCleanMs:600000, cleanupMs:5000, img:'seed_potato' },

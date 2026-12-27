@@ -58,7 +58,7 @@ function _stEnsureStyles(){
     '.st-belt-preset{flex:0 0 auto;display:flex;align-items:center;gap:4px;color:#7ee07e;font-size:10px}',
     '.st-belt-preset img,.st-main-icon,.st-ammo-cell-hd>img{background:transparent;border:0;border-radius:0;box-sizing:border-box}',
     '.st-belt-preset img{width:32px;height:32px;object-fit:contain;opacity:1;padding:2px}',
-    '.st-main-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#241d16;border:1px solid #2a231c;border-radius:5px;margin-bottom:4px;font-size:11px;cursor:pointer}',
+    '.st-main-row{display:flex;align-items:center;gap:6px;padding:6px 0;background:transparent;border:0;border-radius:0;margin-bottom:4px;font-size:11px;cursor:pointer}',
     '.st-main-name{flex:0 0 auto;color:#e8a33d;font-weight:bold;white-space:nowrap;padding-right:8px}',
     '.st-main-icons{flex:1;display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}',
     '.st-main-icon{position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center;overflow:hidden}',

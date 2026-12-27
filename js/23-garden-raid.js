@@ -611,7 +611,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     }
 
     const canvas = overlay.querySelector('#raid-canvas');
-    const dpr = window.getCanvasDpr(2);
+    const dpr = window.getCanvasDpr();
     canvas.width = Math.max(1, Math.floor(wrapW * dpr));
     canvas.height = Math.max(1, Math.floor(wrapH * dpr));
     canvas.style.width = wrapW + 'px';

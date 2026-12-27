@@ -238,6 +238,7 @@ const UI_ITEM_SHORT_NAMES={
 function uiItemDisplayName(id, def){
   const _id = String(id || '').split('@')[0];
   const d = def || (_id && typeof itemDef === 'function' ? itemDef(_id) : null);
+  if(_id.startsWith('mod_')&&typeof window.modPartDisplayName==='function')return window.modPartDisplayName(_id);
   /* 改造版本沿用基礎武器型號；紫色背景與圖片已表達改造與配件。 */
   if(d&&d.named&&d.baseId){
     const base=typeof itemDef==='function'?itemDef(d.baseId):null;

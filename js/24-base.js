@@ -668,7 +668,7 @@ function renderBase(){
     const slot=state.base.slots[i];
     if(i===0)html+='<div class="cell core" data-i="'+i+'"><div class="cico">'+buildingIcon('control')+'</div><div class="cnm">控制中心</div></div>';
     else if(i===1){const _mlv=(state.merchantShop&&state.merchantShop.lv)||1;html+='<div class="cell built merchant-cell" data-i="'+i+'"><div class="cico">'+buildingIcon('merchant')+'</div><div class="cnm">商人</div><div class="clv">Lv.'+_mlv+'</div></div>';}
-    else if(slot){const b=BUILDINGS[slot.id]||{name:'未知'};html+='<div class="cell built" data-i="'+i+'"><div class="cico">'+buildingIcon(slot.id)+'</div><div class="cnm">'+b.name+'</div><div class="clv">Lv.'+slot.lv+'</div></div>';}
+    else if(slot){const b=BUILDINGS[slot.id]||{name:'未知'};const showLv=!b.maxLv||b.maxLv>1;html+='<div class="cell built" data-i="'+i+'"><div class="cico">'+buildingIcon(slot.id)+'</div><div class="cnm">'+b.name+'</div>'+(showLv?'<div class="clv">Lv.'+slot.lv+'</div>':'')+'</div>';}
     else html+='<div class="cell" data-i="'+i+'"><div class="cico">＋</div><div class="cnm">空地</div></div>';
   }
   html+='</div>';z1.innerHTML=html;
@@ -830,15 +830,15 @@ function onBuildCell(i){
   for(const bid of available){
     const b=BUILDINGS[bid];
     const needGarage = (bid === 'station' && getBuildingLv('garage') <= 0);
-    let costHtml='';
-    for(const [k,v] of Object.entries(b.cost)){const have=materialEquivalent(k);const ok=have>=v;costHtml+='<span class="'+(ok?'cost-ok':'cost-no')+'">'+MATERIALS[k].name+' '+have+'/'+v+'</span>';}
+    const costText=[];
+    for(const [k,v] of Object.entries(b.cost)){const have=materialEquivalent(k);costText.push(MATERIALS[k].name+' '+have+'/'+v);}
     let prereqHtml = '';
     if(needGarage) prereqHtml = '<div class="sub" style="color:#e05252">⚠ 需先建造車場</div>';
     body+=uiItemRow({
       id:null, nameHtml:escapeHtml(b.name), className:needGarage ? 'disabled' : '',
       attrs:{'data-bid':bid},
       iconHtml:buildingIcon(bid),
-      fields:[[escapeHtml(b.desc),''],[costHtml,''],['效果：'+escapeHtml(buildingBonusText(bid,1)),'']],
+      fields:[[escapeHtml(b.desc),''],[costText.join('、'),''],['效果：'+escapeHtml(buildingBonusText(bid,1)),'']],
       extraHtml:prereqHtml
     });
   }

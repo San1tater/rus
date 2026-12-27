@@ -608,7 +608,7 @@
           id: itemId,
           category: '配件', modPart: true,
           partKind: kind, partId: id, cal:calText,
-          name: kind==='mag'?calText+'-'+id:(name||id),
+          name: window.modPartDisplayName(itemId),
           desc: kind==='mag'?id+' 發彈匣':'解鎖後可在工作台使用',
           iconPath:hasPartIcon?partIcon:'icons/workbench/'+kind+'.png',
           rarity: rarity, price: (kind === 'scope' ? 80 : (kind === 'grip' ? 60 : 40)) + Math.max(0,tier) * (kind === 'mag' ? 30 : 40), currency: 'food'

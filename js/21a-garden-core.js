@@ -930,8 +930,13 @@ function openGarden(){
   renderGardenGrid();
   renderGardenTabs();
   renderGardenContent();
+  /* 先完成首個演員幀再開放畫面，避免切到後院先靜止一幀才開始動。 */
   p.classList.add('on');
+  p.style.visibility = 'hidden';
   if(typeof _gardenInvalidateActorGeometry === 'function') _gardenInvalidateActorGeometry();
+  if(typeof _gardenActorTick === 'function') _gardenActorTick();
+  if(typeof _gardenRenderActors === 'function') _gardenRenderActors(_simNow());
+  p.style.visibility = '';
   setTimeout(function(){
     try{
       const _r = (typeof _gardenStorageRotCheck === 'function') ? _gardenStorageRotCheck() : null;
@@ -947,7 +952,6 @@ function openGarden(){
   }, 300);
   if(typeof _gardenStartActorCanvasLoop === 'function') _gardenStartActorCanvasLoop();
   if(typeof _gardenRaidCheck === 'function') setTimeout(_gardenRaidCheck, 300);
-  _gardenSyncActors();
   _gardenStartActorLoop();
   if(_gardenTickTimer) clearInterval(_gardenTickTimer);
   _gardenTickTimer = setInterval(function(){
