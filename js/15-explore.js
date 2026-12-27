@@ -544,8 +544,8 @@ function preloadExploreBackgrounds(){
         const url = _p + assetSuffix(_p);
         if(_bgPreloadCache.has(url)) continue;
         _bgPreloadCache.add(url);
-        const img = new Image();
-        img.src = url;
+        /* 探索背景也走同一資源清單與解碼快取，不另建無登錄的 Image。 */
+        getHeroImg(_p);
         queued++;
       }
     }

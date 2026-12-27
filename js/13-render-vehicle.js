@@ -86,6 +86,7 @@ function _measureImgContentBounds(img){
 const _imgCache = new Map();
 function _loadVehicleImg(id){
   const _p = "icons/vehicles/" + id + ".png";
+  if(window.AssetStore && typeof window.AssetStore.observe === 'function') window.AssetStore.observe(_p);
   const _v = (typeof assetSuffix === "function") ? assetSuffix(_p) : "";
   const _key = id + _v;
   if(_imgCache.has(_key)) return _imgCache.get(_key);

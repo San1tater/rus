@@ -913,6 +913,7 @@ window._missileIconInfo = function(id){
   var e = C[id];
   if(!e){
     var path = 'icons/vehicle-ammo/rounds/' + v.icon + '.png';
+    if(window.AssetStore && typeof window.AssetStore.observe === 'function') window.AssetStore.observe(path);
     var suf = (typeof assetSuffix === 'function') ? assetSuffix(path) : '';
     var img = new Image();
     e = C[id] = { img: img, ready: false, bounds: null };

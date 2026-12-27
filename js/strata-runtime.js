@@ -992,6 +992,7 @@ function initStrataRuntime(G) {
     if (IMG[id]) return Promise.resolve(IMG[id]);
     if (PEND[id]) return PEND[id];
     var u = BASE + id + '.png';
+    if (G.AssetStore && typeof G.AssetStore.observe === 'function') G.AssetStore.observe(u);
     PEND[id] = new Promise(function (res) {
       var im = new Image();
       /* 圖片晚到時必須讓合成快取失效：否則第一次合成已經把「缺圖」記進快取，

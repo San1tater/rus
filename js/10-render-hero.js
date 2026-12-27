@@ -139,6 +139,8 @@ function _trimHeroImgCache(protectedKey){
 }
 function getHeroImg(src){
   if(!src) return null;
+  /* 所有執行期圖片先登記到唯一的持久化資源清單；這裡僅保存解碼中的 Image，不另存位元資料。 */
+  if(window.AssetStore && typeof window.AssetStore.observe === 'function') window.AssetStore.observe(src);
   const v = (typeof assetSuffix === "function") ? assetSuffix(src) : "";
   const cacheKey = src + v;
   if(heroImgCache.has(cacheKey)){
