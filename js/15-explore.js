@@ -2573,7 +2573,13 @@ heroAnim.animStart = null;
 heroAnim.forcedEnd = now + 2100;
 heroAnim.eqSlot = 'hidden';
 heroAnim.healItem = items[0].id;
-if(typeof getHeroImg === 'function'){ try { getHeroImg(window.getItemIconPath(items[0].id)); } catch(e){} }
+if(typeof getHeroImg === 'function'){ try {
+  const icon=getHeroImg(window.getItemIconPath(items[0].id));
+  /* 首次使用或刷新後，圖片晚於首幀完成時必須重繪，不能只留空白。 */
+  if(icon&&(!icon.complete||!icon.naturalWidth))icon.addEventListener('load',function(){
+    if(heroAnim.name==='heal_melee'&&heroAnim.healItem===items[0].id)renderExploreHeroCanvas();
+  },{once:true});
+} catch(e){} }
 }
 return true;
 };

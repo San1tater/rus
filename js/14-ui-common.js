@@ -194,8 +194,8 @@ function uiBindCategoryHeaders(bd, onChange){
 /* 圖標與底色始終一起描述同一實體；底色不再另配一段稀有度文字。 */
 function uiItemIconBadge(id,rarity,size,iconHtml){
   const px = size || 30;
-  const content = iconHtml != null ? iconHtml : (id ? itemIcon(id,px) : '');
-  return '<span style="display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity || '一般')) + ';flex:0 0 auto">' + content + '</span>';
+  const content = uiFitIconMarkup(id,iconHtml,px);
+  return '<span class="ui-fit-box" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:' + px + 'px;height:' + px + 'px;border-radius:5px;background:' + escapeHtml(rarityBg(rarity || '一般')) + ';flex:0 0 auto">' + content + '</span>';
 }
 function uiServantIconBadge(srv,size){
   const px = size || 30, type = srv && srv.type || 'farmer', rarity = srv && srv.rarity || '一般';
@@ -439,7 +439,7 @@ function uiItemRow(opts){
     if(!attrs['data-irar']) attrs['data-irar'] = rarity;
   }
   const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
-  const icon = opts.iconHtml != null ? opts.iconHtml : (id ? itemIcon(id,30) : '');
+  const icon = uiFitIconMarkup(id,opts.iconHtml,30);
   const background = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
   const iconStyle = background ? ' style="background:' + escapeHtml(background) + '"' : '';
   const name = opts.name != null ? opts.name : uiItemDisplayName(id,def);
@@ -449,7 +449,7 @@ function uiItemRow(opts){
   const className = 'item-row' + (opts.className ? ' ' + opts.className : '');
   const style = opts.style ? ' style="' + escapeHtml(opts.style) + '"' : '';
   return '<div class="' + className + '"' + attrText + style + '>'
-    + '<div class="icon"' + iconStyle + '>' + icon + '</div>'
+    + '<div class="icon ui-fit-box"' + iconStyle + '>' + icon + '</div>'
     + '<div class="info"><div class="nm ' + rarityClass(rarity) + '">' + nameHtml + '</div>'
     + (sub ? '<div class="sub">' + escapeHtml(String(sub)) + '</div>' : '')
     + (opts.extraHtml || '') + '</div>'
@@ -498,7 +498,7 @@ function uiItemGroups(items,opts){
     for(const it of list){
       const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
       let iconHtml = it.iconHtml;
-      if(iconHtml == null && it.imgSrc) iconHtml = '<img src="' + escapeHtml(it.imgSrc) + '" style="width:30px;height:30px;object-fit:contain" alt="">';
+      if(iconHtml == null && it.imgSrc) iconHtml = itemIconImage(it.imgSrc,30);
       if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
       if(iconHtml == null && id === 'food') iconHtml = currencyIconHtml('food',30);
       const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
