@@ -2603,15 +2603,11 @@ heroAnim.forcedEnd = 0;
 }
 return true;
 };
-window._exHealComplete = function(now){
-var ex = window._explore;
-if(!ex || ex.mode !== 'healing' || !ex._healPending) return;
-var items = ex._healPending;
-ex._healPending = null;
-ex._healCdUntil = 0;
-ex._healToken = (ex._healToken || 0) + 1;
-var used = [], total = 0;
-for(var i = 0; i < items.length; i++){
+/* 治療效果的唯一實作：物品消耗、生命與戰鬥代理同步。
+   前景只加動畫／日誌，離線只加時間推進與彙總，禁止各寫一套扣藥加血。 */
+window._applyHealItems = function(items){
+var used = [], total = 0, hpBefore = state.player.hp;
+for(var i = 0; i < (items || []).length; i++){
 var it = items[i];
 if(typeof invCount === 'function' && invCount(it.id, it.rarity) <= 0) continue;
 if(typeof invRemove === 'function') invRemove(it.id, it.rarity, 1);
@@ -2621,9 +2617,19 @@ total += it.heal || 0;
 if(total > 0){
 state.player.hp = Math.min(state.player.maxHp, state.player.hp + total);
 var c = window._combat;
-if(c && c.active && c.allies && c.allies[0] && c.allies[0].isPlayer){
-c.allies[0].hp = state.player.hp;
+if(c && c.active && c.allies && c.allies[0] && c.allies[0].isPlayer) c.allies[0].hp = state.player.hp;
 }
+return {used:used,total:total,hpBefore:hpBefore,hpAfter:state.player.hp};
+};
+window._exHealComplete = function(now){
+var ex = window._explore;
+if(!ex || ex.mode !== 'healing' || !ex._healPending) return;
+var items = ex._healPending;
+ex._healPending = null;
+ex._healCdUntil = 0;
+ex._healToken = (ex._healToken || 0) + 1;
+var applied = window._applyHealItems(items), used = applied.used;
+if(applied.total > 0){
 if(typeof refreshPlayerStats === 'function') refreshPlayerStats();
 if(typeof pushLog === 'function' && used.length){
 pushLog('<span class="pl">玩家</span> 使用 ' + used.map(function(u){ return fmtItemSpan(u.id, u.rarity, 1); }).join('、') + ' 恢復至 ' + Math.round(state.player.hp) + ' 生命', [], 'explore');

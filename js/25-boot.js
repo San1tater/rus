@@ -710,10 +710,9 @@ function _offlineExploreSettle(now,baseTime){
       const lv=typeof getBuildingLv==='function'?getBuildingLv('medbay'):0,heal=calcConsumableHeal(med,lv);
       if(!(heal>0)||cursor+2000>now)break;
       /* 等效批次治療：照實扣除物品並推進 2 秒，但不逐件刷新面板、寫日誌及保存世界。 */
-      if(!invRemove(med.id,med.rarity,1))break;
-      const before=state.player.hp;
-      state.player.hp=Math.min(state.player.maxHp,state.player.hp+heal);
-      healCount++;healAmount+=state.player.hp-before;cursor+=2000;
+      const applied=window._applyHealItems([{id:med.id,rarity:med.rarity,heal:heal}]);
+      if(!applied.used.length)break;
+      healCount++;healAmount+=applied.hpAfter-applied.hpBefore;cursor+=2000;
     }
     const ev=nextEvent();
     if(!ev){
