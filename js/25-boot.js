@@ -48,7 +48,8 @@ function _applySceneFadeIn(){
 async function renderCurrentTab(options){
   if(window.SceneFX)SceneFX.activate(currentTab);
   const scene=document.getElementById('zone1');
-  if(currentTab === 'explore'){
+  const resume=!!(options&&options.resume);
+  if(currentTab === 'explore' && !resume){
     const region=_effectiveExploreRegion();
     await _preloadExploreRegionRoutes(region);
     const latest=_effectiveExploreRegion();
@@ -58,7 +59,14 @@ async function renderCurrentTab(options){
   else if(currentTab === 'combat') renderCombat();
   else if(currentTab === 'base') renderBase();
   if(scene)scene.style.visibility='';
-  if(!(options&&options.resume)) _applySceneFadeIn();
+  if(!resume) _applySceneFadeIn();
+  /* 前景恢復不能等地圖下載：先還原三區與操作，背景補齊後只更新目前路線。 */
+  if(resume && currentTab === 'explore'){
+    const region=_effectiveExploreRegion();
+    _preloadExploreRegionRoutes(region).then(function(){
+      if(currentTab==='explore' && _effectiveExploreRegion()===region) renderExplore();
+    }).catch(function(e){ console.warn('[resume assets]',e); });
+  }
 }
 
 /* ===== tab 切換 ===== */

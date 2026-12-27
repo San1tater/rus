@@ -398,7 +398,7 @@
     html += '</div>';
     /* 中間：商品區 */
     html += '<div class="mch-main">';
-    html += '<div class="mch-goods">';
+    html += '<div class="mch-goods ui-cards">';
     let any = false;
     for (const it of allItems()) {
       if (cat !== 'all' && itemFilter(it) !== cat) continue;
@@ -413,7 +413,7 @@
       const isSub=!!it.subscriptionLine,sub=subscriptionState(it),curIcon = currencyIconHtml(it.currency || 'food',14);
       const subText=sub?(sub.lv===0?'4 檔可選':(sub.cancelling?'本期後停止':(sub.status&&sub.status.paused?'缺資源':'運作中'))):'資料載入中';
       html += uiItemCard({
-        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:'ui-card-sq'+(owned?' mch-owned':'')+((it.name||it.id||'').length>10?' mch-name-long':''),
+        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:(owned?'mch-owned':'')+((it.name||it.id||'').length>10?(owned?' ':'')+'mch-name-long':''),
         attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it)},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
@@ -553,14 +553,14 @@
   function registerSubscriptionItems(){
     const MS=G.MerchantShop;if(!MS)return;
     const defs=[
-      {line:'food',name:'食物產線',iconPath:'icons/currency/food.png'},
-      {line:'seed',name:'種子產線',iconPath:'icons/ui/seed.png'},
-      {line:'throw',name:'投擲產線',iconPath:'icons/ui/grenade.png'},
-      {line:'ammo',name:'彈藥產線',iconPath:'icons/currency/ammo.png'}
+      {line:'food',name:'食物產線'},
+      {line:'seed',name:'種子產線'},
+      {line:'throw',name:'投擲產線'},
+      {line:'ammo',name:'彈藥產線'}
     ];
     for(const d of defs)MS.register({
       id:'subscription_'+d.line,category:'訂閱',name:d.name,desc:'',
-      subscriptionLine:d.line,iconPath:d.iconPath,currency:'food'
+      subscriptionLine:d.line,iconPath:'icons/merchant/lines/'+d.line+'.png',currency:'food'
     });
   }
   function registerExchangeItems() {

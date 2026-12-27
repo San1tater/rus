@@ -1401,8 +1401,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-cat.on{color:#e8a33d;border-color:#e8a33d;background:#241d16}
 .mch-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
 .mch-goods{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;grid-auto-rows:max-content;
-  gap:6px;align-content:start;padding:2px;scrollbar-width:none}
+  align-content:start;scrollbar-width:none}
 .mch-goods>.ui-card{width:100%;min-width:0}
 .mch-goods .ui-card-nm{font-size:clamp(8.5px,9.5cqw,12px);letter-spacing:-.1px}
 @media(max-width:420px){.mch-goods .ui-card.mch-name-long .ui-card-nm{font-size:7px;letter-spacing:-.2px}}
@@ -1482,7 +1481,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ui-card{position:relative;display:flex;flex-direction:column;align-items:stretch;container-type:inline-size;
   --ui-name-font:clamp(10px,10cqw,13px);--ui-name-h:clamp(15px,14cqw,18px);
   padding:4px 6px 5px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
-  box-sizing:border-box;aspect-ratio:1/1;min-height:0;cursor:pointer;overflow:hidden}
+  box-sizing:border-box;aspect-ratio:1/1.4;min-height:0;cursor:pointer;overflow:hidden}
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ui-card.disabled{opacity:.45;filter:grayscale(1)}
@@ -1490,7 +1489,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   text-shadow:0 1px 2px rgba(0,0,0,.85);overflow:hidden;padding:0;white-space:nowrap;text-overflow:ellipsis;display:block}
 /* 圖標區：從名稱下方一直延伸到卡片底部（數值疊在它上面），圖標在區內水平＋垂直居中。
    這樣圖標能用到整張卡片的高度，不再被名稱與數值擠成一小塊；武器也一樣限制在區內。 */
-.ui-card-ic{position:absolute;left:4px;right:4px;top:calc(4px + var(--ui-name-h));bottom:calc(4px + var(--ui-name-h));display:flex;align-items:center;justify-content:center;container-type:size}
+.ui-card-ic{position:absolute;left:4px;right:4px;top:calc(4px + var(--ui-name-h));bottom:4px;display:flex;align-items:center;justify-content:center;container-type:size}
 .ui-card-ic img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
 .ui-card-fl{position:absolute;left:6px;right:6px;bottom:4px;z-index:2;text-align:left;font-size:10px;font-size:10cqw;line-height:1.3;color:#c8b89a;
   text-shadow:0 1px 2px rgba(0,0,0,.9)}
@@ -1505,6 +1504,8 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   width:var(--ui-iw)!important;height:auto!important;
   max-width:none;max-height:none;padding:0!important;box-sizing:border-box;object-fit:contain;
   transform:translate(var(--ui-tx),var(--ui-ty))!important;transform-origin:0 0}
+/* 保留完整可用高度，並以標題高度補正容器位置，使內容與整張卡片同心。 */
+.ui-card .ui-card-ic img[data-icon-fit]{--ui-icon-anchor:calc(50% - var(--ui-name-h)/2)}
 /* 非卡片容器以 50% 為理想錨點，仍套用同一組內容邊界。 */
 .st-pd-slot-icon.ui-fit-box img[data-icon-fit],.mch-trade-ic.ui-fit-box img[data-icon-fit]{--ui-icon-anchor:50%}
 .ui-card-fsub .ui-card-f{flex:1 1 auto;min-width:0}
@@ -1539,12 +1540,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .amx-head-c{font-size:11px;font-weight:700;color:#0e0c0a;text-align:center;padding:3px 0;border-radius:4px;border:1px solid rgba(0,0,0,.35)}
 /* 檔位頁籤的邊框由上方 .mch-tier 統一定義（資料夾式選中態），這裡不再覆寫。 */
 
-/* 商品卡：正方形（圖標是方形的，長方形排布會變形）。
-   圖標區必須用滿卡片寬度：武器是寬圖，44px 的固定方框會把它壓成指甲蓋大小。 */
-/* 正方形卡片：高度跟內容走（不再寫死長寬比把內容裁掉），圖標區與一般卡同一規則。 */
-.ui-card-sq{min-height:0}
-.ui-card-sq .ui-card-ic{margin:2px 0}
-.ui-card-sq .ui-card-ic img{width:100%;height:100%;object-fit:contain}
 /* 商人頁：頁面本身不捲動（只有商品區內捲） */
 #merchant-page{overflow:hidden !important}
 .mch-wrap{overflow:hidden}

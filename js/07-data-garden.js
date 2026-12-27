@@ -139,8 +139,8 @@ const MERCHANT_TRADE_ITEMS = [
   ]},
   { category: '消耗品', items: [
     { id: 'bandage_pack', name: '繃帶', desc: '繃帶×2', price: 20, rarity: '破舊', itemIconId: 'bandage', grantRarity:'一般', grantCount:2, stackable: true },
-    { id: 'ai2_pack',     name: 'AI-2 急救包', desc: 'AI-2 急救包×1', price: 60, rarity: '一般', itemIconId: 'ai2', grantRarity:'一般', grantCount:1, stackable: true },
-    { id: 'medkit',      name: '傳奇急救包', desc: '傳奇急救包×1', price: 800, rarity: '傳奇', itemIconId: 'ifak', grantRarity:'傳奇', grantCount:1, stackable: true }
+    { id: 'ai2_pack',     name: 'AI-2', desc: 'AI-2×1', price: 60, rarity: '一般', itemIconId: 'ai2', grantRarity:'一般', grantCount:1, stackable: true },
+    { id: 'medkit',      name: 'IFAK', desc: 'IFAK×1', price: 800, rarity: '傳奇', itemIconId: 'ifak', grantRarity:'傳奇', grantCount:1, stackable: true }
   ]}
 ];
 

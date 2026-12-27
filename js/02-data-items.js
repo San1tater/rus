@@ -321,7 +321,7 @@ const RPG_HANDLING = {
 window.RPG_HANDLING = RPG_HANDLING;
 ;
 
-const CONSUMABLES={bandage:{name:'繃帶',heal:25,healPct:0.10},water:{name:'瓶裝水',heal:15,healPct:0.05},painkiller:{name:'止痛藥',heal:20,healPct:0.08},splint:{name:'夾板',heal:20,healPct:0.08},tushonka:{name:'燉肉罐頭',heal:30,healPct:0.12},ai2:{name:'AI-2 急救包',heal:70,healPct:0.25},ifak:{name:'IFAK 急救包',heal:120,healPct:0.35},salewa:{name:'Salewa 急救包',heal:180,healPct:0.50},surv12:{name:'Surv12 野戰包',heal:250,healPct:0.70}};
+const CONSUMABLES={bandage:{name:'繃帶',heal:25,healPct:0.10},water:{name:'瓶裝水',heal:15,healPct:0.05},painkiller:{name:'止痛藥',heal:20,healPct:0.08},splint:{name:'夾板',heal:20,healPct:0.08},tushonka:{name:'燉肉罐頭',heal:30,healPct:0.12},ai2:{name:'AI-2',heal:70,healPct:0.25},ifak:{name:'IFAK',heal:120,healPct:0.35},salewa:{name:'Salewa',heal:180,healPct:0.50},surv12:{name:'Surv12',heal:250,healPct:0.70}};
 function calcConsumableHeal(item, medbayLv){
   if(!item || !item.id) return 0;
   const c = CONSUMABLES[item.id];
