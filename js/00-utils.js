@@ -108,6 +108,10 @@ window.getEntityDetectableR = function(entity){
   if(entity.isVehicle){
     return (typeof window.getVehicleDetectableR === 'function') ? window.getVehicleDetectableR(entity.vehicleId) : 80;
   }
+  /* 後院守衛同時是戰鬥載員，但使用自己的 40m 隱蔽；必須先於一般載員判定。 */
+  if(entity.isGuard){
+    return (typeof GARDEN_GUARD_DETECTABLE_R !== 'undefined') ? GARDEN_GUARD_DETECTABLE_R : 40;
+  }
   if(entity.isPassenger){
     return (typeof SERVANT_DETECTABLE_R !== 'undefined') ? SERVANT_DETECTABLE_R : 80;
   }
@@ -123,9 +127,6 @@ window.getEntityDetectableR = function(entity){
       }
     }
     return r;
-  }
-  if(entity.isGuard){
-    return (typeof GARDEN_GUARD_DETECTABLE_R !== 'undefined') ? GARDEN_GUARD_DETECTABLE_R : 40;
   }
   if(entity.rarity && typeof ENEMY_DETECTABLE_R !== 'undefined'){
     return ENEMY_DETECTABLE_R[entity.rarity] || 225;

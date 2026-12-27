@@ -579,7 +579,7 @@ function _offlineShot(attacker,target,now){
     if(!attacker._offlineMag||attacker._offlineMag.weaponId!==w.id)attacker._offlineMag={weaponId:w.id,inMag:0,ammoRef:null,initialized:false};
     const mag=attacker._offlineMag;
     if(mag.inMag<=0){
-      ammo=_offlineAmmoPickup(attacker,w);if(!ammo){if(attacker.isPassenger){attacker._retreating=true;if(attacker._follow)attacker._follow._retreating=true;}attacker._offlineNextAt=now+500;return false;}
+      ammo=_offlineAmmoPickup(attacker,w);if(!ammo){if(attacker.isPassenger){attacker._retreating=true;if(attacker._follow)attacker._follow._retreating=true;if(typeof _evac==='function')_evac();}attacker._offlineNextAt=now+500;return false;}
       const take=Math.min(w.def.mag||30,ammo.count||0);if(take<=0)return false;
       if(ammo.pouch)ammo.pouch.count-=take;else if(ammo.pool){ammo.pool.count-=take;if(ammo.pool._src)ammo.pool._src.count=ammo.pool.count;}else invRemove(ammo.id,ammo.rarity,take);
       mag.inMag=take;mag.ammoRef={id:ammo.id,rarity:ammo.rarity,def:ammo.def};

@@ -384,6 +384,39 @@ const WEAPON_MOD_RULES={
   pkp:{mags:[],scopes:['1P87','PSO-1'],grips:['RK-1']},ash12:{mags:[10,20],scopes:['1P87','PS320'],grips:['RK-1']},pp19:{mags:[],scopes:[],grips:[]},
   pm:{mags:[],scopes:[],grips:[]},pb:{mags:[],scopes:[],grips:[]},mp443:{mags:[],scopes:[],grips:[]},aps:{mags:[],scopes:[],grips:[]},saiga12:{mags:[5,10,20],scopes:['1P87'],grips:[]},
 };
+/* 商店商品與工作台使用同一配件鍵；口徑只作鍵值正規化，不改變顯示文字。 */
+window.modPartKey=function(kind,cal,id){
+  const calKey=String(cal||'').replace(/[^a-zA-Z0-9]+/g,'_');
+  return kind==='mag'?'mod_mag_'+calKey+'_'+id:'mod_'+kind+'_'+id;
+};
+/* 稀有度同時考慮通用性、平台本體與加成；不再把所有配件壓成「一般」。 */
+window.modPartRarity=function(kind,id){
+  if(kind==='scope')return({'1P87':'一般','PSO-1':'庫存','PS320':'精品','1P59':'傳奇'})[id]||'庫存';
+  if(kind==='grip')return id==='RK-1'?'庫存':'一般';
+  if(kind!=='mag')return '一般';
+  let best=0;
+  for(const wid in WEAPON_MOD_RULES){
+    const rules=WEAPON_MOD_RULES[wid],options=typeof getMagOptionsForWeapon==='function'?getMagOptionsForWeapon(wid):(rules.mags||[]);
+    if(options.map(String).indexOf(String(id))<0)continue;
+    const def=WEAPONS[wid],stock=def&&def.mag;
+    if(!def||!(stock>0))continue;
+    const ratio=Number(id)/stock;
+    let score=ratio>=3?3:(ratio>=2?2:(ratio>=1.5?1:0));
+    /* 高基準射程、機槍平台與大口徑平台，會放大同一件彈匣的實戰收益。 */
+    if(def.range>=.65||def.type==='機槍'||def.cal==='12.7x55')score++;
+    best=Math.max(best,score);
+  }
+  return ['一般','一般','庫存','精品','傳奇'][Math.min(4,best)];
+};
+window.modPartUnlocked=function(kind,baseId,id){
+  const def=WEAPONS[baseId];
+  if(!def)return false;
+  const key=window.modPartKey(kind,def.cal,id);
+  let unlocked=null;
+  if(window.merchantShopModel&&typeof window.merchantShopModel.unlockedParts==='function')unlocked=window.merchantShopModel.unlockedParts();
+  else if(typeof state!=='undefined'&&state.merchantShop)unlocked=state.merchantShop.unlockedParts;
+  return !!(unlocked&&unlocked[key]);
+};
 /* rev-mod-truth: 瞄具距離加成（命中加成已廢，見 _modEffects） */
 const SCOPE_RANGE_BONUS = { '1P87': 0.20, 'PSO-1': 0.50, 'PS320': 0.50, '1P59': 0.80 };
 /* rev-scope-sort: 瞄具排序唯一真相源 —— 一律按「射程增益」由小到大。
@@ -566,8 +599,9 @@ window.getItemIconPath = function(id){
 function itemIconImage(path,size){
   const s=size||24,g=window.ITEM_ICON_GEOMETRY&&window.ITEM_ICON_GEOMETRY[path];
   const suffix=assetSuffix(path),revision=path.indexOf('icons/consumables/')===0?((suffix?'&':'?')+'v=20261223-original'):'';
-  const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
-  return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
+  const modPart=path.indexOf('icons/items/mod_')===0;
+  const fit=g&&!modPart ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
+  return `<img${modPart?' class="mod-part-icon"':''} src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain" alt="">`;
 }
 function uiIconHtml(key,size,path,kind){
   const p=path||('icons/ui/'+key+'.png'),s=size||16,type=kind||'ui';

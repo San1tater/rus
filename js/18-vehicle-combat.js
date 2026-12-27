@@ -2030,7 +2030,11 @@ if(typeof window._refillPassengerAmmo === 'function') window._refillPassengerAmm
     state.vehicleArena[vid] = { ammo: (_featAr.arenaAmmo || 22), lastFireAt: 0 };
   }
 
-  if(window._explore) window._explore._vehicleDisabledTriggered = false;
+  if(window._explore){
+    window._explore._vehicleDisabledTriggered = false;
+    /* 只有正式召喚新一輪支援，才清除上一輪的撤退終態。 */
+    window._explore.passengerSupportEnded = false;
+  }
 
   const cancelFailedStart = function(){
     const b = window.BTRSupport;

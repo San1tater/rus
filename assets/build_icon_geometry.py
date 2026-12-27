@@ -47,7 +47,7 @@ for folder in FOLDERS:
     for path in (ROOT / folder).rglob("*.png"):
         rel = path.relative_to(ROOT).as_posix()
         # True left views are only drawn by the puppet, never used as shop cards.
-        if rel.startswith("icons/weapons/left/") or rel.startswith("icons/weapons/named/left/"):
+        if rel.startswith("icons/weapons/left/") or rel.startswith("icons/weapons/named/left/") or rel.startswith("icons/items/mod_"):
             continue
         rgba = np.array(Image.open(path).convert("RGBA"))
         height, width = rgba.shape[:2]
@@ -61,11 +61,6 @@ for folder in FOLDERS:
         if rel.startswith("icons/weapons/"):
             # Keep the horizontal frame center; only vertical mass is useful for guns.
             weights = rgba[:, :, 3][ys, xs].astype(float) / 255
-            cy = float((ys * weights).sum() / weights.sum()) / height * 100
-        elif rel.startswith("icons/items/mod_"):
-            # Asymmetric scopes/grips need both visual-mass axes.
-            weights = rgba[:, :, 3][ys, xs].astype(float) / 255
-            cx = float((xs * weights).sum() / weights.sum()) / width * 100
             cy = float((ys * weights).sum() / weights.sum()) / height * 100
         else:
             cy = (y0 + y1) / 2 / height * 100

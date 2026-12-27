@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Apply the completed offline weapon assets to the working game copy."""
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -106,6 +108,10 @@ index = read_text(index_path)
 index = index.replace("js/10b-puppet-rig.js?v=puppet-sequence-1", "js/10b-puppet-rig.js?v=puppet-assets-1")
 index = index.replace("js/02-data-items.js?v=2763ecdf0b", "js/02-data-items.js?v=puppet-assets-1")
 index = index.replace("js/00-assets.js?v=3667a0be78", "js/00-assets.js?v=puppet-assets-1")
+styles_token = hashlib.sha256((ROOT / "styles.css").read_bytes()).hexdigest()[:10]
+index, styles_count = re.subn(r"styles\.css\?v=[\w-]+", "styles.css?v=" + styles_token, index, count=1)
+if styles_count != 1:
+    raise SystemExit("Missing versioned styles.css reference")
 write_text(index_path, index)
 
 subprocess.run([sys.executable, str(ROOT / "assets/build_icon_geometry.py")], cwd=ROOT, check=True)

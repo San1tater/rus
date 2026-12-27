@@ -1028,12 +1028,8 @@ function _wkGetCandidates(){
     var p = String(nid).split('_');
     if(p.length < 4) return { mag:null, scope:null, grip:null };
     var rules = WEAPON_MOD_RULES[p[0]] || {};
+    /* 已存在的改裝原樣保留；解鎖只限制「新增改裝」，不在讀取時拆掉舊裝備。 */
     var valid = rules.scopes || [];
-    /* 改裝配件需先在商人處解鎖（未解鎖者不出現在選項裡）。 */
-    if(typeof window.merchantShopModel === 'function'){
-      const _un = (window.merchantShopModel.unlockedParts) ? window.merchantShopModel.unlockedParts() : null;
-      if(_un) valid = valid.filter(function(sc){ return _un['mod_scope_' + sc]; });
-    }
     var sc = p[2], long = null;
     if(sc !== 'x'){
       if(valid.indexOf(sc) >= 0) long = sc;
@@ -1115,6 +1111,15 @@ function _wkGetCandidates(){
     _add(p[0], p[1], 'inventory', null, null);
   }
   return out;
+}
+
+/* 只攔截新增改裝；舊存檔或已裝上的配件可保留，並可先拆下再改其他部位。 */
+function _wkDraftAllowed(s,c){
+  if(!s||!c)return false;
+  if(s.draftMag&&s.draftMag!==c.curMag&&!window.modPartUnlocked('mag',c.baseId,s.draftMag))return false;
+  if(s.draftScope&&s.draftScope!==c.curScope&&!window.modPartUnlocked('scope',c.baseId,s.draftScope))return false;
+  if(s.draftGrip&&s.draftGrip!==c.curGrip&&!window.modPartUnlocked('grip',c.baseId,s.draftGrip))return false;
+  return true;
 }
 
 /* 計算改造前後的屬性 */
@@ -1254,7 +1259,9 @@ function _wkCalcStats(baseId, draftMag, draftScope, draftGrip){
     var _smBtn = 1 + _genLvBtn * 0.2;
     totalTime = _rawT / _smBtn;
   }
-  var _canCraft = !!(s.draftMag || s.draftScope || s.draftGrip);
+  var selectedCandidate = null;
+  for(var _sci=0;_sci<candidates.length;_sci++)if(candidates[_sci].rawId===s.selectedRawId){selectedCandidate=candidates[_sci];break;}
+  var _canCraft = !!(s.draftMag || s.draftScope || s.draftGrip) && _wkDraftAllowed(s,selectedCandidate);
   if(_canCraft){
     for(var ck in totalCost){
       if(materialEquivalent(ck) < totalCost[ck]){ _canCraft = false; break; }
@@ -1266,6 +1273,7 @@ function _wkCalcStats(baseId, draftMag, draftScope, draftGrip){
 
   var _btnLabel = '確認改造';
   if(!s.draftMag && !s.draftScope && !s.draftGrip) _btnLabel = '請選擇配件';
+  else if(!_wkDraftAllowed(s,selectedCandidate)) _btnLabel = '配件尚未解鎖';
   else if(_queueFull) _btnLabel = '隊列已滿 (' + _modQ.length + '/' + wbLv + ')';
   else if(!_canCraft) _btnLabel = '材料不足';
   else if(totalTime > 0){
@@ -1477,14 +1485,14 @@ function _wkOpenPicker(slot){
   if(slot === 'mag'){
     var _defMag = WEAPONS[baseId].mag;
     options.push({ label: '保持原彈匣（' + _defMag + ' 發）', val: null });
-    var _allMags = getMagOptionsForWeapon(baseId).slice().sort(function(a,b){ return a - b; });
+    var _allMags = getMagOptionsForWeapon(baseId).filter(function(m){return window.modPartUnlocked('mag',baseId,m);}).sort(function(a,b){ return a - b; });
     for(var i = 0; i < _allMags.length; i++){
       if(_allMags[i] === _defMag) continue;
       options.push({ label: _magLabel(_allMags[i]), val: _allMags[i] });
     }
   } else if(slot === 'scope'){
     options.push({ label: '不安裝瞄具', val: null });
-    var scopes = (rules.scopes || []).slice().sort(function(a, b){
+    var scopes = (rules.scopes || []).filter(function(sc){return window.modPartUnlocked('scope',baseId,sc);}).sort(function(a, b){
       return (typeof window._sortScopesAsc === "function") ? window._sortScopesAsc(a, b) : 0; /* rev-scope-sort */
     });
     for(var j = 0; j < scopes.length; j++){
@@ -1492,7 +1500,7 @@ function _wkOpenPicker(slot){
     }
   } else if(slot === 'grip'){
     options.push({ label: '不安裝握把', val: null });
-    var grips = rules.grips || [];
+    var grips = (rules.grips || []).filter(function(g){return window.modPartUnlocked('grip',baseId,g);});
     for(var k = 0; k < grips.length; k++){
       options.push({ label: (GRIP_NAME[grips[k]] || grips[k]) + '（' + (typeof window._modEffectText === 'function' ? window._modEffectText(null, grips[k]) : '') + '）', val: grips[k] });
     }
@@ -1541,7 +1549,7 @@ function _wkConfirmCraft(){
   var cands = _wkGetCandidates();
   var c = null;
   for(var i = 0; i < cands.length; i++){ if(cands[i].rawId === s.selectedRawId){ c = cands[i]; break; } }
-  if(!c) return;
+  if(!c || !_wkDraftAllowed(s,c)) return;
   var wbLv = getBuildingLv('workbench');
   if(wbLv <= 0) return;
   var cost = calcModCost(c.baseId, s.draftMag, s.draftScope, s.draftGrip);

@@ -600,7 +600,8 @@
         if (!id || seen[key]) return;
         seen[key] = true;
         const calText=rawCal.replace(/x/g,'×');
-        const itemId=kind==='mag'?'mod_mag_'+calKey+'_'+id:'mod_'+kind+'_'+id;
+        const itemId=window.modPartKey(kind,rawCal,id);
+        const rarity=window.modPartRarity(kind,id),tier=['破舊','一般','庫存','精品','傳奇'].indexOf(rarity);
         const partIcon='icons/items/'+itemId+'.png';
         const hasPartIcon=window.WASTELAND_ASSET_MANIFEST&&window.WASTELAND_ASSET_MANIFEST.assets[partIcon];
         MS.register({
@@ -610,7 +611,7 @@
           name: kind==='mag'?calText+'-'+id:(name||id),
           desc: kind==='mag'?id+' 發彈匣':'解鎖後可在工作台使用',
           iconPath:hasPartIcon?partIcon:'icons/workbench/'+kind+'.png',
-          rarity: '一般', price: kind === 'scope' ? 120 : (kind === 'grip' ? 60 : 40), currency: 'food'
+          rarity: rarity, price: (kind === 'scope' ? 80 : (kind === 'grip' ? 60 : 40)) + Math.max(0,tier) * (kind === 'mag' ? 30 : 40), currency: 'food'
         });
       };
       const base=(typeof WEAPONS!=='undefined'&&WEAPONS[wid])||{};

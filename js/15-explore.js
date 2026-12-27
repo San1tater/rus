@@ -22,7 +22,7 @@ window._explore = {
   combatEvent: null, _curNodeIdx: 0, _bgDirty: false,
   _lastBtrPhase: null, passengersFollowing: [],
   _slot0: 0, _slot1: 1, _lastRotate: 0,
-  evacuatingPassengers: false, evacuateStartAt: 0,
+  evacuatingPassengers: false, evacuateStartAt: 0, passengerSupportEnded: false,
   _currentSpeed: 0, corpses: [], _lootingUntil: 0, _corpseLootTriggered: false,
   _lastSaveAt: 0
 };
@@ -683,7 +683,7 @@ const _rideIds = (window.BTRSupport && Array.isArray(window.BTRSupport._rosterId
   let _newCount = 0;
   const _disembarkBaseAt = _simNow();
   for(let i = 0; i < st.passengers.length; i++){
-    if(_newCount >= cap) break;
+    if(ex.passengerSupportEnded || _newCount >= cap) break;
     const p = st.passengers[i];
     const srv = state.servants.find(function(s){ return s.id === p.srvId; });
     /* rev-eq-lock: 裝備讀召喚鎖，消耗品綁 live，避免快照釋放後失效 */
@@ -780,6 +780,8 @@ it.screenX = _passengerProjectX(it.worldX, ex, _smD);
 function _evac(){
   const ex = window._explore;
   if(!ex.passengersFollowing || !ex.passengersFollowing.length) return;
+  /* 任何撤退都終止本次支援；之後切換模式或重建戰鬥不得把載員拉回。 */
+  ex.passengerSupportEnded = true;
   if(ex.evacuatingPassengers) return;
   ex.evacuatingPassengers = true;
   ex.evacuateStartAt = _simNow();
@@ -833,6 +835,7 @@ function _passengerDown(it, state, nowWall){
 function _tickPassengerWorld(now){
   const ex = window._explore;
   if(!ex.passengersFollowing) ex.passengersFollowing = [];
+  if(ex.passengersFollowing.some(function(it){return it&&it._retreating;})) ex.passengerSupportEnded = true;
   const stationPass = (state.station && Array.isArray(state.station.passengers)) ? state.station.passengers : [];
   ex.passengersFollowing = ex.passengersFollowing.filter(function(it){
     if(!it || !it.srv) return false;
@@ -1420,7 +1423,7 @@ function _startCombat(ev, first){
       armorLevel: state.player.armorLevel || 0,
       worldX: _pWX, weapon: w
     });
-    const fw = ex.passengersFollowing || [];
+    const fw = ex.passengerSupportEnded ? [] : (ex.passengersFollowing || []).filter(function(it){return it&&!it._retreating;});
     const _publicPool = [];
     for(let _pi0 = 0; _pi0 < fw.length; _pi0++){
       const _p0 = fw[_pi0].p;
@@ -2160,6 +2163,7 @@ function _syncExploreWorld(){
   saved.totalLen=ex.totalLen;
   saved.routeIdx=ex.routeIdx;
   saved.mapRevision=ex.mapRevision;
+  saved.passengerSupportEnded=!!ex.passengerSupportEnded;
 }
 window._syncExploreWorld=_syncExploreWorld;
 
@@ -2182,6 +2186,7 @@ function _startMap(region, ri){
   ex.mapRevision = persisted.mapRevision;
   ex.totalLen = persisted.totalLen;
   if(_sameRegion){
+    ex.passengerSupportEnded = !!persisted.passengerSupportEnded;
     ex.worldX = Math.max(ex.worldX || 0, persisted.worldX || 0);
     ex._bgDirty = true;
     _cleanPC();
@@ -2195,6 +2200,7 @@ function _startMap(region, ri){
 if(window._combat){ try { window._combatCleanup(); } catch(e){} }
 ex.mode = 'walk';
 ex.active = true;
+ex.passengerSupportEnded = false;
 ex.deadUntil = 0;
 ex.combatEvent = null;
   ex._curNodeIdx = 0;

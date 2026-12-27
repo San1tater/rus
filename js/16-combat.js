@@ -294,6 +294,7 @@ function _retreatPassenger(a, c){
       }
     }
   }
+  if(ex&&typeof _evac==='function')_evac();
 }
 
 
@@ -1602,7 +1603,8 @@ function _tickAI(dt, now, session){
       /* 未進實際射程時，前方與後方都沿目標方向接近；只有超出發現半徑才待命。 */
       const _anchor = (typeof c.getEnemyAnchor === 'function' ? c.getEnemyAnchor(e) : p) || p;
       const _detectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(_anchor) : 80;
-      if(Math.abs(e.worldX - _anchor.worldX) <= _detectR){
+      /* 後院來襲者本來就向守衛／地塊推進；隱蔽只延後開火，不把進攻者凍在 40m 外。 */
+      if(c.sceneType === 'raid' || Math.abs(e.worldX - _anchor.worldX) <= _detectR){
         const _dir = e.worldX > _anchor.worldX ? -1 : 1;
         let _boundary = _dir < 0 ? _anchor.worldX + 0.5 : _anchor.worldX - 0.5;
         for(let _aiH25 = 0; _aiH25 < c.allies.length; _aiH25++){
@@ -2134,6 +2136,7 @@ function _firePassenger(a, t, now, w, session){
         const _sCls = (typeof rarityClass === 'function') ? rarityClass(_sRar) : 'r-一般';
         pushLog('<span class="' + _sCls + '">' + (typeof servantLabel === 'function' ? servantLabel(a.srv) : '載員') + '</span> 彈藥耗盡，撤退', [], 'explore');
       }
+      if(typeof _evac==='function')_evac();
       return;
     }
     let taken = 1;
