@@ -52,7 +52,7 @@ function _stEnsureStyles(){
     '.st-pass-stat{font-family:monospace;font-size:10px;color:#fff;white-space:nowrap}',
     '.st-passenger-card.cant-go,.st-crew-card.cant-go,.tower-guard-btn.cant-go{filter:grayscale(1);opacity:0.45}',
     '.st-passenger-card.cant-go::after,.st-crew-card.cant-go::after,.tower-guard-btn.cant-go::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px)),linear-gradient(to top left,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px))}',
-    '.st-belt-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#241d16;border:1px solid #2a231c;border-radius:5px;margin-bottom:4px;font-size:11px;cursor:pointer}',
+    '.st-belt-row{display:flex;align-items:center;gap:6px;padding:6px 0;background:transparent;border:0;border-radius:0;margin-bottom:4px;font-size:11px;cursor:pointer}',
     '.st-belt-name{flex:0 0 auto;color:#e8a33d;font-weight:bold;white-space:nowrap;padding-right:8px}',
     '.st-belt-count{flex:1;text-align:center;color:#a89a85;font-family:monospace;font-size:10px}',
     '.st-belt-preset{flex:0 0 auto;display:flex;align-items:center;gap:4px;color:#7ee07e;font-size:10px}',

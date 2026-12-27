@@ -840,6 +840,7 @@ canvas.style.height = h + 'px';
 }
 const ctx = canvas.getContext('2d');
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ctx.imageSmoothingEnabled = false;
 ctx.clearRect(0, 0, w, h);
 if(typeof _raidDrawHuman !== 'function') return;
 const SCALE = GARDEN_CHAR_PX / 386;

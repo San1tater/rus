@@ -148,20 +148,22 @@ function _ensureGardenPage(){
         if(typeof openItemDetail === 'function') openItemDetail(_itm.dataset.iid, _itm.dataset.irar || '一般');
         return;
       }
-      const _logLine = _et.closest('.garden-log-line[data-log-idx]');
+      const _logLine = _et.closest('.garden-log-line[data-log-id]');
       if(_logLine){
-        const _idx = parseInt(_logLine.getAttribute('data-log-idx'), 10);
+        const _id = Number(_logLine.getAttribute('data-log-id'));
         const _log = (state.garden && state.garden.log) || [];
-        const _entry = _log[_idx];
+        window._gardenEnsureLogIds(state.garden);
+        const _entry = _log.find(function(entry){ return entry.logId === _id; });
         if(_entry && _entry.detail){ _openGardenLogDetail(_entry); }
         return;
       }
       /* rev-fix-raid-summary-click: 選擇器同時支持舊卡片與新文字總結 */
-      const _battleItem = _et.closest('.battle-log-item[data-battle-idx], .raid-log-summary[data-battle-idx]');
+      const _battleItem = _et.closest('.battle-log-item[data-battle-id], .raid-log-summary[data-battle-id]');
       if(_battleItem){
-        const _idx = parseInt(_battleItem.getAttribute('data-battle-idx'), 10);
+        const _id = Number(_battleItem.getAttribute('data-battle-id'));
         const _bl = (state.garden && state.garden.battleLog) || [];
-        const _entry = _bl[_idx];
+        window._gardenEnsureLogIds(state.garden);
+        const _entry = _bl.find(function(entry){ return entry.logId === _id; });
         if(_entry){ _openBattleLogDetail(_entry); }
         return;
       }
@@ -973,10 +975,22 @@ function closeGarden(){
 
 /* ===== 花園日誌 ===== */
 
+window._gardenEnsureLogIds = function(g){
+  if(!g || typeof g !== 'object') return;
+  let next = Math.max(0, Number(g.nextLogId) || 0);
+  for(const entry of (g.log || []).concat(g.battleLog || [])){
+    if(entry && entry.logId) next = Math.max(next, Number(entry.logId) || 0);
+  }
+  g.nextLogId = next;
+  for(const entry of (g.log || []).concat(g.battleLog || [])){
+    if(entry && !entry.logId) entry.logId = ++g.nextLogId;
+  }
+};
 function _gardenLog(text, cls, rarity, detail){
   if(!state.garden || typeof state.garden !== 'object') state.garden = {};
   if(!Array.isArray(state.garden.log)) state.garden.log = [];
-  state.garden.log.push({ t: Date.now(), text: String(text), cls: cls || '', rarity: rarity || '', detail: detail || null });
+  window._gardenEnsureLogIds(state.garden);
+  state.garden.log.push({ logId: ++state.garden.nextLogId, t: Date.now(), text: String(text), cls: cls || '', rarity: rarity || '', detail: detail || null });
   if(state.garden.log.length > 100) state.garden.log.splice(0, state.garden.log.length - 100);
 }
 

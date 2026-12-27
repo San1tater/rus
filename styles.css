@@ -1503,7 +1503,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   max-width:none;max-height:none;padding:0!important;box-sizing:border-box;object-fit:contain;
   transform:translate(var(--ui-tx),var(--ui-ty))!important;transform-origin:0 0}
 /* 改造配件不依賴來源像素偏移；固定以容器中心做響應式 contain。 */
-.ui-fit-box>img.mod-part-icon{position:absolute;left:50%;top:50%;width:68%!important;height:96%!important;
+.ui-fit-box img.mod-part-icon{position:absolute;left:50%;top:50%;width:68%!important;height:96%!important;
   max-width:none;max-height:none;padding:0!important;box-sizing:border-box;object-fit:contain;
   transform:translate(-50%,-50%)!important;transform-origin:0 0}
 /* 斜向彈藥與材料的視覺重心偏低，使用更靠上的類別錨點。 */

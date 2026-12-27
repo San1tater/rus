@@ -147,7 +147,7 @@ function _gardenBattleSummaryHtml(entry, index){
       const text = (entry.win ? '⚔️ 防禦成功' : '💀 後院失守') + ' · ' + (entry.region || '')
     + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
   const time = _gardenLogTime(entry.t);
-  return '<div class="garden-log-line raid-log-summary" data-battle-idx="' + index
+  return '<div class="garden-log-line raid-log-summary" data-battle-idx="' + index + '" data-battle-id="' + entry.logId
     + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">'
     + (time ? '<span class="gl-time">' + time + '</span> ' : '') + text + '</div>';
 }
@@ -222,13 +222,14 @@ function renderGardenLog(box){
   if(!box) return;
   const log = (state.garden && state.garden.log) || [];
   const battleLog = (state.garden && state.garden.battleLog) || [];
+  if(window._gardenEnsureLogIds) window._gardenEnsureLogIds(state.garden);
   let left = '';
   if(!log.length){
     left = '<div class="gs-empty" style="position:static;padding:20px 0">暫無記錄</div>';
   } else {
     for(let i = 0; i < log.length; i++){
       const e = log[i];
-      const clickAttr = e.detail ? ' data-log-idx="' + i + '"' : '';
+      const clickAttr = e.detail ? ' data-log-id="' + e.logId + '"' : '';
       const lineText = e.detail && e.detail.type === 'offline_garden' && typeof uiTextWithIcons === 'function'
         ? uiTextWithIcons(e.text || '',14) : (e.text || '');
       left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + _gardenLogTime(e.t) + '</span> ' + lineText + '</div>';

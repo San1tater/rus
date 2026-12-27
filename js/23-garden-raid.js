@@ -554,7 +554,8 @@ function _gardenRaidLogBattle(sim, region){
   /* rev-fix-raid-battleLog: 有活動 entry 則更新，否則新建（離線模擬） */
   var _entry = window._raidActiveBattleEntry;
   if(!_entry){
-    _entry = { t: Date.now(), win: sim.win, region: region, kills: [], status: [], summary: null };
+    if(window._gardenEnsureLogIds) window._gardenEnsureLogIds(g);
+    _entry = { logId: ++g.nextLogId, t: Date.now(), win: sim.win, region: region, kills: [], status: [], summary: null };
     if(!Array.isArray(g.battleLog)) g.battleLog = [];
     g.battleLog.push(_entry);
     if(g.battleLog.length > 30) g.battleLog.splice(0, g.battleLog.length - 30);
@@ -617,7 +618,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     canvas.style.height = wrapH + 'px';
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingEnabled = false;
 
     /* rev-fix-raid-log-unify: 改用 pushLog 寫入 state.logs */
     const logEntries = [];

@@ -1325,6 +1325,8 @@ function _updatePAnim(now){
   const worldDelta = (typeof previousX === 'number') ? currentX - previousX : 0;
   heroAnim._motionWorldX = currentX;
   const moving = Math.abs(worldDelta) > 0.000001;
+  if(moving) heroAnim._lastWorldMoveAt = now;
+  const movingRecently = now - (heroAnim._lastWorldMoveAt || 0) < 200;
   const healing = ex.mode === 'healing';
 
   if(!healing && heroAnim.name !== 'heal_melee'){
@@ -1332,8 +1334,9 @@ function _updatePAnim(now){
     if(heroAnim.healItem) heroAnim.healItem = null;
   }
 
-  /* 世界位移是唯一移動動畫閘門；動作、速度殘留與輸入旗標不得繞過。 */
-  if(moving){
+  /* 世界位移是唯一移動動畫閘門；動作、速度殘留與輸入旗標不得繞過。
+     離線恢復以離散步驟推進時保留 200ms 連續移動，避免一幀 walk、下一幀 idle。 */
+  if(movingRecently){
     const want = p && p._coverBinding && !p._coverBinding.arrived ? 'run' : 'walk';
     if(heroAnim.name !== want){
       setPuppetAnimState(heroAnim, want, now);
