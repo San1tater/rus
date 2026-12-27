@@ -692,8 +692,10 @@ function _offlineExploreSettle(now,baseTime){
     ex.worldX=Math.max(ex.worldX||0,persisted.worldX||0);ex.active=true;
   }
   const requestedMs=Math.max(0,now-baseTime);if(requestedMs<=0)return null;
+  /* 前景未完成的治療不與批次重複扣除；由本時段依實際可用時間重新等效推進。 */
+  if(ex.mode==='healing'){ex.mode='walk';ex._healPending=null;ex._healCdUntil=0;}
   const startX=ex.worldX||0,speed=Math.max(.1,_getPlayerWalkSpeed());let cursor=baseTime;
-  let wins=0,losses=0,unresolved=0,searchCount=0,stealthCount=0,emptyCount=0,processedEvents=0;
+  let wins=0,losses=0,unresolved=0,searchCount=0,stealthCount=0,emptyCount=0,processedEvents=0,healCount=0,healAmount=0;
   const allLoot={},seals={},servants=[];let servant=null;
   function addLoot(items){for(const it of items||[]){if(!it||!it.id)continue;invAdd(it.id,it.rarity,it.count);const k=it.id+'@'+it.rarity;if(!allLoot[k])allLoot[k]={id:it.id,rarity:it.rarity,count:0};allLoot[k].count+=it.count;}}
   function nextEvent(){let best=null;for(const node of ex.nodes){for(const ev of node.events||[]){if(ev.cleared)continue;if(ev.worldX<ex.worldX-.5)continue;if(ev.type==='combat'&&ev.content&&!ev.content.some(function(e){return e&&e.hp>0;}))continue;if(!best||ev.worldX<best.worldX)best=ev;}}return best;}
@@ -702,16 +704,16 @@ function _offlineExploreSettle(now,baseTime){
       if(now<(state.player.deadUntil||0)){cursor=now;break;}
       state.player.hp=state.player.maxHp;state.player.armor=state.player.maxArmor;state.player.deadUntil=0;ex.mode='walk';
     }
-    if(state.player.hp>0&&state.player.hp<state.player.maxHp){
+    while(state.player.hp>0&&state.player.hp<state.player.maxHp){
       const med=typeof findNextConsumable==='function'?findNextConsumable():null;
-      if(med){
-        const lv=typeof getBuildingLv==='function'?getBuildingLv('medbay'):0,heal=calcConsumableHeal(med,lv);
-        if(heal>0){
-          if(cursor+2000>now)break;
-          ex.mode='healing';ex._healPending=[{id:med.id,rarity:med.rarity,heal:heal}];
-          _exHealComplete(cursor+2000);cursor+=2000;
-        }
-      }
+      if(!med)break;
+      const lv=typeof getBuildingLv==='function'?getBuildingLv('medbay'):0,heal=calcConsumableHeal(med,lv);
+      if(!(heal>0)||cursor+2000>now)break;
+      /* 等效批次治療：照實扣除物品並推進 2 秒，但不逐件刷新面板、寫日誌及保存世界。 */
+      if(!invRemove(med.id,med.rarity,1))break;
+      const before=state.player.hp;
+      state.player.hp=Math.min(state.player.maxHp,state.player.hp+heal);
+      healCount++;healAmount+=state.player.hp-before;cursor+=2000;
     }
     const ev=nextEvent();
     if(!ev){
@@ -756,7 +758,7 @@ function _offlineExploreSettle(now,baseTime){
   const items=Object.keys(allLoot).map(function(k){return allLoot[k];}),exp=wins*3;
   if(exp>0)addExp(exp);
   _syncExploreWorld();
-  return{region:region,elapsedMs:cursor-baseTime,requestedMs:requestedMs,simulatedMs:cursor-baseTime,uncappedEvents:processedEvents,cappedByTime:false,cappedByEvents:false,eventLimit:0,totalDist:Math.max(0,Math.round(ex.worldX-startX)),totalEvents:processedEvents,plannedEvents:processedEvents,wins:wins,losses:losses,unresolved:unresolved,searchCount:searchCount,stealthCount:stealthCount,emptyCount:emptyCount,items:items,exp:exp,servant:servant,servants:servants,seals:seals};
+  return{region:region,elapsedMs:cursor-baseTime,requestedMs:requestedMs,simulatedMs:cursor-baseTime,uncappedEvents:processedEvents,cappedByTime:false,cappedByEvents:false,eventLimit:0,totalDist:Math.max(0,Math.round(ex.worldX-startX)),totalEvents:processedEvents,plannedEvents:processedEvents,wins:wins,losses:losses,unresolved:unresolved,searchCount:searchCount,stealthCount:stealthCount,emptyCount:emptyCount,healCount:healCount,healAmount:healAmount,items:items,exp:exp,servant:servant,servants:servants,seals:seals};
 }
 
 /* 離線報告格式化；只處理呈現，不參與任何結算。 */
@@ -776,6 +778,7 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
     if(exploreResult.stealthCount > 0) ep.push('潛行通過 ' + fmtNum(exploreResult.stealthCount) + ' 次');
     if(exploreResult.emptyCount > 0) ep.push('無發現 ' + fmtNum(exploreResult.emptyCount) + ' 次');
+    if(exploreResult.healCount > 0) ep.push('治療 ' + fmtNum(exploreResult.healCount) + ' 次（恢復 ' + fmtNum(exploreResult.healAmount) + ' 生命）');
     if(exploreResult.items.length > 0){
       var count = 0;
       for(var i = 0; i < exploreResult.items.length; i++) count += exploreResult.items[i].count;
@@ -810,10 +813,10 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult, pen
   report.buildingResults.radioCount += buildingResults.radioCount || 0;
   report.buildingResults.armoryCount += buildingResults.armoryCount || 0;
   if(exploreResult){
-    if(!report.exploreResult) report.exploreResult = {region:exploreResult.region,totalDist:0,totalEvents:0,wins:0,losses:0,unresolved:0,searchCount:0,stealthCount:0,emptyCount:0,items:[],exp:0,servant:null,servants:[],seals:{},requestedMs:0,simulatedMs:0,uncappedEvents:0,cappedByTime:false,cappedByEvents:false,eventLimit:300};
+    if(!report.exploreResult) report.exploreResult = {region:exploreResult.region,totalDist:0,totalEvents:0,wins:0,losses:0,unresolved:0,searchCount:0,stealthCount:0,emptyCount:0,healCount:0,healAmount:0,items:[],exp:0,servant:null,servants:[],seals:{},requestedMs:0,simulatedMs:0,uncappedEvents:0,cappedByTime:false,cappedByEvents:false,eventLimit:300};
     var out = report.exploreResult;
     out.region = exploreResult.region || out.region;
-    for(var key of ['totalDist','totalEvents','wins','losses','unresolved','searchCount','stealthCount','emptyCount','exp','requestedMs','simulatedMs','uncappedEvents']) out[key] = (out[key]||0) + (exploreResult[key]||0);
+    for(var key of ['totalDist','totalEvents','wins','losses','unresolved','searchCount','stealthCount','emptyCount','healCount','healAmount','exp','requestedMs','simulatedMs','uncappedEvents']) out[key] = (out[key]||0) + (exploreResult[key]||0);
     out.cappedByTime = !!(out.cappedByTime || exploreResult.cappedByTime);
     out.cappedByEvents = !!(out.cappedByEvents || exploreResult.cappedByEvents);
     out.eventLimit = exploreResult.eventLimit || out.eventLimit || 300;

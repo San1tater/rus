@@ -390,6 +390,9 @@ function renderGardenGrid(){
       html += '<div class="gp-plot empty" data-idx="' + i + '"></div>';
     }
   }
+  /* 每秒輪詢只更新真正變化的地塊；不要反覆銷毀全部圖片節點與版面。 */
+  if(grid.__gardenHtml === html) return;
+  grid.__gardenHtml = html;
   grid.innerHTML = html;
   const tiles = grid.querySelectorAll('.gp-plot');
   Array.from(tiles).forEach(function(el, i){

@@ -277,11 +277,18 @@ async function resolveAsset(request) {
   const url = new URL(request.url);
   const path = logicalPath(url);
   if (!path) return fetch(request);
-  const requestedHash = url.searchParams.get('asset');
-  /* rev-sw-network-first-unpinned: 沒有內容雜湊的請求（例如使用者自行替換的同名圖標）
-     一律網路優先並更新快取；離線／網路失敗才回落到既有快取。
-     這樣「上傳同名新檔」不需要先重建清單也能被讀到。 */
+  const requestedHash = url.searchParams.get('asset'), requestedRevision = url.searchParams.get('v');
+  const active = await readJson(ACTIVE_KEY, null), overrides = await readJson(OVERRIDES_KEY, {});
+  const activeEntry = active && active.assets && active.assets[path], overrideEntry = overrides[path];
+  /* 本地已有驗證內容且版本相同就先用；只有版本變更或沒有可用內容才連網。
+     新版覆寫優先於舊 active，避免每次都拿舊版本號再重載一次。 */
   if (!requestedHash) {
+    const matching = overrideEntry && (overrideEntry.revision || null) === requestedRevision ? overrideEntry :
+      activeEntry && (activeEntry.revision || null) === requestedRevision ? activeEntry : null;
+    if (matching && matching.sha256) {
+      const local = await storedBlob(matching.sha256);
+      if (local) return local;
+    }
     try { return await cacheNetworkAsset(request, path, null); }
     catch (e) { /* 離線時繼續走下面的快取邏輯 */ }
   }
@@ -291,10 +298,7 @@ async function resolveAsset(request) {
     return cacheNetworkAsset(request, path, requestedHash);
   }
 
-  const active = await readJson(ACTIVE_KEY, null);
-  const overrides = await readJson(OVERRIDES_KEY, {});
-  const activeEntry = active && active.assets && active.assets[path];
-  const entry = activeEntry && activeEntry.sha256 ? activeEntry : overrides[path] || activeEntry;
+  const entry = overrideEntry && overrideEntry.sha256 ? overrideEntry : activeEntry;
   if (entry && entry.sha256) {
     const local = await storedBlob(entry.sha256);
     if (local) return local;
