@@ -1246,7 +1246,7 @@ function _wkCalcStats(baseId, draftMag, draftScope, draftGrip){
       html += '<div class="wk-mat-row none"><span class="k">' + mName + '</span><span class="v">—</span></div>';
     } else {
       var cls = have >= need ? 'ok' : 'bad';
-      html += '<div class="wk-mat-row ' + cls + '"><span class="k">' + mName + '</span><span class="v">' + have + '/' + need + '</span></div>';
+      html += '<div class="wk-mat-row ' + cls + '"><span class="k">' + mName + '</span><span class="v">' + fmtNum(have) + '/' + fmtNum(need) + '</span></div>';
     }
   }
   html += '</div>';

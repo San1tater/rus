@@ -646,6 +646,11 @@ function uiStaticIconHtml(key,size){
   return uiIconHtml(key,size,path,'ui-static');
 }
 window.uiStaticIconHtml=uiStaticIconHtml;
+function uiStatusDotHtml(tone,label){
+  const allowed=['running','warning','error'],kind=allowed.indexOf(tone)>=0?tone:'warning';
+  return '<span class="ui-status-dot '+kind+'" title="'+escapeHtml(label||'')+'" aria-label="'+escapeHtml(label||'')+'"></span>';
+}
+window.uiStatusDotHtml=uiStatusDotHtml;
 /* 純文字日誌不存 HTML；新內容只使用具名 token，不再提供圖形符號相容映射。 */
 const UI_TEXT_ICON_DEFS={
   '{seed}':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},

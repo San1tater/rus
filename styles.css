@@ -25,7 +25,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 #tabbar{flex:0 0 54px;display:flex;background:#1a1510;border-top:1px solid #2a231c;padding-bottom:env(safe-area-inset-bottom);position:relative;z-index:9100}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7a6f60;font-size:11px;gap:2px}
 .tab.active{color:var(--c-accent)}
-.tab .ico{font-size:18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center}.tab .ico img{width:18px;height:18px;object-fit:contain;display:block}
+.tab .ico{width:22px;height:22px;display:flex;align-items:center;justify-content:center}.tab .ico img{width:22px;height:22px;object-fit:contain;display:block}
 .scene{position:absolute;inset:0}
 .world-camera{position:absolute;inset:0}
 .bg-scroll{position:absolute;inset:0;overflow:hidden}
@@ -353,7 +353,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .gs-cell.filled.srv{padding:0 0 12px 0;display:flex;align-items:center;justify-content:center;position:relative}
 .gs-cell.filled.srv .srv-cnt{font-size:10px;padding:0 3px;font-weight:bold;letter-spacing:0;z-index:3}
 .tower-guard-btn{position:relative}
-.srv-star{position:absolute;top:1px;left:2px;font-size:12px;color:#ffd700;text-shadow:0 0 2px #000,0 0 4px #8a5f18;z-index:4;pointer-events:none;line-height:1}
+.srv-star{position:absolute;top:1px;right:2px;font-size:12px;color:#ffd700;text-shadow:0 0 2px #000,0 0 4px #8a5f18;z-index:4;pointer-events:none;line-height:1}
 .gs-row{justify-content:space-between;align-items:stretch}
 .gs-wrap{scrollbar-gutter:stable}
 .gs-wrap::-webkit-scrollbar{width:4px}
@@ -365,9 +365,10 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .garden-log-line{padding:2px 0;font-size:10px;line-height:1.35;word-break:break-word;border-bottom:1px dashed #241d16;color:#bfb3a0}
 .garden-log-line .gl-time{color:#6a5f4d;font-size:9px;margin-right:2px}
 .garden-log-line.offline{cursor:pointer;color:#4a90d9;text-decoration:underline;text-decoration-style:dotted}
-.srv-tag{position:absolute;top:1px;right:2px;font-size:10px;background:rgba(0,0,0,.78);color:#fff;padding:0 3px;border-radius:3px;line-height:1.15;z-index:5;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold}
+.srv-tag{position:absolute;top:1px;left:2px;right:auto;font-size:10px;background:rgba(0,0,0,.78);color:#fff;padding:0 3px;border-radius:3px;line-height:1.15;z-index:5;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold}
 .gp-grid-wrap{background-image:url('icons/garden/garden_bg.png');background-size:cover;background-position:center;background-repeat:no-repeat}
-.gp-fert-mark{position:absolute;top:1px;right:2px;font-size:10px;line-height:1;z-index:4;pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+.gp-fert-mark{position:absolute;top:1px;right:2px;font-size:10px;line-height:1;z-index:0;pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+.gp-plot.has-crop .gp-plot-icon{position:relative;z-index:1}
 
 .mrc-page{position:absolute;inset:0;}
 .mrc-page .mrc-wrap{position:relative;inset:auto;}
@@ -1369,6 +1370,9 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-balance{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;font-size:11px;font-weight:700;color:#e8e0d2;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ui-icon-slot,.currency-icon-slot{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:0 0 auto;line-height:0}
 .ui-icon,.currency-icon{display:block;width:100%;height:100%;object-fit:contain;flex:0 0 auto}
+.ui-status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.ui-status-dot.running{background:#58c98a}.ui-status-dot.warning{background:#e8a33d}.ui-status-dot.error{background:#e05252}
+.mch-sub-status{display:inline-flex;align-items:center;gap:5px}
 .mch-price-num{display:inline-block;vertical-align:middle}
 .mch-top-lv{flex:0 0 100%;min-width:0;display:flex;gap:4px;overflow:visible;align-items:center;order:3}
 .mch-top-lv::-webkit-scrollbar{display:none}

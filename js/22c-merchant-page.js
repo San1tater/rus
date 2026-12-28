@@ -25,6 +25,7 @@
   var SVG = function (inner, size) {
     return '<svg class="mch-ic-svg" viewBox="0 0 16 16" width="' + (size || 20) + '" height="' + (size || 16) + '" fill="currentColor">' + inner + '</svg>';
   };
+  var SUBSCRIPTION_BG = '#252a22';
   var CATEGORY_ORDER = ['訂閱','種子','特殊地塊','彈藥','投擲物','消耗品','配件','通貨'];
   var SUBSCRIPTION_ORDER = ['food','seed','throw','ammo'];
   function tradeOwned(it){
@@ -316,7 +317,7 @@
   function subscriptionPanelHtml(it){
     const sub=subscriptionState(it);if(!sub)return '<div class="mch-trade-empty">產線資料尚未載入</div>';
     const stateText=sub.lv===0?'未訂閱 · 預覽 Lv.1':(sub.cancelling?'目前 Lv.'+sub.lv+' · 本期結束後停止':'目前 Lv.'+sub.lv+(sub.status&&sub.status.paused?' · 缺資源':' · 運作中'));
-    let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:#151210">'
+    let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
       +'<div class="mch-trade-desc">'+escapeHtml(stateText)+'</div></div></div>';
@@ -412,15 +413,17 @@
       const owned = !it.subscriptionLine&&tradeOwned(it);
       const isSub=!!it.subscriptionLine,sub=subscriptionState(it),curIcon = currencyIconHtml(it.currency || 'food',14);
       const subText=sub?(sub.lv===0?'4 檔可選':(sub.cancelling?'本期後停止':(sub.status&&sub.status.paused?'缺資源':'運作中'))):'資料載入中';
+      const subLevel=sub?(sub.lv?'Lv.'+sub.lv:'未訂閱'):'載入中';
+      const subTone=!sub||sub.lv===0||sub.cancelling?'warning':(sub.status&&sub.status.paused?'error':'running');
       html += uiItemCard({
         id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:(owned?'mch-owned':'')+((it.name||it.id||'').length>10?(owned?' ':'')+'mch-name-long':''),
-        attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it)},
+        attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it),title:subText},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
-        main:{label:isSub?'目前等級':(owned?'已擁有':'價格'),value:isSub?(sub?(sub.lv?'Lv.'+sub.lv:'未訂閱'):'載入中'):(owned?'已擁有':fmtNum(price(it)))},
-        mainHtml:isSub?null:(owned?null:(curIcon+'<span class="mch-price-num">'+fmtNum(price(it))+'</span>')),
-        iconBackground:isSub?'#151210':'',
-        fields:isSub?[['狀態',subText]]:[],
+        main:{label:isSub?'目前等級':(owned?'已擁有':'價格'),value:isSub?subLevel:(owned?'已擁有':fmtNum(price(it)))},
+        mainHtml:isSub?('<span class="mch-sub-status">'+uiStatusDotHtml(subTone,subText)+escapeHtml(subLevel)+'</span>'):(owned?null:(curIcon+'<span class="mch-price-num">'+fmtNum(price(it))+'</span>')),
+        iconBackground:isSub?SUBSCRIPTION_BG:'',
+        fields:[],
         countText:tradeCountText(it)
       });
     }
@@ -577,7 +580,7 @@
           exchange: { from: from, to: to, amount: amount },
           name: MS.CURRENCY[to].name,
           desc: '', stackable:true,
-          iconPath: iconPath[to], rarity: '破舊', price: cost, currency: from
+          iconPath: iconPath[to], rarity: '一般', price: cost, currency: from
         });
       }
     }

@@ -1258,6 +1258,12 @@ function _loop(now, fixedDt){
          這些路徑都會自行設定 c.active = false 並調用 _cleanup，
          不需要在這裡靠 ea = false 自動 resolve。 */
     } else {
+      /* 當前探索事件已完成時，舊會話必須進入既有結算清理；其他遠處世界敵人
+         由下一次事件掃描重新接觸，不能讓它們把已完成的戰鬥永久掛在玩家身上。 */
+      const _currentEvent = window._explore && window._explore.combatEvent;
+      if(c.sceneType === 'foot' && _currentEvent && _currentEvent.cleared){
+        _resolve(true);
+      }
       /* [v179 F5] 玩家死亡 = 立即失敗，不依賴載員存活。
          原邏輯遍歷所有 allies：玩家 hp=0 但載員活著 → aa=true → 不 resolve → 死鎖。 */
       let ea = false;

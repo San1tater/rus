@@ -287,17 +287,14 @@ function _resetLiveSceneAfterSettlement(now){
   if(window._combat) window._combat.lastTick = now;
   if(typeof battle !== 'undefined' && battle) battle.lastTime = now;
   if(window.BTRSupport) window.BTRSupport._simLastTick = now;
-  /* 進行中的後院襲擊已由同一離線襲擊規則結算，不讓舊 rAF 再補一次。 */
-  if(window._raidLiveActive){
-    window._raidLiveActive = false;
-    if(typeof _raidCleanupAll === 'function') _raidCleanupAll();
-  }
 }
 function _resumeLiveSimulation(){
   window._backgroundSimulationTick = true;
   try {
     /* 回到前景只做一次有上限的等效結算；即時世界從本幀直接接手。 */
     _settleBackgroundWorld(true);
+    /* 進行中的後院戰鬥由它自己的固定步長入口補到現在；不可只刪除視覺與會話。 */
+    if(window._raidLiveActive && typeof window._raidLiveTick === 'function') window._raidLiveTick(performance.now());
     _closeOfflineReportSession();
   }
   catch(e){ console.warn('[resume settlement]',e); }
@@ -331,7 +328,7 @@ function _recoverForeground(){
     _resumeLiveSimulation();
     refreshPlayerStats();
     save();
-    renderCurrentTab({resume:true});
+    /* 前景頁面與畫布仍在原 DOM 中；由主循環直接畫當前世界，不重建目前分頁。 */
     _restoreSupportWorldState();
   }).catch(function(e){ console.warn('[foreground recovery]',e); });
 }

@@ -464,7 +464,7 @@ function uiItemRow(opts){
    類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
 const UI_ITEM_GROUP_DEFS = [
   {id:'weapon',label:uiStaticIconHtml('category-weapon',14)+' 武器'},{id:'armor',label:uiStaticIconHtml('category-armor',14)+' 裝備'},{id:'ammo',label:uiStaticIconHtml('category-ammo',14)+' 彈藥'},
-  {id:'consume',label:uiStaticIconHtml('category-consume',14)+' 消耗品'},{id:'material',label:itemIcon('screws',14)+' 材料'},{id:'seed',label:uiIconHtml('seed',14,'icons/ui/seed.png','seed')+' 種子'},
+  {id:'consume',label:uiStaticIconHtml('category-consume',14)+' 消耗品'},{id:'material',label:uiStaticIconHtml('category-material',14)+' 材料'},{id:'seed',label:uiIconHtml('seed',14,'icons/ui/seed.png','seed')+' 種子'},
   {id:'crop',label:uiStaticIconHtml('category-crop',14)+' 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:uiStaticIconHtml('category-misc',14)+' 其他'}
 ];
 function uiMergeItemEntries(items){
@@ -1005,7 +1005,7 @@ function openInventory(){
       const g = groups[itemCat(it.id)] || groups.misc;
       g.push(it);
     }
-    const names = { weapon:uiStaticIconHtml('category-weapon',14)+' 武器', armor:uiStaticIconHtml('category-armor',14)+' 裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:itemIcon('screws',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
+    const names = { weapon:uiStaticIconHtml('category-weapon',14)+' 武器', armor:uiStaticIconHtml('category-armor',14)+' 裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:uiStaticIconHtml('category-material',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
     for(const g in groups){
       const _items = groups[g].filter(function(it){ return !!it.def; });
       if(!_items.length) continue;
@@ -1264,9 +1264,9 @@ function _renderEquipZoneImpl(z2){
       const _stealth = !!(state.preferences && state.preferences.stealthMode);
       const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
       const _stealthIcon = _stealth
-        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-2a8 8 0 0 1 16 0v2"/><path d="M7 13a5 5 0 0 1 10 0"/><path d="M9 13h.01M15 13h.01"/></svg>'
-        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4-9 9H5.5v-4z"/><path d="m13 7 4 4M4 4l4 4M16 16l4 4"/></svg>';
-      html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '潛行' : '戰鬥') + '</span></div>';
+        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16l1 11H3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3M12 2v6M9 5l3 3 3-3"/></svg>'
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 19 9-14 5-2-2 5-9 14z"/><path d="m4 15 5 5M3 20l2 2M19 14l3 3M20 10h3"/></svg>';
+      html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '拾荒' : '襲擊') + '</span></div>';
     }
 
     const _fmt = fmtNum;
