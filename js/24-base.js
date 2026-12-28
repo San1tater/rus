@@ -514,13 +514,13 @@ function renderBaseStats(){
   if(m.throwLv > 0){
     const st = _gardenMerchantLineStatus('throw');
     const _tRow = MERCHANT_THROW_TABLE[m.throwLv];
-    const _tVal = _tRow.legend ? ('+' + (_tRow.count * 12) + ' 傳奇/h') : ('+' + (_tRow.count * 12) + '/h');
+    const _tVal = '+' + (_tRow.count * 12) + '/h';
     rows.push({ key: 'throw', label: '投擲', value: _tVal, paused: st && st.paused });
   }
   if(m.ammoLv > 0){
     const st = _gardenMerchantLineStatus('ammo');
     const _aRow = MERCHANT_AMMO_TABLE[m.ammoLv];
-    rows.push({ key: 'ammo', label: '傳奇彈藥', value: '+' + (_aRow.count * 12) + '/h', paused: st && st.paused });
+    rows.push({ key: 'ammo', label: '彈藥', value: '+' + (_aRow.count * 12) + '/h', paused: st && st.paused });
   }
   const soil = _gardenSoilFoodPerHour();
   if(soil.planted > 0){
@@ -539,7 +539,9 @@ function renderBaseStats(){
   for(const r of rows){
     html += '<div class="stat-row" data-stat-key="' + r.key + '">';
     html += '<span class="stat-label">' + r.label + '</span>';
-    html += '<span class="stat-value">' + r.value + '</span>';
+    const _lineLv = ({food:m.foodLv,seed:m.seedLv,throw:m.throwLv,ammo:m.ammoLv})[r.key] || 0;
+    const _rarity = _lineLv > 0 && typeof merchantRarityForLevel === 'function' ? merchantRarityForLevel(_lineLv) : '';
+    html += '<span class="stat-value' + (_rarity ? ' r-' + _rarity : '') + '">' + r.value + '</span>';
     html += '<span class="stat-status">' + (r.paused ? '暫停' : '') + '</span>';
     html += '</div>';
   }
@@ -681,6 +683,8 @@ function renderBase(){
     '<div class="subnav-body" id="subnav-body">' +
       renderBaseStats() +
     '</div>';
+  /* 首次渲染與後續 1.5 s 刷新使用同一個綁定入口；否則首次統計列全是死按鈕。 */
+  _rebindStatsClick(z2.querySelector('#subnav-body'));
   $$('.subnav-tab',z2).forEach(tab=>{
     tab.onclick=()=>{
       const _tid=tab.dataset.tab;

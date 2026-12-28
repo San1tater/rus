@@ -361,27 +361,17 @@ function _gardenMerchantLineProcess(lineKey, atTime){
 
 /* ===== UI 局部刷新（產線倒數） ===== */
 function _gardenMerchantRefreshUI(){
-  const boxes=[];
+  const merchantPage=document.getElementById('merchant-page');
+  if(merchantPage&&merchantPage.classList.contains('on')&&window.merchantShopModel&&typeof window.merchantShopModel.refreshSubscription==='function')window.merchantShopModel.refreshSubscription();
   const garden=document.getElementById('garden-page');
-  if(garden&&garden.classList.contains('on')&&typeof _gardenActiveTab!=='undefined'&&_gardenActiveTab==='merchant'){
-    const box=garden.querySelector('#gp-content');if(box)boxes.push(box);
-  }
-  if(!boxes.length)return;
-  const m=_gardenMerchantInit().merchant,now=Date.now();
-  for(const box of boxes){
-    const cards=box.querySelectorAll('.mrc-card[data-line]');
-    for(let i=0;i<cards.length;i++){
-      const card=cards[i],lineKey=card.getAttribute('data-line'),meta=_gardenMerchantLineMeta(lineKey);
-      if(!meta)continue;
-      const lv=m[meta.lvKey]||0;if(lv===0)continue;
-      const last=m[meta.lastKey]||0,elapsed=now-last;
-      const remain=Math.ceil(Math.max(0,MERCHANT_INTERVAL_MS-elapsed)/1000),ready=elapsed>=MERCHANT_INTERVAL_MS;
-      const pct=Math.min(100,Math.max(0,(elapsed/MERCHANT_INTERVAL_MS)*100));
-      const st=_gardenMerchantLineStatus(lineKey),resourceOk=!st||!st.paused;
-      const num=card.querySelector('.mrc-cd-num'),fill=card.querySelector('.mrc-cd-bar .fill');
-      if(num)num.textContent=!resourceOk?'缺資源':(ready?'就緒':remain+' s');
-      if(fill)fill.style.width=pct+'%';
-    }
+  if(!garden||!garden.classList.contains('on')||typeof _gardenActiveTab==='undefined'||_gardenActiveTab!=='merchant')return;
+  const box=garden.querySelector('#gp-content');if(!box)return;
+  const now=Date.now(),cards=box.querySelectorAll('.mrc-card[data-line]');
+  for(const card of cards){
+    const cd=_gardenMerchantLineCountdown(card.getAttribute('data-line'),now);if(!cd||cd.lv===0)continue;
+    const num=card.querySelector('.mrc-cd-num'),fill=card.querySelector('.mrc-cd-bar .fill');
+    if(num)num.innerHTML=uiStatusDotHtml(cd.tone,cd.text)+'<span>'+cd.text+'</span>';
+    if(fill)fill.style.width=cd.pct+'%';
   }
 }
 
@@ -500,6 +490,10 @@ function _gardenMerchantLineMeta(lineKey){
   if(lineKey === 'ammo') return { lvKey:'ammoLv', lastKey:'lastAmmo', icon:currencyIconHtml('ammo',16), title:'彈藥', table:MERCHANT_AMMO_TABLE };
   return null;
 }
+function merchantRarityForLevel(lv){
+  return ['一般','庫存','精品','傳奇'][Math.max(0,Math.min(4,lv|0)-1)] || '一般';
+}
+window.merchantRarityForLevel = merchantRarityForLevel;
 
 function _gardenMerchantMaterialCosts(cfg){
   const out={};
@@ -527,37 +521,39 @@ function _gardenMerchantCostStr(cfg, lineKey){
 
 function _gardenMerchantProduceStr(cfg, lineKey){
   if(!cfg) return '無';
-  if(cfg.legend) return uiIconHtml('grenade',14,'icons/ui/grenade.png','ui') + ' 傳奇投擲物 ×' + fmtNum(cfg.count);
-  if(lineKey === 'ammo') return currencyIconHtml('ammo',14) + ' 傳奇彈藥 ×' + fmtNum(cfg.count);
+  /* 圖標已承載產出物，數量旁不再重複寫「投擲物／彈藥／稀有度」文字。 */
+  if(cfg.legend) return uiIconHtml('grenade',14,'icons/ui/grenade.png','ui') + ' ×' + fmtNum(cfg.count);
+  if(lineKey === 'ammo') return currencyIconHtml('ammo',14) + ' ×' + fmtNum(cfg.count);
   if(lineKey === 'food' && cfg.cropValue) return currencyIconHtml('food',14) + fmtNum(cfg.cropValue);
   if(cfg.count){
     const _icon = lineKey === 'throw'
       ? uiIconHtml('grenade',14,'icons/ui/grenade.png','ui')
       : uiIconHtml('seed',14,'icons/ui/seed.png','seed');
-    return _icon + (cfg.rarities || []).join('/') + ' ×' + fmtNum(cfg.count);
+    return _icon + ' ×' + fmtNum(cfg.count);
   }
   return '無';
 }
 
-function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
-  const meta=_gardenMerchantLineMeta(lineKey);
-  if(!meta)return '';
-  const m=_gardenMerchantInit().merchant,now=typeof atTime==='number'?atTime:Date.now(),cancelling=!!(m.cancelAfter&&m.cancelAfter[lineKey]);
-  const lv=m[meta.lvKey]||0,last=m[meta.lastKey]||0,INTERVAL=MERCHANT_INTERVAL_MS;
-  const isValidLast=typeof last==='number'&&Number.isFinite(last)&&last>=_MIN_VALID_TS&&last%INTERVAL===0;
+function _gardenMerchantLineCountdown(lineKey,atTime){
+  const meta=_gardenMerchantLineMeta(lineKey);if(!meta)return null;
+  const m=_gardenMerchantInit().merchant,now=typeof atTime==='number'?atTime:Date.now();
+  const lv=m[meta.lvKey]||0,last=m[meta.lastKey]||0,cancelling=!!(m.cancelAfter&&m.cancelAfter[lineKey]);
+  const valid=typeof last==='number'&&Number.isFinite(last)&&last>=_MIN_VALID_TS&&last%MERCHANT_INTERVAL_MS===0;
   let remain=0,ready=false,pct=0;
-  if(lv>0&&isValidLast){
-    const nextTick=last+INTERVAL;
-    remain=Math.ceil(Math.max(0,nextTick-now)/1000);
-    ready=now>=nextTick;
-    pct=Math.min(100,Math.max(0,((now-last)/INTERVAL)*100));
+  if(lv>0&&valid){
+    remain=Math.ceil(Math.max(0,last+MERCHANT_INTERVAL_MS-now)/1000);ready=now>=last+MERCHANT_INTERVAL_MS;
+    pct=Math.min(100,Math.max(0,((now-last)/MERCHANT_INTERVAL_MS)*100));
   }
-  const st=lv>0?_gardenMerchantLineStatus(lineKey):null,resourceOk=!st||!st.paused;
-  let cdText='';
-  if(lv>0)cdText=cancelling?'本期後停止':(ready?(resourceOk?'就緒':'缺資源'):(resourceOk?remain+' s':'缺資源'));
-  let h='<div class="mrc-card" data-line="'+lineKey+'"><div class="mrc-head"><div class="mrc-title">'+meta.icon+' '+meta.title+'</div>'
-    +'<div class="mrc-cur-lv mrc-sub-btn" data-line="'+lineKey+'" data-mline="'+lineKey+'">'+(lv===0?'訂閱':'Lv.'+lv)+'</div></div>';
-  if(lv>0)h+='<div class="mrc-cd-row"><div class="mrc-cd-bar"><div class="fill" style="width:'+pct+'%"></div></div><div class="mrc-cd-num">'+cdText+'</div></div>';
+  const status=lv>0?_gardenMerchantLineStatus(lineKey):null,resourceOk=!status||!status.paused;
+  const text=lv<=0?'':(cancelling?'本期後停止':(!resourceOk?'缺資源':(ready?'就緒':remain+' s')));
+  return{lv:lv,last:last,remain:remain,ready:ready,pct:pct,cancelling:cancelling,status:status,resourceOk:resourceOk,text:text,tone:cancelling?'warning':(!resourceOk?'error':'running'),rarity:merchantRarityForLevel(lv)};
+}
+function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
+  const meta=_gardenMerchantLineMeta(lineKey);if(!meta)return '';
+  const cd=_gardenMerchantLineCountdown(lineKey,atTime),lv=cd.lv,lineRarity=cd.rarity,st=cd.status;
+  let h='<div class="mrc-card" data-line="'+lineKey+'"'+(lv>0?' data-rarity="'+lineRarity+'"':'')+'><div class="mrc-head"><div class="mrc-title">'+meta.icon+' '+meta.title+'</div>'
+    +'<div class="mrc-cur-lv mrc-sub-btn'+(lv>0?' r-'+lineRarity:'')+'" data-line="'+lineKey+'" data-mline="'+lineKey+'">'+(lv===0?'訂閱':'Lv.'+lv)+'</div></div>';
+  if(lv>0)h+='<div class="mrc-cd-row"><div class="mrc-cd-bar"><div class="fill" style="width:'+cd.pct+'%"></div></div><div class="mrc-cd-num">'+uiStatusDotHtml(cd.tone,cd.text)+'<span>'+cd.text+'</span></div></div>';
   else h+='<div class="mrc-cd-row mrc-cd-off">待機（點擊等級訂閱）</div>';
   if(withFlow){
     const cfg=meta.table[Math.max(1,lv)];
@@ -571,9 +567,10 @@ function _gardenMerchantPlanCardHtml(lineKey,lv,curLv,confirmMode){
   const meta=_gardenMerchantLineMeta(lineKey),cfg=meta&&meta.table[lv],m=_gardenMerchantInit().merchant;
   if(!meta||!cfg)return '';
   const isCur=!confirmMode&&lv===curLv,cancelling=!!(m.cancelAfter&&m.cancelAfter[lineKey]);
+  const planRarity=merchantRarityForLevel(lv);
   let h='<div class="mrc-plan-row'+(isCur||confirmMode?' current':'')+(lv===0?' stop':'')+'"'
-    +(confirmMode?'':' data-lv="'+lv+'"')+'>';
-  h+='<div class="mrc-plan-top"><div class="mrc-plan-level">'+(lv===0?'停止訂閱':'Lv.'+lv)+'</div>'
+    +(confirmMode?'':' data-lv="'+lv+'"')+(lv>0?' data-rarity="'+planRarity+'"':'')+'>';
+  h+='<div class="mrc-plan-top"><div class="mrc-plan-level'+(lv>0?' r-'+planRarity:'')+'">'+(lv===0?'停止訂閱':'Lv.'+lv)+'</div>'
     +(isCur?'<span class="mrc-plan-badge">'+(cancelling?'本期後停止':'目前方案')+'</span>':(confirmMode?'<span class="mrc-plan-badge">待確認</span>':''))+'</div>';
   if(lv===0)h+='<div class="mrc-plan-stop-text">本期仍會完成，結算後停止後續扣料與生產。</div>';
   else{
@@ -989,51 +986,22 @@ function _gardenMerchantLineStatus(lineKey){
 /* ===== 產線詳情（基地統計點擊進入） ===== */
 function _openMerchantLineDetail(lineKey){
   const meta = _gardenMerchantLineMeta(lineKey);
-  if(!meta) return;
-  const g = _gardenMerchantInit();
-  const m = g.merchant;
-  const lv = m[meta.lvKey] || 0;
-  if(lv <= 0){ return; }
-  const cfg = meta.table[lv];
-  const st = _gardenMerchantLineStatus(lineKey);
-  const last = m[meta.lastKey] || 0;
-  const now = Date.now();
-  const elapsed = now - last;
-  const remainMs = Math.max(0, MERCHANT_INTERVAL_MS - elapsed);
-  const remain = Math.ceil(remainMs / 1000);
-  let body = '';
-  body += '<div class="detail-sub">' + meta.title + ' · Lv.' + lv + '</div>';
-  body += '<div class="divider"></div>';
-  body += uiStatLine('週期',Math.round(MERCHANT_INTERVAL_MS / 1000) + ' s');
-  body += uiStatLine('下次',remain + ' s後');
-  body += uiStatLine('消耗',_gardenMerchantCostStr(cfg,lineKey),{valueStyle:'color:#e05252'});
-  body += uiStatLine('產出',_gardenMerchantProduceStr(cfg,lineKey),{valueStyle:'color:#4caf50'});
-  if(cfg.cropValue>0){
-    body += uiStatLine('預付作物值',fmtNum(m[_gardenMerchantCropPoolKey(lineKey)]||0));
-  }
-  body += '<div class="divider"></div>';
-  if(st && st.paused){
-    body += '<div style="color:#e05252;font-weight:bold">暫停中</div>';
-    if(st.missing && st.missing.length){
-      body += '<div style="font-size:11px;color:#7a6f60;margin-top:4px">缺少：' + st.missing.join('、') + '</div>';
-    }
-  } else {
-    body += '<div style="color:#4caf50;font-weight:bold">運作中</div>';
-  }
-  const ft = document.createElement('div');
-  ft.className = 'modal-ft';
-  ft.innerHTML = '';
-  openModal({ title: meta.title, body: body, footer: ft });
+  if(!meta || (typeof _gardenMerchantLineCardHtml !== 'function')) return;
+  const lv = _gardenMerchantInit().merchant[meta.lvKey] || 0;
+  if(lv <= 0) return;
+  /* 與商店訂閱、後院產線共用同一張卡：圖標、消耗、產出、狀態與倒計時不再分行拼接。 */
+  const body = _gardenMerchantLineCardHtml(lineKey, Date.now(), true);
+  openModal({ title: meta.title, body: body });
 }
 
 /* ===== 產線實時刷新定時器（源自 08a-garden-servants.js） ===== */
 function _startMerchantLiveTimer(){
   if(window._merchantLiveTimer) return;
   window._merchantLiveTimer = setInterval(function(){
-    if(typeof _gardenActiveTab === 'undefined' || _gardenActiveTab !== 'merchant') return;
-    const p = document.getElementById('garden-page');
-    if(!p || !p.classList.contains('on')) return;
-    if(typeof _gardenMerchantRefreshUI === 'function') _gardenMerchantRefreshUI();
+    const merchant=document.getElementById('merchant-page'),garden=document.getElementById('garden-page');
+    const merchantOn=!!(merchant&&merchant.classList.contains('on'));
+    const gardenOn=!!(garden&&garden.classList.contains('on')&&typeof _gardenActiveTab!=='undefined'&&_gardenActiveTab==='merchant');
+    if((merchantOn||gardenOn)&&typeof _gardenMerchantRefreshUI==='function')_gardenMerchantRefreshUI();
   }, 1000);
 }
 _startMerchantLiveTimer();

@@ -316,11 +316,18 @@
   }
   function subscriptionPanelHtml(it){
     const sub=subscriptionState(it);if(!sub)return '<div class="mch-trade-empty">產線資料尚未載入</div>';
-    const stateText=sub.lv===0?'未訂閱 · 預覽 Lv.1':(sub.cancelling?'目前 Lv.'+sub.lv+' · 本期結束後停止':'目前 Lv.'+sub.lv+(sub.status&&sub.status.paused?' · 缺資源':' · 運作中'));
+    const cd=typeof _gardenMerchantLineCountdown==='function'?_gardenMerchantLineCountdown(it.subscriptionLine,Date.now()):null;
+    let stateHtml='';
+    if(sub.lv===0)stateHtml='未訂閱 · 預覽 Lv.1';
+    else{
+      const stateText=sub.cancelling?'本期後停止':(sub.status&&sub.status.paused?'缺資源':'運作中');
+      const timeText=cd?(cd.ready?'就緒':cd.remain+' s'):'';
+      stateHtml=(cd?uiStatusDotHtml(cd.tone,stateText):'')+'目前 <span class="r-'+merchantRarityForLevel(sub.lv)+'">Lv.'+sub.lv+'</span> · '+escapeHtml(stateText)+(timeText?' · '+escapeHtml(timeText):'');
+    }
     let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
-      +'<div class="mch-trade-desc">'+escapeHtml(stateText)+'</div></div></div>';
+      +'<div class="mch-trade-desc mch-subscription-status" data-sub-countdown="'+escapeHtml(it.subscriptionLine)+'">'+stateHtml+'</div></div></div>';
     html+='<div class="mch-trade-row"><button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
     return html;
   }
@@ -416,12 +423,12 @@
       const subLevel=sub?(sub.lv?'Lv.'+sub.lv:'未訂閱'):'載入中';
       const subTone=!sub||sub.lv===0||sub.cancelling?'warning':(sub.status&&sub.status.paused?'error':'running');
       html += uiItemCard({
-        id:null, rarity:rarityOf(it), on:(G._merchantSelectedId === it.id), className:(owned?'mch-owned':'')+((it.name||it.id||'').length>10?(owned?' ':'')+'mch-name-long':''),
+        id:null, rarity:(isSub&&sub&&sub.lv>0?merchantRarityForLevel(sub.lv):rarityOf(it)), on:(G._merchantSelectedId === it.id), className:(owned?'mch-owned':'')+((it.name||it.id||'').length>10?(owned?' ':'')+'mch-name-long':''),
         attrs:{'data-mt':it.id,'data-cat':tradeCardCat(it),title:subText},
         nameHtml:escapeHtml(it.name || it.id),
         iconHtml:(typeof _tradeItemIconHtml === 'function') ? _tradeItemIconHtml(it, 40) : '',
         main:{label:isSub?'目前等級':(owned?'已擁有':'價格'),value:isSub?subLevel:(owned?'已擁有':fmtNum(price(it)))},
-        mainHtml:isSub?('<span class="mch-sub-status">'+uiStatusDotHtml(subTone,subText)+escapeHtml(subLevel)+'</span>'):(owned?null:(curIcon+'<span class="mch-price-num">'+fmtNum(price(it))+'</span>')),
+        mainHtml:isSub?(sub?('<span class="mch-sub-status">'+uiStatusDotHtml(subTone,subText)+'<span class="r-'+merchantRarityForLevel(sub.lv)+'">'+escapeHtml(subLevel)+'</span>'+'</span>'):'<span>'+escapeHtml(subLevel)+'</span>'):(owned?null:(curIcon+'<span class="mch-price-num">'+fmtNum(price(it))+'</span>')),
         iconBackground:isSub?SUBSCRIPTION_BG:'',
         fields:[],
         countText:tradeCountText(it)
@@ -736,6 +743,10 @@
   G.merchantShopModel = {
     shop: shop, level: level, addXp: addXp, allItems: allItems, price: price, unlocked: unlocked,
     currencyCount: currencyCount, exchangeCost: exchangeCost, unlockPart: unlockPart, refresh: refresh, exchange: doExchange,
+    refreshSubscription: function(){
+      const it=allItems().find(function(x){return x.id===G._merchantSelectedId;});
+      if(it&&it.subscriptionLine)refreshTradePanel();
+    },
     unlockedParts: function () { return shop().unlockedParts; }
   };
   if (G.PageShell) {

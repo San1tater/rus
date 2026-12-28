@@ -656,7 +656,7 @@ function _openLiquorDetail(){
     list.push({ idx: i, active: hasFarmer && p.enabled !== false, enabled: p.enabled !== false, hasFarmer: hasFarmer });
   }
   var body = "";
-  body += "<div class=\"detail-sub\">\u5171 " + list.length + " \u9593\u84B8\u9945\u5BA4</div>";
+  body += '<div class="detail-sub">共 ' + list.length + ' 間蒸餾室</div>';
   body += "<div class=\"divider\"></div>";
   if(!list.length){
     body += uiEmptyHint('尚未建造蒸餾室');

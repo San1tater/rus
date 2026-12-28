@@ -464,7 +464,7 @@ function uiItemRow(opts){
    類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
 const UI_ITEM_GROUP_DEFS = [
   {id:'weapon',label:uiStaticIconHtml('category-weapon',14)+' 武器'},{id:'armor',label:uiStaticIconHtml('category-armor',14)+' 裝備'},{id:'ammo',label:uiStaticIconHtml('category-ammo',14)+' 彈藥'},
-  {id:'consume',label:uiStaticIconHtml('category-consume',14)+' 消耗品'},{id:'material',label:uiStaticIconHtml('category-material',14)+' 材料'},{id:'seed',label:uiIconHtml('seed',14,'icons/ui/seed.png','seed')+' 種子'},
+  {id:'consume',label:uiStaticIconHtml('category-consume',14)+' 消耗品'},{id:'material',label:uiStaticIconHtml('category-misc',14)+' 材料'},{id:'seed',label:uiIconHtml('seed',14,'icons/ui/seed.png','seed')+' 種子'},
   {id:'crop',label:uiStaticIconHtml('category-crop',14)+' 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:uiStaticIconHtml('category-misc',14)+' 其他'}
 ];
 function uiMergeItemEntries(items){
@@ -481,6 +481,27 @@ function uiMergeItemEntries(items){
     return it.count > 0 && !!(it.name || it.id === 'food' || (it.def && it.def.name) || itemDef(it.id) || SEEDS[it.id] || CROPS[it.id] || (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id]));
   });
 }
+/* 單層物品卡與分類物品報告共用同一張卡，不在產線結算另造列表樣式。 */
+function uiItemCardList(items,opts){
+  opts = opts || {};
+  const list = uiMergeItemEntries(items);
+  list.sort(sortItemEntries);
+  let html = '<div class="ui-cards ui-report-cards">';
+  for(const it of list){
+    const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
+    let iconHtml = it.iconHtml;
+    if(iconHtml == null && it.imgSrc) iconHtml = itemIconImage(it.imgSrc,30);
+    if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
+    if(iconHtml == null && id === 'food') iconHtml = currencyIconHtml('food',30);
+    const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
+    html += uiItemCard({
+      id:id,rarity:it.rarity,name:d?uiItemDisplayName(id,d):itemEntryName(it),iconHtml:iconHtml,
+      count:it.count,countText:it.countText,clickable:clickable,attrs:it.attrs,
+      fields:it.sub?[['說明',it.sub]]:undefined
+    });
+  }
+  return html+'</div>';
+}
 function uiItemGroups(items,opts){
   opts = opts || {};
   const namespace = opts.namespace || 'items', groups = {};
@@ -493,25 +514,11 @@ function uiItemGroups(items,opts){
   for(const def of UI_ITEM_GROUP_DEFS){
     const list = groups[def.id];
     if(!list || !list.length) continue;
-    list.sort(sortItemEntries);
     const key = namespace + '.' + def.id, collapsed = uiCategoryCollapsed(key);
     html += '<section data-ui-group="' + key + '">'
       + uiCategoryHeader(key,def.label,list.length)
-      + '<div data-ui-cat-body' + (collapsed ? ' hidden' : '') + '><div class="ui-cards ui-report-cards">';
-    for(const it of list){
-      const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
-      let iconHtml = it.iconHtml;
-      if(iconHtml == null && it.imgSrc) iconHtml = itemIconImage(it.imgSrc,30);
-      if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
-      if(iconHtml == null && id === 'food') iconHtml = currencyIconHtml('food',30);
-      const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
-      html += uiItemCard({
-        id:id,rarity:it.rarity,name:d?uiItemDisplayName(id,d):itemEntryName(it),iconHtml:iconHtml,
-        count:it.count,countText:it.countText,clickable:clickable,attrs:it.attrs,
-        fields:it.sub?[['說明',it.sub]]:undefined
-      });
-    }
-    html += '</div></div></section>';
+      + '<div data-ui-cat-body' + (collapsed ? ' hidden' : '') + '>'
+      + uiItemCardList(list,opts) + '</div></section>';
   }
   return html;
 }
@@ -1005,7 +1012,7 @@ function openInventory(){
       const g = groups[itemCat(it.id)] || groups.misc;
       g.push(it);
     }
-    const names = { weapon:uiStaticIconHtml('category-weapon',14)+' 武器', armor:uiStaticIconHtml('category-armor',14)+' 裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:uiStaticIconHtml('category-material',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
+    const names = { weapon:uiStaticIconHtml('category-weapon',14)+' 武器', armor:uiStaticIconHtml('category-armor',14)+' 裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:uiStaticIconHtml('category-misc',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
     for(const g in groups){
       const _items = groups[g].filter(function(it){ return !!it.def; });
       if(!_items.length) continue;
@@ -1264,8 +1271,8 @@ function _renderEquipZoneImpl(z2){
       const _stealth = !!(state.preferences && state.preferences.stealthMode);
       const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
       const _stealthIcon = _stealth
-        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16l1 11H3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3M12 2v6M9 5l3 3 3-3"/></svg>'
-        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 19 9-14 5-2-2 5-9 14z"/><path d="m4 15 5 5M3 20l2 2M19 14l3 3M20 10h3"/></svg>';
+        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4c1.8 1 4.2 1 6 0l-1 3c3.2 2 5 5.2 5 9 0 3.5-2.8 6-7 6s-7-2.5-7-6c0-3.8 1.8-7 5-9z" fill="currentColor"/><path d="M9 7c1.8-1 4.2-1 6 0M9 4l6 3M15 4l-6 3" stroke="#17140f"/></svg>'
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5c2-4 10-5 14 0"/><g transform="rotate(18 16 11)"><rect x="12" y="3" width="8" height="16" rx="4"/><circle cx="16" cy="6" r=".8"/></g><g transform="rotate(-18 8 12)"><rect x="4" y="4" width="8" height="16" rx="4" fill="currentColor"/><circle cx="8" cy="12" r="2.2" fill="#17140f" stroke="none"/><path d="m8 9 .5 1.2M10 11l-1 .5M9.5 14 9 13M6 14l1-1" stroke="#17140f"/></g></svg>';
       html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '拾荒' : '襲擊') + '</span></div>';
     }
 

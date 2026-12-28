@@ -293,7 +293,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mrc-cd-row{display:flex;align-items:center;gap:8px;margin:6px 0}
 .mrc-cd-bar{flex:1;height:8px;background:#0e0c0a;border-radius:4px;overflow:hidden;border:1px solid #2a231c}
 .mrc-cd-bar .fill{height:100%;background:linear-gradient(90deg,#8a5f18,var(--c-accent),#ffd680);transition:width .2s linear}
-.mrc-cd-num{font-size:13px;font-weight:bold;color:var(--c-accent);min-width:48px;text-align:right;font-family:Menlo,Consolas,monospace;letter-spacing:.5px}
+.mrc-cd-num{font-size:13px;font-weight:bold;color:var(--c-accent);min-width:48px;text-align:right;font-family:Menlo,Consolas,monospace;letter-spacing:.5px;display:flex;align-items:center;justify-content:flex-end;gap:4px}
 .mrc-cd-off{font-size:10px;color:#5a5040;justify-content:center;margin:4px 0}
 .mrc-sub-btn{transition:background .15s,color .15s}
 .mrc-sub-btn:hover{background:#3a2a15;color:#ffd680}
@@ -325,6 +325,10 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mrc-plan-period{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06);font-size:9px;color:#7f7160;text-align:left}
 .mrc-plan-stop-text{font-size:11px;line-height:1.6;color:#9b8c77}
 .mrc-plan-row.stop{background:#15120f;border-style:dashed}
+.mrc-plan-row[data-rarity="一般"],.mrc-card[data-rarity="一般"]{border-color:#7a6f60}
+.mrc-plan-row[data-rarity="庫存"],.mrc-card[data-rarity="庫存"]{border-color:#4caf50}
+.mrc-plan-row[data-rarity="精品"],.mrc-card[data-rarity="精品"]{border-color:#2196f3}
+.mrc-plan-row[data-rarity="傳奇"],.mrc-card[data-rarity="傳奇"]{border-color:#ffb300}
 .mrc-cur-lv{font-size:11px;color:var(--c-accent);font-weight:bold;padding:4px 10px;border-radius:5px;background:rgba(232,163,61,.08);transition:background .15s}
 .mrc-sub-btn{cursor:pointer;user-select:none;transition:background .15s,color .15s}
 .mrc-sub-btn:hover{background:rgba(232,163,61,.18)!important;color:#ffd680}
@@ -1407,6 +1411,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 /* 交易區：固定在底部、滿寬、固定高度；內容超出就裁掉，不出現滾動條。 */
 .mch-trade{flex:0 0 auto;width:100%;height:128px;overflow:hidden;background:#151210;border:1px solid #2a231c;border-radius:6px;padding:8px}
 .mch-trade-empty{font-size:11px;color:#5a5040;text-align:center;padding:14px 0}
+.mch-subscription-status{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .mch-trade-head{display:flex;align-items:center;gap:8px}
 .mch-transaction{display:flex;align-items:center;gap:10px;min-height:44px}
 .mch-trade-item{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
@@ -1435,7 +1440,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-buy{flex:0 0 auto;width:auto;min-width:0;margin:0 0 0 4px;padding:4px 10px;white-space:nowrap}
 @media(max-width:420px){
   .mch-transaction{gap:6px}.mch-trade-payment{flex-basis:94px}.mch-trade-payment strong{font-size:14px}
-  .mch-trade-arrow{font-size:18px}.mch-trade-desc{display:none}.mch-trade-stats{gap:2px 8px;font-size:10px}
+  .mch-trade-arrow{font-size:18px}.mch-trade-desc{display:none}.mch-trade-desc.mch-subscription-status{display:flex}.mch-trade-stats{gap:2px 8px;font-size:10px}
 }
 .mch-ex-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .mch-ex-b{font-size:10px;padding:3px 6px}

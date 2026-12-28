@@ -289,10 +289,12 @@ function _resetLiveSceneAfterSettlement(now){
   if(window.BTRSupport) window.BTRSupport._simLastTick = now;
 }
 function _resumeLiveSimulation(){
+  /* 聚焦事件本身不是一段離線時間；至少跨過 1 秒才需要世界等效結算。 */
+  const shouldSettle=Date.now()-Math.max(0,state.lastSeen||0)>=1000;
+  let settled=false;
   window._backgroundSimulationTick = true;
   try {
-    /* 回到前景只做一次有上限的等效結算；即時世界從本幀直接接手。 */
-    _settleBackgroundWorld(true);
+    if(shouldSettle)settled=_settleBackgroundWorld(true);
     /* 進行中的後院戰鬥由它自己的固定步長入口補到現在；不可只刪除視覺與會話。 */
     if(window._raidLiveActive && typeof window._raidLiveTick === 'function') window._raidLiveTick(performance.now());
     _closeOfflineReportSession();
@@ -300,9 +302,11 @@ function _resumeLiveSimulation(){
   catch(e){ console.warn('[resume settlement]',e); }
   finally {
     window._backgroundSimulationTick = false;
-    _resetLiveSceneAfterSettlement(performance.now());
+    /* 有補算才重置時鐘；短事件由即時固定步長自然接手，不製造額外停頓。 */
+    if(settled)_resetLiveSceneAfterSettlement(performance.now());
     _scheduleHeroFrame();
   }
+  return settled;
 }
 window._resumeLiveSimulation = _resumeLiveSimulation;
 
@@ -433,7 +437,7 @@ async function init(){
 }
 
 
-init();
+/* 啟動入口統一放在檔尾：離線報告狀態、世界結算與全局介面必須先完成初始化。 */
 
 /* ===== 全局點擊物品詳情 ===== */
 document.addEventListener('click', e => {
@@ -677,7 +681,10 @@ function _offlineCombatAdvance(ev,budgetMs,ex,worldNow){
       const alive=allies.filter(function(a){return a.hp>0&&!a._retreating;});if(!alive.length)break;
       alive.sort(function(x,y){return Math.abs(x.worldX-e.worldX)-Math.abs(y.worldX-e.worldX);});
       _offlineShot(e,alive[0],now);
+      if(allies[0].hp<=0)break;
     }
+    /* 玩家死亡就是本次探索戰鬥失敗；載員存活不得把它改寫成勝利或繼續作戰。 */
+    if(allies[0].hp<=0)break;
     if(!enemies.some(function(e){return e.hp>0;}))break;
     if(!allies.some(function(a){return a.hp>0;}))break;
   }
@@ -692,7 +699,8 @@ function _offlineCombatAdvance(ev,budgetMs,ex,worldNow){
     a.srv.hp=a.hp;
     if(a.hp<=0){a.srv.injuredUntil=worldNow+(now-started)+4*3600*1000;a.srv._injuredDown=true;}
   }
-  const win=!enemies.some(function(e){return e.hp>0;}),loss=!allies.some(function(a){return a.hp>0;});
+  const playerDead=allies[0].hp<=0;
+  const win=!playerDead&&!enemies.some(function(e){return e.hp>0;}),loss=playerDead||!allies.some(function(a){return a.hp>0;});
   return{win:win?true:(loss?false:null),unresolved:!win&&!loss,elapsedMs:now-started,combatNow:now};
 }
 function _offlineAppendMap(ex){
@@ -720,8 +728,13 @@ function _offlineExploreSettle(now,baseTime){
     /* 地圖延伸也算世界步驟，避免大量空路段令恢復長時間占用主執行緒。 */
     if(worldSteps++>=OFFLINE_EVENT_LIMIT){cappedByEvents=true;break;}
     if(state.player.hp<=0){
-      if(now<(state.player.deadUntil||0)){cursor=now;break;}
-      state.player.hp=state.player.maxHp;state.player.armor=state.player.maxArmor;state.player.deadUntil=0;ex.mode='walk';
+      const deadUntil=Math.max(0,state.player.deadUntil||0);
+      if(deadUntil>cursor){
+        if(deadUntil>=now){cursor=now;break;}
+        cursor=deadUntil;
+      }
+      state.player.hp=state.player.maxHp;state.player.armor=state.player.maxArmor;state.player.deadUntil=0;ex.mode='walk';ex.deadUntil=0;
+      if(cursor>=now)break;
     }
     while(state.player.hp>0&&state.player.hp<state.player.maxHp){
       const med=typeof findNextConsumable==='function'?findNextConsumable():null;
@@ -795,7 +808,7 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     if(exploreResult.wins + exploreResult.losses > 0) ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
     if(exploreResult.unresolved > 0) ep.push('未決 ' + fmtNum(exploreResult.unresolved) + ' 次');
     if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
-    if(exploreResult.stealthCount > 0) ep.push('潛行通過 ' + fmtNum(exploreResult.stealthCount) + ' 次');
+    if(exploreResult.stealthCount > 0) ep.push('拾荒通過 ' + fmtNum(exploreResult.stealthCount) + ' 次');
     if(exploreResult.emptyCount > 0) ep.push('無發現 ' + fmtNum(exploreResult.emptyCount) + ' 次');
     if(exploreResult.healCount > 0) ep.push('治療 ' + fmtNum(exploreResult.healCount) + ' 次（恢復 ' + fmtNum(exploreResult.healAmount) + ' 生命）');
     if(exploreResult.items.length > 0){
@@ -818,7 +831,7 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
   }
   if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || (!exploreResult.totalEvents && !exploreResult.totalDist && !exploreResult.healCount))) summary += ' 無探索或建築結算產出。';
   if(exploreResult && exploreResult.cappedByTime) summary += '（探索按 8 小時上限結算）';
-  if(exploreResult && exploreResult.cappedByEvents) summary += '（探索按 300 次事件上限結算）';
+  if(exploreResult && exploreResult.cappedByEvents) summary += '（探索按 300 個世界步驟上限結算）';
   if(pending) summary += '（分批結算中）';
   return summary;
 }
@@ -881,8 +894,8 @@ function offlineSettle(){
   const now = Date.now();
   /* 兼容舊存檔：分批游標已體現在 lastSeen，舊工作本身不再保留。 */
   if(state.offlineWorldJob) delete state.offlineWorldJob;
-  const lastLogTime = state.logs.length ? state.logs[state.logs.length-1].t : 0;
-  const baseTime = Math.max(state.lastSeen||0,lastLogTime);
+  /* lastSeen 是唯一世界時鐘；日誌時間只屬於呈現，不能縮短或延後實際結算區間。 */
+  const baseTime = state.lastSeen||0;
   if(now-baseTime <= 0){state.lastSeen = now;return 0;}
   window._offlineSettlementActive = true;
   try {
@@ -905,5 +918,8 @@ function offlineSettle(){
   }
   return 0;
 }
+
+/* 所有宣告就緒後才讀檔與補算；避免冷啟動離線結算進入 let 的暫時性死區。 */
+init();
 
 

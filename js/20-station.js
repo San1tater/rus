@@ -52,13 +52,13 @@ function _stEnsureStyles(){
     '.st-pass-stat{font-family:monospace;font-size:10px;color:#fff;white-space:nowrap}',
     '.st-passenger-card.cant-go,.st-crew-card.cant-go,.tower-guard-btn.cant-go{filter:grayscale(1);opacity:0.45}',
     '.st-passenger-card.cant-go::after,.st-crew-card.cant-go::after,.tower-guard-btn.cant-go::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px)),linear-gradient(to top left,transparent calc(50% - 0.5px),rgba(255,255,255,0.55) 50%,transparent calc(50% + 0.5px))}',
-    '.st-belt-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#1a1510;border:1px solid #2a231c;border-radius:6px;margin-bottom:4px;font-size:11px;cursor:pointer}',
+    '.st-belt-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#241d16;border:1px solid #2a231c;border-radius:5px;margin-bottom:4px;font-size:11px;cursor:pointer}',
     '.st-belt-name{flex:0 0 auto;color:#e8a33d;font-weight:bold;white-space:nowrap;padding-right:8px}',
     '.st-belt-count{flex:1;text-align:center;color:#a89a85;font-family:monospace;font-size:10px}',
     '.st-belt-preset{flex:0 0 auto;display:flex;align-items:center;gap:4px;color:#7ee07e;font-size:10px}',
     '.st-belt-preset img,.st-main-icon,.st-ammo-cell-hd>img{background:transparent;border:0;border-radius:0;box-sizing:border-box}',
     '.st-belt-preset img{width:32px;height:32px;object-fit:contain;opacity:1;padding:2px}',
-    '.st-main-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#1a1510;border:1px solid #2a231c;border-radius:6px;margin-bottom:4px;font-size:11px;cursor:pointer}',
+    '.st-main-row{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#241d16;border:1px solid #2a231c;border-radius:5px;margin-bottom:4px;font-size:11px;cursor:pointer}',
     '.st-main-name{flex:0 0 auto;color:#e8a33d;font-weight:bold;white-space:nowrap;padding-right:8px}',
     '.st-main-icons{flex:1;display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}',
     '.st-main-icon{position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center;overflow:hidden}',
@@ -104,8 +104,11 @@ function _stEnsureStyles(){
     '.st-pd-grenade-lbl{position:absolute;top:2px;left:3px;z-index:10;pointer-events:none;font-size:9px;color:#fff;background:rgba(0,0,0,.75);padding:0 3px;border-radius:2px;line-height:1.3;font-weight:bold}',
     '.item-row.disabled{opacity:0.45;cursor:not-allowed;pointer-events:none}',
     '.st-main-slider{width:100%;accent-color:#e8a33d;margin:4px 0}',
-    '.st-ammo-cell{padding:6px 8px;background:#1a1510;border:1px solid #2a231c;border-radius:6px;margin-bottom:6px}',
+    '.st-dialog-sub{font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5}',
+    '.st-dialog-sub .st-ammo-total{color:#e8a33d;font-weight:bold}',
+    '.st-ammo-cell{padding:6px 0;background:transparent;border:0;border-radius:0;margin-bottom:6px}',
     '.st-ammo-cell-hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}',
+    '.st-ammo-cell .sub{font-size:9px;color:#7a6f60;line-height:1.4}',
     '.st-ammo-cell-hd img{width:32px;height:32px;object-fit:contain;flex:0 0 auto}',
     '.st-ammo-cell-hd .nm{flex:1;color:#e8a33d;font-weight:bold;font-size:12px}',
     '.st-ammo-cell-hd .cnt{color:#fff;font-family:monospace;font-size:14px;font-weight:bold}',
@@ -692,11 +695,15 @@ function _stOpenRepairDialog(vid, onComplete, onReturn){
   };
 }
 
+function _stAmmoSummaryHtml(max,total){
+  return '<div class="st-dialog-sub">上限 '+fmtNum(max)+' 發 · 已配置 <span class="st-ammo-total" id="st-ammo-total">'+fmtNum(total)+'</span> 發</div>';
+}
+
 function _stPickBelt(vid, wid){
   const a = (state.vehicleAmmo && state.vehicleAmmo[vid] && state.vehicleAmmo[vid][wid]) || null;
   if(!a) return;
   const cur = a.preset || '穿燃';
-  let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">' + wid.toUpperCase() + ' · 彈鏈預設</div>';
+  let body = '<div class="st-dialog-sub">' + wid.toUpperCase() + ' · 彈鏈預設</div>';
   const _descMap = _ST_PRESET_DESC_BY_WID[wid] || null;
   for(const k in _ST_PRESETS){
     if(_descMap && !_descMap[k]) continue;
@@ -734,13 +741,14 @@ function _stOpenAtgmPicker(vid){
   a.max = max;
   if(typeof a.current !== 'number' || a.current < 0) a.current = max;
   a.current = Math.min(max, Math.max(0, a.current));
-  const body = '<div class="st-ammo-cell"><div class="st-ammo-cell-hd">' + _stAtgmIconHtml(ammoId) + '<span class="nm">' + name + '</span><span class="cnt" id="st-atgm-cnt">' + fmtNum(a.current) + ' / ' + fmtNum(max) + '</span></div><div class="sub">' + uiAmmoStatLine(ammoDef) + '</div><input type="range" id="st-atgm-slider" class="st-main-slider" min="0" max="' + max + '" value="' + a.current + '"></div>'
-    + '<button class="btn primary" id="st-atgm-confirm" style="width:100%;margin-top:6px">確認</button>';
+  const body = _stAmmoSummaryHtml(max,a.current)+'<div class="st-ammo-cell"><div class="st-ammo-cell-hd">' + _stAtgmIconHtml(ammoId) + '<span class="nm">' + name + '</span><span class="cnt" id="st-atgm-cnt">' + fmtNum(a.current) + '</span></div><div class="sub">' + uiAmmoStatLine(ammoDef) + '</div><input type="range" id="st-atgm-slider" class="st-main-slider" min="0" max="' + max + '" value="' + a.current + '"></div>'
+    + '<button class="btn primary" id="st-atgm-confirm" style="width:100%;margin-top:8px">確認</button>';
   const bd = openModal({ title: '導彈預設', body: body, onClose: function(){ _stRefresh(); } });
   const slider = bd.querySelector('#st-atgm-slider');
   slider.oninput = function(){
     a.current = Math.max(0, Math.min(max, parseInt(this.value, 10) || 0));
-    bd.querySelector('#st-atgm-cnt').textContent = fmtNum(a.current) + ' / ' + fmtNum(max);
+    bd.querySelector('#st-atgm-cnt').textContent = fmtNum(a.current);
+    bd.querySelector('#st-ammo-total').textContent = fmtNum(a.current);
   };
   slider.onchange = function(){ save(); };
   bd.querySelector('#st-atgm-confirm').onclick = function(){ save();closeModal();_stRefresh(); };
@@ -779,7 +787,7 @@ function _stOpenMainAmmoPicker(vid, wid, onClose){
     const _validIdsR = defs.map(function(x){ return x.id; });
     let total = 0;
     for(const k in srcR){ if(_validIdsR.indexOf(k) >= 0) total += (srcR[k] || 0); }
-    let h = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">上限 ' + fmtNum(mr) + ' 發 · 已配置 <span id="st-ammo-total" style="color:#e8a33d;font-weight:bold">' + fmtNum(total) + '</span> 發</div>';
+    let h = _stAmmoSummaryHtml(mr,total);
     for(let i = 0; i < defs.length; i++){
       const d = defs[i];
       const srcS = a.presetBreakdown || a.breakdown;
