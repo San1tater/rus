@@ -412,7 +412,7 @@ function closeControlCenter(){
 function openPreference(){
   const p = state.preferences;
   let body = '';
-  body += rarityPolicyBlockHTML('exp', '🎯 探索模式彈藥', p.ammoExplore, true);
+  body += rarityPolicyBlockHTML('exp', uiStaticIconHtml('talent-gunner-mastery',14) + ' 探索模式彈藥', p.ammoExplore, true);
   body += rarityPolicyBlockHTML('texp', uiIconHtml('grenade',16,'icons/ui/grenade.png','ui') + ' 探索模式手雷', p.throwableExplore, true);
   const bd = openModal({title:'偏好設定', body});
   _bindPrefEvents(bd);
@@ -675,8 +675,8 @@ function renderBase(){
   $$('.cell',z1).forEach(c=>{c.onclick=()=>onBuildCell(parseInt(c.dataset.i));});
   z2.innerHTML=
     '<div class="subnav">' +
-      '<div class="subnav-tab on" data-tab="stats">📊 統計</div>' +
-      '<div class="subnav-tab" data-tab="room">🚪 房間</div>' +
+      '<div class="subnav-tab on" data-tab="stats">' + uiStaticIconHtml('stats',14) + ' 統計</div>' +
+      '<div class="subnav-tab" data-tab="room">' + uiStaticIconHtml('room',14) + ' 房間</div>' +
     '</div>' +
     '<div class="subnav-body" id="subnav-body">' +
       renderBaseStats() +
@@ -739,14 +739,14 @@ function renderRegionArea(z3){
   const _ra=z3.querySelector('.region-area');
   if(_ra) _regionScrollPos=_ra.scrollTop;
   ensureAtLeastOneRegion();
-  let html='<div class="z3-head"><div class="z3-title">🗺️ 探索區域</div></div>' +
+  let html='<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('nav-explore',14) + ' 探索區域</div></div>' +
     '<div class="region-area">';
   const _baseKeys=['廢棄工廠','廢棄實驗室','郊區公路','輻射沼澤','廢土核心'];
   for(const baseName of _baseKeys){
     const r1=REGIONS[baseName];
     if(!r1)continue;
     if(r1.needUnlock && !state.unlockedRegions.includes(baseName)){
-      html+='<div class="reg-item locked" style="opacity:.45;cursor:not-allowed"><div class="ri"><div class="rn">🔒 '+r1.name+'</div><div class="rd" style="color:#e05252">'+(r1.unlockHint||'未解鎖')+'</div></div></div>';
+      html+='<div class="reg-item locked" style="opacity:.45;cursor:not-allowed"><div class="ri"><div class="rn">' + uiStaticIconHtml('lock',14) + ' '+r1.name+'</div><div class="rd" style="color:#e05252">'+(r1.unlockHint||'未解鎖')+'</div></div></div>';
       continue;
     }
     const iiName=baseName+'II';
@@ -758,7 +758,7 @@ function renderRegionArea(z3){
       '<div class="ri"><div class="rn">'+r1.name+'</div></div>' +
       '<div class="tier-selector">' +
         '<div class="tier-btn '+(selTier===1?'on':'')+'" data-key="'+baseName+'" data-tier="1">I</div>' +
-        (t2Exists?'<div class="tier-btn '+(selTier===2?'on':'')+' '+(t2Unlocked?'':'locked')+'" data-key="'+baseName+'" data-tier="2">'+(t2Unlocked?'II':'🔒')+'</div>':'') +
+        (t2Exists?'<div class="tier-btn '+(selTier===2?'on':'')+' '+(t2Unlocked?'':'locked')+'" data-key="'+baseName+'" data-tier="2">'+(t2Unlocked?'II':uiStaticIconHtml('lock',14))+'</div>':'') +
       '</div>' +
     '</div>';
   }
@@ -833,7 +833,7 @@ function onBuildCell(i){
     const costText=[];
     for(const [k,v] of Object.entries(b.cost)){const have=materialEquivalent(k);costText.push(MATERIALS[k].name+' '+have+'/'+v);}
     let prereqHtml = '';
-    if(needGarage) prereqHtml = '<div class="sub" style="color:#e05252">⚠ 需先建造車場</div>';
+    if(needGarage) prereqHtml = '<div class="sub" style="color:#e05252">需先建造車場</div>';
     body+=uiItemRow({
       id:null, nameHtml:escapeHtml(b.name), className:needGarage ? 'disabled' : '',
       attrs:{'data-bid':bid},
@@ -863,7 +863,8 @@ function onBuildCell(i){
 
 /* 商人詳情：與其他建築同一結構（當前效果／升級後／升級需求），另給「進入商店」。 */
 function openMerchantDetail(i){
-  const slot=state.base.slots[i];
+  /* 商人是固定建築，部分存檔不會在 slots[1] 保存實體；不能因此拒絕開啟詳情。 */
+  const slot=state.base.slots[i] || (i===1 ? {id:'merchant',lv:(state.merchantShop&&state.merchantShop.lv)||1} : null);
   if(!slot) return;
   const MS=(typeof window.MerchantShop!=='undefined')?window.MerchantShop:null;
   const lv=(state.merchantShop&&state.merchantShop.lv)||1;
@@ -946,12 +947,12 @@ function _wkEnsureStyles(){
     '.wk-x{font-size:14px;color:#fff;padding:4px 10px;background:#6a2a2a;border-radius:5px;cursor:pointer;margin-left:auto;font-weight:bold}',
     '.wk-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:hidden}',
     '.wk-showcase{flex:0 0 22vh;background:#1a1510 url("icons/workbench/workbench_bg.png") center/cover no-repeat;border:2px solid #2a231c;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;min-height:0;overflow:hidden;padding:6px;box-sizing:border-box;transition:border-color 0.15s}',
-    
+
     '.wk-showcase img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}',
     '.wk-showcase .wname{position:absolute;top:5px;left:7px;font-size:13px;font-weight:bold;background:rgba(14,12,10,0.78);padding:3px 10px;border-radius:4px;pointer-events:none;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.wk-showcase .switch{position:absolute;bottom:5px;right:7px;font-size:10px;color:#a89a85;background:rgba(14,12,10,0.78);padding:2px 8px;border-radius:4px;pointer-events:none}',
     '.wk-showcase.empty{cursor:default;justify-content:center;color:#5a5040;font-size:12px;border-color:#2a231c !important}',
-    
+
     '.wk-slots{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}',
     '.wk-slot{background:#1a1510;border:1.5px solid #3a2f25;border-radius:6px;padding:8px 4px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;text-align:center}',
     '.wk-slot:hover{border-color:#8a5f18}',
@@ -1173,7 +1174,7 @@ function _wkCalcStats(baseId, draftMag, draftScope, draftGrip){
   }
 
   var html = '';
-  html += '<div class="wk-header"><div class="wk-title">🛠 工作台 · Lv.' + wbLv + '</div><div class="wk-x" id="wk-close">✕</div></div>';
+  html += '<div class="wk-header"><div class="wk-title">' + uiStaticIconHtml('workbench',16) + ' 工作台 · Lv.' + wbLv + '</div><div class="wk-x" id="wk-close">✕</div></div>';
   html += '<div class="wk-main">';
 
   if(!s.selectedBaseId){

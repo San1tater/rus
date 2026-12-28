@@ -421,7 +421,7 @@ function uiItemSlot(opts){
   const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
   const bg = id ? rarityBg(rar) : '';
   let inner = '<div class="st-pd-slot-lbl">' + escapeHtml(String(opts.label || '')) + '</div>';
-  if(opts.locked) inner += '<div class="st-pd-slot-icon empty">🔒</div>';
+  if(opts.locked) inner += '<div class="st-pd-slot-icon empty">' + uiStaticIconHtml('lock',18) + '</div>';
   else if(id) inner += '<div class="st-pd-slot-icon ui-fit-box" style="background:' + bg + '">' + uiFitIconMarkup(id,null,60) + '</div>';
   else inner += '<div class="st-pd-slot-icon empty">＋</div>';
   if(opts.countText) inner += '<div class="st-pd-slot-wt">' + escapeHtml(String(opts.countText)) + '</div>';
@@ -442,7 +442,9 @@ function uiItemRow(opts){
   const attrText = Object.keys(attrs).map(function(k){ return ' ' + k + '="' + escapeHtml(String(attrs[k])) + '"'; }).join('');
   const icon = uiFitIconMarkup(id,opts.iconHtml,30);
   const background = opts.iconBackground === false ? '' : (opts.iconBackground || rarityBg(rarity));
-  const iconStyle = background ? ' style="background:' + escapeHtml(background) + '"' : '';
+  const iconStyle = opts.iconBackground === false
+    ? ' style="background:transparent;border:0;border-radius:0"'
+    : (background ? ' style="background:' + escapeHtml(background) + '"' : '');
   const name = opts.name != null ? opts.name : uiItemDisplayName(id,def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
   const sub = opts.sub != null ? opts.sub : uiItemFieldsText(id, def, opts);
@@ -461,9 +463,9 @@ function uiItemRow(opts){
 /* 物品報告共用模型：合併、分類、排序、收合與詳情返回只實現一次。
    類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
 const UI_ITEM_GROUP_DEFS = [
-  {id:'weapon',label:'⚔️ 武器'},{id:'armor',label:'🛡️ 裝備'},{id:'ammo',label:'🔫 彈藥'},
-  {id:'consume',label:'💊 消耗品'},{id:'material',label:itemIcon('screws',14)+' 材料'},{id:'seed',label:'🌰 種子'},
-  {id:'crop',label:'🌾 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:'📦 其他'}
+  {id:'weapon',label:uiStaticIconHtml('category-weapon',14)+' 武器'},{id:'armor',label:uiStaticIconHtml('category-armor',14)+' 裝備'},{id:'ammo',label:uiStaticIconHtml('category-ammo',14)+' 彈藥'},
+  {id:'consume',label:uiStaticIconHtml('category-consume',14)+' 消耗品'},{id:'material',label:itemIcon('screws',14)+' 材料'},{id:'seed',label:uiIconHtml('seed',14,'icons/ui/seed.png','seed')+' 種子'},
+  {id:'crop',label:uiStaticIconHtml('category-crop',14)+' 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:uiStaticIconHtml('category-misc',14)+' 其他'}
 ];
 function uiMergeItemEntries(items){
   const merged = {};
@@ -733,12 +735,16 @@ function openSlotDetail(slot){
     const invalid = removeInvalidInventoryItems();
     const merged = consolidateInventoryDuplicates();
     const sync = _sanitizeState();
+    const legacyCleared = _stripLegacyEmojiLogs();
     save();
-    if(!rpt && !invalid.length && !merged.length && !sync.removed.length && !sync.fixed.length){
+    if(!rpt && !invalid.length && !merged.length && !sync.removed.length && !sync.fixed.length && !legacyCleared){
       rpt = '<div class="empty-hint">背包乾淨，無需整理</div>';
     } else {
+      if(legacyCleared){
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">清除舊圖形符號 ' + legacyCleared + ' 處</div>';
+      }
       if(invalid.length){
-        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">🗑️ 移除無效物品 ' + invalid.length + ' 項</div>';
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">' + uiStaticIconHtml('trash',14) + ' 移除無效物品 ' + invalid.length + ' 項</div>';
         /* 無效物品的內部 ID 不展示；類別與總數已足夠說明整理結果。 */
       }
       if(sync.removed.length){
@@ -748,7 +754,7 @@ function openSlotDetail(slot){
         rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">同步修正資料 ' + sync.fixed.length + ' 項</div>';
       }
       if(merged.length){
-        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">🔀 合併重複物品 ' + merged.length + ' 項</div>';
+        rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-top:10px;margin-bottom:6px">' + uiStaticIconHtml('merge',14) + ' 合併重複物品 ' + merged.length + ' 項</div>';
         for(const it of merged){
           const name = itemEntryName(it);
           rpt += '<div style="font-size:10px;color:#a89a85;margin-bottom:2px;display:flex;align-items:center;gap:5px">' + uiItemIconBadge(it.id,it.rar,20) + '<span>' + escapeHtml(name) + ' ×' + fmtNum(it.cnt) + ' 已分解為材料</span></div>';
@@ -956,6 +962,32 @@ function openEquipmentCompare(slot, newId, newRarity, onConfirm, onCancel){
 };;
 }
 
+/* 舊存檔的圖形符號只在玩家主動整理背包時清除，不做載入遷移。 */
+function _stripLegacyEmojiLogs(){
+  let changed = 0;
+  function clean(value){
+    if(typeof value === 'string'){
+      const next = stripLegacyEmojiText(value);
+      if(next !== value) changed++;
+      return next;
+    }
+    if(Array.isArray(value)){
+      for(let i = 0; i < value.length; i++) value[i] = clean(value[i]);
+      return value;
+    }
+    if(value && typeof value === 'object'){
+      for(const key in value) value[key] = clean(value[key]);
+    }
+    return value;
+  }
+  if(Array.isArray(state.logs)) clean(state.logs);
+  if(state.garden){
+    if(Array.isArray(state.garden.log)) clean(state.garden.log);
+    if(Array.isArray(state.garden.battleLog)) clean(state.garden.battleLog);
+  }
+  return changed;
+}
+
 /* ============== 倉庫 ============== */
 function openInventory(){
   const list = invList().sort(function(a, b){
@@ -973,7 +1005,7 @@ function openInventory(){
       const g = groups[itemCat(it.id)] || groups.misc;
       g.push(it);
     }
-    const names = { weapon:'⚔️ 武器', armor:'🛡️ 裝備', ammo:'🔫 彈藥', consume:'💊 消耗品', material:itemIcon('screws',14)+' 材料', misc:'📦 其他' };
+    const names = { weapon:uiStaticIconHtml('category-weapon',14)+' 武器', armor:uiStaticIconHtml('category-armor',14)+' 裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:itemIcon('screws',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
     for(const g in groups){
       const _items = groups[g].filter(function(it){ return !!it.def; });
       if(!_items.length) continue;
@@ -1141,10 +1173,10 @@ function _renderEquipZoneImpl(z2){
         if(typeof _radioGetStatus !== 'function') return;
         const _st = _radioGetStatus();
         let _txt, _cls;
-        if(_st.state === 'cooldown'){ _txt = '📻 ' + _st.remain + ' s'; _cls = 'radio-btn cooldown'; }
-        else if(_st.state === 'empty'){ _txt = '📻 用盡'; _cls = 'radio-btn empty'; }
-        else { _txt = '📻 ' + _st.uses; _cls = 'radio-btn ready'; }
-        _rb.textContent = _txt;
+        if(_st.state === 'cooldown'){ _txt = uiStaticIconHtml('radio',14) + ' ' + _st.remain + ' s'; _cls = 'radio-btn cooldown'; }
+        else if(_st.state === 'empty'){ _txt = uiStaticIconHtml('radio',14) + ' 用盡'; _cls = 'radio-btn empty'; }
+        else { _txt = uiStaticIconHtml('radio',14) + ' ' + _st.uses; _cls = 'radio-btn ready'; }
+        _rb.innerHTML = _txt;
         _rb.className = _cls;
         _rb.setAttribute('data-state', _st.state);
       }, 1000);
@@ -1242,13 +1274,13 @@ function _renderEquipZoneImpl(z2){
     const _statFont = Math.max(9, fontSize);
     html += '<div class="player-stat-panel" style="left:' + colX[0] + 'px;top:' + rowY[0] + 'px;width:' + cellSize + 'px;height:' + statH + 'px;font-size:' + _statFont + 'px;text-align:right;display:flex;flex-direction:column;justify-content:space-around;padding:4px 6px">'
       + '<div class="row lv-row" style="justify-content:flex-end"><b class="lv-v">Lv.' + state.player.level + '</b></div>'
-      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>❤️</span><b class="hp-v">' + _fmt(state.player.hp) + '</b></span><b class="hp-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxHp) + '</b></div>'
-      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>🛡️</span><b class="ap-v">' + _fmt(state.player.armor) + '</b></span><b class="ap-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxArmor) + '</b></div>'
+      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>' + uiStaticIconHtml('hp',14) + '</span><b class="hp-v">' + _fmt(state.player.hp) + '</b></span><b class="hp-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxHp) + '</b></div>'
+      + '<div class="row" style="justify-content:flex-end"><span class="stat-pair"><span>' + uiStaticIconHtml('armor-stat',14) + '</span><b class="ap-v">' + _fmt(state.player.armor) + '</b></span><b class="ap-m" style="color:#7a6f60">/ ' + _fmt(state.player.maxArmor) + '</b></div>'
       + '</div>';
 
     const wt = getTotalWeight();
     html += '<div class="weight-display" style="left:' + colX[0] + 'px;top:' + rowY[3] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + Math.max(9, fontSize) + 'px">'
-      + '<div>⚖️ <b style="color:' + getWeightColor(wt) + '">' + Math.round(wt) + ' kg</b></div>'
+      + '<div>' + uiStaticIconHtml('weight',14) + ' <b style="color:' + getWeightColor(wt) + '">' + Math.round(wt) + ' kg</b></div>'
       + '<div><b id="speed-display">' + ((typeof window._calcSpeedDisplay === 'function') ? window._calcSpeedDisplay().toFixed(1) : '1.4') + ' m/s</b></div>'
       + '</div>';
 
@@ -1257,7 +1289,7 @@ function _renderEquipZoneImpl(z2){
       if(currentTab === 'combat'){
         const _mode = state.preferences.bossMode || 'challenge';
         const _label = _mode === 'challenge' ? '挑戰' : '掃蕩';
-        html += '<div class="radio-btn" id="radio-btn" data-mode="' + _mode + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">📻 ' + _label + '</div>';
+        html += '<div class="radio-btn" id="radio-btn" data-mode="' + _mode + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">' + uiStaticIconHtml('radio',14) + ' ' + _label + '</div>';
       } else {
         const _st = (typeof _radioGetStatus === 'function') ? _radioGetStatus() : { state: 'empty', uses: 0 };
         let _radioLabel = '';
@@ -1265,7 +1297,7 @@ function _renderEquipZoneImpl(z2){
         if(_st.state === 'cooldown'){ _radioLabel = _st.remain + ' s'; _radioCls = 'cooldown'; }
         else if(_st.state === 'empty'){ _radioLabel = '用盡'; _radioCls = 'empty'; }
         else { _radioLabel = String(_st.uses); _radioCls = 'ready'; }
-        html += '<div class="radio-btn ' + _radioCls + '" id="radio-btn" data-state="' + _st.state + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">📻 ' + _radioLabel + '</div>';
+        html += '<div class="radio-btn ' + _radioCls + '" id="radio-btn" data-state="' + _st.state + '" style="left:' + colX[0] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:' + fontSize + 'px">' + uiStaticIconHtml('radio',14) + ' ' + _radioLabel + '</div>';
       }
     }
 

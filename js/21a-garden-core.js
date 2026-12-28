@@ -94,9 +94,9 @@ function _openApplySpecificSoilDialog(idx){
 /* ===== 花園頁面骨架 ===== */
 
 var GARDEN_TABS = window.GARDEN_TABS = [
-  { id: 'log',      label: '📜 日誌' },
-  { id: 'storage',  label: '📦 儲備' },
-  { id: 'servant',  label: '👤 僕人' },
+  { id: 'log',      label: uiStaticIconHtml('log',14) + ' 日誌' },
+  { id: 'storage',  label: uiStaticIconHtml('category-misc',14) + ' 儲備' },
+  { id: 'servant',  label: uiStaticIconHtml('servant',14) + ' 僕人' },
   ];
 
 var _gardenActiveTab = window._gardenActiveTab = 'storage';
@@ -346,7 +346,7 @@ function _gardenCropStatus(plot, now){
   if(!seed) return null;
   const cropDef = CROPS[seed.cropId];
   if(!cropDef) return null;
-  const base = { seedId: c.seedId, cropId: seed.cropId, cropName: cropDef.name, cropIcon: cropDef.icon, rarity: c.rarity };
+  const base = { seedId: c.seedId, cropId: seed.cropId, cropName: cropDef.name, rarity: c.rarity };
   if(c.cleanupUntil && c.cleanupUntil > 0){
     return Object.assign({}, base, { status: 'cleaning', remaining: Math.max(0, Math.ceil((c.cleanupUntil - now) / 1000)) });
   }
@@ -385,8 +385,8 @@ function renderGardenGrid(){
         if(st.status === 'growing'){ icon = cropStageImgHtml(st.cropId, 'sprout', 52); lbl = st.remaining + ' s'; }
         else if(st.status === 'mature'){ icon = cropStageImgHtml(st.cropId, 'mature', 52); lbl = '成熟'; extraCls = ' mature'; }
         else if(st.status === 'rotten'){ icon = cropStageImgHtml(st.cropId, 'rotten', 52); lbl = '腐爛'; extraCls = ' rotten'; }
-        else if(st.status === 'cleaning'){ icon = '🧹'; lbl = st.remaining + ' s'; extraCls = ' cleaning'; }
-        html += '<div class="gp-plot built has-crop' + extraCls + '" data-type="' + plot.type + '" data-idx="' + i + '">' + (plot.fertilized ? '<div class="gp-fert-mark">💩</div>' : '') + '<div class="gp-plot-icon">' + icon + '</div><div class="gp-plot-lbl">' + lbl + '</div></div>';
+        else if(st.status === 'cleaning'){ icon = uiStaticIconHtml('cleaning',52); lbl = st.remaining + ' s'; extraCls = ' cleaning'; }
+        html += '<div class="gp-plot built has-crop' + extraCls + '" data-type="' + plot.type + '" data-idx="' + i + '">' + (plot.fertilized ? '<div class="gp-fert-mark">' + uiStaticIconHtml('fertilized',14) + '</div>' : '') + '<div class="gp-plot-icon">' + icon + '</div><div class="gp-plot-lbl">' + lbl + '</div></div>';
       } else if(isSoil || t.bg){
         html += '<div class="gp-plot built" data-type="' + plot.type + '" data-idx="' + i + '"><div class="gp-plot-lbl">' + t.name + '</div></div>';
       } else {
@@ -621,14 +621,14 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
     const _seed = SEEDS[_c.seedId];
     if(!_seed) return { text: '', color: '#a89a85' };
     if(_c.cleanupUntil && _c.cleanupUntil > 0){
-      return { text: '🧹 清理中 · 剩 ' + Math.max(0, Math.ceil((_c.cleanupUntil - _now) / 1000)) + ' s', color: '#a89a85' };
+      return { text: uiStaticIconHtml('cleaning',12) + ' 清理中 · 剩 ' + Math.max(0, Math.ceil((_c.cleanupUntil - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     if(_now < _c.matureAt){
-      return { text: '🌱 生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' s', color: '#a89a85' };
+      return { text: '<span style="display:inline-flex;width:12px;height:12px;vertical-align:middle">' + cropStageImgHtml(st.cropId,'sprout',12) + '</span> 生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     const _rottenAt = _c.matureAt + _seed.rotMs;
-    if(_now < _rottenAt) return { text: '✅ 已成熟', color: '#4caf50' };
-    return { text: '🥀 已腐爛', color: '#e05252' };
+    if(_now < _rottenAt) return { text: '已成熟', color: '#4caf50' };
+    return { text: '<span style="display:inline-flex;width:12px;height:12px;vertical-align:middle">' + cropStageImgHtml(st.cropId,'rotten',12) + '</span> 已腐爛', color: '#e05252' };
   }
   const _st0 = _calcStatus();
   let body = '';
@@ -839,12 +839,12 @@ function renderGardenStorage(box){
 /* ===== 僕人 ===== */
 /* ===== 僕人工作狀態判定 ===== */
 
-/* 僕人卡片左上角徽章：車站編組 = 🚂（20-station.js 標題同源）；後院工作 = 🌱（tabbar 同源）。
+/* 僕人卡片左上角徽章：車站編組與後院工作分別使用正式 PNG。
    車站優先（已編組即不在後院執勤）。判定重用既有 _isServantInStation。 */
 function _srvBadge(s){
   if(!s || !s.id) return '';
-  if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) return '🚂';
-  if(Array.isArray(s.assignedPlots) && s.assignedPlots.length) return '🌱';
+  if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) return uiStaticIconHtml('station-assigned',12);
+  if(Array.isArray(s.assignedPlots) && s.assignedPlots.length) return uiStaticIconHtml('working',12);
   return '';
 }
 
@@ -892,7 +892,7 @@ function openGardenStorageDetail(id, rarity){
     const yieldBase = Math.max(1, Math.round(def.baseYield * (RARITY_MULT[rarity] || 1)));
     const _fv = cropFoodValue(def.cropId, rarity);
     body += uiStatLine('類型','種子');
-    body += uiStatLine('對應作物',cropDef ? cropDef.icon + ' ' + cropDef.name : '—');
+    body += uiStatLine('對應作物',cropDef ? itemIcon(def.cropId,16) + ' ' + cropDef.name : '—');
     body += uiStatLine('生長時間',Math.round(def.growMs / 1000) + ' s');
     body += uiStatLine('收穫量','約 ' + fmtNum(yieldBase));
     body += uiStatLine('成熟後腐爛',Math.round(def.rotMs / 1000) + ' s');

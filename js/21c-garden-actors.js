@@ -1015,15 +1015,25 @@ ctx.restore();
 ctx.restore();
 const _showIcon = !_isDown && ((a.state === 'lazy' || a.state === 'rest') || (a.state === 'surrender' && window._raidLiveActive));
 if(_showIcon){
-ctx.save();
-ctx.font = 'bold 13px -apple-system, sans-serif';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'bottom';
-ctx.shadowColor = '#000';
-ctx.shadowBlur = 3;
-ctx.fillStyle = '#e8a33d';
-ctx.fillText(a.state === 'surrender' ? '🙌' : '💤', a.x + GARDEN_CHAR_PX * 0.40, a.y - GARDEN_CHAR_PX * 1.15);
-ctx.restore();
+const _statusKey = a.state === 'surrender' ? 'surrender' : 'resting';
+const _statusPath = 'icons/garden/ui/' + _statusKey + '.png';
+const _statusStore = window._gardenStatusPngs || (window._gardenStatusPngs = {});
+let _statusImg = _statusStore[_statusKey];
+if(!_statusImg){
+  _statusImg = new Image();
+  _statusImg.src = _statusPath + assetSuffix(_statusPath);
+  _statusStore[_statusKey] = _statusImg;
+}
+if(_statusImg.complete && _statusImg.naturalWidth > 0){
+  const _iconSize = 14;
+  const _iconX = a.x + GARDEN_CHAR_PX * 0.40;
+  const _iconY = a.y - GARDEN_CHAR_PX * 1.15;
+  ctx.save();
+  ctx.shadowColor = '#000';
+  ctx.shadowBlur = 3;
+  ctx.drawImage(_statusImg, _iconX - _iconSize / 2, _iconY - _iconSize, _iconSize, _iconSize);
+  ctx.restore();
+}
 }
 }
 }

@@ -85,7 +85,7 @@ function _openBattleLogDetail(entry){
   /* rev-fix-raid-battleLog: 新格式 entry.summary，舊格式 entry 本身 */
   const _s = entry.summary || entry;
   const win = entry.win;
-  let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?'⚔️ 勝利':'💀 失敗') + '</div>';
+  let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?uiStaticIconHtml('nav-combat',18)+' 勝利':uiStaticIconHtml('skull',18)+' 失敗') + '</div>';
   body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
   body += uiStatLine(_s.durationMs ? '時長' : '回合',_s.durationMs ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' s' : (_s.rounds || 0));
   body += uiStatLine('存活守衛',fmtNum(_s.guardAlive || 0) + ' / ' + fmtNum(_s.guardTotal || 0));
@@ -144,7 +144,7 @@ function _gardenBattleStatusHtml(status, includeStatusTime){
 }
 function _gardenBattleSummaryHtml(entry, index){
   const sum = entry.summary;
-      const text = (entry.win ? '⚔️ 防禦成功' : '💀 後院失守') + ' · ' + (entry.region || '')
+      const text = (entry.win ? uiStaticIconHtml('nav-combat',14)+' 防禦成功' : uiStaticIconHtml('skull',14)+' 後院失守') + ' · ' + (entry.region || '')
     + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
   const time = _gardenLogTime(entry.t);
   return '<div class="garden-log-line raid-log-summary" data-battle-idx="' + index + '" data-battle-id="' + entry.logId

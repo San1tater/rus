@@ -49,23 +49,14 @@ async function renderCurrentTab(options){
   if(window.SceneFX)SceneFX.activate(currentTab);
   const scene=document.getElementById('zone1');
   const resume=!!(options&&options.resume);
-  if(currentTab === 'explore' && !resume){
-    const region=_effectiveExploreRegion();
-    await _preloadExploreRegionRoutes(region);
-    const latest=_effectiveExploreRegion();
-    if(latest!==region)await _preloadExploreRegionRoutes(latest);
-  }
   if(currentTab === 'explore') renderExplore();
   else if(currentTab === 'combat') renderCombat();
   else if(currentTab === 'base') renderBase();
   if(scene)scene.style.visibility='';
   if(!resume) _applySceneFadeIn();
-  /* 前景恢復不能等地圖下載：先還原三區與操作，背景補齊後只更新目前路線。 */
-  if(resume && currentTab === 'explore'){
-    const region=_effectiveExploreRegion();
-    _preloadExploreRegionRoutes(region).then(function(){
-      if(currentTab==='explore' && _effectiveExploreRegion()===region) renderExplore();
-    }).catch(function(e){ console.warn('[resume assets]',e); });
+  /* 預載只負責補資源；STRATA 的 onload 會自行令快取失效，不在這裡重複渲染。 */
+  if(currentTab === 'explore'){
+    _preloadExploreRegionRoutes(_effectiveExploreRegion()).catch(function(e){ console.warn('[resume assets]',e); });
   }
 }
 
@@ -183,6 +174,16 @@ function updatePlayerStatPanel(){
 
 /* ===== 主循環 ===== */
 window._vehicleFrameDriven = true;
+/* rAF 可能在背景中永久停止；用唯一待處理幀保證前景可重新啟動且不會叠成多條循環。 */
+let _heroFramePending = false;
+function _scheduleHeroFrame(){
+  if(_heroFramePending || document.hidden || window._backgroundSimulationTick) return;
+  _heroFramePending = true;
+  requestAnimationFrame(function(now){
+    _heroFramePending = false;
+    if(!document.hidden && !window._backgroundSimulationTick) heroLoop(now);
+  });
+}
 /* 探索世界更新後，由戰鬥模組的共同動畫入口讀取玩家實際世界位移。 */
 window._tickHeroWalkSwitch = function(now){
   if(typeof _updatePAnim === 'function') _updatePAnim(now);
@@ -194,7 +195,7 @@ function heroLoop(now, fixedDt){
     try {
       _advanceSimulation(now,heroLoop,'_lastTick',50,function(stepNow,stepDt){ heroLoop(stepNow,stepDt); });
     } finally { heroLoop._simDriving=false; }
-    if(!window._backgroundSimulationTick)requestAnimationFrame(heroLoop);
+    if(!window._backgroundSimulationTick)_scheduleHeroFrame();
     return;
   }
   /* 先完成本幀世界更新，再以實際位移決定動畫，最後推進幀號與繪製。 */
@@ -227,7 +228,7 @@ function heroLoop(now, fixedDt){
   }
   /* 最外層統一排程，避免背景補算產生多重 rAF。 */
 }
-requestAnimationFrame(heroLoop);
+_scheduleHeroFrame();
 
 function _backgroundWorldDue(force){
   const last = state.lastSeen || 0;
@@ -303,6 +304,7 @@ function _resumeLiveSimulation(){
   finally {
     window._backgroundSimulationTick = false;
     _resetLiveSceneAfterSettlement(performance.now());
+    _scheduleHeroFrame();
   }
 }
 window._resumeLiveSimulation = _resumeLiveSimulation;
@@ -317,17 +319,28 @@ window.addEventListener('resize', () => {
   }
 });
 
-document.addEventListener('visibilitychange', () => {
-  if(document.hidden){ save(); }
-  else {
+/* 可見性、聚焦與 BFCache 還原共用一次微任務恢復；連續事件不重複結算或重建。 */
+let _foregroundRecoveryQueued = false;
+function _recoverForeground(){
+  if(document.hidden || _foregroundRecoveryQueued) return;
+  _foregroundRecoveryQueued = true;
+  Promise.resolve().then(function(){
+    _foregroundRecoveryQueued = false;
+    if(document.hidden) return;
     /* 最後一個不足 60 秒的區間也由同一 offlineSettle 補齊。 */
     _resumeLiveSimulation();
     refreshPlayerStats();
     save();
     renderCurrentTab({resume:true});
     _restoreSupportWorldState();
-  }
+  }).catch(function(e){ console.warn('[foreground recovery]',e); });
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden) save();
+  else _recoverForeground();
 });
+window.addEventListener('focus',_recoverForeground);
+window.addEventListener('pageshow',_recoverForeground);
 window.addEventListener('beforeunload', function(){
   if(window._backgroundSimulationWorker){
     window._backgroundSimulationWorker.terminate();
@@ -372,11 +385,11 @@ async function init(){
   else if(!state.activeRegion || _pool.indexOf(state.activeRegion)<0) state.activeRegion = _pool[Math.floor(Math.random()*_pool.length)];
   _effectiveExploreRegion();
   save();
-  if(window.AssetStore)await window.AssetStore.ready;
-  if(window.preloadHealingIcons)await window.preloadHealingIcons();
-  if(typeof state.activeRegion==='string')await _preloadExploreRegionRoutes(state.activeRegion);
+  /* 先建立首屏三區；AssetStore、治療圖標與地圖資源全部在顯示後補齊。 */
   await renderCurrentTab();
   _restoreSupportWorldState();
+  if(window.AssetStore)await window.AssetStore.ready;
+  if(window.preloadHealingIcons)await window.preloadHealingIcons();
   /* 先同步完整 PNG 目錄，再解碼首屏群組；收集過程本身不建立 Image。 */
   setTimeout(async function(){
     try{

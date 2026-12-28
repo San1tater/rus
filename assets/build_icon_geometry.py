@@ -14,26 +14,46 @@ FOLDERS = [
     "icons/garden", "icons/items", "icons/currency",
     "icons/servants", "icons/vehicle-ammo", "icons/workbench", "icons/merchant",
 ]
-PISTOLS = {"pm", "pb", "mp443", "aps"}
-THROWABLES = {"f1", "rgd5", "rgo", "rgn", "vog17", "vog25"}
-MELEE = {"6kh2", "6kh5", "kukri"}
+# 武器分類的唯一來源是遊戲資料；新增槍械不必再同步一份圖片名單。
+weapon_source = (ROOT / "js/02-data-items.js").read_text(encoding="utf-8").split("const WEAPONS=", 1)[1].split("\n};", 1)[0]
+WEAPON_INFO = {}
+for quoted, plain, body in re.findall(
+    r"^\s*(?:'([^']+)'|([A-Za-z0-9]+)):\s*\{([^\n]*)", weapon_source, re.MULTILINE
+):
+    type_match = re.search(r"\btype:'([^']+)'", body)
+    cal_match = re.search(r"\bcal:'([^']+)'", body)
+    if type_match:
+        WEAPON_INFO[quoted or plain] = (type_match.group(1), cal_match.group(1) if cal_match else "")
+WEAPON_KINDS = {"手槍":"pistol", "手榴彈":"throwable", "刺刀":"melee", "刀":"melee"}
+GUN_TYPES = {"突擊步槍", "衝鋒槍", "狙擊槍", "機槍", "霰彈槍", "火箭筒"}
+def weapon_kind(base):
+    weapon_type, cal = WEAPON_INFO.get(base, ("", ""))
+    if weapon_type in GUN_TYPES:
+        return "gun_" + weapon_type + "_" + cal
+    return WEAPON_KINDS.get(weapon_type, "other")
+GUN_KINDS = {weapon_kind(base) for base, (weapon_type, _) in WEAPON_INFO.items() if weapon_type in GUN_TYPES}
 HEAD = {"ssh68", "sssh94", "kolpak", "6b47", "6b47m", "altyn", "kiver", "maska", "zsh12m"}
 FACE = {"balaclava", "gp7", "ballglasses"}
 TOP = {"paca", "6b13", "6b13m", "6b23", "6b231", "6b232", "zhuk6a", "zhuk3", "defender2", "6b45", "redutm"}
 SHOES = {"workboots", "tactboots", "lowaz", "haix", "belleville"}
-WIDTH = {"longgun": .96, "pistol": .90, "melee": .78, "throwable": .50,
+MATERIAL_IDS = {"wood", "metal", "screws", "cloth", "gears", "electronics"}
+WIDTH = {"pistol": .90, "melee": .78, "throwable": .50,
          "head": .68, "face": .52, "top": .68, "pants": .50, "shoes": .56,
-         "backpack": .65, "consumable": .68, "ammo": .65, "other": .68}
+         "backpack": .65, "consumable": .68, "ammo": .65, "material": .96, "other": .68}
+for kind in GUN_KINDS:
+    WIDTH[kind] = .96
+for kind in list(WIDTH):
+    WIDTH[kind + "_named"] = WIDTH[kind]
 
 
 def size_class(rel):
     stem = Path(rel).stem
     base = stem.split("_")[0]
+    if rel.startswith("icons/items/") and stem in MATERIAL_IDS: return "material"
     if rel.startswith("icons/weapons/"):
-        if base in PISTOLS: return "pistol"
-        if base in THROWABLES: return "throwable"
-        if base in MELEE: return "melee"
-        return "longgun"
+        kind = weapon_kind(base)
+        # 配件會改變組合圖的實際長度，不能反過來壓縮未改裝的基礎武器。
+        return kind + "_named" if rel.startswith("icons/weapons/named/") else kind
     if rel.startswith("icons/armor/"):
         if stem in HEAD: return "head"
         if stem in FACE: return "face"
@@ -46,19 +66,26 @@ def size_class(rel):
     if rel.startswith("icons/items/mod_scope_"): return "mod_scope"
     if rel.startswith("icons/items/mod_grip_"): return "mod_grip"
     if rel.startswith("icons/items/mod_mag_"): return "mod_mag"
+    if rel == "icons/garden/ammo_pack.png": return "ammo_pack"
+    if rel == "icons/garden/seeds/seed_pack.png": return "seed"
     if rel.startswith("icons/garden/seeds/"): return "seed"
     if rel.startswith("icons/garden/crops/"): return "crop"
     if rel.startswith("icons/garden/sprouts/"): return "sprout"
     if rel.startswith("icons/garden/mature/"): return "mature"
     if rel.startswith("icons/garden/rotten/"): return "rotten"
-    if rel.startswith("icons/garden/"): return "garden"
+    if rel == "icons/garden/liquor.png": return "consumable"
+    if rel in {"icons/garden/soil.png", "icons/garden/plot_default.png", "icons/garden/red_soil.png", "icons/garden/black_soil.png"}: return "soil"
+    if rel.startswith("icons/garden/"): return "background"
+    if rel.startswith("icons/items/pg"): return "rocket"
+    if rel.startswith("icons/vehicle-ammo/rounds/"): return "vehicle_ammo"
+    if rel.endswith("_bg.png"): return "background"
     if rel.startswith("icons/currency/"): return "currency"
     if rel.startswith("icons/servants/"): return "servant"
     if rel.startswith("icons/vehicle-ammo/belts/"): return "belt"
     return "other"
 
 
-out = {}
+rows = []
 for folder in FOLDERS:
     for path in (ROOT / folder).rglob("*.png"):
         rel = path.relative_to(ROOT).as_posix()
@@ -85,7 +112,22 @@ for folder in FOLDERS:
         height_target = .50 if kind == "pistol" else .96
         by_width = target * 100 * width / box_w
         by_height = height_target * 100 * width / box_h
-        out[rel] = [round(cx, 3), round(cy, 3), round(by_width, 3), round(by_height, 3), target, height_target, round(box_h / width, 6), round(box_w / height, 6)]
+        rows.append({"rel":rel,"kind":kind,"width":width,"cx":cx,"cy":cy,"widthCap":by_width/width,"heightCap":by_height/width,"target":target,"heightTarget":height_target,"heightRatio":box_h/width,"widthRatio":box_w/height})
+
+# 同類共用寬、高兩個類別級上限；兩者的比例不含單圖尺寸，
+# 因此同一容器中的所有同類圖片會走同一個 cqw／cqh 分支，來源縮放率一致。
+class_width_scale = {}
+class_height_scale = {}
+for row in rows:
+    kind = row["kind"]
+    class_width_scale[kind] = min(class_width_scale.get(kind,float("inf")),row["widthCap"])
+    class_height_scale[kind] = min(class_height_scale.get(kind,float("inf")),row["heightCap"])
+out = {}
+for row in rows:
+    kind = row["kind"]
+    by_width = class_width_scale[kind] * row["width"]
+    by_height = class_height_scale[kind] * row["width"]
+    out[row["rel"]] = [round(row["cx"],3),round(row["cy"],3),round(by_width,6),round(by_height,6),row["target"],row["heightTarget"],round(row["heightRatio"],6),round(row["widthRatio"],6)]
 
 text = "/* Generated by assets/build_icon_geometry.py from current RGBA bounds. */\n"
 text += "window.ITEM_ICON_GEOMETRY=" + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n"

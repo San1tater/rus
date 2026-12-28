@@ -759,7 +759,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
 
     function triggerSurrender(){
       window._raidSurrenderWorkers = true;
-      addLog('🚩 工作僕人投降', 'lose');
+      addLog(uiStaticIconHtml('surrender',14) + ' 工作僕人投降', 'lose');
       /* rev-fix-guard-corpse-in-raid: 不删除死亡守卫的 actor，保留尸体 */
       /* rev-fix-raid-no-force-end: 移除 8 秒強制結束 */
     }
@@ -807,7 +807,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
           e.targetY = e.screenY;
         }
       }
-      addLog('⚔️ 敵人開始破壞田地', 'kill');
+      addLog(uiStaticIconHtml('nav-combat',14) + ' 敵人開始破壞田地', 'kill');
     }
 
     function tickDestroyPhase(now, dt){
@@ -889,7 +889,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         }
         if(!guardsAlive()){
           battleState = 'destroying'; raidSession.active = false;
-          addLog('💀 後院失守','lose'); startDestroyPhase(); return;
+          addLog(uiStaticIconHtml('skull',14) + ' 後院失守','lose'); startDestroyPhase(); return;
         }
       } else if(battleState === 'destroying') tickDestroyPhase(now,dt);
     }

@@ -473,7 +473,7 @@ function _renderBg(){
     return;
   }
   const t = document.querySelector('#zone1 .zone-title');
-  if(t) t.textContent = '🧭 ' + _region.replace(/II$/,' II') + ' · ' + node.name;
+  if(t) t.innerHTML = uiStaticIconHtml('nav-explore',14) + ' ' + escapeHtml(_region.replace(/II$/,' II') + ' · ' + node.name);
   ex._bgDirty = false;
 }
 
@@ -2462,7 +2462,7 @@ window.renderExplore = function(){
     const ex = window._explore;
     const _needStart = (!ex.active) || (ex.region !== region);
     if(_needStart || !z1.querySelector('.scene')){
-      z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region.replace(/II$/,' II') + '</div>';
+      z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">' + uiStaticIconHtml('nav-explore',14) + ' ' + region.replace(/II$/,' II') + '</div>';
     }
     if(_needStart){
       try { _startMap(region); } catch(e){ console.warn('[explore startMap]', e); }
@@ -2477,7 +2477,7 @@ window.renderExplore = function(){
   } else if(!z1.querySelector('.scene')){
     const rgs2 = (typeof getActiveRegions === 'function') ? getActiveRegions() : ['廢棄工廠'];
     const region2 = state.activeRegion || rgs2[0] || '廢棄工廠';
-    z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">🧭 ' + region2.replace(/II$/,' II') + '</div>';
+    z1.innerHTML = '<div class="world-camera" id="world-camera"><div class="scene"><div class="bg-scroll" style="--spd:10s"><div class="bg-track"><div class="bg-layer"></div><div class="bg-layer"></div></div></div><div class="bg-fade" id="explore-bg-fade" style="opacity:0"></div><div class="groundline"></div><div class="explore-fx" id="explore-fx"></div><canvas id="hero-canvas" class="hero-canvas"></canvas></div></div><div class="zone-title">' + uiStaticIconHtml('nav-explore',14) + ' ' + region2.replace(/II$/,' II') + '</div>';
     try { if(b._setupCanvas) b._setupCanvas(); } catch(e){ console.warn('[btr remount]', e); }
     requestAnimationFrame(function(){
       if(typeof renderExploreHeroCanvas === 'function') renderExploreHeroCanvas();
@@ -2508,7 +2508,7 @@ window.renderExplore = function(){
   if(z2 && typeof renderEquipZone === 'function') renderEquipZone(z2);
   const z3 = document.getElementById('zone3');
   if(z3){
-    z3.innerHTML = '<div class="z3-head"><div class="z3-title">📜 日誌</div><div class="z3-btn" id="log-history-btn">檢視記錄</div></div><div class="logbox" id="logbox"></div>';
+    z3.innerHTML = '<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('log',14) + ' 日誌</div><div class="z3-btn" id="log-history-btn">檢視記錄</div></div><div class="logbox" id="logbox"></div>';
     renderZone3Log();
     const bb = document.getElementById('log-history-btn');
     if(bb && typeof openLogHistory === 'function') bb.onclick = function(){ openLogHistory(); };

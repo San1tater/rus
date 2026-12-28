@@ -348,7 +348,7 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
   const expTargetName = (VEHICLES[expTarget] && VEHICLES[expTarget].name) || expTarget;
   const totalExp = level * 100 * count;
   let body = '';
-  body += '<div class="detail-title r-傳奇">🏆 掃蕩完成 ×' + fmtNum(count) + '</div>';
+  body += '<div class="detail-title r-傳奇">' + uiStaticIconHtml('trophy',18) + ' 掃蕩完成 ×' + fmtNum(count) + '</div>';
   body += '<div class="detail-sub">' + vehName + ' 清剿 ' + b.name + ' 編組</div>';
   body += uiStatLine('載具經驗','+' + fmtNum(totalExp) + ' → ' + expTargetName,{valueStyle:'color:#4caf50'});
   if(servantGained){
@@ -484,7 +484,7 @@ function renderCombatInfoPanel(z3){
     { key: 'secondary', label: '副武器' },
     { key: 'throwable', label: '投擲物' }
   ];
-  let html = '<div class="z3-head"><div class="z3-title">⚔️ 彈藥準備</div></div>';
+  let html = '<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('category-ammo',14) + ' 彈藥準備</div></div>';
   html += '<div style="padding:2px 4px;font-size:9px;color:#7a6f60;line-height:1.2;flex:0 0 auto">依序設定優先彈種，留空則自動分配</div>';
   html += '<div style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;padding:4px;gap:2px;overflow:hidden">';
   for(const s of slots){
@@ -506,9 +506,9 @@ function renderCombat(){
   const z3 = document.getElementById('zone3');
 
   if(battle && battle.active){
-    try { renderBattleScene(z1); } catch(e){ console.error('[combat] scene:', e); if(z1) z1.innerHTML = '<div style="padding:20px;color:#e05252;font-size:12px">⚔️ Scene: ' + e.message + '</div>'; }
-    try { renderBattleJoystick(z2); } catch(e){ console.error('[combat] joystick:', e); if(z2) z2.innerHTML = '<div style="padding:20px;color:#e05252;font-size:12px">🕹️ Joystick: ' + e.message + '</div>'; }
-    try { renderBattleControls(z3); } catch(e){ console.error('[combat] controls:', e); if(z3) z3.innerHTML = '<div style="padding:20px;color:#e05252;font-size:12px">🎮 Controls: ' + e.message + '</div>'; }
+    try { renderBattleScene(z1); } catch(e){ console.error('[combat] scene:', e); if(z1) z1.innerHTML = '<div style="padding:20px;color:#e05252;font-size:12px">' + uiStaticIconHtml('nav-combat',14) + ' Scene: ' + e.message + '</div>'; }
+    try { renderBattleJoystick(z2); } catch(e){ console.error('[combat] joystick:', e); if(z2) z2.innerHTML = '<div style="padding:20px;color:#e05252;font-size:12px">' + uiStaticIconHtml('gamepad',14) + ' Joystick: ' + e.message + '</div>'; }
+    try { renderBattleControls(z3); } catch(e){ console.error('[combat] controls:', e); if(z3) z3.innerHTML = '<div style="padding:20px;color:#e05252;font-size:12px">' + uiStaticIconHtml('gamepad',14) + ' Controls: ' + e.message + '</div>'; }
     return;
   }
 
@@ -546,7 +546,7 @@ function renderCombat(){
       _can = _curTier === 2 ? _seals2 > 0 : _seals1 > 0;
       _btnLabel = _can ? '挑戰' : '信物不足';
     }
-    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' ✅' : '') + '</div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + fmtNum(_seals1) + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : '🔒') + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + fmtNum(_seals2) : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
+    listHtml += '<div class="boss-card ' + (_can ? '' : 'locked') + '"><div class="boss-avatar">' + bossIcon(_bid) + '</div><div class="boss-info"><div class="bn">' + _b.name + (_defeated ? ' · 已擊敗' : '') + '</div></div><div class="boss-tier-selector"><div class="boss-tier-btn ' + (_curTier === 1 ? 'on' : '') + '" data-boss-key="' + _g.baseKey + '" data-tier="1"><div class="bt-label">I</div><div class="bt-seal">×' + fmtNum(_seals1) + '</div></div>' + (_t2Exists ? '<div class="boss-tier-btn ' + (_curTier === 2 ? 'on' : '') + ' ' + (_t2Unlocked ? '' : 'locked') + '" data-boss-key="' + _g.baseKey + '" data-tier="2"><div class="bt-label">' + (_t2Unlocked ? 'II' : uiStaticIconHtml('lock',14)) + '</div><div class="bt-seal">' + (_t2Unlocked ? '×' + fmtNum(_seals2) : '-') + '</div></div>' : '') + '</div><button class="btn ' + (_can ? 'primary' : '') + '" data-bid="' + _bid + '" ' + (_can ? '' : 'disabled') + ' style="padding:8px 10px;font-size:11px;flex:0 0 auto">' + _btnLabel + '</button></div>';
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
@@ -1566,7 +1566,7 @@ function startBossBattle(bid, opts){
     const _z3 = document.getElementById('zone3');
     if(_z3){
       _z3.innerHTML =
-        '<div class="z3-head"><div class="z3-title">🧹 掃蕩 ×' + fmtNum(battle.sweep.total) + '</div></div>'
+        '<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('nav-combat',14) + ' 掃蕩 ×' + fmtNum(battle.sweep.total) + '</div></div>'
       + '<div style="flex:0 0 auto;padding:6px 8px;border-bottom:1px solid #2a231c;background:#151210">'
       +   '<div id="sweep-live-phase" style="font-size:11px;color:#e8a33d;font-weight:bold">載具出擊</div>'
       +   '<div id="sweep-live-nums" style="font-size:10px;color:#a89a85;margin-top:2px;font-family:Menlo,Consolas,monospace">—</div>'

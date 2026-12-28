@@ -244,7 +244,7 @@ function _gardenLogMerchantBatch(batch){
     for(const it of items) total += it.count;
     parts.push(meta.icon + '+' + total);
   }
-  const text = '⏱ 產線結算：' + parts.join(' ');
+  const text = '產線結算：' + parts.join(' ');
   _gardenLog(text, 'produce', '', { type: 'merchant_batch', lines: batch.lines, time: batch.t });
 }
 

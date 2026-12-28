@@ -164,7 +164,7 @@ function _stNormG(p){
 
 function _stPrune(s){
   if(!s) return;
-  
+
   // 清理車組
   if(s.crew){
     for(const r of CREW_ROLES){
@@ -243,7 +243,7 @@ function _stAtgmIconHtml(ammoId){
 
 function _stTalentBadges(srv){
   const tal = srv && srv.talents ? srv.talents : [];
-  const icons = { gunner_mastery: '🎯', commander_sense: '👁', driver_instinct: '🚗', strongman: '💪', bombardier: uiIconHtml('grenade',18,'icons/ui/grenade.png','ui'), ammo_handler: '🎒' };
+  const icons = { gunner_mastery: uiStaticIconHtml('talent-gunner-mastery',18), commander_sense: uiStaticIconHtml('talent-commander-sense',18), driver_instinct: uiStaticIconHtml('talent-driver-instinct',18), strongman: uiStaticIconHtml('talent-strongman',18), bombardier: uiIconHtml('grenade',18,'icons/ui/grenade.png','ui'), ammo_handler: uiStaticIconHtml('talent-ammo-handler',18) };
   const base = 'display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:4px;flex:0 0 auto;gap:2px;line-height:1;padding:2px 0';
   if(!tal.length){
     return '<span class="st-talent-badge st-talent-empty" style="' + base + ';background:#1a1510;border:1px solid #3a2f25;color:#3a2f25">·</span>';
@@ -421,7 +421,7 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   const _vname = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
 
   let html = '<div class="st-header">';
-  html += '<div class="st-title">🚂 車站 · ' + _vname + '</div>';
+  html += '<div class="st-title">' + uiStaticIconHtml('station-assigned',18) + ' 車站 · ' + _vname + '</div>';
   html += '<div class="st-veh">';
   html += '<span style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;flex:0 0 auto"><span style="color:' + _hpCol + ';font-size:12px;font-weight:bold;font-family:monospace">' + _stFmtNum(_vh.hp) + '/' + _stFmtNum(_vh.max) + '</span>';
   if(_repairTxt) html += '<span style="color:#e05252;font-size:11px">' + _repairTxt + '</span>';
@@ -935,7 +935,7 @@ function _stPickCrew(role){
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
       iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
-      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? ' 🌱工作中' : ''),
+      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? uiStaticIconHtml('working',10) + '工作中' : ''),
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name)
     });
   }
@@ -999,7 +999,7 @@ function _stPickPassenger(){
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
       iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
-      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? ' 🌱工作中' : ''),
+      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? uiStaticIconHtml('working',10) + '工作中' : ''),
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name) + ts
     });
   }
@@ -1118,7 +1118,7 @@ body += uiItemSlot({
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="st-swap">更換</button><button class="btn danger" id="st-remove">移除</button>';
-  const bd = openModal({ title: '載員詳情 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : ''), body: body, footer: ft, onClose: function(){ closeModal(); _stRefresh(); } });
+  const bd = openModal({ title: '載員詳情 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' · 超重' : ''), body: body, footer: ft, onClose: function(){ closeModal(); _stRefresh(); } });
 
   const ha = bd.querySelector('.st-pd-heal-area');
   if(ha) ha.onclick = function(){
@@ -1257,7 +1257,7 @@ function _stPickEquip(idx, slot){
   body += '</div>';
   if(hint) body += '<div class="empty-hint">' + hint + '</div>';
   else if(!list.length) body += '<div class="empty-hint">沒有可選項</div>';
-  const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
+  const _title = '選擇 ' + slotLabel(slot) + ' · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' · 超重' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.ui-card:not(.disabled)');
   Array.from(rows).forEach(function(el, ri){
@@ -1377,7 +1377,7 @@ function _stPickGrenade(idx, gi){
     });
   }
 
-  const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' ⚠' : '');
+  const _title = '配置手榴彈 · ' + tw.toFixed(1) + ' / ' + mw + ' kg' + (tw > mw ? ' · 超重' : '');
   const bd = openModal({ title: _title, body: body, onClose: function(){ closeModal(); _stDetail(idx); } });
   const rows = bd.querySelectorAll('.item-row:not(.disabled)');
   Array.from(rows).forEach(function(el, ri){
@@ -1549,7 +1549,7 @@ function _stSwapPassenger(idx){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    const _stnMark = _inGarden ? ' 🌱工作中' : '';
+    const _stnMark = _inGarden ? uiStaticIconHtml('working',10) + '工作中' : '';
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
       iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),

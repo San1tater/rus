@@ -25,7 +25,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 #tabbar{flex:0 0 54px;display:flex;background:#1a1510;border-top:1px solid #2a231c;padding-bottom:env(safe-area-inset-bottom);position:relative;z-index:9100}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7a6f60;font-size:11px;gap:2px}
 .tab.active{color:var(--c-accent)}
-.tab .ico{font-size:18px}
+.tab .ico{font-size:18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center}.tab .ico img{width:18px;height:18px;object-fit:contain;display:block}
 .scene{position:absolute;inset:0}
 .world-camera{position:absolute;inset:0}
 .bg-scroll{position:absolute;inset:0;overflow:hidden}
@@ -782,10 +782,10 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   z-index:3 !important;
 }
 .garage-dock{
-  
+
   min-height:120px !important;
 
-  
+
 
 }
 .garage-dock-tabs{
@@ -812,18 +812,18 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .garage-dock-list{
   flex:1 !important;
   display:flex !important;
-  
+
   overflow-x:auto !important;
   overflow-y:hidden !important;
-  
+
   gap:8px !important;
-  
+
 }
 
 .garage-dock-card{
 
-  
-  
+
+
   border:2px solid #2a231c !important;
   border-radius:6px !important;
   display:flex !important;
@@ -840,9 +840,9 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 
 .gd-img{
 
-  
 
-  
+
+
   font-size:24px !important;
 }
 .gd-img img{ max-width:100% !important; max-height:100% !important;  }
@@ -864,14 +864,14 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 
 .garage-main{
 
-  
 
-  
+
+
   overflow:hidden !important;
 }
 
 .garage-bottom{
-  
+
   min-height:0 !important;
 }
 
@@ -962,7 +962,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .tech-detail-action{
   padding:5px 4px !important;
   font-size:11px !important;
-  
+
 }
 .modal-bd-inner{
   padding:8px 12px !important;
@@ -1356,22 +1356,6 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .heal-plus{position:absolute;z-index:30;pointer-events:none;transform:translate(-50%,0);color:#58e27b;font:700 24px/1 Arial,sans-serif;text-shadow:0 0 4px #062b12,0 0 8px rgba(88,226,123,.7);animation:healPlusRise .95s ease-out forwards}
 @keyframes healPlusRise{0%{opacity:0;transform:translate(-50%,5px) scale(.75)}15%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-36px) scale(1.08)}}
 
-/* ===== 彈藥配置密集格子（主機為手機：不依賴懸停，資訊直接可見） ===== */
-.ammo-mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;padding:6px 2px}
-.ammo-mx-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;
-  padding:8px 4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.10);cursor:pointer;
-  color:#e8e0d2;box-sizing:border-box}
-.ammo-mx-cell:active{transform:scale(.97)}
-.ammo-mx-cell.on{outline:2px solid #e8a33d;outline-offset:-1px}
-.ammo-mx-cell .cnt{position:absolute;top:2px;right:4px;font-size:11px;font-weight:bold;color:var(--c-accent)}
-.ammo-mx-cell .amx-ic{width:28px;height:28px;display:flex;align-items:center;justify-content:center}
-.ammo-mx-cell .amx-ic img{max-width:100%;max-height:100%;object-fit:contain}
-.ammo-mx-cell .amx-nm{font-size:11px;line-height:1.15;text-align:center;opacity:.95;
-  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ammo-mx-cell .amx-d{font-size:13px;font-weight:700;line-height:1.1}
-.ammo-mx-cell .amx-p{font-size:10px;opacity:.7;line-height:1.1}
-
-
 /* ===== 商人全屏頁 ===== */
 #merchant-page{
   position:fixed;top:0;left:0;right:0;bottom:54px;z-index:9200;
@@ -1397,13 +1381,16 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-tier .mch-ic-svg{flex:0 0 auto}
 .mch-lv-btn{flex:0 0 auto;font-size:11px;padding:4px 8px}
 .mch-body{flex:1;min-height:0;display:flex;gap:6px}
-.mch-side{flex:0 0 auto;width:40px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y}
+.mch-side{flex:0 0 auto;width:52px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y}
 .mch-side::-webkit-scrollbar{display:none}
-.mch-cat{flex:0 0 auto;width:38px;height:38px;border-radius:6px;border:1px solid #2a231c;background:#151210;color:#c8b89a;display:flex;align-items:center;justify-content:center}
+.mch-cat{flex:0 0 auto;width:46px;height:46px;border-radius:6px;border:1px solid #2a231c;background:#151210;color:#c8b89a;display:flex;align-items:center;justify-content:center}
 .mch-cat.on{color:#e8a33d;border-color:#e8a33d;background:#241d16}
 .mch-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
 .mch-goods{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;
   align-content:start;scrollbar-width:none}
+/* 與一般三列卡片同層，但商品頁明確使用四列；提高選擇器層級，避免被後面共用規則覆蓋。 */
+.ui-cards.mch-goods{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ui-cards.mch-goods>.ui-card{height:calc((100cqw - 18px)/4)}
 .mch-goods>.ui-card{width:100%;min-width:0}
 .mch-goods .ui-card-nm{font-size:clamp(8.5px,9.5cqw,12px);letter-spacing:-.1px}
 @media(max-width:420px){.mch-goods .ui-card.mch-name-long .ui-card-nm{font-size:7px;letter-spacing:-.2px}}
@@ -1457,33 +1444,30 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-stock-cell{flex:0 0 auto;min-width:96px;padding:6px;border-radius:5px;text-align:center}
 
 /* 卡片通用版式：名稱左上、圖標放大、存量／價格右下（彈藥配置與商人商品共用） */
-.ammo-mx-cell,.mch-cell{position:relative;display:flex;flex-direction:column;align-items:center;
+.ammo-mx-cell,.mch-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;color:#e8e0d2;
   padding:16px 6px 18px;border-radius:6px;border:1px solid rgba(255,255,255,.10);cursor:pointer;box-sizing:border-box;min-height:92px}
 .ammo-mx-cell:active,.mch-cell:active{transform:scale(.97)}
 .ammo-mx-cell.on,.mch-cell.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ammo-mx-cell .amx-nm,.mch-cell .mch-cell-nm{position:absolute;top:3px;left:5px;right:5px;
-  font-size:11px;line-height:1.15;text-align:left;color:#f2ead8;
+  font-size:11px;line-height:1.15;text-align:left;color:#f2ead8;opacity:.95;
   max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ammo-mx-cell .amx-ic,.mch-cell .mch-cell-ic{width:38px;height:38px;display:flex;align-items:center;justify-content:center;margin-top:6px}
 .ammo-mx-cell .amx-ic img,.mch-cell .mch-cell-ic img{max-width:100%;max-height:100%;object-fit:contain}
 .ammo-mx-cell .amx-d{position:absolute;left:6px;bottom:4px;font-size:13px;font-weight:700;color:#fff;line-height:1}
 .ammo-mx-cell .amx-p{position:absolute;left:6px;bottom:18px;font-size:10px;opacity:.8;line-height:1}
 .ammo-mx-cell .cnt,.mch-cell .mch-cell-pr{position:absolute;right:6px;bottom:4px;font-size:11px;font-weight:bold;color:#fff}
-.mch-cell .mch-cell-pr{color:#fff}
 .ammo-mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;padding:6px 2px}
 
 /* ===== 統一物品卡（全遊戲物品列表／選擇器共用） =====
-   版式（只有這一種）：名稱左上（最多兩行，第二行完整顯示）→ 圖標在剩餘空間裡水平＋垂直居中
-   → 主數值一行 → 次要欄位＋存量同一行（存量靠右）。
-   圖標縮放準則：寬圖（武器）用滿卡片寬度；方形圖（裝備／彈藥）在不超高的前提下盡量大。
-   實現：img 寬 100%、高 auto、max-height 上限，object-fit:contain —— 寬圖自然撐滿寬度，
-   方圖被高度上限收住並居中，不會被固定方框壓小。 */
-.ui-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px}
-.ui-cards-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+   名稱左上，圖標使用下方完整空間並與整卡同心，數值與存量疊在底部。
+   卡片高度由網格欄寬直接計算；圖片由靜態像素幾何給出整類共同的寬高縮放上限。 */
+.ui-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px;container-type:inline-size}
 .ui-card{position:relative;display:flex;flex-direction:column;align-items:stretch;container-type:inline-size;
   --ui-name-font:clamp(10px,10cqw,13px);--ui-name-h:clamp(15px,14cqw,18px);
   padding:4px 6px 5px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
   box-sizing:border-box;aspect-ratio:1/1;min-height:0;cursor:pointer;overflow:hidden}
+/* 網格容器提供 cqw；卡片直接以欄寬決定高度，列高不再由標題文字推算。 */
+.ui-cards>.ui-card{height:calc((100cqw - 12px)/3)}
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ui-card.disabled{opacity:.45;filter:grayscale(1)}
@@ -1533,15 +1517,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 /* 空態圖標（解除/卸下的叉、空槽的 ＋）：不要黑底框 */
 .item-row .icon.empty{background:transparent !important;border-color:transparent !important;color:#7a6f60}
 
-/* 商人頁：頂部列（好感等級在左、關閉叉在右）、分類按鈕加大 */
-.mch-cat{width:46px !important;height:46px !important}
-.mch-side{width:52px !important}
-
 /* 彈藥配置欄標題樣式保留給舊存檔；現行配置頁不再輸出欄標題。 */
 .amx-head{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 2px 0}
 .amx-head-c{font-size:11px;font-weight:700;color:#0e0c0a;text-align:center;padding:3px 0;border-radius:4px;border:1px solid rgba(0,0,0,.35)}
 /* 檔位頁籤的邊框由上方 .mch-tier 統一定義（資料夾式選中態），這裡不再覆寫。 */
-
-/* 商人頁：頁面本身不捲動（只有商品區內捲） */
-#merchant-page{overflow:hidden !important}
-.mch-wrap{overflow:hidden}

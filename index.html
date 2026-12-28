@@ -1,162 +1,162 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
-<title>廢土求生 v17.5</title>
-  <link rel="icon" href="editor/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=7f13e801c2">
-<style id="btn-geom">
-/* ===== btn-geom: 全站按鍵幾何唯一真相，28px；顏色不動 ===== */
-/* ===== rev-btn-unify: 全遊戲按鍵幾何統一（靜態一次注入；顏色一律不动） ===== */
-html{--btn-h:28px;--gp-row-gap:6px}
-.btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
-button:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
-.gp-timer-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
-.gp-feed-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
-.z3-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
-.st-x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
-.modal-hd .x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn){
-  height:var(--btn-h)!important;
-  min-height:var(--btn-h)!important;
-  max-height:var(--btn-h)!important;
-  padding:0 12px!important;
-  font-size:11px!important;
-  font-weight:700!important;
-  line-height:1!important;
-  display:inline-flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:4px!important;
-  border-radius:5px!important;
-  box-sizing:border-box!important;
-  white-space:nowrap!important;
-  vertical-align:middle!important;
-  background-image:none;
-}
-/* ===== rev-row-geom: 等級 / 體力 / 生命 三列等距等長 ===== */
-.gp-vrow{display:grid;grid-template-columns:34px minmax(0,1fr) 72px 46px;align-items:center;gap:8px;height:var(--btn-h);margin:var(--gp-row-gap) 0}
-.gp-vlbl{font-size:10px;color:#8a7c68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gp-vbar{position:relative;height:8px;border-radius:4px;background:#4a1212;border:1px solid #2a1a14;overflow:hidden;min-width:0}
-.gp-vbar>i{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:3px}
-.gp-vnum{font:10px/1 ui-monospace,Menlo,Consolas,monospace;color:#cbbfae;text-align:right;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
-.gp-vact{display:flex;justify-content:flex-end;align-items:center;min-width:0}
-.gp-vact:empty{visibility:hidden}
-@media(max-width:420px){.gp-vrow{grid-template-columns:30px minmax(0,1fr) 62px 44px;gap:6px}}
-.btn:disabled,
-.gp-timer-btn:disabled,
-.gp-feed-btn:disabled,
-.z3-btn:disabled,
-.st-x:disabled,
-.modal-hd .x:disabled{opacity:0.4!important}
-</style>
-</head>
-<body>
-<div id="app">
-  <div id="content">
-    <div id="zone1"></div>
-    <div id="lower">
-      <div id="zone2"></div>
-      <div id="zone3"></div>
-    </div>
-  </div>
-  <nav id="tabbar">
-    <div class="tab active" data-tab="explore"><div class="ico">🧭</div><div>探索</div></div>
-    <div class="tab" data-tab="combat"><div class="ico">⚔️</div><div>戰鬥</div></div>
-    <div class="tab" data-tab="garden"><div class="ico">🌱</div><div>後院</div></div>
-    <div class="tab" data-tab="base"><div class="ico">🏗️</div><div>基地</div></div>
-  </nav>
-</div>
-<div id="modal-layer"><div class="modal-bd"></div><div class="modal"></div></div>
-
-  <script src="js/asset-manifest.js?v=5b615cfccf"></script>
-  <script src="js/00-assets.js?v=puppet-assets-1"></script>
-  <script src="js/00-utils.js?v=ffb87e959d"></script>
-  <script src="js/01-constants.js?v=983e410026"></script>
-  <script src="js/00-icon-geometry.js?v=e6907de1af"></script>
-  <script src="js/02-data-items.js?v=e835e6fc9f"></script>
-  <script src="js/03-data-enemies.js?v=abde16f7d8"></script>
-  <script src="js/04-data-regions.js?v=144292b3c9"></script>
-  <script src="js/05-data-vehicles.js?v=2875e2760b"></script>
-  <script src="js/06-data-boss.js?v=b74712f193"></script>
-  <script src="js/07-data-garden.js?v=9647ba1588"></script>
-  <script src="js/08-state.js?v=3aec101472"></script>
-  <script src="js/09-damage.js?v=0a43d0b380"></script>
-  <script src="js/09a-cover.js?v=b32972e0b7"></script>
-  <script src="js/10b-puppet-rig.js?v=4a81cced27"></script>
-  <script src="js/09b-human-geometry.js?v=63b171ef02"></script>
-  <script src="js/10-render-hero.js?v=eaf3fc9311"></script>
-  <script src="js/11-render-enemy.js?v=718dad27f9"></script>
-  <script src="js/12-render-boss.js?v=ad7ac004f7"></script>
-  <script src="js/btr80_annotation.js?v=5f3a39aa1a"></script>
-  <script src="js/btr80a_annotation.js?v=643447bd40"></script>
-  <script src="js/btr82_annotation.js?v=cf722622e2"></script>
-  <script src="js/btr82a_annotation.js?v=c6929ec4b8"></script>
-  <script src="js/btr90_annotation.js?v=4f5b634afb"></script>
-  <script src="js/t80_annotation.js?v=15d56026fc"></script>
-  <script src="js/t80b_annotation.js?v=5e21faa584"></script>
-  <script src="js/t80bv_annotation.js?v=594e051f75"></script>
-  <script src="js/t80u_annotation.js?v=0439ed9818"></script>
-  <script src="js/t80uk_annotation.js?v=cc8b58d2d4"></script>
-  <script src="js/t80um_annotation.js?v=f131b6fb47"></script>
-  <script src="js/bmp1_annotation.js?v=ec5969c0ac"></script>
-  <script src="js/bmp1m_annotation.js?v=4a033c3aa4"></script>
-  <script src="js/bmp2_annotation.js?v=48f59aa9c7"></script>
-  <script src="js/bmp3_annotation.js?v=500af689f2"></script>
-  <script src="js/bmd4_annotation.js?v=598c9a00a7"></script>
-<script src="js/bmp3m_annotation.js?v=223c9bef0b"></script>
-<script src="js/bmp3a_annotation.js?v=6eb02085c3"></script>
-  <script>
-  /* 建立 VEHICLE_ANNOTATIONS 索引；順序與上方標註腳本一致。 */
-  window.VEHICLE_ANNOTATIONS = {
-    btr80: VEHICLE_ANNOTATION_BTR80,
-    btr80a: VEHICLE_ANNOTATION_BTR80A,
-    btr82: VEHICLE_ANNOTATION_BTR82,
-    btr82a: VEHICLE_ANNOTATION_BTR82A,
-    btr90: VEHICLE_ANNOTATION_BTR90,
-    t80: VEHICLE_ANNOTATION_T80,
-    t80b: VEHICLE_ANNOTATION_T80B,
-    t80bv: VEHICLE_ANNOTATION_T80BV,
-    t80u: VEHICLE_ANNOTATION_T80U,
-    t80uk: VEHICLE_ANNOTATION_T80UK,
-    t80um: VEHICLE_ANNOTATION_T80UM,
-    bmp1: VEHICLE_ANNOTATION_BMP1,
-    bmp1m: VEHICLE_ANNOTATION_BMP1M,
-    bmp2: VEHICLE_ANNOTATION_BMP2,
-    bmp3: VEHICLE_ANNOTATION_BMP3,
-    bmd4: VEHICLE_ANNOTATION_BMD4,
-    bmp3m: VEHICLE_ANNOTATION_BMP3M,
-    bmp3a: VEHICLE_ANNOTATION_BMP3A
-  };
-  </script>
-  <script src="js/scene-model.js?v=49be7f26bc"></script>
-  <script src="js/13-render-vehicle.js?v=492737680a"></script>
-  <script src="js/14-ui-common.js?v=f4292bae44"></script>
-  <script src="js/14b-page-shell.js?v=3185c9eda2"></script>
-  <script src="js/strata-runtime.js?v=07fa608d98"></script>
-  <script src="js/strata-world.js?v=63a8656933"></script>
-  <script src="js/15-explore.js?v=9128ed9bb5"></script>
-  <script src="js/16-combat.js?v=ae56d8ac09"></script>
-  <script src="js/17a-boss-ui.js?v=903ba46760"></script>
-  <script src="js/17b-boss-combat.js?v=91cbbcc0a5"></script>
-  <script src="js/17c-combat-feedback.js?v=a4bfef55be"></script>
-  <script src="js/17d-boss-doorways.js?v=5e4ed032dc"></script>
-  <script src="js/17e-boss-squad-data.js?v=7df456d012"></script>
-  <script src="js/17f-boss-squad.js?v=9a70d2bc7b"></script>
-  <script src="js/18-vehicle-combat.js?v=a36c2ae568"></script>
-  <script src="js/19-garage.js?v=90669bc1ae"></script>
-  <script src="js/20-station.js?v=c5fa272f3b"></script>
-  <script src="js/21a-garden-core.js?v=7aeb677080"></script>
-  <script src="js/21b-garden-servants.js?v=e3e1cab16a"></script>
-  <script src="js/21c-garden-actors.js?v=4fda43b48c"></script>
-  <script src="js/21d-garden-features.js?v=396e3f41c9"></script>
-  <script src="js/21e-garden-log.js?v=8e13a72529"></script>
-  <script src="js/22b-merchant-shop.js?v=d104d75800"></script>
-  <script src="js/22c-merchant-page.js?v=2891383b64"></script>
-  <script src="js/22-garden-merchant.js?v=7dbde20f99"></script>
-  <script src="js/23-garden-raid.js?v=924ac1ba9f"></script>
-  <script src="js/24-base.js?v=b94d46aea3"></script>
-  <script src="js/25-boot.js?v=3cdc80933d"></script>
-
-</body>
-</html>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
+<title>廢土求生 v17.5</title>
+  <link rel="icon" href="editor/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=6b8c4c9784">
+<style id="btn-geom">
+/* ===== btn-geom: 全站按鍵幾何唯一真相，28px；顏色不動 ===== */
+/* ===== rev-btn-unify: 全遊戲按鍵幾何統一（靜態一次注入；顏色一律不动） ===== */
+html{--btn-h:28px;--gp-row-gap:6px}
+.btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+button:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.gp-timer-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.gp-feed-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.z3-btn:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.st-x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn),
+.modal-hd .x:not(.srv-sa-cell):not(.gp-plot):not(.item-row):not(.st-pd-slot):not(.st-pd-grenade):not(.gs-cell):not(.wk-x):not(.weapon-slot-btn):not(.wk-filter):not(.fm-btn):not(.fire-btn):not(.heal-btn):not(.radio-btn):not(.tab):not(.subnav-tab):not(.mode-btn):not(.tier-btn):not(.boss-tier-btn){
+  height:var(--btn-h)!important;
+  min-height:var(--btn-h)!important;
+  max-height:var(--btn-h)!important;
+  padding:0 12px!important;
+  font-size:11px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  border-radius:5px!important;
+  box-sizing:border-box!important;
+  white-space:nowrap!important;
+  vertical-align:middle!important;
+  background-image:none;
+}
+/* ===== rev-row-geom: 等級 / 體力 / 生命 三列等距等長 ===== */
+.gp-vrow{display:grid;grid-template-columns:34px minmax(0,1fr) 72px 46px;align-items:center;gap:8px;height:var(--btn-h);margin:var(--gp-row-gap) 0}
+.gp-vlbl{font-size:10px;color:#8a7c68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gp-vbar{position:relative;height:8px;border-radius:4px;background:#4a1212;border:1px solid #2a1a14;overflow:hidden;min-width:0}
+.gp-vbar>i{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:3px}
+.gp-vnum{font:10px/1 ui-monospace,Menlo,Consolas,monospace;color:#cbbfae;text-align:right;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.gp-vact{display:flex;justify-content:flex-end;align-items:center;min-width:0}
+.gp-vact:empty{visibility:hidden}
+@media(max-width:420px){.gp-vrow{grid-template-columns:30px minmax(0,1fr) 62px 44px;gap:6px}}
+.btn:disabled,
+.gp-timer-btn:disabled,
+.gp-feed-btn:disabled,
+.z3-btn:disabled,
+.st-x:disabled,
+.modal-hd .x:disabled{opacity:0.4!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="content">
+    <div id="zone1"></div>
+    <div id="lower">
+      <div id="zone2"></div>
+      <div id="zone3"></div>
+    </div>
+  </div>
+  <nav id="tabbar">
+    <div class="tab active" data-tab="explore"><div class="ico"><img src="icons/ui/nav-explore.png" alt=""></div><div>探索</div></div>
+    <div class="tab" data-tab="combat"><div class="ico"><img src="icons/ui/nav-combat.png" alt=""></div><div>戰鬥</div></div>
+    <div class="tab" data-tab="garden"><div class="ico"><img src="icons/ui/nav-garden.png" alt=""></div><div>後院</div></div>
+    <div class="tab" data-tab="base"><div class="ico"><img src="icons/ui/nav-base.png" alt=""></div><div>基地</div></div>
+  </nav>
+</div>
+<div id="modal-layer"><div class="modal-bd"></div><div class="modal"></div></div>
+
+  <script src="js/asset-manifest.js?v=6c19fbdedb"></script>
+  <script src="js/00-assets.js?v=puppet-assets-1"></script>
+  <script src="js/00-utils.js?v=ffb87e959d"></script>
+  <script src="js/01-constants.js?v=983e410026"></script>
+  <script src="js/00-icon-geometry.js?v=d528f3dcef"></script>
+  <script src="js/02-data-items.js?v=d6bc6f4d69"></script>
+  <script src="js/03-data-enemies.js?v=abde16f7d8"></script>
+  <script src="js/04-data-regions.js?v=144292b3c9"></script>
+  <script src="js/05-data-vehicles.js?v=2875e2760b"></script>
+  <script src="js/06-data-boss.js?v=b74712f193"></script>
+  <script src="js/07-data-garden.js?v=3b8285548d"></script>
+  <script src="js/08-state.js?v=3aec101472"></script>
+  <script src="js/09-damage.js?v=0a43d0b380"></script>
+  <script src="js/09a-cover.js?v=b32972e0b7"></script>
+  <script src="js/10b-puppet-rig.js?v=4a81cced27"></script>
+  <script src="js/09b-human-geometry.js?v=63b171ef02"></script>
+  <script src="js/10-render-hero.js?v=eaf3fc9311"></script>
+  <script src="js/11-render-enemy.js?v=718dad27f9"></script>
+  <script src="js/12-render-boss.js?v=ad7ac004f7"></script>
+  <script src="js/btr80_annotation.js?v=5f3a39aa1a"></script>
+  <script src="js/btr80a_annotation.js?v=643447bd40"></script>
+  <script src="js/btr82_annotation.js?v=cf722622e2"></script>
+  <script src="js/btr82a_annotation.js?v=c6929ec4b8"></script>
+  <script src="js/btr90_annotation.js?v=4f5b634afb"></script>
+  <script src="js/t80_annotation.js?v=15d56026fc"></script>
+  <script src="js/t80b_annotation.js?v=5e21faa584"></script>
+  <script src="js/t80bv_annotation.js?v=594e051f75"></script>
+  <script src="js/t80u_annotation.js?v=0439ed9818"></script>
+  <script src="js/t80uk_annotation.js?v=cc8b58d2d4"></script>
+  <script src="js/t80um_annotation.js?v=f131b6fb47"></script>
+  <script src="js/bmp1_annotation.js?v=ec5969c0ac"></script>
+  <script src="js/bmp1m_annotation.js?v=4a033c3aa4"></script>
+  <script src="js/bmp2_annotation.js?v=48f59aa9c7"></script>
+  <script src="js/bmp3_annotation.js?v=500af689f2"></script>
+  <script src="js/bmd4_annotation.js?v=598c9a00a7"></script>
+<script src="js/bmp3m_annotation.js?v=223c9bef0b"></script>
+<script src="js/bmp3a_annotation.js?v=6eb02085c3"></script>
+  <script>
+  /* 建立 VEHICLE_ANNOTATIONS 索引；順序與上方標註腳本一致。 */
+  window.VEHICLE_ANNOTATIONS = {
+    btr80: VEHICLE_ANNOTATION_BTR80,
+    btr80a: VEHICLE_ANNOTATION_BTR80A,
+    btr82: VEHICLE_ANNOTATION_BTR82,
+    btr82a: VEHICLE_ANNOTATION_BTR82A,
+    btr90: VEHICLE_ANNOTATION_BTR90,
+    t80: VEHICLE_ANNOTATION_T80,
+    t80b: VEHICLE_ANNOTATION_T80B,
+    t80bv: VEHICLE_ANNOTATION_T80BV,
+    t80u: VEHICLE_ANNOTATION_T80U,
+    t80uk: VEHICLE_ANNOTATION_T80UK,
+    t80um: VEHICLE_ANNOTATION_T80UM,
+    bmp1: VEHICLE_ANNOTATION_BMP1,
+    bmp1m: VEHICLE_ANNOTATION_BMP1M,
+    bmp2: VEHICLE_ANNOTATION_BMP2,
+    bmp3: VEHICLE_ANNOTATION_BMP3,
+    bmd4: VEHICLE_ANNOTATION_BMD4,
+    bmp3m: VEHICLE_ANNOTATION_BMP3M,
+    bmp3a: VEHICLE_ANNOTATION_BMP3A
+  };
+  </script>
+  <script src="js/scene-model.js?v=49be7f26bc"></script>
+  <script src="js/13-render-vehicle.js?v=cc7693cff9"></script>
+  <script src="js/14-ui-common.js?v=ce4843782d"></script>
+  <script src="js/14b-page-shell.js?v=3185c9eda2"></script>
+  <script src="js/strata-runtime.js?v=07fa608d98"></script>
+  <script src="js/strata-world.js?v=63a8656933"></script>
+  <script src="js/15-explore.js?v=379ad876b0"></script>
+  <script src="js/16-combat.js?v=84dc0750b5"></script>
+  <script src="js/17a-boss-ui.js?v=c1418b0e47"></script>
+  <script src="js/17b-boss-combat.js?v=3fd63f5c7e"></script>
+  <script src="js/17c-combat-feedback.js?v=a4bfef55be"></script>
+  <script src="js/17d-boss-doorways.js?v=5e4ed032dc"></script>
+  <script src="js/17e-boss-squad-data.js?v=7df456d012"></script>
+  <script src="js/17f-boss-squad.js?v=9a70d2bc7b"></script>
+  <script src="js/18-vehicle-combat.js?v=a36c2ae568"></script>
+  <script src="js/19-garage.js?v=c81d82de31"></script>
+  <script src="js/20-station.js?v=d6dd0239ae"></script>
+  <script src="js/21a-garden-core.js?v=fb1428929d"></script>
+  <script src="js/21b-garden-servants.js?v=8c0aa5c2fc"></script>
+  <script src="js/21c-garden-actors.js?v=57d2aa976f"></script>
+  <script src="js/21d-garden-features.js?v=c8b8f436a8"></script>
+  <script src="js/21e-garden-log.js?v=e3912dbc28"></script>
+  <script src="js/22b-merchant-shop.js?v=d104d75800"></script>
+  <script src="js/22c-merchant-page.js?v=2891383b64"></script>
+  <script src="js/22-garden-merchant.js?v=57de3a57dc"></script>
+  <script src="js/23-garden-raid.js?v=fa5adb09a2"></script>
+  <script src="js/24-base.js?v=1884435b83"></script>
+  <script src="js/25-boot.js?v=306e253d34"></script>
+
+</body>
+</html>

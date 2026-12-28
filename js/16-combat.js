@@ -1571,7 +1571,7 @@ function _tickAI(dt, now, session){
         }
         continue;
       }
-      
+
     if(_isVeh && !_isSquadMember && (!isFinite(e.worldX) || e.worldX <= p.worldX + ((typeof window.getVehicleHalfLengthWorld === 'function') ? window.getVehicleHalfLengthWorld(p.vehicleId) : 3.6))){
       e.hp = 0;
       e.gone = true;
@@ -2637,7 +2637,7 @@ function _enemyFireRPG(e, p, now, session){
   e._fireAnimName = 'fire_primary';
   e._fireAnimStart = now;
   e._fireAnimUntil = now + _fpDurR;
-  
+
   /* rev-weapon-core-enemyFireRPG: RPG 走统一武器核心（一次性预判 + AABB 偏移 + 轨迹碰撞） */
   if(typeof window._weaponFire === 'function'){
     /* rev-rpg-tier: 發射器與彈頭分離 —— id／穿深／彈速／口徑查彈藥表；
@@ -3267,17 +3267,17 @@ function _tickBullets(dt, session){
   if(!c) return;
   const now = _simNow();
   if(!c.rpgSmoke) c.rpgSmoke = [];
-  
+
   for(let i = c.bullets.length - 1; i >= 0; i--){
     const b = c.bullets[i];
-    
+
     if(b.start && b.duration){
       b.t = (now - b.start) / b.duration;
     } else {
       b.t += dt * 5;
     }
-    
-    
+
+
     if(b.t >= 1){
       if(!b.resolved){
         b.resolved = true;
@@ -3533,7 +3533,7 @@ function _render(){
     const animStart = _as.startTime;
     const frame = (typeof computeAnimFrame === 'function') ? computeAnimFrame(animName, animStart, _renderNow) : 0;
 
-    /* rev-rpg-real-id: 精靈同樣取真實型號，否則畫 icons/weapons/rpg.png（不存在）。 */
+    /* rev-rpg-real-id: 精靈同樣取真實型號，不查不存在的通用火箭筒檔名。 */
 const _rpgLW=(typeof window._enemyRpgLoadout==='function')?window._enemyRpgLoadout(e):null;
 const _aw=(e.hasRPG&&e.rpgAmmo>0&&_rpgLW&&_rpgLW.w)?{id:_rpgLW.w,slot:'primary'}:_pmActiveWeapon(e);
  const pwId=_aw?_aw.id:null;
@@ -4014,9 +4014,3 @@ if(!w||!w.id)return null;
 var sl=(e.primaryWeapon&&e.primaryWeapon.id===w.id)?'primary'
 :((e.secondaryWeapon&&e.secondaryWeapon.id===w.id)?'secondary':'melee');
 return{id:w.id,slot:sl};}
-
-
-
-
-
-

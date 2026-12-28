@@ -357,10 +357,6 @@ const AMMO_UNIT_WEIGHT = {
   '9x18':0.007,'9x19':0.009,'5.45x39':0.0105,'7.62x39':0.0165,'7.62x54':0.021,
   '9x39':0.017,'12x70':0.045,'12.7x55':0.068,'20x70':0.030,'23x75':0.08
 };
-const PANTS_SHOES_EMOJI = {
-  cargopants:'👖',
-  workboots:'🥾', tactboots:'🥾', lowaz:'🥾', haix:'🥾', belleville:'🥾',
-};
 const AMMO_ICON_BY_CAL = {
   '9x18':'918.png', '9x19':'919.png', '5.45x39':'545.png',
   '7.62x39':'76239.png', '7.62x54':'76254.png', '9x39':'939.png',
@@ -462,11 +458,11 @@ function cropFoodValue(cropId, rarity){
   return Math.max(1, Math.round(base * mult));
 }
 const CROPS = {
-  crop_potato: { name:'馬鈴薯', icon:'🥔', img:'crop_potato' },
-  crop_carrot: { name:'胡蘿蔔', icon:'🥕', img:'crop_carrot' },
-  crop_cabbage:{ name:'捲心菜', icon:'🥬', img:'crop_cabbage' },
-  crop_beet:   { name:'甜菜',   icon:'🍠', img:'crop_beet' },
-  crop_wheat:  { name:'小麥',   icon:'🌾', img:'crop_wheat' }
+  crop_potato: { name:'馬鈴薯', img:'crop_potato' },
+  crop_carrot: { name:'胡蘿蔔', img:'crop_carrot' },
+  crop_cabbage:{ name:'捲心菜', img:'crop_cabbage' },
+  crop_beet:   { name:'甜菜',   img:'crop_beet' },
+  crop_wheat:  { name:'小麥',   img:'crop_wheat' }
 };
 const GARDEN_EXTRAS = {
   liquor: { name: '私酒', img: 'liquor', desc: '由蒸餾室釀造' }
@@ -626,6 +622,8 @@ window.getItemIconPath = function(id){
 function itemIconImage(path,size,fallbackPath){
   const s=size||24,g=window.ITEM_ICON_GEOMETRY&&window.ITEM_ICON_GEOMETRY[path];
   const suffix=assetSuffix(path),revision=path.indexOf('icons/consumables/')===0?((suffix?'&':'?')+'v=20261223-original'):'';
+  /* 寬度與高度都使用整類共同的內容上限；cqw／cqh 分支比例在同類中一致。
+     兩個值量綱不同，不能合併為同一個百分比。 */
   const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-hh:calc(var(--ui-iw)*'+g[6]+'/2);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
   const fallback=fallbackPath ? ' onerror="this.onerror=null;this.src=\''+fallbackPath+assetSuffix(fallbackPath)+'\'"' : '';
   return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain"${fallback} alt="">`;
@@ -635,15 +633,29 @@ function uiIconHtml(key,size,path,kind){
   return '<span class="ui-icon-slot '+type+'-icon-slot" data-icon-key="'+key+'" style="width:'+s+'px;height:'+s+'px"><img class="ui-icon '+type+'-icon" src="'+p+assetSuffix(p)+'" alt=""></span>';
 }
 window.uiIconHtml=uiIconHtml;
-/* 純文字日誌不存 HTML；新內容使用具名 token，舊存檔 emoji 也由同一出口轉成 PNG。 */
+const UI_GARDEN_STATUS_PATHS = {
+  fertilized:'icons/garden/ui/fertilized.png',
+  cleaning:'icons/garden/ui/cleaning.png',
+  working:'icons/garden/ui/working.png',
+  resting:'icons/garden/ui/resting.png',
+  surrender:'icons/garden/ui/surrender.png',
+  'station-assigned':'icons/garden/ui/station-assigned.png'
+};
+function uiStaticIconHtml(key,size){
+  const path=UI_GARDEN_STATUS_PATHS[key]||('icons/ui/'+key+'.png');
+  return uiIconHtml(key,size,path,'ui-static');
+}
+window.uiStaticIconHtml=uiStaticIconHtml;
+/* 純文字日誌不存 HTML；新內容只使用具名 token，不再提供圖形符號相容映射。 */
 const UI_TEXT_ICON_DEFS={
   '{seed}':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},
-  '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'},
-  '🌰':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},
-  '💣':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'}
+  '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'}
 };
+const UI_LEGACY_EMOJI_RE=/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu;
+function stripLegacyEmojiText(value){ return String(value==null?'':value).replace(UI_LEGACY_EMOJI_RE,''); }
+window.stripLegacyEmojiText=stripLegacyEmojiText;
 function uiTextWithIcons(text,size){
-  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}|🌰|💣/g;
+  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}/g;
   let out='',last=0,m;
   while((m=re.exec(src))){
     out+=escapeHtml(src.slice(last,m.index));

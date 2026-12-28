@@ -57,9 +57,9 @@ function servantExpNeed(lv){ return Math.max(10, lv * 40); }
 var GARDEN_PLOT_TYPES = {
   soil:    { name: '土地',   icon: '', imgIcon: 'soil', desc: '基礎土地，無增減' },
   tower:   { name: '哨塔',   icon: '<span style="color:#e05252;font-weight:bold">✖</span>', desc: '自動防禦', bg: 'tower_bg' },
-  shed:    { name: '工棚',   icon: '🛖', desc: '容納一個監工', bg: 'shed_bg' },
-  compost: { name: '堆肥區', icon: '♻️', desc: '轉化腐爛食物', bg: 'compost_bg' },
-  fridge:  { name: '保鮮櫃', icon: '🧊', desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
+  shed:    { name: '工棚',   desc: '容納一個監工', bg: 'shed_bg' },
+  compost: { name: '堆肥區', desc: '轉化腐爛食物', bg: 'compost_bg' },
+  fridge:  { name: '保鮮櫃', desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
   distillery: { name: '蒸餾室', icon: currencyIconHtml('liquor',16), desc: '作物釀成私酒', bg: 'distillery_bg' },
   black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長 <span style="color:#4caf50">↑10%</span> ｜ 產量 <span style="color:#4caf50">↑30%</span>' },
   red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長 <span style="color:#e05252">↓25%</span> ｜ 產量 <span style="color:#4caf50">↑60%</span>' }
