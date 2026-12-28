@@ -80,6 +80,13 @@ serialized = (
 )
 index_file = ROOT / "index.html"
 expected_ref = "js/asset-manifest.js?v=" + hashlib.sha256(serialized.encode()).hexdigest()[:10]
+static_png_pattern = re.compile(r'src="((?:icons|images)/[^"?]+\.png)(?:\?[^" ]*)?"')
+def with_static_hashes(text):
+    def replace(match):
+        path = match.group(1)
+        entry = assets.get(path)
+        return 'src="' + path + ('?asset=' + entry["sha256"] if entry else '') + '"'
+    return static_png_pattern.sub(replace, text)
 if "--check" in sys.argv:
     if not out.is_file() or read_text(out) != serialized:
         raise SystemExit("Asset manifest is stale; run python3 assets/build_manifest.py")
@@ -87,6 +94,8 @@ if "--check" in sys.argv:
         refs = re.findall(r"js/asset-manifest\.js\?v=[0-9a-f]{10}", read_text(index_file))
         if refs != [expected_ref]:
             raise SystemExit("index.html asset manifest reference is stale; run python3 assets/build_manifest.py")
+        if index_file.is_file() and with_static_hashes(read_text(index_file)) != read_text(index_file):
+            raise SystemExit("index.html static PNG hashes are stale; run python3 assets/build_manifest.py")
 else:
     write_text(out, serialized)
     if index_file.is_file():
@@ -94,5 +103,6 @@ else:
         index_text, replacements = re.subn(r"js/asset-manifest\.js\?v=[0-9a-f]{10}", expected_ref, index_text, count=1)
         if replacements != 1:
             raise SystemExit("index.html must contain exactly one versioned js/asset-manifest.js reference")
+        index_text = with_static_hashes(index_text)
         write_text(index_file, index_text)
 print(json.dumps({"version": version, "assets": len(assets), "bytes": sum(a["bytes"] for a in assets.values()), "worldRevision": world_revision}, ensure_ascii=False))

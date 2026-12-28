@@ -512,13 +512,8 @@ function _gardenMerchantCostEntries(cfg,lineKey){
 function _gardenMerchantCostChipsHtml(cfg,lineKey){
   const entries=_gardenMerchantCostEntries(cfg,lineKey);
   if(!entries.length)return '<span class="mrc-resource-empty">無</span>';
-  return entries.map(function(e){return '<span class="mrc-resource-chip">'+e.icon+'<span>'+escapeHtml(e.label)+'</span><b>×'+fmtNum(e.count)+'</b></span>';}).join('');
+  return uiResourceChipListHtml(entries.map(function(e){return{iconHtml:e.icon,count:e.count,title:e.label};}));
 }
-function _gardenMerchantCostStr(cfg, lineKey){
-  const entries=_gardenMerchantCostEntries(cfg,lineKey);
-  return entries.length?entries.map(function(e){return e.icon+escapeHtml(e.label)+' ×'+fmtNum(e.count);}).join(' '):'無';
-}
-
 function _gardenMerchantProduceStr(cfg, lineKey){
   if(!cfg) return '無';
   /* 圖標已承載產出物，數量旁不再重複寫「投擲物／彈藥／稀有度」文字。 */
@@ -548,18 +543,13 @@ function _gardenMerchantLineCountdown(lineKey,atTime){
   const text=lv<=0?'':(cancelling?'本期後停止':(!resourceOk?'缺資源':(ready?'就緒':remain+' s')));
   return{lv:lv,last:last,remain:remain,ready:ready,pct:pct,cancelling:cancelling,status:status,resourceOk:resourceOk,text:text,tone:cancelling?'warning':(!resourceOk?'error':'running'),rarity:merchantRarityForLevel(lv)};
 }
-function _gardenMerchantLineCardHtml(lineKey, atTime, withFlow){
+function _gardenMerchantLineCardHtml(lineKey, atTime){
   const meta=_gardenMerchantLineMeta(lineKey);if(!meta)return '';
-  const cd=_gardenMerchantLineCountdown(lineKey,atTime),lv=cd.lv,lineRarity=cd.rarity,st=cd.status;
+  const cd=_gardenMerchantLineCountdown(lineKey,atTime),lv=cd.lv,lineRarity=cd.rarity;
   let h='<div class="mrc-card" data-line="'+lineKey+'"'+(lv>0?' data-rarity="'+lineRarity+'"':'')+'><div class="mrc-head"><div class="mrc-title">'+meta.icon+' '+meta.title+'</div>'
     +'<div class="mrc-cur-lv mrc-sub-btn'+(lv>0?' r-'+lineRarity:'')+'" data-line="'+lineKey+'" data-mline="'+lineKey+'">'+(lv===0?'訂閱':'Lv.'+lv)+'</div></div>';
   if(lv>0)h+='<div class="mrc-cd-row"><div class="mrc-cd-bar"><div class="fill" style="width:'+cd.pct+'%"></div></div><div class="mrc-cd-num">'+uiStatusDotHtml(cd.tone,cd.text)+'<span>'+cd.text+'</span></div></div>';
   else h+='<div class="mrc-cd-row mrc-cd-off">待機（點擊等級訂閱）</div>';
-  if(withFlow){
-    const cfg=meta.table[Math.max(1,lv)];
-    if(cfg)h+='<div class="mrc-line-flow"><span class="cost">'+_gardenMerchantCostStr(cfg,lineKey)+'</span><span class="arrow">→</span><span class="gain">'+_gardenMerchantProduceStr(cfg,lineKey)+'</span></div>'
-      +(st&&st.paused?'<div class="mrc-line-missing">缺少：'+escapeHtml((st.missing||[]).join('、'))+'</div>':'');
-  }
   return h+'</div>';
 }
 
@@ -686,7 +676,7 @@ function renderTradeContent(){
       html += '<div class="mrc-trade-cell-icon">' + _tradeItemIconHtml(item, 32) + '</div>';
       html += '<div class="mrc-trade-cell-name">' + item.name + '</div>';
       const _up = (window.MerchantShop) ? window.MerchantShop.priceOf(item, (window.merchantShopModel ? window.merchantShopModel.level() : 1)) : item.price;
-      html += '<div class="mrc-trade-cell-price">' + (owned ? '✓ 已擁有' : (currencyIconHtml('food',14) + fmtNum(_up))) + '</div>';
+      html += '<div class="mrc-trade-cell-price">' + (owned ? uiCheckMark()+' 已擁有' : (currencyIconHtml('food',14) + fmtNum(_up))) + '</div>';
       html += '</div>';
     }
   }
@@ -719,7 +709,7 @@ function renderTradeDetail(){
   html += '<div class="mrc-td-info"><div class="mrc-td-name">' + item.name + '</div><div class="mrc-td-desc">' + item.desc + '</div></div>';
   html += '</div>';
   if(owned){
-    html += '<div class="mrc-td-owned">✓ 已擁有（土地配置中可套用）</div>';
+    html += '<div class="mrc-td-owned">'+uiCheckMark()+' 已擁有（土地配置中可套用）</div>';
     el.innerHTML = html;
     return;
   }
@@ -819,7 +809,7 @@ function buyTradeItem(itemId, qty){
 
 function _openTradeResultDialog(gotItems, title, extraActions){
   let body = '';
-  body += '<div class="detail-title" style="color:#4caf50">✓ 購買成功</div>';
+  body += '<div class="detail-title" style="color:#4caf50">'+uiCheckMark()+' 購買成功</div>';
   body += '<div class="detail-sub">' + title + '</div>';
   body += uiReportItems('獲得物品',gotItems,{namespace:'merchant.purchase',empty:'無獲得物品'});
   const ft = document.createElement('div');
@@ -985,13 +975,16 @@ function _gardenMerchantLineStatus(lineKey){
 
 /* ===== 產線詳情（基地統計點擊進入） ===== */
 function _openMerchantLineDetail(lineKey){
-  const meta = _gardenMerchantLineMeta(lineKey);
-  if(!meta || (typeof _gardenMerchantLineCardHtml !== 'function')) return;
-  const lv = _gardenMerchantInit().merchant[meta.lvKey] || 0;
-  if(lv <= 0) return;
-  /* 與商店訂閱、後院產線共用同一張卡：圖標、消耗、產出、狀態與倒計時不再分行拼接。 */
-  const body = _gardenMerchantLineCardHtml(lineKey, Date.now(), true);
-  openModal({ title: meta.title, body: body });
+  const meta=_gardenMerchantLineMeta(lineKey);if(!meta)return;
+  const lv=_gardenMerchantInit().merchant[meta.lvKey]||0;if(lv<=0)return;
+  const cfg=meta.table[lv],cd=_gardenMerchantLineCountdown(lineKey,Date.now());
+  const names={food:'食物',seed:'隨機種子',throw:'隨機投擲物',ammo:'隨機彈藥'};
+  const count=lineKey==='food'?cfg.cropValue:cfg.count;
+  let body='<div class="detail-sub">Lv.'+lv+' · 每 '+fmtNum(MERCHANT_INTERVAL_MS/1000)+' s 產出</div>';
+  body+=uiStatLine('下次產出',cd.ready?'待結算':cd.remain+' s');
+  /* 與軍械庫、無線電、田地和蒸餾一樣，只列實際產物，不在統計裡展示消耗。 */
+  body+=uiItemRow({id:null,rarity:merchantRarityForLevel(lv),name:names[lineKey],iconHtml:meta.icon,count:count,clickable:false,style:'cursor:default'});
+  openModal({title:meta.title,body:body});
 }
 
 /* ===== 產線實時刷新定時器（源自 08a-garden-servants.js） ===== */

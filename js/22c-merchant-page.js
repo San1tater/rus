@@ -14,12 +14,12 @@
     { id: 'all', name: '全部', svg: '<circle cx="8" cy="8" r="3"/><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
     { id: '訂閱', name: '訂閱計劃', svg: '<rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v4M11 1v4M5 8h6M5 11h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
     { id: '種子', name: '種子', svg: '<path d="M8 14c0-4 2-6 5-7-1 4-3 6-5 7zM8 14C8 9 5 7 2 6c1 4 3 7 6 8z" fill="currentColor"/>' },
-    { id: '特殊地塊', name: '地塊', svg: '<path d="M2 11l4-4 3 3 3-4 4 5v3H2z" fill="currentColor"/>' },
+    { id: '特殊地塊', name: '地塊', svg: '<rect x="2" y="2" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
     { id: '彈藥', name: '彈藥', svg: '<path d="M8 1c2.1 2.1 3 4.1 3 6.4V12H5V7.4C5 5.1 5.9 3.1 8 1z" fill="currentColor"/><path d="M4.5 13h7v2h-7z" fill="currentColor"/>' },
     { id: '投擲物', name: '投擲物', svg: '<path d="M6 5h5l2 3v5l-3 2H6l-2-3V8l2-3z" fill="currentColor"/><path d="M7 2h4v3H7zM11 3h3v2h-3z" fill="currentColor"/>' },
-    { id: '消耗品', name: '消耗品', svg: '<path d="M6 2h4v3l2 2v7H4V7l2-2z" fill="currentColor"/>' },
+    { id: '消耗品', name: '消耗品', svg: '<path d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z" fill="currentColor"/>' },
     { id: '配件', name: '配件', svg: '<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/>' },
-    { id: '通貨', name: '通貨', svg: '<circle cx="6" cy="6" r="4" fill="currentColor"/><path d="M8 8h5a4 4 0 1 1-3 6.6A4 4 0 0 0 8 8z" fill="currentColor"/>' }
+    { id: '通貨', name: '通貨', svg: '<path d="M8 1v14M12 4.5C10 2.5 4 3 4 6c0 4 8 2 8 6 0 3.5-6 3.5-8 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' }
   ];
   var RARITY_ORDER = ['破舊', '一般', '庫存', '精品', '傳奇', '具名'];
   var SVG = function (inner, size) {
@@ -293,14 +293,13 @@
     if(it.exchange){
       const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
       const amount=it.exchange.amount||1,unitCost=price(it);
-      let html='<div class="mch-trade-stats"><span>每組獲得 '+currencyIconHtml(it.exchange.to,14)+escapeHtml(to.name+(to.baseRarity?'等值':''))+' ×'+fmtNum(amount)+'</span>'
-        +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+escapeHtml(from.name+(from.baseRarity?'等值':''))+' ×'+fmtNum(unitCost)+'</span>';
+      let html='<div class="mch-trade-stats"><span>每組獲得 '+currencyIconHtml(it.exchange.to,14)+' ×'+fmtNum(amount)+'</span>'
+        +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+' ×'+fmtNum(unitCost)+'</span>';
       if(it.exchange.to==='ammo'){
-        const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps',d=typeof AMMO!=='undefined'?AMMO[aid]:null;
-        const nm=d?d.name:aid;
-        html+='<span>入庫 '+escapeHtml(nm)+'（一般）</span>';
+        const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps';
+        html+='<span>入庫 '+itemIcon(aid,16)+'</span>';
       }
-      if(it.exchange.to==='liquor')html+='<span>入庫 私酒（一般）</span>';
+      if(it.exchange.to==='liquor')html+='<span>入庫 '+itemIcon('liquor',16)+'</span>';
       return html+'</div>';
     }
     if(it.modPart){
@@ -316,19 +315,19 @@
   }
   function subscriptionPanelHtml(it){
     const sub=subscriptionState(it);if(!sub)return '<div class="mch-trade-empty">產線資料尚未載入</div>';
-    const cd=typeof _gardenMerchantLineCountdown==='function'?_gardenMerchantLineCountdown(it.subscriptionLine,Date.now()):null;
-    let stateHtml='';
-    if(sub.lv===0)stateHtml='未訂閱 · 預覽 Lv.1';
-    else{
-      const stateText=sub.cancelling?'本期後停止':(sub.status&&sub.status.paused?'缺資源':'運作中');
-      const timeText=cd?(cd.ready?'就緒':cd.remain+' s'):'';
-      stateHtml=(cd?uiStatusDotHtml(cd.tone,stateText):'')+'目前 <span class="r-'+merchantRarityForLevel(sub.lv)+'">Lv.'+sub.lv+'</span> · '+escapeHtml(stateText)+(timeText?' · '+escapeHtml(timeText):'');
-    }
+    const line=it.subscriptionLine,cd=typeof _gardenMerchantLineCountdown==='function'?_gardenMerchantLineCountdown(line,Date.now()):null;
+    const rarity=merchantRarityForLevel(sub.lv),levelText=sub.lv>0?'Lv.'+sub.lv:'Lv.1 預覽';
+    const costs=typeof _gardenMerchantCostEntries==='function'?_gardenMerchantCostEntries(sub.cfg,line):[];
+    const inputs=costs.map(function(e){return{iconHtml:e.icon,count:e.count,title:e.label};});
+    const output=_gardenMerchantProduceStr(sub.cfg,line);
+    const countdown=sub.lv<=0?'—':(cd&&cd.ready?'待結算':(cd?cd.remain+' s':'—'));
     let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
-      +'<div class="mch-trade-desc mch-subscription-status" data-sub-countdown="'+escapeHtml(it.subscriptionLine)+'">'+stateHtml+'</div></div></div>';
-    html+='<div class="mch-trade-row"><button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
+      +'<div class="mch-subscription-level">'+uiStatusDotHtml(cd?cd.tone:'warning',levelText)+'<span class="r-'+rarity+'">'+levelText+'</span></div></div></div>';
+    html+='<div class="mch-subscription-flow">'+uiProductionFlowHtml(inputs,[{iconHtml:output,title:'預計產出'}],{plain:true})+'</div>';
+    html+='<div class="mch-subscription-bottom" data-sub-countdown="'+escapeHtml(line)+'"><strong class="mch-countdown-value">'+escapeHtml(countdown)+'</strong>'
+      +'<button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
     return html;
   }
   function tradePanelHtml() {
@@ -349,7 +348,7 @@
       +(badge?'<span class="mch-trade-pack-count">'+escapeHtml(badge)+'</span>':'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div>'
       +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
-    if(owned)return html+'</div><div class="mch-trade-owned">✓ 已擁有</div>';
+    if(owned)return html+'</div><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div>';
     html+='<div class="mch-trade-arrow" aria-hidden="true">→</div>'
       +'<div class="mch-trade-payment"><span>支付 · '+escapeHtml(curName)+'</span><strong>'+currencyIconHtml(cur,20)+fmtNum(total)+'</strong>'
       +'<small>餘額 '+currencyDisplay(have)+'</small></div></div>';

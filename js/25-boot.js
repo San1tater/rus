@@ -355,12 +355,13 @@ window.addEventListener('beforeunload', function(){
 async function init(){
   const scene=document.getElementById('zone1');if(scene)scene.style.visibility='hidden';
   const loaded = load();
+  let pendingOfflineBase=null;
   if(loaded){
     const elapsed = Date.now() - (state.lastSeen || Date.now());
     if(state.offlineWorldJob || elapsed > 60000){
-      /* 舊版分批工作不再續接；從其已保存遊標直接等效結算到現在。 */
+      /* 保留世界時鐘，首屏先顯示；等效結算在獨立排程提交，不阻塞首個畫面。 */
+      pendingOfflineBase=state.lastSeen||Date.now();
       delete state.offlineWorldJob;
-      offlineSettle();
     }
     _closeOfflineReportSession();
   } else {
@@ -388,6 +389,14 @@ async function init(){
   save();
   /* 先建立首屏三區；AssetStore、治療圖標與地圖資源全部在顯示後補齊。 */
   await renderCurrentTab();
+  if(pendingOfflineBase!==null){
+    const base=pendingOfflineBase;pendingOfflineBase=null;
+    setTimeout(function(){
+      offlineSettle(Date.now(),base);
+      _closeOfflineReportSession();
+      renderCurrentTab({resume:true});
+    },0);
+  }
   _restoreSupportWorldState();
   if(window.AssetStore)await window.AssetStore.ready;
   if(window.preloadHealingIcons)await window.preloadHealingIcons();
@@ -703,6 +712,20 @@ function _offlineCombatAdvance(ev,budgetMs,ex,worldNow){
   const win=!playerDead&&!enemies.some(function(e){return e.hp>0;}),loss=playerDead||!allies.some(function(a){return a.hp>0;});
   return{win:win?true:(loss?false:null),unresolved:!win&&!loss,elapsedMs:now-started,combatNow:now};
 }
+function _handoffOfflineCombat(ev,result){
+  const c=window._combat;if(!c||!c.active)return;
+  const linked=!!(window._explore&&window._explore.combatEvent===ev)||(c.enemies||[]).some(function(en){return typeof window._getEnemyEvent==='function'&&window._getEnemyEvent(en)===ev;});
+  if(!linked)return;
+  const player=c.allies&&c.allies[0];
+  if(player&&player.isPlayer){player.hp=state.player.hp;player.armor=state.player.armor;player.worldX=_explore.worldX;}
+  for(const ally of c.allies||[]){
+    if(!ally||!ally.srv)continue;
+    ally.hp=ally.srv.hp;ally._retreating=!!ally.srv._retreating;
+  }
+  /* 離線期間的彈道已包含在等效結果中，不能回到前景後再命中一次。 */
+  c.bullets=[];c.tracers=[];c.sparks=[];c.explosions=[];
+  if(result===true||state.player.hp<=0){c.active=false;if(typeof window._combatCleanup==='function')window._combatCleanup();}
+}
 function _offlineAppendMap(ex){
   window._appendExploreMap(ex);
 }
@@ -771,9 +794,12 @@ function _offlineExploreSettle(now,baseTime){
     }
     if(ev.type!=='combat'){ev.cleared=true;continue;}
     if(_isStealthMode()){stealthCount++;_stealthToll(ev);ev.cleared=true;continue;}
-    const outcome=_offlineCombatAdvance(ev,now-cursor,ex,cursor);cursor=Math.min(now,cursor+Math.max(0,outcome.elapsedMs));
+    const outcome=_offlineCombatAdvance(ev,now-cursor,ex,cursor);
+    _handoffOfflineCombat(ev,outcome.win);
+    cursor=Math.min(now,cursor+Math.max(0,outcome.elapsedMs));
     if(outcome.win===true){
-      wins++;ev.cleared=true;addLoot((ev.content||[]).map(function(e){return rollEnemyLoot(e);}).reduce(function(a,b){return a.concat(b);},[]));
+      wins++;ev.cleared=true;ex.combatEvent=null;if(ex.mode==='combat')ex.mode='walk';
+      addLoot((ev.content||[]).map(function(e){return rollEnemyLoot(e);}).reduce(function(a,b){return a.concat(b);},[]));
       if(Math.random()<0.02&&typeof grantRandomServant==='function'){const srv=grantRandomServant();if(srv){servants.push(srv);servant=servant||srv;}}
       const R=REGIONS[region];if(R.seal&&R.sealRate&&Math.random()<R.sealRate){state.seals[R.seal]=Math.max(0,parseInt(state.seals[R.seal]||0,10))+1;seals[R.seal]=(seals[R.seal]||0)+1;}
     }else if(outcome.win===false){
@@ -890,12 +916,12 @@ function _closeOfflineReportSession(){
 }
 
 /* ===== 離線結算總調度：一次有上限的等效結算，立即交接即時世界 ===== */
-function offlineSettle(){
-  const now = Date.now();
+function offlineSettle(settleAt,baseOverride){
+  const now = typeof settleAt==='number'&&isFinite(settleAt)?settleAt:Date.now();
   /* 兼容舊存檔：分批游標已體現在 lastSeen，舊工作本身不再保留。 */
   if(state.offlineWorldJob) delete state.offlineWorldJob;
   /* lastSeen 是唯一世界時鐘；日誌時間只屬於呈現，不能縮短或延後實際結算區間。 */
-  const baseTime = state.lastSeen||0;
+  const baseTime = typeof baseOverride==='number'&&isFinite(baseOverride)?baseOverride:(state.lastSeen||0);
   if(now-baseTime <= 0){state.lastSeen = now;return 0;}
   window._offlineSettlementActive = true;
   try {

@@ -424,7 +424,7 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   const _vname = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
 
   let html = '<div class="st-header">';
-  html += '<div class="st-title">' + uiStaticIconHtml('station-assigned',18) + ' 車站 · ' + _vname + '</div>';
+  html += '<div class="st-title">' + uiIconHtml('station',18,'icons/buildings/station.png','ui') + ' 車站 · ' + _vname + '</div>';
   html += '<div class="st-veh">';
   html += '<span style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;flex:0 0 auto"><span style="color:' + _hpCol + ';font-size:12px;font-weight:bold;font-family:monospace">' + _stFmtNum(_vh.hp) + '/' + _stFmtNum(_vh.max) + '</span>';
   if(_repairTxt) html += '<span style="color:#e05252;font-size:11px">' + _repairTxt + '</span>';
@@ -675,20 +675,7 @@ function _stOpenRepairDialog(vid, onComplete, onReturn){
     consumeMaterial('metal', _c.metal);
     consumeMaterial('gears', _c.gears);
     consumeMaterial('screws', _c.screws);
-    const d = (typeof _vEnsureDamage === 'function') ? _vEnsureDamage(vid) : (state.vehicleDamage && state.vehicleDamage[vid]);
-    if(d){
-      d.repairUntil = 0;
-      d.destroyed = false;
-      d.disabled = false;
-      d.parts = Object.assign({}, (typeof window._VEH_PART_DEFAULT_HP === 'object')
-        ? window._VEH_PART_DEFAULT_HP : { engine: 8000, tracks: 12000, turret: 4000 });
-      /* rev-fix-repair-parts: 維修後必須回到現行部位耐久（8000/12000/4000），
-         不能寫死舊值 800/1000/400（那正是維修後仍顯示 2600/24400 的原因）。 */
-      if(d.weapons){ for(const _wid in d.weapons){ d.weapons[_wid].hp = d.weapons[_wid].max; } }
-      d.arenaRadarHp = 40; /* rev-bmp3a-radar: 維修一併修復雷達 */
-      d.members = { driver: 1, gunner: 1, commander: 1, player: 1 };
-      d.ammoRackDamage = 0;
-    }
+    if(typeof window._vRepairVehicle==='function')window._vRepairVehicle(vid);
     save();
     closeModal();
     if(typeof onComplete === 'function') onComplete(); else _stRefresh();
@@ -712,7 +699,7 @@ function _stPickBelt(vid, wid){
     const _rowDesc = (_descMap && _descMap[k]) || pr.desc;
     body += uiItemRow({
       id:null,name:pr.name,sub:_rowDesc,iconBackground:false,
-      attrs:{'data-preset':k},countText:on?'✓':'',
+      attrs:{'data-preset':k},countText:on?uiCheckMark():'',
       style:on?'border-color:#e8a33d;background:#2a1f10':'',
       iconHtml:itemIconImage('icons/vehicle-ammo/belts/belt_' + pr.img + '.png',32)
     });

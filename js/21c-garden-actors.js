@@ -1167,14 +1167,14 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
   if(detail.leaves) parts.push(detail.leaves+' 名僕人離開');
   if(merchantHas){
     const mp=[];
-    if(merchant.foodBatches>0)mp.push('食物+'+merchant.foodBatches);
+    if(merchant.foodBatches>0)mp.push('{food}+'+merchant.foodBatches);
     if(seedCount)mp.push('{seed}+'+seedCount);
     if(throwCount)mp.push('{grenade}+'+throwCount);
-    if(ammoCount)mp.push('彈藥+'+ammoCount);
+    if(ammoCount)mp.push('{ammo}+'+ammoCount);
     parts.push('產線 '+mp.join(' '));
   }
   const liquor=Object.keys(detail.liquor||{}).reduce(function(s,k){return s+detail.liquor[k];},0);
-  if(liquor)parts.push('私酒+'+liquor);
+  if(liquor)parts.push('{liquor}+'+liquor);
   const raids=detail.raids||{};
   if(raids.count){
     const rp=['防禦戰 '+raids.count+' 次（'+(raids.wins||0)+'勝/'+(raids.losses||0)+'敗）'];
@@ -1478,7 +1478,8 @@ function _gardenFarmBackgroundTick(now){
     if((srv.stamina || 0) < 5) continue;
     const task = _gardenFarmFindTask(srv, now, null);
     if(!task) continue;
-    const r = _gardenFarmExecute(srv, task, now, null, true);
+    /* 這是在線其他分頁的定時工作，不是離線補算；活動必須進入正常後院日誌。 */
+    const r = _gardenFarmExecute(srv, task, now, null, false);
     if(r.ok){
       srv.stamina = Math.max(0, (srv.stamina || 0) - 5);
       acted++;

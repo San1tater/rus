@@ -1194,6 +1194,17 @@ function _vEnsureDamage(vid){
   d.members.player = (state.player.hp > 0) ? 1 : 0;
   return d;
 }
+/* 車站與電台共用同一個完整維修出口；任何入口都不得恢復成舊部位耐久。 */
+window._vRepairVehicle = function(vid){
+  const d=_vEnsureDamage(vid);if(!d)return null;
+  d.repairUntil=0;d.destroyed=false;d.disabled=false;
+  d.parts=Object.assign({},window._VEH_PART_DEFAULT_HP);
+  if(d.weapons)for(const wid in d.weapons)d.weapons[wid].hp=d.weapons[wid].max;
+  d.arenaRadarHp=40;
+  d.members={driver:1,gunner:1,commander:1,player:1};
+  d.ammoRackDamage=0;d._loggedParts={};
+  return d;
+};
 
 /* rev-7part: 按部位 × 彈種查 LAYOUT + ERA_TYPES，一次返回最終等效（mm RHA） */
 function _vGetArmor(vid, partKey, isHeat, noEra){

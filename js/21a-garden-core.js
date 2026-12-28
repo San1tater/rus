@@ -96,7 +96,7 @@ function _openApplySpecificSoilDialog(idx){
 var GARDEN_TABS = window.GARDEN_TABS = [
   { id: 'log',      label: uiStaticIconHtml('log',14) + ' 日誌' },
   { id: 'storage',  label: uiStaticIconHtml('category-misc',14) + ' 儲備' },
-  { id: 'servant',  label: uiStaticIconHtml('servant',14) + ' 僕人' },
+  { id: 'servant',  label: uiStaticIconHtml('nav-garden',14) + ' 僕人' },
   ];
 
 var _gardenActiveTab = window._gardenActiveTab = 'storage';
@@ -627,7 +627,7 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
       return { text: '<span style="display:inline-flex;width:12px;height:12px;vertical-align:middle">' + cropStageImgHtml(st.cropId,'sprout',12) + '</span> 生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     const _rottenAt = _c.matureAt + _seed.rotMs;
-    if(_now < _rottenAt) return { text: '✓ 已成熟', color: '#4caf50' };
+    if(_now < _rottenAt) return { text: uiCheckMark()+' 已成熟', color: '#4caf50' };
     return { text: '<span style="display:inline-flex;width:12px;height:12px;vertical-align:middle">' + cropStageImgHtml(st.cropId,'rotten',12) + '</span> 已腐爛', color: '#e05252' };
   }
   const _st0 = _calcStatus();

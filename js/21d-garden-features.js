@@ -653,7 +653,9 @@ function _openLiquorDetail(){
     var hasFarmer = (state.servants || []).some(function(s){
       return s.type === "farmer" && s.assignedPlots && s.assignedPlots.indexOf(i) !== -1;
     });
-    list.push({ idx: i, active: hasFarmer && p.enabled !== false, enabled: p.enabled !== false, hasFarmer: hasFarmer });
+    var crop=p.currentCrop;
+    if(!crop&&typeof _findCropForDistill==='function'){try{crop=_findCropForDistill(p);}catch(e){}}
+    list.push({ idx: i, active: hasFarmer && p.enabled !== false, enabled: p.enabled !== false, hasFarmer: hasFarmer, crop:crop });
   }
   var body = "";
   body += '<div class="detail-sub">共 ' + list.length + ' 間蒸餾室</div>';
@@ -667,7 +669,8 @@ function _openLiquorDetail(){
       var color = it.active ? "#7ee07e" : "#e05252";
       body += "<div style=\"padding:6px 0;border-bottom:1px dashed #2a231c\">";
       body += "<div style=\"font-size:12px;font-weight:bold;color:#e8a33d\">蒸餾室 · <span style=\"color:" + color + "\">" + status + "</span></div>";
-      body += "<div style=\"font-size:10px;color:#a89a85;margin-top:2px\">每 5 min 1 瓶（12 瓶/h）</div>";
+      var rarity=it.crop?it.crop.rarity:'一般';
+      body+=uiItemRow({id:'liquor',rarity:rarity,name:'私酒',clickable:false,style:'cursor:default',sub:'每 5 min 1 瓶（12 瓶/h）'});
       body += "</div>";
     }
   }

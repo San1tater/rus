@@ -163,6 +163,28 @@ function uiReportItems(label,items,opts){
   const tone = opts.tone ? ' ' + opts.tone : '';
   return '<div class="report-section-title' + tone + '">' + escapeHtml(label) + '</div>' + (groups || uiEmptyHint(opts.empty));
 }
+/* 生產詳情共用「資源圖標＋數量」與「投入 → 產出」模型；名稱只在明確需要時顯示。 */
+function uiResourceChipHtml(entry,opts){
+  const e=typeof entry==='string'?{id:entry}:Object.assign({},entry||{});opts=opts||{};
+  const id=e.id||'',rarity=e.rarity||'一般',size=e.size||opts.size||16;
+  let icon=e.iconHtml;
+  if(icon==null&&id==='food')icon=currencyIconHtml('food',size);
+  if(icon==null&&id==='ammo')icon=currencyIconHtml('ammo',size);
+  if(icon==null&&id)icon=itemIcon(id,size);
+  const label=e.label!=null?String(e.label):'';
+  const count=e.countText!=null?String(e.countText):(e.count!=null?'×'+fmtNum(e.count):'');
+  const cls='ui-resource-chip'+(opts.plain||e.plain?' plain':'');
+  const title=e.title||label||id;
+  return '<span class="'+cls+'" title="'+escapeHtml(title)+'">'+icon+(label?'<span>'+escapeHtml(label)+'</span>':'')+(count?'<b>'+escapeHtml(count)+'</b>':'')+'</span>';
+}
+function uiResourceChipListHtml(entries,opts){
+  return (entries||[]).map(function(e){return uiResourceChipHtml(e,opts);}).join('');
+}
+function uiProductionFlowHtml(inputs,outputs,opts){
+  opts=opts||{};
+  const left=uiResourceChipListHtml(inputs,{plain:opts.plain}),right=uiResourceChipListHtml(outputs,{plain:opts.plain});
+  return '<div class="ui-production-flow"><div class="ui-production-side">'+(left||'<span class="ui-production-empty">—</span>')+'</div><span class="ui-production-arrow">→</span><div class="ui-production-side">'+right+'</div></div>';
+}
 /* 所有可分類彈窗共用同一狀態、箭頭與點擊行為；內容仍由各頁自己的資料生成。 */
 function uiCategoryCollapsed(key){ return !!window._collapseStates[key]; }
 function uiCategoryHeader(key, label, count){
@@ -463,7 +485,7 @@ function uiItemRow(opts){
 /* 物品報告共用模型：合併、分類、排序、收合與詳情返回只實現一次。
    類別圖標沿用既有資源語義；實體圖標與稀有度仍由 uiItemRow 負責。 */
 const UI_ITEM_GROUP_DEFS = [
-  {id:'weapon',label:uiStaticIconHtml('category-weapon',14)+' 武器'},{id:'armor',label:uiStaticIconHtml('category-armor',14)+' 裝備'},{id:'ammo',label:uiStaticIconHtml('category-ammo',14)+' 彈藥'},
+  {id:'weapon',label:'武器'},{id:'armor',label:'裝備'},{id:'ammo',label:uiStaticIconHtml('category-ammo',14)+' 彈藥'},
   {id:'consume',label:uiStaticIconHtml('category-consume',14)+' 消耗品'},{id:'material',label:uiStaticIconHtml('category-misc',14)+' 材料'},{id:'seed',label:uiIconHtml('seed',14,'icons/ui/seed.png','seed')+' 種子'},
   {id:'crop',label:uiStaticIconHtml('category-crop',14)+' 作物'},{id:'food',label:currencyIconHtml('food',14)+' 食物'},{id:'liquor',label:currencyIconHtml('liquor',14)+' 私酒'},{id:'misc',label:uiStaticIconHtml('category-misc',14)+' 其他'}
 ];
@@ -1012,7 +1034,7 @@ function openInventory(){
       const g = groups[itemCat(it.id)] || groups.misc;
       g.push(it);
     }
-    const names = { weapon:uiStaticIconHtml('category-weapon',14)+' 武器', armor:uiStaticIconHtml('category-armor',14)+' 裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:uiStaticIconHtml('category-misc',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
+    const names = { weapon:'武器', armor:'裝備', ammo:uiStaticIconHtml('category-ammo',14)+' 彈藥', consume:uiStaticIconHtml('category-consume',14)+' 消耗品', material:uiStaticIconHtml('category-misc',14)+' 材料', misc:uiStaticIconHtml('category-misc',14)+' 其他' };
     for(const g in groups){
       const _items = groups[g].filter(function(it){ return !!it.def; });
       if(!_items.length) continue;
@@ -1097,7 +1119,7 @@ function openOfflineDetail(log,onReturn){
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">' + (log.html || '') + '</div>';
   if(!items.length) body += '<div class="empty-hint">無獲得物資</div>';
   else body += uiItemGroups(items,{namespace:'offline'});
-  const bd = openModal({ title: '離線獲得物資', body: body, onClose:function(){
+  const bd = openModal({ title: '離線摘要', body: body, onClose:function(){
     if(typeof onReturn === 'function') onReturn(); else closeModal();
   }});
   uiBindItemGroups(bd,{returnFn:function(){ openOfflineDetail(log,onReturn); }});
@@ -1106,8 +1128,8 @@ function openOfflineDetail(log,onReturn){
 /* 通用日誌的詳情能力按事件類型登記；新增類型不需修改列表與點擊流程。 */
 const LOG_DETAIL_HANDLERS = {
   offline:{
-    title:'點擊檢視獲得物資',
-    available:function(l){ return !!(l.items && l.items.length) && typeof openOfflineDetail === 'function'; },
+    title:'點擊檢視離線摘要',
+    available:function(){ return typeof openOfflineDetail === 'function'; },
     open:function(l,onReturn){ openOfflineDetail(l,onReturn); }
   },
   btr:{
@@ -1271,8 +1293,8 @@ function _renderEquipZoneImpl(z2){
       const _stealth = !!(state.preferences && state.preferences.stealthMode);
       const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
       const _stealthIcon = _stealth
-        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4c1.8 1 4.2 1 6 0l-1 3c3.2 2 5 5.2 5 9 0 3.5-2.8 6-7 6s-7-2.5-7-6c0-3.8 1.8-7 5-9z" fill="currentColor"/><path d="M9 7c1.8-1 4.2-1 6 0M9 4l6 3M15 4l-6 3" stroke="#17140f"/></svg>'
-        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5c2-4 10-5 14 0"/><g transform="rotate(18 16 11)"><rect x="12" y="3" width="8" height="16" rx="4"/><circle cx="16" cy="6" r=".8"/></g><g transform="rotate(-18 8 12)"><rect x="4" y="4" width="8" height="16" rx="4" fill="currentColor"/><circle cx="8" cy="12" r="2.2" fill="#17140f" stroke="none"/><path d="m8 9 .5 1.2M10 11l-1 .5M9.5 14 9 13M6 14l1-1" stroke="#17140f"/></g></svg>';
+        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5c1.8 1 4.2 1 6 0l-1 3c3.4 2 5 5.1 5 9 0 3.1-2.8 5-7 5s-7-1.9-7-5c0-3.9 1.6-7 5-9z" fill="currentColor"/><path d="M9 5 7 2M15 5l2-3M8 8h8" fill="none"/><path d="M9 4c1.8 1 4.2 1 6 0" stroke="#17140f"/></svg>'
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4c3-3 8-3 11 0"/><g transform="rotate(16 16 11)"><rect x="12" y="3" width="8" height="17" rx="4"/></g><g transform="rotate(-16 8 12)"><rect x="3" y="4" width="9" height="17" rx="4.5" fill="currentColor"/><circle cx="7.5" cy="12.5" r="3.1" fill="#17140f" stroke="none"/></g></svg>';
       html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '拾荒' : '襲擊') + '</span></div>';
     }
 

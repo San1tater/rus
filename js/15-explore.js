@@ -2408,16 +2408,7 @@ function _radioShowConfirm(opts){
   if(_p37repairBtn) _p37repairBtn.onclick = function(){
     if(!canRepair) return;
     if(typeof _gardenMerchantTryPay === 'function' && !_gardenMerchantTryPay(repairCost)) return;
-    if(dmg){
-      dmg.repairUntil = 0;
-      dmg.destroyed = false;
-      dmg.disabled = false;
-      dmg.ammoRackDamage = 0;
-      dmg._loggedParts = {};
-      if(dmg.parts){ dmg.parts.engine = 800; dmg.parts.tracks = 1000; dmg.parts.turret = 400; }
-      if(dmg.weapons){ for(const _wid in dmg.weapons){ dmg.weapons[_wid].hp = dmg.weapons[_wid].max; } }
-      if(dmg.members){ dmg.members.driver = 1; dmg.members.gunner = 1; dmg.members.commander = 1; dmg.members.player = 1; }
-    }
+    if(typeof window._vRepairVehicle==='function')window._vRepairVehicle(vid);
     save();
     closeModal();
     window._radioShowConfirm(opts);

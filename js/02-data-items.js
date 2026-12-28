@@ -651,16 +651,22 @@ function uiStatusDotHtml(tone,label){
   return '<span class="ui-status-dot '+kind+'" title="'+escapeHtml(label||'')+'" aria-label="'+escapeHtml(label||'')+'"></span>';
 }
 window.uiStatusDotHtml=uiStatusDotHtml;
+/* 完成、已擁有與目前選中共用同一個對號，不再各頁混用純白符號。 */
+function uiCheckMark(){return '✅';}
+window.uiCheckMark=uiCheckMark;
 /* 純文字日誌不存 HTML；新內容只使用具名 token，不再提供圖形符號相容映射。 */
 const UI_TEXT_ICON_DEFS={
   '{seed}':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},
-  '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'}
+  '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'},
+  '{food}':{key:'food',path:'icons/currency/food.png',kind:'currency'},
+  '{ammo}':{key:'ammo',path:'icons/currency/ammo.png',kind:'currency'},
+  '{liquor}':{key:'liquor',path:'icons/currency/liquor.png',kind:'currency'}
 };
 const UI_LEGACY_EMOJI_RE=/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu;
 function stripLegacyEmojiText(value){ return String(value==null?'':value).replace(UI_LEGACY_EMOJI_RE,''); }
 window.stripLegacyEmojiText=stripLegacyEmojiText;
 function uiTextWithIcons(text,size){
-  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}/g;
+  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}|\{food\}|\{ammo\}|\{liquor\}/g;
   let out='',last=0,m;
   while((m=re.exec(src))){
     out+=escapeHtml(src.slice(last,m.index));

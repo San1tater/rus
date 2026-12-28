@@ -2002,31 +2002,37 @@ function pushLog(html, items, type, data){
 }
 
 // ===== 建築 tick / 製造 / 離線建築結算（rev-fix-position: 从 25-boot.js 移入） =====
-/* 軍械庫唯一生產計畫：預覽、線上 tick、離線結算不得各自選彈或改數量。
-   每個主／副武器口徑固定生產一款「定義檔位最接近目標」的彈；不是逐批隨機彈種。 */
+/* 軍械庫唯一生產計畫：預覽、線上 tick、離線結算共用選彈與數量。
+   彈種優先讀玩家對目前武器的戰術配置；否則使用該口徑的標準一般型號。
+   數量使用 Lv^0.35 的連續遞減收益曲線：每級都成長，但不設硬上限，也不再每五級跳倍。 */
 window.getArmoryProductionPlan = function(level){
   const armoryLv=Math.max(0,Math.min(50,(typeof level==='number'?level:getBuildingLv('armory'))|0));
   if(armoryLv<=0)return null;
   const genLv=getBuildingLv('generator'),genMult=1+genLv*.2;
   const intervalMs=3*60*1000/genMult;
   const targetRarity=armoryLv<=10?'破舊':(armoryLv<=20?'一般':(armoryLv<=35?'庫存':'精品'));
-  const targetIdx=RARITY_ORDER.indexOf(targetRarity);
   const pw=equippedWeapon('primary'),sw=equippedWeapon('secondary'),cals=[];
   if(pw&&pw.def.cal)cals.push(pw.def.cal);
   if(sw&&sw.def.cal&&(!pw||sw.def.cal!==pw.def.cal))cals.push(sw.def.cal);
   if(!cals.length)cals.push('9x19');
-  const mult=Math.max(1,Math.ceil(armoryLv/5)),items=[];
-  for(const cal of cals){
-    const candidates=[];let minDiff=999;
-    for(const id of Object.keys(AMMO)){
-      if(!AMMO[id]||AMMO[id].cal!==cal)continue;
-      const idx=RARITY_ORDER.indexOf(AMMO[id].rarity);if(idx<0)continue;
-      const diff=Math.abs(idx-targetIdx);
-      if(diff<minDiff){minDiff=diff;candidates.length=0;candidates.push(id);}
-      else if(diff===minDiff)candidates.push(id);
+  const mult=Math.pow(armoryLv,0.35),items=[];
+  const orders=state.preferences&&state.preferences.tacticalAmmoOrder||{};
+  for(let i=0;i<cals.length;i++){
+    const cal=cals[i],slot=i===0&&pw?'primary':(sw?'secondary':(pw?'primary':'secondary'));
+    const weapon=i===0&&pw?pw:(sw||pw),order=weapon?(orders[slot+':'+weapon.id]||[]):[];
+    let ammoId='';
+    for(const entry of order){
+      const id=String(entry||'').split('@')[0];
+      if(AMMO[id]&&AMMO[id].cal===cal&&!AMMO[id].enemyOnly){ammoId=id;break;}
     }
-    if(!candidates.length)continue;
-    const ammoId=candidates[0],perPeriodMin=5*mult,perPeriodMax=10*mult;
+    const candidates=Object.keys(AMMO).filter(function(id){return AMMO[id]&&AMMO[id].cal===cal&&!AMMO[id].enemyOnly;});
+    candidates.sort(function(a,b){
+      const ar=RARITY_ORDER.indexOf(AMMO[a].rarity),br=RARITY_ORDER.indexOf(AMMO[b].rarity),general=RARITY_ORDER.indexOf('一般');
+      return Math.abs(ar-general)-Math.abs(br-general)||(AMMO[a].penMM||0)-(AMMO[b].penMM||0)||a.localeCompare(b);
+    });
+    if(!ammoId)ammoId=candidates[0]||'';
+    if(!ammoId)continue;
+    const perPeriodMin=Math.max(1,Math.round(5*mult)),perPeriodMax=Math.max(perPeriodMin,Math.round(10*mult));
     items.push({cal:cal,ammoId:ammoId,name:AMMO[ammoId].name,rarity:targetRarity,
       perPeriodMin:perPeriodMin,perPeriodMax:perPeriodMax,
       perHourMin:Math.round(3600000/intervalMs*perPeriodMin),

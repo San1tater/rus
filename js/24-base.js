@@ -577,7 +577,10 @@ function _openRadioDetail(){
   body += uiStatLine('週期',Math.round(intervalMs / 1000) + ' s');
   body += uiStatLine('產出','隨機材料 ×' + fmtNum(3 * lv) + '～' + fmtNum(8 * lv) + '（' + fmtNum(perHour) + ' 次/h）');
   body += '<div class="divider"></div>';
-  body += '<div style="font-size:11px;color:#7a6f60">可能產出：木材、金屬、螺絲、布料、齒輪、電子零件</div>';
+  body += '<div style="font-size:11px;color:#7a6f60">可能產出</div>';
+  for(const id of ['wood','metal','screws','cloth','gears','electronics'])body+=uiItemRow({
+    id:id,clickable:false,style:'cursor:default',sub:'每次 '+fmtNum(3*lv)+'～'+fmtNum(8*lv)+' 件'
+  });
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';
@@ -604,7 +607,9 @@ function _openSoilDetail(){
       seedId: p.crop.seedId,
       seedName: seed.name,
       rarity: p.crop.rarity,
+      cropId: seed.cropId,
       cropName: (CROPS[seed.cropId] || {}).name || '',
+      yieldPerCycle: yieldPerCycle,
       ratePerHour: Math.round(ratePerHour),
       remainSec: Math.ceil(remainMs / 1000)
     });
@@ -613,10 +618,10 @@ function _openSoilDetail(){
   body += '<div class="detail-sub">共 ' + list.length + ' 塊種植中</div>';
   body += '<div class="divider"></div>';
   for(const it of list){
-    body += '<div style="padding:6px 0;border-bottom:1px dashed #2a231c">';
-    body += '<div class="' + rarityClass(it.rarity) + '" style="font-size:12px;font-weight:bold;display:flex;align-items:center;gap:6px">' + uiItemIconBadge(it.seedId,it.rarity,24) + '<span>' + it.seedName + '</span></div>';
-    body += '<div style="font-size:10px;color:#a89a85;margin-top:2px">產出 ' + it.cropName + ' · +' + it.ratePerHour + '/h · 剩餘 ' + it.remainSec + ' s</div>';
-    body += '</div>';
+    body += uiItemRow({
+      id:it.cropId,rarity:it.rarity,name:it.cropName,clickable:false,style:'cursor:default',
+      sub:'每次 '+fmtNum(it.yieldPerCycle)+' 件 · +'+fmtNum(it.ratePerHour)+' 食物值/h · 剩餘 '+it.remainSec+' s'
+    });
   }
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
@@ -1436,7 +1441,7 @@ function _wkOpenWeaponPicker(){
         else { _styleAttr = 'border-left:3px solid ' + _c + ';'; }
         var _badge;
         if(_isBusy){ _badge = '<div class="cnt" style="color:#e8a33d;font-size:9px">改造中</div>'; }
-        else if(isCur){ _badge = '<div class="cnt">✓</div>'; }
+        else if(isCur){ _badge = '<div class="cnt">'+uiCheckMark()+'</div>'; }
         else { _badge = ''; }
         listHtml += '<div class="item-row' + (_isBusy ? ' disabled' : '') + '" data-rawid="' + c.rawId + '" data-busy="' + (_isBusy ? '1' : '0') + '" style="' + _styleAttr + '">'
           + '<div class="info"><div class="nm" style="color:' + _c + '">' + nm + '</div>'
@@ -1515,7 +1520,7 @@ function _wkOpenPicker(slot){
   for(var oi = 0; oi < options.length; oi++){
     var o = options[oi];
     var isSel = (o.val === cur);
-    html += '<div class="item-row" data-val="' + (o.val === null ? '__null__' : o.val) + '" style="' + (isSel ? 'border-color:#e8a33d;background:#2a1f10;' : '') + '"><div class="info"><div class="nm">' + o.label + '</div></div>' + (isSel ? '<div class="cnt">✓</div>' : '') + '</div>';
+    html += '<div class="item-row" data-val="' + (o.val === null ? '__null__' : o.val) + '" style="' + (isSel ? 'border-color:#e8a33d;background:#2a1f10;' : '') + '"><div class="info"><div class="nm">' + o.label + '</div></div>' + (isSel ? '<div class="cnt">'+uiCheckMark()+'</div>' : '') + '</div>';
   }
   var bodyEl = document.createElement('div');
   bodyEl.innerHTML = html;
