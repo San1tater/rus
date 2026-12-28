@@ -223,6 +223,8 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .gp-grid{display:grid;grid-template-columns:repeat(4,64px);grid-template-rows:repeat(5,64px);gap:4px;flex:0 0 auto}
 .gp-plot{width:64px;height:64px;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;user-select:none;transition:transform .1s,border-color .15s,background .15s;box-sizing:border-box;padding-bottom:12px}
 .gp-plot:active{transform:scale(.94)}
+/* 作物是地塊上方的生長投影，允許越出方格；其他建築仍維持原裁切。 */
+.gp-plot.has-crop{overflow:visible;z-index:2}
 .gp-plot.empty .gp-plot-icon{font-size:22px;color:#4a4038;line-height:1}
 .gp-plot.empty{background-image:url('icons/garden/plot_default.png');background-size:cover;background-position:center;background-color:rgba(30,25,20,.85)}
 .gp-plot.built{border-color:#8a5f18;background-image:url('icons/garden/plot_default.png');background-size:cover;background-position:center;background-color:#241d16}
@@ -1481,7 +1483,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .ui-card{position:relative;display:flex;flex-direction:column;align-items:stretch;container-type:inline-size;
   --ui-name-font:clamp(10px,10cqw,13px);--ui-name-h:clamp(15px,14cqw,18px);
   padding:4px 6px 5px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
-  box-sizing:border-box;aspect-ratio:1/1.4;min-height:0;cursor:pointer;overflow:hidden}
+  box-sizing:border-box;aspect-ratio:1/1;min-height:0;cursor:pointer;overflow:hidden}
 .ui-card:active{transform:scale(.97)}
 .ui-card.on{outline:2px solid #e8a33d;outline-offset:-1px}
 .ui-card.disabled{opacity:.45;filter:grayscale(1)}
