@@ -372,11 +372,7 @@ function _gardenTowerResolveAmmo(cfg, wDef){
     list.push({ id: id, rarity: rar, count: cnt });
   }
   if(!list.length) return null;
-  list.sort(function(a, b){
-    const ra = sortByRarityDesc(b, a);
-    if(ra !== 0) return ra;
-    return b.count - a.count;
-  });
+  list.sort(_gardenTowerAmmoCompare);
   return list[0];
 }
 

@@ -13,7 +13,7 @@
   var FILTERS = [
     { id: 'all', name: '全部', svg: '<circle cx="8" cy="8" r="3"/><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
     { id: '訂閱', name: '訂閱計劃', svg: '<rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v4M11 1v4M5 8h6M5 11h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
-    { id: '種子', name: '種子', svg: '<path d="M8 14c0-4 2-6 5-7-1 4-3 6-5 7zM8 14C8 9 5 7 2 6c1 4 3 7 6 8z" fill="currentColor"/>' },
+    { id: '種子', name: '種子', svg: '<path d="M8 1c2.5 1.8 2.5 5.3 0 7C5.5 6.3 5.5 2.8 8 1zM2.7 6.2c3 .2 4.7 2.5 4.3 5.5-3-.2-4.7-2.5-4.3-5.5zM13.3 6.2c-3 .2-4.7 2.5-4.3 5.5 3-.2 4.7-2.5 4.3-5.5zM4.4 12.3h7.2v2.2H4.4z" fill="currentColor"/>' },
     { id: '特殊地塊', name: '地塊', svg: '<rect x="2" y="2" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
     { id: '彈藥', name: '彈藥', svg: '<path d="M8 1c2.1 2.1 3 4.1 3 6.4V12H5V7.4C5 5.1 5.9 3.1 8 1z" fill="currentColor"/><path d="M4.5 13h7v2h-7z" fill="currentColor"/>' },
     { id: '投擲物', name: '投擲物', svg: '<path d="M6 5h5l2 3v5l-3 2H6l-2-3V8l2-3z" fill="currentColor"/><path d="M7 2h4v3H7zM11 3h3v2h-3z" fill="currentColor"/>' },
@@ -316,7 +316,7 @@
   function subscriptionPanelHtml(it){
     const sub=subscriptionState(it);if(!sub)return '<div class="mch-trade-empty">產線資料尚未載入</div>';
     const line=it.subscriptionLine,cd=typeof _gardenMerchantLineCountdown==='function'?_gardenMerchantLineCountdown(line,Date.now()):null;
-    const rarity=merchantRarityForLevel(sub.lv),levelText=sub.lv>0?'Lv.'+sub.lv:'Lv.1 預覽';
+    const rarity=merchantRarityForLevel(sub.lv),levelText=sub.lv>0?'Lv.'+sub.lv:'未訂閱';
     const costs=typeof _gardenMerchantCostEntries==='function'?_gardenMerchantCostEntries(sub.cfg,line):[];
     const inputs=costs.map(function(e){return{iconHtml:e.icon,count:e.count,title:e.label};});
     const output=_gardenMerchantProduceStr(sub.cfg,line);
@@ -324,7 +324,7 @@
     let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
-      +'<div class="mch-subscription-level">'+uiStatusDotHtml(cd?cd.tone:'warning',levelText)+'<span class="r-'+rarity+'">'+levelText+'</span></div></div></div>';
+      +'<div class="mch-subscription-level">'+uiStatusDotHtml(sub.lv<=0?'warning':(cd?cd.tone:'warning'),levelText)+'<span class="r-'+rarity+'">'+levelText+'</span></div></div></div>';
     html+='<div class="mch-subscription-flow">'+uiProductionFlowHtml(inputs,[{iconHtml:output,title:'預計產出'}],{plain:true})+'</div>';
     html+='<div class="mch-subscription-bottom" data-sub-countdown="'+escapeHtml(line)+'"><strong class="mch-countdown-value">'+escapeHtml(countdown)+'</strong>'
       +'<button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';

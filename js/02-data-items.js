@@ -619,18 +619,22 @@ window.getItemIconPath = function(id){
   return 'icons/items/' + id + '.png';
 };
 
-function itemIconImage(path,size,fallbackPath){
+/* 所有 PNG（物品、通貨、功能圖）共用同一份離線幾何；運行時不再各寫縮放公式。 */
+function itemIconSizeAttrs(path,size){
   const s=size||24,g=window.ITEM_ICON_GEOMETRY&&window.ITEM_ICON_GEOMETRY[path];
+  const base='width:'+s+'px;height:'+s+'px;object-fit:contain';
+  if(!g)return ' style="'+base+'"';
+  return ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-hh:calc(var(--ui-iw)*'+g[6]+'/2);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;'+base+'"';
+}
+function itemIconImage(path,size,fallbackPath){
+  const s=size||24;
   const suffix=assetSuffix(path),revision=path.indexOf('icons/consumables/')===0?((suffix?'&':'?')+'v=20261223-original'):'';
-  /* 寬度與高度都使用整類共同的內容上限；cqw／cqh 分支比例在同類中一致。
-     兩個值量綱不同，不能合併為同一個百分比。 */
-  const fit=g ? ' data-icon-fit style="--ui-iw:min('+g[2]+'cqw,'+g[3]+'cqh);--ui-hh:calc(var(--ui-iw)*'+g[6]+'/2);--ui-tx:'+(-g[0])+'%;--ui-ty:'+(-g[1])+'%;' : ' style="';
   const fallback=fallbackPath ? ' onerror="this.onerror=null;this.src=\''+fallbackPath+assetSuffix(fallbackPath)+'\'"' : '';
-  return `<img src="${path}${suffix}${revision}"${fit}width:${s}px;height:${s}px;object-fit:contain"${fallback} alt="">`;
+  return `<img src="${path}${suffix}${revision}"${itemIconSizeAttrs(path,s)}${fallback} alt="">`;
 }
 function uiIconHtml(key,size,path,kind){
   const p=path||('icons/ui/'+key+'.png'),s=size||16,type=kind||'ui';
-  return '<span class="ui-icon-slot '+type+'-icon-slot" data-icon-key="'+key+'" style="width:'+s+'px;height:'+s+'px"><img class="ui-icon '+type+'-icon" src="'+p+assetSuffix(p)+'" alt=""></span>';
+  return '<span class="ui-icon-slot '+type+'-icon-slot" data-icon-key="'+key+'" style="width:'+s+'px;height:'+s+'px"><img class="ui-icon '+type+'-icon" src="'+p+assetSuffix(p)+'"'+itemIconSizeAttrs(p,s)+' alt=""></span>';
 }
 window.uiIconHtml=uiIconHtml;
 const UI_GARDEN_STATUS_PATHS = {

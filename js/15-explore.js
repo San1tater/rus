@@ -256,9 +256,25 @@ function _genMap(region, pi){
   return { nodes: nodes, covers: covers, totalLen: cur, mapRevision: authored ? authored.revision : null };
 }
 
+/* 已走過且已結算的節點不再參與每幀掃描或佔用存檔；世界座標與 totalLen 保持不變。
+   最後一節始終保留作空間錨點，未結算事件即使落後也不得刪除。 */
+function _pruneExploreHistory(ex){
+  if(!ex||!Array.isArray(ex.nodes)||ex.nodes.length<2)return false;
+  const x=typeof ex.worldX==='number'?ex.worldX:0,last=ex.nodes.length-1;
+  const nodes=ex.nodes.filter(function(node,idx){
+    if(idx===last)return true;
+    if(!node||typeof node.endX!=='number'||node.endX>=x-.5)return true;
+    return !(node.events||[]).every(function(ev){return ev&&ev.cleared;});
+  });
+  if(nodes.length===ex.nodes.length)return false;
+  ex.nodes=nodes;return true;
+}
+window._pruneExploreHistory=_pruneExploreHistory;
+
 /* 世界延伸只由地圖邊界決定；潛行、步戰、載具與離線結算都呼叫同一入口。 */
 function _appendExploreMap(ex){
   if(!ex||!Array.isArray(ex.nodes))return false;
+  _pruneExploreHistory(ex);
   const regions=typeof getActiveRegions==='function'?getActiveRegions():[state.activeRegion||'廢棄工廠'];
   const valid=regions.filter(function(r){return r&&ROUTES[r]&&ROUTES[r].length;});
   if(!valid.length)return false;
@@ -2149,6 +2165,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
 function _syncExploreWorld(){
   const ex=window._explore;
   if(!ex||!ex.region||!Array.isArray(ex.nodes))return;
+  _pruneExploreHistory(ex);
   const key=ex.region+'#'+ex.routeIdx;
   if(!state.explore)state.explore={};
   let saved=state.explore[key];
@@ -2175,9 +2192,18 @@ function _startMap(region, ri){
   if(ri === undefined || ri === null) ri = Math.floor(Math.random() * rs.length);
   if(!rs[ri]) ri = 0;
   state.activeRegion=region;
-  const persisted = _ensureES(region, ri);
-  /* rev-fix-world-norewind: 同一 region 且已 active 時不倒退 worldX */
-  const _sameRegion = (ex.region === region && ex.active === true);
+  /* 只有仍在運行的同一條世界線才恢復。刷新、重新進圖與換線必須建立新事件，
+     不得把 worldX 歸零後又沿用一張已結算到數萬公尺外的舊地圖. */
+  const _sameRegion = (ex.region === region && ex.routeIdx === ri && ex.active === true);
+  let persisted;
+  if(_sameRegion){
+    persisted = _ensureES(region, ri);
+  }else{
+    const fresh=_genMap(region,ri);
+    persisted={nodes:fresh.nodes,covers:fresh.covers||[],totalLen:fresh.totalLen,worldX:0,routeIdx:ri,mapRevision:fresh.mapRevision};
+    if(!state.explore)state.explore={};
+    state.explore[region+'#'+ri]=persisted;
+  }
   ex.region = region;
   ex.routeIdx = ri;
   ex.nodes = persisted.nodes;

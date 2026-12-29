@@ -59,7 +59,8 @@ window.itemEntryName = function(entry){
   if(entry.def && entry.def.name) return String(entry.def.name);
   if(entry.name) return String(entry.name);
   const id = entry.id || entry.cropId || entry.seedId || '';
-  if(id === 'food') return '食物';
+  const currencyNames={food:'食物',liquor:'私酒',ammo:'彈藥',crop:'作物'};
+  if(currencyNames[id]) return currencyNames[id];
   const def = id && typeof itemDef === 'function' ? itemDef(id) : null;
   if(def && def.name) return String(def.name);
   if(typeof CROPS !== 'undefined' && CROPS[id]) return String(CROPS[id].name || id);

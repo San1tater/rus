@@ -374,7 +374,8 @@ function uiItemFieldsText(id, def, opts, sep){
 /* 卡片與槽位共用同一個圖標出口：移除 itemIcon 的固定 px，保留靜態幾何變數。 */
 function uiFitIconMarkup(id,iconHtml,size){
   let icon=iconHtml!=null?String(iconHtml):(id?itemIcon(id,size||44):'');
-  return icon?icon.replace(/width:\s*\d+(?:\.\d+)?px\s*;\s*height:\s*\d+(?:\.\d+)?px\s*;?/g,''):'';
+  /* 只移除 <img> 自己的固定尺寸；外層 span 的尺寸是行內圖標的佈局依據，不能誤刪。 */
+  return icon?icon.replace(/<img\b[^>]*>/g,function(img){return img.replace(/width:\s*\d+(?:\.\d+)?px\s*;\s*height:\s*\d+(?:\.\d+)?px\s*;?/g,'');}):'';
 }
 /* 統一物品卡：全遊戲的物品列表／選擇器都用它（手機為主，不靠懸停）。
    版式：名稱左上、圖標居中放大、欄位左下、存量右下、稀有度靠底色。 */
@@ -502,7 +503,8 @@ function uiMergeItemEntries(items){
     merged[key].count += Math.max(0,Number(src.count) || 0);
   }
   return Object.values(merged).filter(function(it){
-    return it.count > 0 && !!(it.name || it.id === 'food' || (it.def && it.def.name) || itemDef(it.id) || SEEDS[it.id] || CROPS[it.id] || (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id]));
+    const isCurrency=it.id==='food'||it.id==='liquor'||it.id==='ammo'||it.id==='crop';
+    return it.count > 0 && !!(it.name || isCurrency || (it.def && it.def.name) || itemDef(it.id) || SEEDS[it.id] || CROPS[it.id] || (typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[it.id]));
   });
 }
 /* 單層物品卡與分類物品報告共用同一張卡，不在產線結算另造列表樣式。 */
@@ -530,7 +532,8 @@ function uiItemGroups(items,opts){
   opts = opts || {};
   const namespace = opts.namespace || 'items', groups = {};
   for(const it of uiMergeItemEntries(items)){
-    let cat = it.category || (it.id === 'food' ? 'food' : (it.id === 'liquor' ? 'liquor' : itemCat(it.id)));
+    const currencyCategories={food:'food',liquor:'liquor',ammo:'ammo',crop:'crop'};
+    let cat = it.category || currencyCategories[it.id] || itemCat(it.id);
     if(!UI_ITEM_GROUP_DEFS.some(function(x){ return x.id === cat; })) cat = 'misc';
     (groups[cat] || (groups[cat] = [])).push(it);
   }
@@ -1296,7 +1299,7 @@ function _renderEquipZoneImpl(z2){
       const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
       const _stealthIcon = _stealth
         ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 4c3 2 5 6 5 11 0 3-3 4-9 4s-9-1-9-4c0-5 2-9 5-11z" fill="currentColor" stroke="none"/><path d="M8 7h8" stroke="#17140f"/><path d="M10 3 7 1M14 3l3-2"/><path d="M7 12c-1 2-1 4 0 6" stroke="#17140f"/></svg>'
-        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(14 16 11)"><rect x="12" y="2" width="8" height="18" rx="4" fill="none"/></g><path transform="rotate(-12 8.5 13.5)" fill="currentColor" fill-rule="evenodd" stroke="none" d="M7 5h3c2.2 0 4 1.8 4 4v9c0 2.2-1.8 4-4 4H7c-2.2 0-4-1.8-4-4V9c0-2.2 1.8-4 4-4zM8.5 13.5m-2.6 0a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0"/></svg>';
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 2.5 18 10 9 17 5 13 13 5z" fill="currentColor" stroke="none"/><path d="M4.5 12.5 10.5 18.5" stroke-width="2.6"/><path d="M8 17 3 22" stroke-width="3.2"/><path d="M3 4.5 7 7M2 9.5h3.5" stroke-width="2"/></svg>';
       html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '拾荒' : '襲擊') + '</span></div>';
     }
 

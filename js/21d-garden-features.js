@@ -723,6 +723,14 @@ return c;
 }
 
 
+/* 守衛候選彈藥只有一種排序：稀有度由高到低，同檔庫存多者優先。 */
+function _gardenTowerAmmoCompare(a,b){
+  const ra=RARITY_ORDER.indexOf(a.rarity),rb=RARITY_ORDER.indexOf(b.rarity);
+  if(ra!==rb)return rb-ra;
+  if((a.count||0)!==(b.count||0))return(b.count||0)-(a.count||0);
+  return String(AMMO[a.id]?AMMO[a.id].name:a.id).localeCompare(String(AMMO[b.id]?AMMO[b.id].name:b.id),'zh-Hant');
+}
+
 function _gardenTowerNormalizeEq(cfg){
   /* rev-eq-coexist: 守衛裝備 = 引用，與玩家 / 載員同時存在。
      不因「不在庫存」被卸下；只有物品定義消失才清空；同型號自動升級為最高稀有度。 */
@@ -790,16 +798,18 @@ const wSlot = cfg.eq.primary ? 'primary' : (cfg.eq.secondary ? 'secondary' : nul
 const wId = wSlot ? cfg.eq[wSlot] : null;
 const wDef = wId ? itemDef(wId) : null;
 const canAmmo = !!(wDef && wDef.cal);
-const ammoId = canAmmo ? cfg.ammoId : null;
+/* 配置槽顯示的就是戰鬥實際會使用的「彈種＋稀有度＋庫存」，不再跨檔加總。 */
+const resolvedAmmo = canAmmo ? _gardenTowerResolveAmmo(cfg,wDef) : null;
+const ammoId = resolvedAmmo ? resolvedAmmo.id : null;
 const ammoDef = (ammoId && typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
-const ammoRar = ammoDef ? (cfg.ammoRarity || ammoDef.rarity) : '';
+const ammoRar = resolvedAmmo ? resolvedAmmo.rarity : '';
 function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function slot(key, label, id, rar, locked, wt, cnt){
 /* 哨塔配置＝統一槽位層級（與主武器詳情彈藥槽同款），與車站載員完全一致。 */
 return uiItemSlot({
 id: id, rarity: rar || '一般', label: label, locked: locked,
 attrs: { 'data-tw': key },
-countText: cnt ? ('×' + fmtNum(cnt)) : ''
+countText: (typeof cnt === 'string' ? cnt : (cnt > 0 ? ('×' + fmtNum(cnt)) : ''))
 });
 }
 let body = '';
@@ -811,10 +821,8 @@ body += '<div class="st-pd-section-title">防護 + 彈藥</div>';
 body += '<div class="st-pd-row">';
 body += slot('head', '頭盔', cfg.eq.head, cfg.eqRarity.head || '一般', false, '');
 body += slot('top', '護甲', cfg.eq.top, cfg.eqRarity.top || '一般', false, '');
-/* 守衛彈藥右下角＝該彈種的庫存總數（跨稀有度合計），與其他槽位同一規則。 */
-let _ammoStock = 0;
-if(ammoId){ for(const _k in state.inventory){ const _pp = String(_k).split('@'); if(_pp[0] === ammoId) _ammoStock += state.inventory[_k] || 0; } }
-body += slot('ammo', '彈藥', ammoId, ammoRar, !canAmmo, '', _ammoStock);
+const _ammoStock = resolvedAmmo ? resolvedAmmo.count : 0;
+body += slot('ammo', '彈藥', ammoId, ammoRar, !canAmmo, '', (canAmmo&&!resolvedAmmo)?'缺貨':_ammoStock);
 body += '</div>';
 body += '<div class="st-pd-section-title">武器（主 / 副擇一）</div>';
 body += '<div class="st-pd-row">';
@@ -891,8 +899,8 @@ function _gardenTowerPickAmmo(idx, wDef){
   const plot = plots[idx];
   if(!plot) return;
   const cfg = _gardenTowerInit(plot);
-  /* 候選＝庫存裡該口徑的（彈種 × 稀有度）；排序與自動選彈同一套：
-     稀有度 → 同稀有度庫存多的 → 相同維持原序。 */
+  /* 候選、選中標記、配置槽與戰鬥都讀同一份實際解析結果。 */
+  const current=_gardenTowerResolveAmmo(cfg,wDef);
   const ammos = [];
   for(const _k in state.inventory){
     const _p = String(_k).split('@'), _a = _p[0], _r = _p[1];
@@ -901,12 +909,10 @@ function _gardenTowerPickAmmo(idx, wDef){
     if(_c <= 0) continue;
     ammos.push({ id:_a, rarity:_r || AMMO[_a].rarity, count:_c });
   }
-  const _ro = RARITY_ORDER;
-  ammos.sort(function(a, b){
-    const ra = _ro.indexOf(a.rarity), rb = _ro.indexOf(b.rarity);
-    if(ra !== rb) return rb - ra;
-    if(a.count !== b.count) return b.count - a.count;
-    return AMMO[a.id].name.localeCompare(AMMO[b.id].name, 'zh-Hant');
+  ammos.sort(function(a,b){
+    const ac=!!(current&&a.id===current.id&&a.rarity===current.rarity),bc=!!(current&&b.id===current.id&&b.rarity===current.rarity);
+    if(ac!==bc)return ac?-1:1;
+    return _gardenTowerAmmoCompare(a,b);
   });
   let body = '<div class="ui-cards">';
   /* 清空選項與車站選擇器同款：有「卸下」文字，不是孤零零一個叉。 */
@@ -914,6 +920,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   for(const it of ammos){
     body += uiItemCard({
       id:it.id, rarity:it.rarity, clickable:false, attrs:{'data-amid':it.id,'data-amrar':it.rarity},
+      on:!!(current&&it.id===current.id&&it.rarity===current.rarity),
       fields:uiItemFields(it.id, AMMO[it.id], {}),
       count:it.count
     });
