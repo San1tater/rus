@@ -548,7 +548,7 @@ function _gardenMerchantLineCountdown(lineKey,atTime){
     pct=Math.min(100,Math.max(0,((now-last)/MERCHANT_INTERVAL_MS)*100));
   }
   const status=lv>0?_gardenMerchantLineStatus(lineKey):null,resourceOk=!status||!status.paused;
-  const text=lv<=0?'':(cancelling?'本期後停止':(!resourceOk?'缺資源':(ready?'就緒':remain+' s')));
+  const text=lv<=0?'':(cancelling?'本期後停止':(!resourceOk?'缺資源':(ready?'0 s':remain+' s')));
   return{lv:lv,last:last,remain:remain,ready:ready,pct:pct,cancelling:cancelling,status:status,resourceOk:resourceOk,text:text,tone:cancelling?'warning':(!resourceOk?'error':'running'),rarity:merchantRarityForLevel(lv)};
 }
 function _gardenMerchantLineCardHtml(lineKey, atTime){
@@ -989,7 +989,7 @@ function _openMerchantLineDetail(lineKey){
   const names={food:'食物',seed:'隨機種子',throw:'隨機投擲物',ammo:'隨機彈藥'};
   const count=lineKey==='food'?cfg.cropValue:cfg.count;
   let body='<div class="detail-sub">Lv.'+lv+' · 每 '+fmtNum(MERCHANT_INTERVAL_MS/1000)+' s 產出</div>';
-  body+=uiStatLine('下次產出',cd.ready?'待結算':cd.remain+' s');
+  body+=uiStatLine('下次產出',cd.ready?'0 s':cd.remain+' s');
   /* 與軍械庫、無線電、田地和蒸餾一樣，只列實際產物，不在統計裡展示消耗。 */
   body+=uiItemRow({id:null,rarity:merchantRarityForLevel(lv),name:names[lineKey],iconHtml:_gardenMerchantLineIcon(lineKey,30),count:count,clickable:false,style:'cursor:default'});
   openModal({title:meta.title,body:body});

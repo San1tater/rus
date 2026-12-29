@@ -180,9 +180,11 @@ const chord = BODY_CHORD_MM[key] || REF_CHORD_MM;
 const vuln = BODY_VULN[key] || 1;
 const path = Math.min(chord, R / TISSUE_F);
 const hpDmg = Math.round(fleshDmg * (path / REF_CHORD_MM) * vuln);
-target.hp = Math.max(0, Math.round((target.hp || 0) - hpDmg));
-result.hpLost = hpDmg;
-result.finalDmg = hpDmg;
+const hpBefore = Math.max(0, Math.round(target.hp || 0));
+/* 實際生命損耗不得包含超過剩餘生命的過量傷害；所有場景與戰報共用這個結果。 */
+result.hpLost = Math.min(hpBefore, Math.max(0, hpDmg));
+target.hp = Math.max(0, hpBefore - result.hpLost);
+result.finalDmg = result.hpLost;
 if(_directCtx && _directCtx.target === target && window.CoverSystem) window.CoverSystem.noteHit(target, result);
 return result;
 }

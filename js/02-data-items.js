@@ -686,6 +686,8 @@ window.currencyIconHtml=currencyIconHtml;
 function itemIcon(id,size){
   const s=size||24;
   if(!id) return "";
+  /* 等值通貨在物品卡、報告與詳情中都使用同一資源，不回落到舊物品圖。 */
+  if(id==='food'||id==='liquor'||id==='ammo'||id==='crop')return currencyIconHtml(id,s);
   if(typeof SEEDS!=="undefined" && SEEDS[id]){
     const _img = SEEDS[id].img || id;
     return itemIconImage("icons/garden/seeds/" + _img + ".png",s);

@@ -250,6 +250,11 @@ window._getLiveVehicleAmmo = function(vid){
 window._isBossSweep = function(){
   return !!(window.BossModule && window.BossModule.battle && window.BossModule.battle.sweep);
 };
+/* 日誌場景讀實際會話，不由「載具／探索」外觀或呼叫頁面猜測。 */
+window._combatLogScene = function(session){
+  const c=session||window._combat;
+  return (window._isBossSweep()||(c&&(c.sweep||c._sweep||c.sceneType==='boss')))?'combat':'explore';
+};
 
 /* 世界推進速度唯一出口：載具活動時讀它的實際動力學速度；
    探索與掃蕩只把同一份速度用於各自座標積分。車毀且玩家已下車後才回到步行速度。 */

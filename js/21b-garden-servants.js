@@ -59,7 +59,7 @@ function _gardenPickServantForPlot(idx, type){
       const alreadyHere = (s.assignedPlots || []).indexOf(idx) !== -1;
       const _inStn = _isServantInStation(s.id);
       const dis = alreadyHere || (isFull && !_isExclusiveList);
-      const _stnMark = _inStn ? uiIconHtml('station',10,'icons/buildings/station.png','ui') + '工作中' : '';
+      const _stnMark = _inStn ? uiStaticIconHtml('station-assigned',10) + '工作中' : '';
       body += uiItemRow({
         id:null, rarity:s.rarity, className:dis ? 'disabled' : '',
         attrs:{'data-sid':s.id},
@@ -726,7 +726,7 @@ for(var i = 0; i < list.length; i++){
 var s = list[i], n = (s.assignedPlots || []).length, mx = _gpSlots(s);
 var ip = 'icons/servants/' + s.type + '.png';
 var mark = '';
-if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) mark = ' <span style="color:#39d7e6;font-size:9px">' + uiIconHtml('station',10,'icons/buildings/station.png','ui') + '車站中</span>';
+if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) mark = ' <span style="color:#39d7e6;font-size:9px">' + uiStaticIconHtml('station-assigned',10) + '車站中</span>';
 else if(n) mark = ' <span style="color:#b6f24a;font-size:9px">' + uiStaticIconHtml('nav-garden',10) + '工作中</span>';
 h += uiItemRow({
   id:null, rarity:s.rarity, attrs:{'data-gp-pick':_gpEsc(s.id)},

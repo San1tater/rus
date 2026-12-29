@@ -157,6 +157,11 @@ function getHeroImg(src){
     _heroImgCacheBytes.set(cacheKey, bytes);
     _heroImgCacheSize += bytes;
     _trimHeroImgCache(cacheKey);
+    /* 圖片晚於恢復首幀完成時，由統一快取重新繪製當前治療動作。 */
+    if(typeof heroAnim!=='undefined'&&heroAnim.name==='heal_melee'&&heroAnim.healItem&&typeof currentTab!=='undefined'&&currentTab==='explore'&&!heroAnim._healImageRenderQueued){
+      heroAnim._healImageRenderQueued=true;
+      requestAnimationFrame(function(){heroAnim._healImageRenderQueued=false;if(heroAnim.name==='heal_melee'&&heroAnim.healItem)renderExploreHeroCanvas();});
+    }
   };
   img.onerror = function(){
     if(img._fallbackTried) return;

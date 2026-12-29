@@ -825,6 +825,8 @@ const _bulletRef = window._weaponFire({
   };
 
 window._settleVehicleEventIfCleared = function(enemy){
+  /* 掃蕩自己的編組與獎勵不得結算探索事件。 */
+  if(window._combatLogScene(enemy&&enemy._combatSession)==='combat')return;
   /* rev-veh-direct: 每個事件恰好一次信物判定；死者保留 hp<=0 在 content，
      不再 filter 移除（否則 every(hp<=0) / 屍體 / 拾取鏈全部失真）。 */
   const ev = window._getEnemyEvent(enemy);
@@ -880,7 +882,7 @@ function _onBTRKillTarget(target, wid, c, usedAmmoId){
     ? window._vehicleWeaponDisplayName(wid, _vidForName140)
     : (wid ? wid.toUpperCase() : '未知武器');
   var form = usedAmmoId ? '（' + window._vehicleAmmoDisplayName(wid, usedAmmoId) + '）' : '';
-  if(typeof pushLog === 'function') pushLog('<span class="run">' + wn + form + '</span> 擊殺 <b class="r-' + target.rarity + '">' + eName + '</b>', [], 'explore');
+  if(typeof pushLog === 'function') pushLog('<span class="run">' + wn + form + '</span> 擊殺 <b class="r-' + target.rarity + '">' + eName + '</b>', [], window._combatLogScene(c));
   if(typeof _grantBTRCrewExp === 'function') _grantBTRCrewExp(3);
   /* [v195c C] 車戰直接命中擊殺：每敵人 3 玩家經驗 + 事件清空時 roll 信物。 */
   if(typeof addExp === 'function') addExp(3);

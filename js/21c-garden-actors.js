@@ -893,7 +893,11 @@ const _isDown = !!(a.type === 'guard' && (
 (_cu && typeof _cu.hp === 'number' && _cu.hp <= 0)
 ));
 const _beforeMoveX = a.x, _beforeMoveY = a.y;
-if(!_isDown){
+if(_cu&&window._raidLiveActive){
+  /* 防禦中位置只屬於戰鬥單位；普通工作目標不得再拖動人偶。 */
+  if(typeof _cu.x==='number')a.x=_cu.x;
+  if(typeof _cu.screenY==='number')a.y=_cu.screenY;
+}else if(!_isDown){
 const dx = a.tx - a.x, dy = a.ty - a.y;
 const dist = Math.sqrt(dx * dx + dy * dy);
 if(dist > 0.5){
@@ -1178,6 +1182,7 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
   const raids=detail.raids||{};
   if(raids.count){
     const rp=['防禦戰 '+raids.count+' 次（'+(raids.wins||0)+'勝/'+(raids.losses||0)+'敗）'];
+    if(raids.unresolved)rp.push('未決 '+raids.unresolved+' 場');
     if(raids.ammoUsed)rp.push('彈藥 '+raids.ammoUsed+' 發');
     if(raids.guardDown)rp.push('守衛倒地 '+raids.guardDown+' 名');
     if(raids.broken)rp.push('損壞地塊 '+raids.broken+' 處');
@@ -1191,7 +1196,7 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
 var _gardenOfflineReportSerial = 0;
 function _updateGardenOfflineReport(detail, hours, overtimeNote){
   let report=state.garden.offlineReportDraft;
-  if(!report||!report.open)report={open:true,reportId:'garden-offline-'+Date.now()+'-'+(++_gardenOfflineReportSerial),hours:0,detail:{type:'offline_garden',harvest:0,plant:0,clean:0,leaves:0,fertilize:0,crops:{},seeds:{},mats:{},liquor:{},merchant:{foodBatches:0,seed:{},throw:{},ammo:{}},raids:{count:0,wins:0,losses:0,ammoUsed:0,guardDown:0,broken:0}}};
+  if(!report||!report.open)report={open:true,reportId:'garden-offline-'+Date.now()+'-'+(++_gardenOfflineReportSerial),hours:0,detail:{type:'offline_garden',harvest:0,plant:0,clean:0,leaves:0,fertilize:0,crops:{},seeds:{},mats:{},liquor:{},merchant:{foodBatches:0,seed:{},throw:{},ammo:{}},raids:{count:0,wins:0,losses:0,unresolved:0,ammoUsed:0,guardDown:0,broken:0}}};
   report.hours+=hours;
   for(const key of ['harvest','plant','clean','leaves','fertilize'])report.detail[key]+=detail[key]||0;
   for(const group of ['crops','seeds','mats','liquor'])for(const key in (detail[group]||{}))report.detail[group][key]=(report.detail[group][key]||0)+detail[group][key];
@@ -1201,8 +1206,8 @@ function _updateGardenOfflineReport(detail, hours, overtimeNote){
     if(!report.detail.merchant[group][key])report.detail.merchant[group][key]={id:item.id,rarity:item.rarity,count:0};
     report.detail.merchant[group][key].count+=item.count;
   }
-  if(!report.detail.raids)report.detail.raids={count:0,wins:0,losses:0,ammoUsed:0,guardDown:0,broken:0};
-  for(const key of ['count','wins','losses','ammoUsed','guardDown','broken'])report.detail.raids[key]+=((detail.raids&&detail.raids[key])||0);
+  if(!report.detail.raids)report.detail.raids={count:0,wins:0,losses:0,unresolved:0,ammoUsed:0,guardDown:0,broken:0};
+  for(const key of ['count','wins','losses','unresolved','ammoUsed','guardDown','broken'])report.detail.raids[key]+=((detail.raids&&detail.raids[key])||0);
   report.detail.hours=Number(report.hours||0).toFixed(1);
   const summary=_formatGardenOfflineSummary(report.detail,report.hours,overtimeNote);
   if(!state.garden.log)state.garden.log=[];
@@ -1399,10 +1404,10 @@ window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlin
       if(_after > _before) liquorOut[_k] = _after - _before;
     }
   }
-  const raidSummary = {count:0,wins:0,losses:0,ammoUsed:0,guardDown:0,broken:0};
+  const raidSummary = {count:0,wins:0,losses:0,unresolved:0,ammoUsed:0,guardDown:0,broken:0};
   for(const entry of raidEntries){
     const s = entry.summary || {};
-    raidSummary.count++; if(entry.win)raidSummary.wins++;else raidSummary.losses++;
+    raidSummary.count++; if(entry.win===true)raidSummary.wins++;else if(entry.win===false)raidSummary.losses++;else raidSummary.unresolved++;
     raidSummary.ammoUsed += s.ammoUsed || 0;
     raidSummary.guardDown += Math.max(0,(s.guardTotal||0)-(s.guardAlive||0));
     raidSummary.broken += (s.broken||[]).length;
@@ -1419,7 +1424,8 @@ window._closeGardenOfflineReport=function(){if(state.garden&&state.garden.offlin
     if(_mAl.ammoLv > 0  && (now - _mAl.lastAmmo)  > _maxSafe) _mAl.lastAmmo  = _baseAl;
   }
   if(typeof _gardenCompostDecayTick === 'function'){ try { _gardenCompostDecayTick(now); } catch(e){} }
-  const hours = _actualHours;
+  /* 報告時長與實際推進的世界區間一致；截斷前的現實時長只保留在提示中。 */
+  const hours = (now - baseTime) / 3600000;
   const detail = {
     type: 'offline_garden',
     hours: hours.toFixed(1),

@@ -1331,7 +1331,12 @@ function _updatePAnim(now){
   const movingRecently = now - (heroAnim._lastWorldMoveAt || 0) < 200;
   const healing = ex.mode === 'healing';
 
-  if(!healing && heroAnim.name !== 'heal_melee'){
+  /* 治療是世界動作狀態，優先於「最近曾移動」的視覺殘留；否則恢復後會在 walk/heal 間逐幀震盪並清掉物品。 */
+  if(healing){
+    if(typeof window._syncExploreHealingVisual==='function')window._syncExploreHealingVisual(now);
+    return;
+  }
+  {
     if(heroAnim.eqSlot === '__hidden__' || (heroAnim.eqSlot === 'hidden' && heroAnim.name !== 'attack_melee')) heroAnim.eqSlot = null;
     if(heroAnim.healItem) heroAnim.healItem = null;
   }
@@ -1346,7 +1351,6 @@ function _updatePAnim(now){
     }
     return;
   }
-  if(healing) return;
   if(c && now < (c._playerReloadEnd || 0)){
     if(heroAnim.name !== 'reload') setPuppetAnimState(heroAnim, 'reload', now);
     return;
@@ -1723,7 +1727,7 @@ function _autoFireFoot(now, session){
     /* 移動與開火共用可接戰選靶；最近目標尚被掩體擋住時，不拖住對其他開放目標射擊。 */
     const detectable2 = alive.filter(function(target){
       const distance = Math.abs(target.worldX - a2.worldX);
-      const enemyRange = (typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[target.rarity]) ? ENEMY_DETECTABLE_R[target.rarity] : 225;
+      const enemyRange = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(target) : 225;
       return distance <= enemyRange;
     });
     let target2 = null;
@@ -1944,7 +1948,7 @@ function _firePlayer(p, t, now, w){
         const _wName = w.def ? w.def.name : (w.id || '武器');
         const _wCls = (typeof rarityClass === 'function') ? rarityClass(w.rarity || '一般') : '';
         if(typeof pushLog === 'function'){
-          pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (t.rarity || '一般') + '">' + _en + '</b>', [], 'explore');
+          pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (t.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
         }
       }
     }, _delay);
@@ -2037,7 +2041,7 @@ function _firePlayer(p, t, now, w){
           const _wName = (w && w.def) ? w.def.name : (w && w.id ? w.id : '武器');
           const _wCls = (typeof rarityClass === 'function') ? rarityClass(w.rarity || '一般') : '';
           if(typeof pushLog === 'function'){
-            pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (tgt.rarity || '一般') + '">' + _en + '</b>', [], 'explore');
+            pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (tgt.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
           }
         }
       }
@@ -2267,7 +2271,7 @@ taken++;
           if(typeof pushLog === 'function'){
             const _aRar = (a.srv && a.srv.rarity) ? a.srv.rarity : '一般';
             const _aCls = (typeof rarityClass === 'function') ? rarityClass(_aRar) : 'r-一般';
-            pushLog('<span class="' + _aCls + '">' + (typeof servantLabel === 'function' ? servantLabel(a.srv) : '載員') + '</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (tgt.rarity || '一般') + '">' + eName + '</b>', [], 'explore');
+            pushLog('<span class="' + _aCls + '">' + (typeof servantLabel === 'function' ? servantLabel(a.srv) : '載員') + '</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (tgt.rarity || '一般') + '">' + eName + '</b>', [], window._combatLogScene(c));
           }
           if(typeof servantAddExp === 'function') servantAddExp(a.srv, 3);
         }
@@ -3053,7 +3057,7 @@ function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, on
       if(typeof pushLog === 'function'){
         const _oc = ownerInfo ? ownerInfo.cls : 'pl';
         const _on = ownerInfo ? ownerInfo.name : '玩家';
-        pushLog('<span class="' + _oc + '">' + _on + '</span> 用 <span class="' + _wCls + '">' + (gDef.name || '手榴彈') + '</span> 擊殺 <b class="r-' + (r.target.rarity || '一般') + '">' + _en + '</b>', [], 'explore');
+        pushLog('<span class="' + _oc + '">' + _on + '</span> 用 <span class="' + _wCls + '">' + (gDef.name || '手榴彈') + '</span> 擊殺 <b class="r-' + (r.target.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
       }
       if(typeof onKill === 'function') onKill(r.target);
     }
@@ -3804,7 +3808,7 @@ function _resolve(win){
     if(_svr && typeof SERVANT_TYPES !== 'undefined' && SERVANT_TYPES[_svr.type]){
       var _sdef = SERVANT_TYPES[_svr.type];
       if(typeof pushLog === 'function'){
-        pushLog('<span class="pl">玩家</span> 擊敗敵人，獲得僕人：<b class="r-' + _svr.rarity + '">' + _sdef.name + '</b>（' + _svr.rarity + '）', [], 'explore');
+        pushLog('<span class="pl">玩家</span> 擊敗敵人，獲得僕人：<b class="r-' + _svr.rarity + '">' + _sdef.name + '</b>（' + _svr.rarity + '）', [], window._combatLogScene(c));
       }
     }
   }

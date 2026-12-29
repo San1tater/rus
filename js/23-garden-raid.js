@@ -66,21 +66,21 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
       alive:true, isGuard:true, isPassenger:true, isPlayer:false,
       towerIdx:src.towerIdx, towerCfg:cfg, weaponRarity:src.weaponRarity || '一般',
       equipped:{head:eq.head || null,face:eq.face || null,top:eq.top || null,primary:eq.primary || null,secondary:eq.secondary || null,melee:eq.melee || null},
-      equippedRarity:eqRar, hitRate:servantHitRate(s), ammoUsed:0, dmgDone:0,
+      equippedRarity:eqRar, hitRate:servantHitRate(s), ammoUsed:0, dmgDone:0, hpDone:0, armorDone:0,
       animName:'idle', animFrame:0, _nextFireAt:startAt + 300 + Math.random() * 500,
       weaponOptions:[], _activeOption:null
     };
     for(const slot of ['primary','secondary','melee']){
       const id = eq[slot], def = id ? itemDef(id) : null; if(!def) continue;
       if(def.slot === 'melee'){
-        g.weaponOptions.push({slot:slot,id:id,def:def,weaponRarity:eqRar[slot] || '一般',ammoId:null,ammoRarity:null,ammoStock:0,ammoBudget:0,ammoUsed:0,dmgDone:0,hits:0,magCap:1,ammoPouch:null});
+        g.weaponOptions.push({slot:slot,id:id,def:def,weaponRarity:eqRar[slot] || '一般',ammoId:null,ammoRarity:null,ammoStock:0,ammoBudget:0,ammoUsed:0,dmgDone:0,hpDone:0,armorDone:0,hits:0,magCap:1,ammoPouch:null});
         continue;
       }
       const resolved = _gardenTowerResolveAmmo(cfg,def); if(!resolved) continue;
       const stock = resolved.count || 0, poolKey = resolved.id + '@' + resolved.rarity;
       /* 同一守衛的同彈種只有一份庫存；主副武器不得各自複製一整份彈藥. */
       const pouch = ammoPools[poolKey] || (ammoPools[poolKey] = {ammoId:resolved.id,rarity:resolved.rarity,count:stock});
-      g.weaponOptions.push({slot:slot,id:id,def:def,weaponRarity:eqRar[slot] || src.weaponRarity || '一般',ammoId:resolved.id,ammoRarity:resolved.rarity,ammoStock:stock,ammoBudget:stock,ammoUsed:0,dmgDone:0,hits:0,magCap:def.mag || 30,ammoPouch:pouch});
+      g.weaponOptions.push({slot:slot,id:id,def:def,weaponRarity:eqRar[slot] || src.weaponRarity || '一般',ammoId:resolved.id,ammoRarity:resolved.rarity,ammoStock:stock,ammoBudget:stock,ammoUsed:0,dmgDone:0,hpDone:0,armorDone:0,hits:0,magCap:def.mag || 30,ammoPouch:pouch});
     }
     const active = g.weaponOptions.find(function(o){return o.id === src.weaponId;}) || g.weaponOptions[0];
     if(active) _gardenRaidActivateGuardOption(g,active);
@@ -179,14 +179,22 @@ function _gardenRaidCreateSession(units, hooks){
     onShotVisual:function(attacker,target,w,shot,isEnemy){ if(typeof hooks.onShotVisual === 'function') hooks.onShotVisual(attacker,target,w,shot,isEnemy); },
     handleCombatHit:function(event){
       const attacker = event.attacker, target = event.target, r = event.result;
-      const damage = r.totalShown != null ? r.totalShown : Math.max(r.hpLost || 0,r.armorLost || 0);
+      const hpDamage = Math.max(0,r.hpLost || 0), armorDamage = Math.max(0,r.armorLost || 0);
+      const damage = hpDamage + armorDamage;
       attacker.dmgDone = (attacker.dmgDone || 0) + damage;
+      attacker.hpDone = (attacker.hpDone || 0) + hpDamage;
+      attacker.armorDone = (attacker.armorDone || 0) + armorDamage;
       /* 傷害屬於發射時的彈種，不屬於子彈落地時恰好切換到的武器。 */
       if(attacker.isGuard && attacker.weaponOptions){
         const option = attacker.weaponOptions.find(function(o){
           return event.weapon && o.id === event.weapon.id && (event.ammoId ? o.ammoId === event.ammoId && (o.ammoRarity || '一般') === (event.ammoRarity || '一般') : o.def.slot === 'melee');
         });
-        if(option){option.dmgDone = (option.dmgDone || 0) + damage;option.hits = (option.hits || 0) + 1;}
+        if(option){
+          option.dmgDone = (option.dmgDone || 0) + damage;
+          option.hpDone = (option.hpDone || 0) + hpDamage;
+          option.armorDone = (option.armorDone || 0) + armorDamage;
+          option.hits = (option.hits || 0) + 1;
+        }
       }
       if(attacker.isGuard && attacker.srv && event.kind === 'bullet') servantAddExp(attacker.srv,2);
       if(target.hp > 0){
@@ -194,7 +202,7 @@ function _gardenRaidCreateSession(units, hooks){
         target._hurtStart = _simNow(); target._hurtUntil = target._hurtStart + duration;
       } else {
         target.hp = 0; target.alive = false; target._deathStart = _simNow();
-        if(target.isGuard && target.srv){ target.srv.hp = 0; target.srv.injuredUntil = Date.now() + 4 * 3600 * 1000; target.srv._injuredDown = true; }
+        if(target.isGuard && target.srv){ target.srv.hp = 0; target.srv.injuredUntil = (typeof window._worldTimestamp==='function'?window._worldTimestamp():Date.now()) + 4 * 3600 * 1000; target.srv._injuredDown = true; }
         if(typeof hooks.onUnitDown === 'function') hooks.onUnitDown(target,attacker,event);
       }
       if(typeof hooks.onCombatHit === 'function') hooks.onCombatHit(event);
@@ -204,16 +212,12 @@ function _gardenRaidCreateSession(units, hooks){
   return c;
 }
 function _gardenRaidSimulateOffline(guards, region, enemies){
-  const units = _gardenRaidBuildUnits(guards,enemies,null,0), c = _gardenRaidCreateSession(units);
-  c.lastTick = 0; let lastSimAt = 0;
-  _advanceSimulation(180000,c,'lastTick',50,function(now,dt){
-    lastSimAt = now; _advanceCombatCore(c,dt,now);
-    const guardsAlive = units.guards.some(function(g){return g.hp > 0;});
-    const enemiesAlive = units.enemies.some(function(e){return e.hp > 0;});
-    return guardsAlive && enemiesAlive;
-  },3600);
-  c.active = false;
-  return {guards:units.guards,enemies:units.enemies,win:units.guards.some(function(g){return g.hp > 0;}) && !units.enemies.some(function(e){return e.hp > 0;}),durationMs:lastSimAt,initialEnemyCount:enemies.length};
+  const units = _gardenRaidBuildUnits(guards,enemies,null,0),initialEnemies=units.enemies.slice();
+  const worldNow=typeof window._worldTimestamp==='function'?window._worldTimestamp():Date.now();
+  const result=typeof window._offlineCombatEquivalent==='function'
+    ?window._offlineCombatEquivalent({content:units.enemies},180000,{covers:[],nodes:[]},worldNow,units.guards)
+    :{win:null,elapsedMs:0};
+  return {guards:units.guards,enemies:units.enemies,initialEnemies:initialEnemies,win:result.win,durationMs:result.elapsedMs||0,initialEnemyCount:initialEnemies.length};
 }
 
 function _offlineGardenRaidSettle(baseTime, now){
@@ -235,23 +239,30 @@ function _offlineGardenRaidSettle(baseTime, now){
   raid.lastAt = curLast;
   raid.count += count;
   for(let i = 0; i < count; i++){
-    const guards = _gardenRaidCollectGuards();
-    if(!guards.length) continue;
-    const gen = _gardenRaidGenEnemies();
-    if(!gen.enemies.length) continue;
-    const sim = _gardenRaidSimulateOffline(guards, gen.region, gen.enemies);
+    const eventAt=curLast-(count-1-i)*GARDEN_RAID_INTERVAL_MS;
+    const previousWorldTime=window._offlineSettlementNow;
+    window._offlineSettlementNow=eventAt;
     try {
-      const entry = _gardenRaidApplyResult(sim,gen.region);
+      const guards = _gardenRaidCollectGuards(eventAt);
+      if(!guards.length) continue;
+      const gen = _gardenRaidGenEnemies();
+      if(!gen.enemies.length) continue;
+      const sim = _gardenRaidSimulateOffline(guards, gen.region, gen.enemies);
+      const entry = _gardenRaidApplyResult(sim,gen.region,{deferPresentation:true});
       if(entry) results.push(entry);
     } catch(e){
       console.warn('[offline raid]', e);
+    } finally {
+      if(typeof previousWorldTime==='number')window._offlineSettlementNow=previousWorldTime;
+      else delete window._offlineSettlementNow;
     }
   }
   return count;
 }
 
 /* ===== 收集守衛 / 生成敵人 ===== */
-function _gardenRaidCollectGuards(){
+function _gardenRaidCollectGuards(worldNow){
+  worldNow=typeof worldNow==='number'?worldNow:(typeof window._worldTimestamp==='function'?window._worldTimestamp():Date.now());
   const plots = _gardenGetPlots();
   const servants = state.servants || [];
   const result = [];
@@ -271,7 +282,7 @@ function _gardenRaidCollectGuards(){
       if(s.type !== 'guard') continue;
       if(!s.assignedPlots || s.assignedPlots.indexOf(i) === -1) continue;
       if((s.stamina || 0) <= 0) continue;
-if(s.injuredUntil && s.injuredUntil > Date.now()) continue;
+if(s.injuredUntil && s.injuredUntil > worldNow) continue;
 if(typeof s.hp === 'number' && s.hp <= 0) continue;
       result.push({
         srv: s,
@@ -339,7 +350,7 @@ function _gardenTowerResolveAmmo(cfg, wDef){
   const cal = wDef.cal;
   const setAmmo = cfg.ammoId;
   const validSetAmmo = !!(setAmmo && AMMO[setAmmo] && AMMO[setAmmo].cal === cal);
-  const setRarity = validSetAmmo ? (AMMO[setAmmo].rarity || '一般') : null;
+  const setRarity = validSetAmmo ? (cfg.ammoRarity || AMMO[setAmmo].rarity || '一般') : null;
   if(validSetAmmo){
     const c = invCount(setAmmo, setRarity);
     if(c > 0) return { id: setAmmo, rarity: setRarity, count: c };
@@ -429,7 +440,8 @@ function _gardenRaidStart(guards){
 }
 
 /* ===== 套用結果 ===== */
-function _gardenRaidApplyResult(sim, region){
+function _gardenRaidApplyResult(sim, region, options){
+  options=options||{};
   for(const g of sim.guards){
     if(g.weaponOptions && g.weaponOptions.length){
       for(const option of g.weaponOptions){
@@ -445,13 +457,13 @@ function _gardenRaidApplyResult(sim, region){
   /* rev-fix-guard-injured-keep: 守卫死亡不删除，走重伤路径 */
   const died = sim.guards.filter(function(g){ return !g.alive; });
   for(const g of died){
-    if(g.srv && !g.srv.injuredUntil){
+    if(g.srv){
       g.srv.hp = 0;
-      g.srv.injuredUntil = Date.now() + 4 * 3600 * 1000;
+      g.srv.injuredUntil = (typeof window._worldTimestamp==='function'?window._worldTimestamp():Date.now()) + 4 * 3600 * 1000;
       g.srv._injuredDown = true;
     }
   }
-  if(!sim.win){
+  if(sim.win===false){
     if(sim.brokenPlots === undefined){
     const plots = _gardenGetPlots();
     /* rev-fix-offline-broken-count: 與在線「活敵數決定破壞程度」對齊 */
@@ -501,7 +513,7 @@ function _gardenRaidApplyResult(sim, region){
     sim.stolen = stolen;
     const raid = _gardenRaidInit();
     raid.loses++;
-  } else {
+  } else if(sim.win===true) {
     const raid = _gardenRaidInit();
     raid.wins++;
     const pool = ['wood','metal','screws','cloth','gears','electronics'];
@@ -516,9 +528,11 @@ function _gardenRaidApplyResult(sim, region){
     sim.loot = loot;
   }
   const entry = _gardenRaidLogBattle(sim,region);
-  save();
-  renderGardenGrid();
-  renderGardenContent();
+  if(!options.deferPresentation){
+    save();
+    renderGardenGrid();
+    renderGardenContent();
+  }
   return entry;
 }
 
@@ -544,7 +558,7 @@ function _gardenRaidLogBattle(sim, region){
       guardAmmoList.push({
         name:gd.name, alive:!!gd.alive,
         ammoName:option.ammoId?(AMMO[option.ammoId]?AMMO[option.ammoId].name:option.ammoId):((option.def&&option.def.name)||'近戰'),
-        ammoRarity:option.ammoRarity||option.weaponRarity||'一般', count:used, hits:option.hits||0, dmg:damage
+        ammoRarity:option.ammoRarity||option.weaponRarity||'一般', count:used, hits:option.hits||0, dmg:damage, hpDmg:option.hpDone||0, armorDmg:option.armorDone||0
       });
     }
     if(!hasPerformance) guardAmmoList.push({
@@ -553,19 +567,26 @@ function _gardenRaidLogBattle(sim, region){
       ammoRarity:gd.ammoRarity||'一般', count:0, dmg:0
     });
   }
-  let totalDmg = 0;
-  for(const gd of sim.guards) totalDmg += (gd.dmgDone || 0);
+  let totalDmg = 0, totalHpDmg = 0, totalArmorDmg = 0;
+  for(const gd of sim.guards){
+    totalDmg += (gd.dmgDone || 0);
+    totalHpDmg += (gd.hpDone || 0);
+    totalArmorDmg += (gd.armorDone || 0);
+  }
+  /* 即時核心會移除死亡敵人；擊殺與來襲數必須讀同一初始名單，不能讀剩餘工作陣列。 */
+  const initialEnemies = Array.isArray(sim.initialEnemies) ? sim.initialEnemies : sim.enemies;
   const _summary = {
     durationMs: typeof sim.durationMs === 'number' ? sim.durationMs : null,
-    kills: sim.enemies.filter(function(e){return e.hp <= 0;}).length,
-    /* rev-fix-raid-initial-count: 用初始敵人數，避免戰鬥中 splice 後為 0 */
-    enemyCount: sim.initialEnemyCount || sim.enemies.length,
+    kills: initialEnemies.filter(function(e){return e.hp <= 0;}).length,
+    enemyCount: typeof sim.initialEnemyCount === 'number' ? sim.initialEnemyCount : initialEnemies.length,
     guardTotal: sim.guards.length,
     guardAlive: sim.guards.filter(function(x){ return x.alive; }).length,
     ammoUsed: Object.keys(ammoMap).reduce(function(s, k){ return s + ammoMap[k].count; }, 0),
     ammoDetail: Object.keys(ammoMap).map(function(k){ return ammoMap[k]; }),
     guardAmmoList: guardAmmoList,
     totalDmg: totalDmg,
+    hpDmg: totalHpDmg,
+    armorDmg: totalArmorDmg,
     broken: sim.brokenPlots ? sim.brokenPlots.slice() : [],
     stolen: sim.stolen ? sim.stolen.map(function(x){ return { id: x.id, rarity: x.rarity || '一般', name: (CROPS[x.id] ? CROPS[x.id].name : x.id), count: x.count }; }) : [],
     loot: sim.loot ? sim.loot.map(function(x){ const d = itemDef(x.id); return { id: x.id, rarity: x.rarity || '一般', name: d ? d.name : x.id, count: x.count }; }) : []
@@ -574,7 +595,7 @@ function _gardenRaidLogBattle(sim, region){
   var _entry = window._raidActiveBattleEntry;
   if(!_entry){
     if(window._gardenEnsureLogIds) window._gardenEnsureLogIds(g);
-    _entry = { logId: ++g.nextLogId, t: Date.now(), win: sim.win, region: region, kills: [], status: [], summary: null };
+    _entry = { logId: ++g.nextLogId, t: (typeof window._worldTimestamp==='function'?window._worldTimestamp():Date.now()), win: sim.win, region: region, kills: [], status: [], summary: null };
     if(!Array.isArray(g.battleLog)) g.battleLog = [];
     g.battleLog.push(_entry);
     if(g.battleLog.length > 30) g.battleLog.splice(0, g.battleLog.length - 30);
@@ -675,6 +696,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     const _t0 = _simNow();
     const _raidUnits = _gardenRaidBuildUnits(guards,enemies,{wrapW:wrapW,wrapH:wrapH,grid:grid,wrapRect:wrapRect,charPx:CHAR_PX},_t0);
     const guardUnits = _raidUnits.guards, enemyUnits = _raidUnits.enemies;
+    const initialEnemies = enemyUnits.slice();
     /* rev-fix-raid-guard-pos: actor 只提供螢幕投影；世界座標與彈道 y 不被像素覆寫。 */
     if(typeof _gardenActors !== 'undefined' && _gardenActors && _gardenActors.length){
       for(const _gu of guardUnits){
@@ -760,14 +782,9 @@ function _gardenRaidShowBattle(guards, enemies, region){
         ox += Math.sin(t * Math.PI * 5) * 3;
       }
       ctx.save();
-      /* rev-raid-draw-enemy-only: drawUnit 只餵 enemyUnits，守衛由 21c actor 層繪製。
-         原 isGuard 分支不可達，已移除；running_away 翻轉只適用敵人。 */
-      if(u.state === 'running_away'){
-        ctx.translate(u.x + ox, 0);
-        ctx.scale(-1, 1);
-        ctx.translate(-(u.x + ox), 0);
-      }
-      const _fireFlip = (u._fireAnimUntil && _simNow() < u._fireAnimUntil) ? window._unitFaceTarget(u, true) : true;
+      /* 朝向由實際世界速度或攻擊目標決定，不再為撤退另做一次反向翻轉。 */
+      const firing=u._fireAnimUntil&&_simNow()<u._fireAnimUntil;
+      const _fireFlip = firing ? window._unitFaceTarget(u, true) : (Math.abs(u._vx||0)>0.001?u._vx<0:window._unitFaceTarget(u,true));
       _raidDrawEnemy(ctx,u.x+ox,u.screenY,SCALE,u.animName,u.animFrame,u.id,_fireFlip,u);
       ctx.restore();
     }
@@ -891,12 +908,16 @@ function _gardenRaidShowBattle(guards, enemies, region){
             e.gone = true;
             e.alive = false;
           } else {
-            /* rev-fix-spd-undef: spd 未定義 → 用 180 * dt */
-            e.x += Math.sign(dx) * Math.min(d, 180 * dt * 1.6);
+            const step=Math.min(d,180*dt*1.6),dir=Math.sign(dx);
+            e.x+=dir*step;
+            /* 撤退同樣先推進世界座標，不能只留下螢幕位移。 */
+            e.worldX+=dir*step/_PXPM;
             e.animName = 'walk';
           }
         }
       }
+      /* 與即時接戰共用「世界位移 → 速度」入口，破壞與撤退才會產生正確行走動畫。 */
+      if(typeof _updateEnemyVx==='function')_updateEnemyVx(raidSession,dt);
     }
 
     function tickCombat(now, dt){
@@ -934,7 +955,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
         for(var _bi = 0; _bi < _bbs.length; _bi++){ try{ _bbs[_bi].remove(); }catch(_e){} }
       } catch(e){ console.warn('[endBattle remove ov]', e); }
       try {
-        const sim = { log: logEntries, guards: guardUnits, enemies: enemyUnits, win: win, durationMs: Math.max(0,_simNow()-_t0), brokenPlots: brokenPlots.slice(), initialEnemyCount: _initialEnemyCount };
+        const sim = { log: logEntries, guards: guardUnits, enemies: enemyUnits, initialEnemies: initialEnemies, win: win, durationMs: Math.max(0,_simNow()-_t0), brokenPlots: brokenPlots.slice(), initialEnemyCount: _initialEnemyCount };
         _gardenRaidApplyResult(sim, region);
       } catch(e){ console.warn('[raid apply]', e); }
       try { _gardenActiveTab = 'log'; } catch(e){}

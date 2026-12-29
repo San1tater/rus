@@ -103,10 +103,12 @@ function openModal(opts){
   if(footer){
     const _hasFt = (typeof footer === 'string') ? (footer.trim().length > 0) : ((footer.innerHTML || '').trim().length > 0);
     if(_hasFt){
-      const ft = el('div', 'modal-ft');
-      if(typeof footer === 'string') ft.innerHTML = footer;
-      else ft.appendChild(footer);
-      modalEl.appendChild(ft);
+      if(typeof footer === 'string'){
+        const ft = el('div', 'modal-ft');ft.innerHTML = footer;modalEl.appendChild(ft);
+      }else{
+        /* 呼叫端已建立 modal-ft 時直接使用，不再生成第二層同類容器。 */
+        modalEl.appendChild(footer);
+      }
     }
   }
   modalLayer.classList.add('on');
@@ -513,8 +515,8 @@ function uiItemCardList(items,opts){
     const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
     let iconHtml = it.iconHtml;
     if(iconHtml == null && it.imgSrc) iconHtml = itemIconImage(it.imgSrc,30);
+    if(iconHtml == null && (id === 'food' || id === 'liquor' || id === 'ammo' || id === 'crop')) iconHtml = currencyIconHtml(id,30);
     if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
-    if(iconHtml == null && id === 'food') iconHtml = currencyIconHtml('food',30);
     const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
     html += uiItemCard({
       id:id,rarity:it.rarity,name:d?uiItemDisplayName(id,d):itemEntryName(it),iconHtml:iconHtml,
@@ -1293,8 +1295,8 @@ function _renderEquipZoneImpl(z2){
       const _stealth = !!(state.preferences && state.preferences.stealthMode);
       const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
       const _stealthIcon = _stealth
-        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5c1.8 1 4.2 1 6 0l-1 3c3.4 2 5 5.1 5 9 0 3.1-2.8 5-7 5s-7-1.9-7-5c0-3.9 1.6-7 5-9z" fill="currentColor"/><path d="M9 5 7 2M15 5l2-3M8 8h8" fill="none"/><path d="M9 4c1.8 1 4.2 1 6 0" stroke="#17140f"/></svg>'
-        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4c3-3 8-3 11 0"/><g transform="rotate(16 16 11)"><rect x="12" y="3" width="8" height="17" rx="4"/></g><g transform="rotate(-16 8 12)"><rect x="3" y="4" width="9" height="17" rx="4.5" fill="currentColor"/><circle cx="7.5" cy="12.5" r="3.1" fill="#17140f" stroke="none"/></g></svg>';
+        ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 4c3 2 5 6 5 11 0 3-3 4-9 4s-9-1-9-4c0-5 2-9 5-11z" fill="currentColor" stroke="none"/><path d="M8 7h8" stroke="#17140f"/><path d="M10 3 7 1M14 3l3-2"/><path d="M7 12c-1 2-1 4 0 6" stroke="#17140f"/></svg>'
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(14 16 11)"><rect x="12" y="2" width="8" height="18" rx="4" fill="none"/></g><path transform="rotate(-12 8.5 13.5)" fill="currentColor" fill-rule="evenodd" stroke="none" d="M7 5h3c2.2 0 4 1.8 4 4v9c0 2.2-1.8 4-4 4H7c-2.2 0-4-1.8-4-4V9c0-2.2 1.8-4 4-4zM8.5 13.5m-2.6 0a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0"/></svg>';
       html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '拾荒' : '襲擊') + '</span></div>';
     }
 

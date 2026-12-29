@@ -552,9 +552,12 @@
     if(battle&&window._bossSquadAbort)window._bossSquadAbort();
     if(window._combatCleanup)window._combatCleanup();
     if(window.MuzzleFX)window.MuzzleFX.clearOwner('boss');
+    const exploreWasActive=!!(window._explore&&window._explore.active);
     if(window._explore)window._explore.active=false;
     const result=legacy.start(bid,opts);
     if(!battle) return result;
+    /* Boss 場景只暫停探索；返回時以此恢復原世界，不得讓渲染器重新隨機地圖。 */
+    battle._exploreWasActive=exploreWasActive;
     /* 首個 AI 幀之前建立屏幕度量，確保首發實彈也有曳光。 */
     const _fxStart=document.getElementById('battle-fx');
     if(_fxStart){
@@ -1252,8 +1255,12 @@
     renderBossBattleCanvas();
   }
   window.endBattle=endBattle;
+  window._restoreBossExplore=function(b){
+    if(b&&b._exploreWasActive&&window._explore){window._explore.active=true;b._exploreWasActive=false;}
+  };
   window._bossSquadAbort=function(){
     const b=battle;if(!b)return;
+    window._restoreBossExplore(b);
     b._pendingResult=null;
     if(window.BossDoorways)window.BossDoorways.finish(b);
     b._extraction=null;removeExtraction();

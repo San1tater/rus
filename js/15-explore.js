@@ -1372,13 +1372,12 @@ function _trigger(ev){
   if(ev.type==='combat'){
     if(window._isStealthMode()) return;
     var pd=(typeof window.getEntityDetectableR==='function')?window.getEntityDetectableR({isPlayer:true}):80;
-    var ed=80;
-    if(ev.content&&ev.content[0]&&ev.content[0].detectableR)ed=ev.content[0].detectableR;
-    var d=Math.abs(ev.worldX-ex.worldX);
+    const contact=window._eventCombatContact(ev,ex,pd);
+    if(!contact.canStart)return;
+    /* 先後手也讀實際敵人位置，不再讓事件原點或首名敵人的稀有度代表整組。 */
     var first='player';
-    if(d<=pd&&d<=ed)first=Math.random()<0.5?'player':'enemy';
-    else if(d<=pd)first='enemy';
-    else if(d<=ed)first='player';
+    if(contact.noticed&&contact.canPlayer)first=Math.random()<0.5?'player':'enemy';
+    else if(contact.noticed)first='enemy';
     ex.mode='combat';ex.combatEvent=ev;_startCombat(ev,first);
     /* [v178 R1] 缺陷A：若 _startCombat 空跑（敵人全死 / combatStart 缺失），
        復位 ex 狀態——否則 _tick 觸發分支永久失效（Bug 2 / Bug 4 主因）。 */
@@ -1418,7 +1417,7 @@ function _startCombat(ev, first){
   } else {
     const w = _getPW();
     allies.push({
-      isPlayer:true,hp:state.player.maxHp, maxHp: state.player.maxHp,
+      isPlayer:true,hp:state.player.hp, maxHp: state.player.maxHp,
       armor: state.player.armor, maxArmor: state.player.maxArmor,
       armorLevel: state.player.armorLevel || 0,
       worldX: _pWX, weapon: w
@@ -1474,7 +1473,7 @@ function _startCombat(ev, first){
       }
       allies.push({
         isPassenger: true, srv: srv,
-        hp: servantMaxHp(srv), maxHp: servantMaxHp(srv),
+        hp: (typeof srv.hp==='number'?srv.hp:servantMaxHp(srv)), maxHp: servantMaxHp(srv),
         armor: _armor, maxArmor: _armor, armorLevel: _armorLevel,
         /* 途中觸發戰鬥時保留真實位置與個人出艙進度，不瞬移回玩家戰位。 */
         worldX: (typeof f2.worldX === 'number') ? f2.worldX : (_pWX + (f2._slotDX || 0)),
@@ -1521,8 +1520,15 @@ grenades: passengerGrenadeRefs(p)
       }
     }
   }
-  if(!enemies.length){ ev.cleared = true; ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return; }
-  if(typeof window._combatStart !== 'function'){ ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; ev.cleared = true; return; }
+  if(!enemies.length){
+    /* 射程／發現條件暫不滿足不等於事件不存在；只有全滅才可清除。 */
+    ev.cleared = !(ev.content||[]).some(function(en){return en&&en.hp>0;});
+    ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return;
+  }
+  if(typeof window._combatStart !== 'function'){
+    ev.cleared = !(ev.content||[]).some(function(en){return en&&en.hp>0;});
+    ex.mode = isV ? 'vehicle' : 'walk'; ex.combatEvent = null; return;
+  }
   /* 接戰優先於搜索：真正建立交戰時取消搜索，不讓兩者並行。 */
   ex._searchEvent = null;
   ex._lootingUntil = 0;
@@ -1829,14 +1835,7 @@ window._exHealInterrupt(now, _hurtH);
 /* fallthrough 到下方正常移動 / 戰鬥邏輯 */
 } else {
 ex._currentSpeed = 0;
-if(typeof heroAnim !== 'undefined' && heroAnim.name !== 'heal_melee'){
-heroAnim.name = 'heal_melee';
-heroAnim.frame = 0;
-heroAnim.lastUpdate = now;
-heroAnim.forcedEnd = now + 2100;
-heroAnim.eqSlot = 'hidden';
-heroAnim.animStart = null;
-}
+window._syncExploreHealingVisual(now);
 if(now >= (ex._healCdUntil || 0)){
 window._exHealComplete(now);
 }
@@ -2192,14 +2191,15 @@ function _startMap(region, ri){
     _cleanPC();
     return;
   }
-  /* 刷新／切線是新的探索，不把舊世界座標投到另一段地圖；
-     同一運行中的同區域恢復才沿用目前位置。 */
+  /* 刷新／切線沿用既定的滿狀態新探索；不把舊路線座標帶入新隨機路線。 */
   ex.worldX = 0;
   /* 切換地圖：舊地圖的交戰單位不屬於新座標系，必須先結束。
    否則殘留敵人會被 _combatPlayerAdvance 拉到玩家前方 0.5m（貼臉）。 */
 if(window._combat){ try { window._combatCleanup(); } catch(e){} }
 ex.mode = 'walk';
 ex.active = true;
+ex._healPending=null;ex._healWorldEndsAt=0;ex._healCdUntil=0;
+if(typeof heroAnim!=='undefined'&&heroAnim.name==='heal_melee'){heroAnim.name='walk';heroAnim.healItem=null;heroAnim.eqSlot=null;heroAnim.frame=0;}
 ex.passengerSupportEnded = false;
 ex.deadUntil = 0;
 ex.combatEvent = null;
@@ -2435,7 +2435,7 @@ function renderZone3Log(){
   const box = document.getElementById('logbox');
   if(!box) return;
   box.innerHTML = '';
-  const logs = state.logs.filter(function(l){ return l.scene === 'explore'; }).slice(-60);
+  const logs = state.logs.filter(function(l){ return normalizeLogEntry(l).scene === 'explore'; }).slice(-60);
   for(const l of logs) box.appendChild(renderLogLine(l));
   box.scrollTop = box.scrollHeight;
 }window.renderZone3Log = renderZone3Log;
@@ -2545,6 +2545,20 @@ window._enemyCountForRegion = function(region){
 };
 
 /* ===== rev-combatfix:start ===== */
+/* 治療動作與手上物品只從同一個世界狀態還原；首屏、離線恢復與圖片晚載入共用。 */
+window._syncExploreHealingVisual = function(now){
+  const ex=window._explore, items=ex&&ex._healPending;
+  if(!ex||ex.mode!=='healing'||!items||!items.length||typeof heroAnim==='undefined')return false;
+  now=typeof now==='number'?now:_simNow();
+  if(heroAnim.name!=='heal_melee'){
+    heroAnim.name='heal_melee';heroAnim.frame=0;heroAnim.lastUpdate=now;heroAnim.animStart=null;
+  }
+  heroAnim.eqSlot='hidden';heroAnim.healItem=items[0].id;
+  const worldEnd=ex._healWorldEndsAt||0;
+  heroAnim.forcedEnd=now+Math.max(50,worldEnd>0?worldEnd-Date.now():((ex._healCdUntil||now)-now));
+  if(typeof getHeroImg==='function')getHeroImg(window.getItemIconPath(items[0].id));
+  return true;
+};
 /* rev-combatfix: 探索治療統一 —— 效果只在 CD 完整結束後套用；
    觸發戰鬥 / 受擊立即打斷，CD 重置、物品不消耗；
    完成時同步戰鬥代理 hp，避免「補滿了卻被打倒」。 */
@@ -2554,24 +2568,10 @@ if(!ex || !items || !items.length) return false;
 ex._healToken = (ex._healToken || 0) + 1;
 ex._healPending = items.slice();
 ex._healCdUntil = now + 2000;
+ex._healWorldEndsAt = (typeof window._worldTimestamp==='function'?window._worldTimestamp():Date.now()) + 2000;
 ex._currentSpeed = 0;
 ex.mode = 'healing';
-if(typeof heroAnim !== 'undefined'){
-heroAnim.name = 'heal_melee';
-heroAnim.frame = 0;
-heroAnim.lastUpdate = now;
-heroAnim.animStart = null;
-heroAnim.forcedEnd = now + 2100;
-heroAnim.eqSlot = 'hidden';
-heroAnim.healItem = items[0].id;
-if(typeof getHeroImg === 'function'){ try {
-  const icon=getHeroImg(window.getItemIconPath(items[0].id));
-  /* 首次使用或刷新後，圖片晚於首幀完成時必須重繪，不能只留空白。 */
-  if(icon&&(!icon.complete||!icon.naturalWidth))icon.addEventListener('load',function(){
-    if(heroAnim.name==='heal_melee'&&heroAnim.healItem===items[0].id)renderExploreHeroCanvas();
-  },{once:true});
-} catch(e){} }
-}
+window._syncExploreHealingVisual(now);
 return true;
 };
 window._exHealInterrupt = function(now, hurt){
@@ -2580,6 +2580,7 @@ if(!ex || ex.mode !== 'healing') return false;
 ex._healToken = (ex._healToken || 0) + 1;
 ex._healPending = null;
 ex._healCdUntil = 0;
+ex._healWorldEndsAt = 0;
 ex._healBlockedUntil = now + 600;
 ex.mode = 'walk';
 if(typeof heroAnim !== 'undefined'){
@@ -2624,6 +2625,7 @@ if(!ex || ex.mode !== 'healing' || !ex._healPending) return;
 var items = ex._healPending;
 ex._healPending = null;
 ex._healCdUntil = 0;
+ex._healWorldEndsAt = 0;
 ex._healToken = (ex._healToken || 0) + 1;
 var applied = window._applyHealItems(items), used = applied.used;
 if(applied.total > 0){

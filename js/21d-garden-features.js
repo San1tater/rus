@@ -717,6 +717,7 @@ if(typeof c.eq.primary === 'undefined') c.eq.primary = null;
 if(typeof c.eq.secondary === 'undefined') c.eq.secondary = null;
 if(!c.eqRarity || typeof c.eqRarity !== 'object') c.eqRarity = {};
 if(typeof c.ammoId === 'undefined') c.ammoId = null;
+if(typeof c.ammoRarity === 'undefined') c.ammoRarity = c.ammoId&&AMMO[c.ammoId]?AMMO[c.ammoId].rarity:null;
 c.maxShots = 'inf';
 return c;
 }
@@ -791,7 +792,7 @@ const wDef = wId ? itemDef(wId) : null;
 const canAmmo = !!(wDef && wDef.cal);
 const ammoId = canAmmo ? cfg.ammoId : null;
 const ammoDef = (ammoId && typeof AMMO !== 'undefined') ? AMMO[ammoId] : null;
-const ammoRar = ammoDef ? ammoDef.rarity : '';
+const ammoRar = ammoDef ? (cfg.ammoRarity || ammoDef.rarity) : '';
 function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function slot(key, label, id, rar, locked, wt, cnt){
 /* 哨塔配置＝統一槽位層級（與主武器詳情彈藥槽同款），與車站載員完全一致。 */
@@ -878,7 +879,7 @@ function _gardenTowerPickEquip(idx, slot){
         if(slot === 'secondary'){ cfg.eq.primary = null; delete cfg.eqRarity.primary; }
         cfg.eq[slot] = eid;
         cfg.eqRarity[slot] = erar;
-        if(slot === 'primary' || slot === 'secondary'){ cfg.ammoId = null; cfg.maxShots = 'inf'; }
+        if(slot === 'primary' || slot === 'secondary'){ cfg.ammoId = null; cfg.ammoRarity = null; cfg.maxShots = 'inf'; }
         save(); closeModal(); _gardenTowerOpen(idx);
       };
     });
@@ -912,7 +913,7 @@ function _gardenTowerPickAmmo(idx, wDef){
   body += uiActionCard('卸下', '✕', { 'data-amid': '' });
   for(const it of ammos){
     body += uiItemCard({
-      id:it.id, rarity:it.rarity, clickable:false, attrs:{'data-amid':it.id},
+      id:it.id, rarity:it.rarity, clickable:false, attrs:{'data-amid':it.id,'data-amrar':it.rarity},
       fields:uiItemFields(it.id, AMMO[it.id], {}),
       count:it.count
     });
@@ -924,6 +925,7 @@ function _gardenTowerPickAmmo(idx, wDef){
       el.onclick = function(){
         const aid = el.getAttribute('data-amid');
         cfg.ammoId = aid || null;
+        cfg.ammoRarity = aid ? (el.getAttribute('data-amrar') || AMMO[aid].rarity || '一般') : null;
         save();
         closeModal();
         _gardenTowerOpen(idx);

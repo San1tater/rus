@@ -294,7 +294,7 @@
       const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
       const amount=it.exchange.amount||1,unitCost=price(it);
       let html='<div class="mch-trade-stats"><span>每組獲得 '+currencyIconHtml(it.exchange.to,14)+' ×'+fmtNum(amount)+'</span>'
-        +'<span>支付 '+currencyIconHtml(it.exchange.from,14)+' ×'+fmtNum(unitCost)+'</span>';
+        +'<span title="每組支付">'+currencyIconHtml(it.exchange.from,14)+' ×'+fmtNum(unitCost)+'</span>';
       if(it.exchange.to==='ammo'){
         const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps';
         html+='<span>入庫 '+itemIcon(aid,16)+'</span>';
@@ -320,7 +320,7 @@
     const costs=typeof _gardenMerchantCostEntries==='function'?_gardenMerchantCostEntries(sub.cfg,line):[];
     const inputs=costs.map(function(e){return{iconHtml:e.icon,count:e.count,title:e.label};});
     const output=_gardenMerchantProduceStr(sub.cfg,line);
-    const countdown=sub.lv<=0?'—':(cd&&cd.ready?'待結算':(cd?cd.remain+' s':'—'));
+    const countdown=sub.lv<=0?'—':(cd&&cd.ready?'0 s':(cd?cd.remain+' s':'—'));
     let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
@@ -350,8 +350,7 @@
       +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
     if(owned)return html+'</div><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div>';
     html+='<div class="mch-trade-arrow" aria-hidden="true">→</div>'
-      +'<div class="mch-trade-payment"><span>支付 · '+escapeHtml(curName)+'</span><strong>'+currencyIconHtml(cur,20)+fmtNum(total)+'</strong>'
-      +'<small>餘額 '+currencyDisplay(have)+'</small></div></div>';
+      +'<div class="mch-trade-payment"><strong>'+currencyIconHtml(cur,20)+fmtNum(total)+'</strong></div></div>';
     html+=tradeStatsHtml(it);
     if(it.cost){
       html+='<div class="mch-trade-cost">額外需求：';

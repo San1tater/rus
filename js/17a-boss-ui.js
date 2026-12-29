@@ -1733,6 +1733,7 @@ window._completeSweepBattle = function(b){
   try{ if(typeof window._combatCleanup === 'function') window._combatCleanup(); }catch(e){}
   try{ if(typeof _cleanBossFxCanvases === 'function') _cleanBossFxCanvases(); }catch(e){}
   if(window.CombatFeedback && typeof window.CombatFeedback.finish === 'function') window.CombatFeedback.finish();
+  if(typeof window._restoreBossExplore==='function')window._restoreBossExplore(battle);
   battle = null;
   if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();

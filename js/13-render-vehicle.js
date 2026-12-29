@@ -2315,20 +2315,21 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       if(typeof save === 'function') save();
     }
     const hasContent = (this.killCount > 0) || (loot.length > 0) || (exp > 0);
+    const logScene = window._combatLogScene ? window._combatLogScene(window._combat) : 'explore';
     if(typeof pushLog === 'function'){
       if(hasContent){
         const parts = [];
         if(this.killCount > 0) parts.push('擊殺 ' + this.killCount + ' 名敵人');
         if(loot.length) parts.push('獲得戰利品');
         if(exp > 0) parts.push('經驗 +' + exp);
-        pushLog('<span class="pl">' + vehName + '</span> ' + parts.join(' · ') + '，<span class="log-link">點擊檢視詳情</span>', loot.slice(), 'btr');
+        pushLog('<span class="pl">' + vehName + '</span> ' + parts.join(' · ') + '，<span class="log-link">點擊檢視詳情</span>', loot.slice(), 'btr',{scene:logScene});
         state.logs[state.logs.length - 1].btrKills = Object.assign({}, kills);
         state.logs[state.logs.length - 1].btrWeaponKills = Object.assign({}, this.weaponKills || {});
         state.logs[state.logs.length - 1].btrExp = exp;
         state.logs[state.logs.length - 1].btrTotalKills = this.killCount || 0;
         state.logs[state.logs.length - 1].vehicleId = vid;
       } else {
-        pushLog('<span class="pl">' + vehName + '</span> 支援結束', [], 'explore');
+        pushLog('<span class="pl">' + vehName + '</span> 支援結束', [], 'explore',{scene:logScene});
       }
     }
     if(typeof currentTab !== 'undefined' && currentTab === 'explore' && typeof renderZone3Log === 'function') renderZone3Log();
