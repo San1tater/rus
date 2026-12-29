@@ -2249,7 +2249,7 @@ taken++;
         tgt.hp = Math.max(0, tgt.hp - r.hpLost);
         tgt.armor = Math.max(0, (tgt.armor || 0) - r.armorLost);
         if(typeof c.handleCombatHit === 'function'){
-          c.handleCombatHit({attacker:a,target:tgt,weapon:w,result:r,hitX:hitX,hitY:hitY,kind:'bullet'});
+          c.handleCombatHit({attacker:a,target:tgt,weapon:w,ammoId:am.id,ammoRarity:am.rarity,result:r,hitX:hitX,hitY:hitY,kind:'bullet'});
           return;
         }
         const crit = r.crit;

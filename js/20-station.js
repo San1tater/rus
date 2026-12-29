@@ -930,7 +930,7 @@ function _stPickCrew(role){
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
       iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
-      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? uiStaticIconHtml('working',10) + '工作中' : ''),
+      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? uiStaticIconHtml('nav-garden',10) + '工作中' : ''),
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name)
     });
   }
@@ -994,7 +994,7 @@ function _stPickPassenger(){
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
       iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),
-      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? uiStaticIconHtml('working',10) + '工作中' : ''),
+      nameHtml:escapeHtml(servantLabel(sv)) + (_inGarden ? uiStaticIconHtml('nav-garden',10) + '工作中' : ''),
       sub:'Lv.' + sv.lv + ' ' + escapeHtml(td.name) + ts
     });
   }
@@ -1544,7 +1544,7 @@ function _stSwapPassenger(idx){
     const sv = avail[j];
     const td = SERVANT_TYPES[sv.type] || { name: '?' };
     const _inGarden = Array.isArray(sv.assignedPlots) && sv.assignedPlots.length > 0;
-    const _stnMark = _inGarden ? uiStaticIconHtml('working',10) + '工作中' : '';
+    const _stnMark = _inGarden ? uiStaticIconHtml('nav-garden',10) + '工作中' : '';
     body += uiItemRow({
       id:null, rarity:sv.rarity, attrs:{'data-srv':sv.id},
       iconHtml:itemIconImage('icons/servants/' + sv.type + '.png',40),

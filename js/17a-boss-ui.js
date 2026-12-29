@@ -484,7 +484,7 @@ function renderCombatInfoPanel(z3){
     { key: 'secondary', label: '副武器' },
     { key: 'throwable', label: '投擲物' }
   ];
-  let html = '<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('category-ammo',14) + ' 彈藥準備</div></div>';
+  let html = '<div class="z3-head"><div class="z3-title">彈藥準備</div></div>';
   html += '<div style="padding:2px 4px;font-size:9px;color:#7a6f60;line-height:1.2;flex:0 0 auto">依序設定優先彈種，留空則自動分配</div>';
   html += '<div style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;padding:4px;gap:2px;overflow:hidden">';
   for(const s of slots){

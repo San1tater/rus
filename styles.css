@@ -1421,7 +1421,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .mch-subscription-flow .ui-production-flow{flex-wrap:nowrap;gap:5px;margin:4px 0}
 .mch-subscription-flow .ui-production-side{flex-wrap:nowrap;gap:4px}
 .mch-subscription-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
-.mch-countdown-value{font-family:Menlo,Consolas,monospace;font-size:20px;line-height:1;color:#e8a33d;letter-spacing:.4px}
+.mch-countdown-value{font-family:inherit;font-size:12px;line-height:1.2;color:#e8a33d;letter-spacing:0}
 .mch-trade-head{display:flex;align-items:center;gap:8px}
 .mch-transaction{display:flex;align-items:center;gap:10px;min-height:44px}
 .mch-trade-item{flex:1;min-width:0;display:flex;align-items:center;gap:8px}

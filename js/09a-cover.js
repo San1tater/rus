@@ -460,6 +460,14 @@ const CoverSystem = {
     if(c.sceneType === 'raid'){ if(!c.covers) c.covers = []; return c.covers; }
     /* 真人編組戰只使用 Boss 場景明確建立的掩體，不混入探索舊節點。 */
     if(c.sceneType === 'boss'){ if(!c.covers) c.covers = []; return c.covers; }
+    /* 等效戰鬥在建立會話時提供同一批掩體定義；不得每一秒重掃整張地圖。 */
+    if(c.coverDefs){
+      if(c._coverDefsSource !== c.coverDefs){
+        c.covers = c.coverDefs.map(function(def){return _coverState(def);});
+        c._coverDefsSource = c.coverDefs;
+      }
+      return c.covers;
+    }
     if(!c.covers) c.covers = [];
     const known = new Set(c.covers.map(function(cover){ return cover.id; }));
     const ex = window._explore;
@@ -540,7 +548,11 @@ const CoverSystem = {
   tick: function(c, dt, now){
     if(!c) return;
     this.ensureCombat(c);
-    for(const unit of c.allies.concat(c.enemies)){
+    const units = c.allies.concat(c.enemies);
+    if(!units.some(function(unit){return !!(unit && (unit._coverBinding || unit._coverApproachTarget));})){
+      c._coverOccupied = false;return;
+    }
+    for(const unit of units){
       if(!unit) continue;
       if(unit.hp <= 0){ this.release(unit, false); continue; }
       _coverUpdateApproach(unit);
@@ -556,6 +568,9 @@ const CoverSystem = {
       if(unit.isPlayer || unit.isVehicle) continue;
       if(unit._coverBinding) _coverMoveBound(unit, dt);
     }
+    c._coverOccupied = c.allies.concat(c.enemies).some(function(unit){
+      return !!(unit && unit.hp > 0 && unit._coverBinding && unit._coverBinding.arrived && unit._coverBinding.cover && unit._coverBinding.cover.active);
+    });
   },
 
   playerSpeed: function(c, player, normalSpeed, dt){
@@ -677,6 +692,11 @@ const CoverSystem = {
   },
 
   noteShot: function(attacker, target, magazineBeforeShot){
+    /* 對方沒有已到位掩體時，本發不需要建立試射或接近狀態。 */
+    if(!target || !target._coverBinding || !target._coverBinding.arrived || !target._coverBinding.cover || !target._coverBinding.cover.active){
+      if(attacker){attacker._coverTrial = null;attacker._coverApproachTarget = null;}
+      return;
+    }
     const cover = _coverTrial(attacker, target);
     if(!cover) return;
     let trial = attacker._coverTrial;
@@ -721,7 +741,7 @@ const CoverSystem = {
   },
 
   findBulletHit: function(c, bullet, limitT){
-    if(!c || !c.covers || bullet.isGrenade) return null;
+    if(!c || !c.covers || bullet.isGrenade || c._coverOccupied === false) return null;
     const dx = bullet.impactX - bullet.startX;
     if(Math.abs(dx) < 1e-9) return null;
     let best = null;

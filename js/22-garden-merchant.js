@@ -483,11 +483,19 @@ function _gardenUpdateFoodInfo(){
 }
 
 /* ===== 產線元數據 ===== */
+function _gardenMerchantLineIcon(lineKey,size){
+  const s=size||16;
+  if(lineKey==='food')return currencyIconHtml('food',s);
+  if(lineKey==='seed')return uiIconHtml('seed',s,'icons/ui/seed.png','seed');
+  if(lineKey==='throw')return uiIconHtml('grenade',s,'icons/ui/grenade.png','ui');
+  if(lineKey==='ammo')return currencyIconHtml('ammo',s);
+  return '';
+}
 function _gardenMerchantLineMeta(lineKey){
-  if(lineKey === 'food') return { lvKey:'foodLv', lastKey:'lastFood', icon:currencyIconHtml('food',16), title:'食物', table:MERCHANT_FOOD_TABLE };
-  if(lineKey === 'seed') return { lvKey:'seedLv', lastKey:'lastSeed', icon:uiIconHtml('seed',16,'icons/ui/seed.png','seed'), title:'種子', table:MERCHANT_SEED_TABLE };
-  if(lineKey === 'throw') return { lvKey:'throwLv', lastKey:'lastThrow', icon:uiIconHtml('grenade',16,'icons/ui/grenade.png','ui'), title:'投擲', table:MERCHANT_THROW_TABLE };
-  if(lineKey === 'ammo') return { lvKey:'ammoLv', lastKey:'lastAmmo', icon:currencyIconHtml('ammo',16), title:'彈藥', table:MERCHANT_AMMO_TABLE };
+  if(lineKey === 'food') return { lvKey:'foodLv', lastKey:'lastFood', icon:_gardenMerchantLineIcon(lineKey,16), title:'食物', table:MERCHANT_FOOD_TABLE };
+  if(lineKey === 'seed') return { lvKey:'seedLv', lastKey:'lastSeed', icon:_gardenMerchantLineIcon(lineKey,16), title:'種子', table:MERCHANT_SEED_TABLE };
+  if(lineKey === 'throw') return { lvKey:'throwLv', lastKey:'lastThrow', icon:_gardenMerchantLineIcon(lineKey,16), title:'投擲', table:MERCHANT_THROW_TABLE };
+  if(lineKey === 'ammo') return { lvKey:'ammoLv', lastKey:'lastAmmo', icon:_gardenMerchantLineIcon(lineKey,16), title:'彈藥', table:MERCHANT_AMMO_TABLE };
   return null;
 }
 function merchantRarityForLevel(lv){
@@ -503,7 +511,7 @@ function _gardenMerchantMaterialCosts(cfg){
 function _gardenMerchantCostEntries(cfg,lineKey){
   if(!cfg)return [];
   const out=[];
-  if(cfg.cropValue)out.push({id:'crop_wheat',label:'作物值',count:cfg.cropValue,icon:itemIcon('crop_wheat',16)});
+  if(cfg.cropValue)out.push({id:'crop',label:'作物值',count:cfg.cropValue,icon:currencyIconHtml('crop',16)});
   if(cfg.foodCost)out.push({id:'food',label:'食物',count:cfg.foodCost,icon:currencyIconHtml('food',16)});
   const costs=_gardenMerchantMaterialCosts(cfg);
   for(const k in costs)out.push({id:k,label:MATERIALS[k]?MATERIALS[k].name:k,count:costs[k],icon:itemIcon(k,16)});
@@ -983,7 +991,7 @@ function _openMerchantLineDetail(lineKey){
   let body='<div class="detail-sub">Lv.'+lv+' · 每 '+fmtNum(MERCHANT_INTERVAL_MS/1000)+' s 產出</div>';
   body+=uiStatLine('下次產出',cd.ready?'待結算':cd.remain+' s');
   /* 與軍械庫、無線電、田地和蒸餾一樣，只列實際產物，不在統計裡展示消耗。 */
-  body+=uiItemRow({id:null,rarity:merchantRarityForLevel(lv),name:names[lineKey],iconHtml:meta.icon,count:count,clickable:false,style:'cursor:default'});
+  body+=uiItemRow({id:null,rarity:merchantRarityForLevel(lv),name:names[lineKey],iconHtml:_gardenMerchantLineIcon(lineKey,30),count:count,clickable:false,style:'cursor:default'});
   openModal({title:meta.title,body:body});
 }
 

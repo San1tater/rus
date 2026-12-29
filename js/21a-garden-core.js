@@ -96,7 +96,7 @@ function _openApplySpecificSoilDialog(idx){
 var GARDEN_TABS = window.GARDEN_TABS = [
   { id: 'log',      label: uiStaticIconHtml('log',14) + ' 日誌' },
   { id: 'storage',  label: uiStaticIconHtml('category-misc',14) + ' 儲備' },
-  { id: 'servant',  label: uiStaticIconHtml('nav-garden',14) + ' 僕人' },
+  { id: 'servant',  label: uiStaticIconHtml('servant',14) + ' 僕人' },
   ];
 
 var _gardenActiveTab = window._gardenActiveTab = 'storage';
@@ -843,8 +843,8 @@ function renderGardenStorage(box){
    車站優先（已編組即不在後院執勤）。判定重用既有 _isServantInStation。 */
 function _srvBadge(s){
   if(!s || !s.id) return '';
-  if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) return uiStaticIconHtml('station-assigned',12);
-  if(Array.isArray(s.assignedPlots) && s.assignedPlots.length) return uiStaticIconHtml('working',12);
+  if(typeof _isServantInStation === 'function' && _isServantInStation(s.id)) return uiIconHtml('station',12,'icons/buildings/station.png','ui');
+  if(Array.isArray(s.assignedPlots) && s.assignedPlots.length) return uiStaticIconHtml('nav-garden',12);
   return '';
 }
 

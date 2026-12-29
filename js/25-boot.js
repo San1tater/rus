@@ -516,10 +516,10 @@ function _restoreSupportWorldState(){
 }
 
 /* 離線使用真實地圖與粗粒度戰鬥；簡化呈現，不省略 HP／資源因果。
-   每次恢復只結算一次：最多 300 個世界步驟，單場戰鬥最多 60 個 1 秒步長。 */
+   世界事件總量有上限，但單場戰鬥必須使用實際可用時間，不能在 60 秒處假裝世界停止。 */
 const OFFLINE_EVENT_LIMIT = 300;
 const OFFLINE_COMBAT_STEP_MS = 1000;
-const OFFLINE_COMBAT_MAX_MS = 60000;
+const _offlineWeaponCache = new WeakMap();
 function _offlineParty(ex,worldNow){
   const party = [state.player];
   state.player.isPlayer = true;
@@ -557,17 +557,22 @@ function _offlineWeapon(unit){
   }
   if(unit.hasRPG && unit.rpgAmmo>0 && unit.rpgWeaponId && WEAPONS[unit.rpgWeaponId]) return {id:unit.rpgWeaponId,def:WEAPONS[unit.rpgWeaponId],rarity:unit.rpgRarity||unit.rarity||'一般',slot:'rpg',rpg:true};
   if(unit.isPlayer){
+    const mag=unit._offlineMag,cached=_offlineWeaponCache.get(unit);
+    /* 彈匣未變時复用選擇；打空後必須重新檢查庫存，允許副武器與近戰接手。 */
+    if(cached&&cached.session===unit._combatSession&&cached.weapon&&(!cached.weapon.def.cal||(mag&&mag.weaponId===cached.weapon.id&&mag.inMag>0)))return cached.weapon;
+    let selected=null;
     for(const slot of ['primary','secondary','melee']){
       const id=state.player.equipped[slot],def=id?itemDef(id):null;if(!def)continue;
       let ammo=null;
       if(def.cal){
-        const current=unit._offlineAmmoRef;
-        ammo=current&&current.def&&current.def.cal===def.cal?current:pickAmmoByPreferenceOrOrder(def.cal,'explore');
+        const current=mag&&mag.ammoRef;
+        ammo=mag&&mag.inMag>0&&current&&current.def&&current.def.cal===def.cal?current:pickAmmoByPreferenceOrOrder(def.cal,'explore');
         if(!ammo)continue;
       }
-      return{id:id,def:def,rarity:state.player.equippedRarity[slot]||'一般',slot:slot,ammo:ammo};
+      selected={id:id,def:def,rarity:state.player.equippedRarity[slot]||'一般',slot:slot,ammo:ammo};break;
     }
-    return null;
+    if(unit._combatSession)_offlineWeaponCache.set(unit,{session:unit._combatSession,weapon:selected});
+    return selected;
   }
   if(unit.isPassenger)return unit.weapon||null;
   const w=typeof _enemyActiveWeapon==='function'?_enemyActiveWeapon(unit):(unit.primaryWeapon||unit.secondaryWeapon||unit.melee);
@@ -666,10 +671,13 @@ function _offlineShot(attacker,target,now){
 function _offlineCombatAdvance(ev,budgetMs,ex,worldNow){
   const enemies=(ev.content||[]).filter(function(e){return e&&e.hp>0;});
   const allies=_offlineParty(ex,worldNow);
-  const session={active:true,sceneType:'offline',allies:allies,enemies:enemies,covers:[],pendingActions:[]};
+  /* 掩體集合與即時探索相同，但只在本場建立時整理一次，不在每個等效步驟重掃世界。 */
+  const coverDefs=(ex.covers||[]).slice();
+  for(const node of ex.nodes||[])for(const event of node.events||[])if(event.cover)coverDefs.push(event.cover);
+  const session={active:true,sceneType:'offline',allies:allies,enemies:enemies,covers:[],coverDefs:coverDefs,pendingActions:[]};
   for(const unit of allies.concat(enemies))Object.defineProperty(unit,'_combatSession',{value:session,writable:true,configurable:true,enumerable:false});
   if(window.CoverSystem)CoverSystem.initialize(session);
-  let now=ev._offlineElapsed||0;const started=now,until=now+Math.min(Math.max(0,budgetMs),OFFLINE_COMBAT_MAX_MS);
+  let now=ev._offlineElapsed||0;const started=now,until=now+Math.max(0,budgetMs);
   const previousWorldTime=window._offlineSettlementNow;
   try {
   while(now<until){
@@ -915,7 +923,7 @@ function _closeOfflineReportSession(){
   if(typeof window._closeGardenOfflineReport === 'function') window._closeGardenOfflineReport();
 }
 
-/* ===== 離線結算總調度：一次有上限的等效結算，立即交接即時世界 ===== */
+/* ===== 離線結算總調度：一次等效結算，立即交接持續運行的即時世界 ===== */
 function offlineSettle(settleAt,baseOverride){
   const now = typeof settleAt==='number'&&isFinite(settleAt)?settleAt:Date.now();
   /* 兼容舊存檔：分批游標已體現在 lastSeen，舊工作本身不再保留。 */

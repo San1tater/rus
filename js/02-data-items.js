@@ -660,13 +660,14 @@ const UI_TEXT_ICON_DEFS={
   '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'},
   '{food}':{key:'food',path:'icons/currency/food.png',kind:'currency'},
   '{ammo}':{key:'ammo',path:'icons/currency/ammo.png',kind:'currency'},
-  '{liquor}':{key:'liquor',path:'icons/currency/liquor.png',kind:'currency'}
+  '{liquor}':{key:'liquor',path:'icons/currency/liquor.png',kind:'currency'},
+  '{crop}':{key:'crop',path:'icons/currency/crop.png',kind:'currency'}
 };
 const UI_LEGACY_EMOJI_RE=/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu;
 function stripLegacyEmojiText(value){ return String(value==null?'':value).replace(UI_LEGACY_EMOJI_RE,''); }
 window.stripLegacyEmojiText=stripLegacyEmojiText;
 function uiTextWithIcons(text,size){
-  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}|\{food\}|\{ammo\}|\{liquor\}/g;
+  const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}|\{food\}|\{ammo\}|\{liquor\}|\{crop\}/g;
   let out='',last=0,m;
   while((m=re.exec(src))){
     out+=escapeHtml(src.slice(last,m.index));
@@ -678,7 +679,7 @@ function uiTextWithIcons(text,size){
 }
 window.uiTextWithIcons=uiTextWithIcons;
 function currencyIconHtml(id,size){
-  const path={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png'}[id];
+  const path={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png',crop:'icons/currency/crop.png'}[id];
   return path?uiIconHtml(id,size,path,'currency'):'';
 }
 window.currencyIconHtml=currencyIconHtml;

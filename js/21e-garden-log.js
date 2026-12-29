@@ -84,7 +84,7 @@ function _openBattleLogDetail(entry){
   const win = entry.win;
   let body = '<div class="detail-title ' + (win?'r-傳奇':'r-破舊') + '">' + (win?uiStaticIconHtml('trophy',18)+' 勝利':uiStaticIconHtml('skull',18)+' 失敗') + '</div>';
   body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
-  body += uiStatLine(_s.durationMs ? '時長' : '回合',_s.durationMs ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' s' : (_s.rounds || 0));
+  body += uiStatLine('時長',_s.durationMs != null ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' s' : '未記錄');
   body += uiStatLine('存活守衛',fmtNum(_s.guardAlive || 0) + ' / ' + fmtNum(_s.guardTotal || 0));
   body += uiStatLine('來襲敵人',fmtNum(_s.enemyCount || 0));
   body += uiStatLine('消耗彈藥',fmtNum(_s.ammoUsed || 0) + ' 發');
@@ -92,7 +92,7 @@ function _openBattleLogDetail(entry){
   if(_s.guardAmmoList && _s.guardAmmoList.length){
     body += '<div class="divider"></div><div style="font-size:11px;color:#e8a33d;margin-bottom:4px">守衛表現</div>';
     for(const ga of _s.guardAmmoList){
-      body += uiStatLine(ga.name,ga.ammoName + ' ×' + fmtNum(ga.count) + ' · 傷害 ' + fmtNum(ga.dmg));
+      body += uiStatLine(ga.name,ga.ammoName + (ga.count > 0 ? ' ×' + fmtNum(ga.count) : '') + (ga.hits != null ? ' · 命中 ' + fmtNum(ga.hits) : '') + ' · 傷害 ' + fmtNum(ga.dmg));
     }
   }
   if(!win && _s.broken && _s.broken.length){
@@ -142,7 +142,7 @@ function _gardenBattleStatusHtml(status, includeStatusTime){
 function _gardenBattleSummaryHtml(entry, index){
   const sum = entry.summary;
       const text = (entry.win ? uiStaticIconHtml('armor-stat',14)+' 防禦成功' : uiStaticIconHtml('skull',14)+' 後院失守') + ' · ' + (entry.region || '')
-    + ' · 擊殺 ' + (sum.enemyCount || 0) + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
+    + ' · 擊殺 ' + (sum.kills != null ? sum.kills : '—') + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
   const time = _gardenLogTime(entry.t);
   return '<div class="garden-log-line raid-log-summary" data-battle-idx="' + index + '" data-battle-id="' + entry.logId
     + '" style="padding-left:0;border-left:none;cursor:pointer;text-decoration:underline dotted;color:#e8a33d">'
