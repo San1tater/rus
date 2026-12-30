@@ -350,6 +350,7 @@ window.addEventListener('beforeunload', function(){
 /* ===== 初始化 ===== */
 async function init(){
   const scene=document.getElementById('zone1');if(scene)scene.style.visibility='hidden';
+  const restoreFreshPlayer=function(){state.player.hp=state.player.maxHp;state.player.armor=state.player.maxArmor;state.player.deadUntil=0;};
   const loaded = load();
   let pendingOfflineBase=null;
   if(loaded){
@@ -374,13 +375,14 @@ async function init(){
     state.player.equippedRarity.backpack='傳奇';
     pushLog('<span class="pl">玩家</span> 在廢土中醒來，身上只有一把 <span class="r-一般">6Kh2 刺刀</span> 和一個 <span class="r-傳奇">探險背包</span>。',[],'explore');
   }
+  /* 冷啟動是全新的本局探索：生命／護甲恢復，舊本局世界不帶入。
+     地區與路線都從目前已選地圖池重新隨機；庫存、解鎖與其他長期狀態不變。 */
+  restoreFreshPlayer();
+  state.explore={};
   refreshPlayerStats();
-  if(state.player.hp <= 0 && Date.now() >= (state.player.deadUntil||0)) state.player.hp = state.player.maxHp;
-  state.player.armor = Math.min(state.player.armor || 0, state.player.maxArmor);
-  /* 有效存檔沿用目前地區與路線；只有新遊戲或失效選擇才另選地區。 */
   const _pool = (typeof getActiveRegions==='function')?getActiveRegions():['廢棄工廠'];
-  if(!_pool.length) state.activeRegion='廢棄工廠';
-  else if(!state.activeRegion || _pool.indexOf(state.activeRegion)<0) state.activeRegion = _pool[Math.floor(Math.random()*_pool.length)];
+  const _freshPool=_pool.length?_pool:['廢棄工廠'];
+  state.activeRegion = _freshPool[Math.floor(Math.random()*_freshPool.length)];
   _effectiveExploreRegion();
   save();
   /* 先建立首屏三區；AssetStore、治療圖標與地圖資源全部在顯示後補齊。 */
@@ -389,6 +391,8 @@ async function init(){
     const base=pendingOfflineBase;pendingOfflineBase=null;
     setTimeout(function(){
       offlineSettle(Date.now(),base);
+      /* 即使冷啟動帶有離線補算，本局仍以明確的滿狀態開始。 */
+      restoreFreshPlayer();
       _closeOfflineReportSession();
       _resetOfflineView();
       renderCurrentTab({resume:true});

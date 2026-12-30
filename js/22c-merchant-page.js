@@ -13,7 +13,7 @@
   var FILTERS = [
     { id: 'all', name: '全部', svg: '<circle cx="8" cy="8" r="3"/><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
     { id: '訂閱', name: '訂閱計劃', svg: '<rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v4M11 1v4M5 8h6M5 11h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
-    { id: '種子', name: '種子', svg: '<path d="M8 1c2.5 1.8 2.5 5.3 0 7C5.5 6.3 5.5 2.8 8 1zM2.7 6.2c3 .2 4.7 2.5 4.3 5.5-3-.2-4.7-2.5-4.3-5.5zM13.3 6.2c-3 .2-4.7 2.5-4.3 5.5 3-.2 4.7-2.5 4.3-5.5zM4.4 12.3h7.2v2.2H4.4z" fill="currentColor"/>' },
+    { id: '種子', name: '種子', svg: '<path d="M8 14c0-4 2-6 5-7-1 4-3 6-5 7zM8 14C8 9 5 7 2 6c1 4 3 7 6 8z" fill="currentColor"/>' },
     { id: '特殊地塊', name: '地塊', svg: '<rect x="2" y="2" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
     { id: '彈藥', name: '彈藥', svg: '<path d="M8 1c2.1 2.1 3 4.1 3 6.4V12H5V7.4C5 5.1 5.9 3.1 8 1z" fill="currentColor"/><path d="M4.5 13h7v2h-7z" fill="currentColor"/>' },
     { id: '投擲物', name: '投擲物', svg: '<path d="M6 5h5l2 3v5l-3 2H6l-2-3V8l2-3z" fill="currentColor"/><path d="M7 2h4v3H7zM11 3h3v2h-3z" fill="currentColor"/>' },
@@ -318,16 +318,17 @@
     const line=it.subscriptionLine,cd=typeof _gardenMerchantLineCountdown==='function'?_gardenMerchantLineCountdown(line,Date.now()):null;
     const rarity=merchantRarityForLevel(sub.lv),levelText=sub.lv>0?'Lv.'+sub.lv:'未訂閱';
     const costs=typeof _gardenMerchantCostEntries==='function'?_gardenMerchantCostEntries(sub.cfg,line):[];
-    const inputs=costs.map(function(e){return{iconHtml:e.icon,count:e.count,title:e.label};});
     const output=_gardenMerchantProduceStr(sub.cfg,line);
     const countdown=sub.lv<=0?'—':(cd&&cd.ready?'0 s':(cd?cd.remain+' s':'—'));
-    let html='<div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
+    let html='<div class="mch-trade-content"><div class="mch-trade-head"><div class="mch-trade-ic ui-fit-box" style="background:'+SUBSCRIPTION_BG+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,34),34):'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.name)+'</div>'
-      +'<div class="mch-subscription-level">'+uiStatusDotHtml(sub.lv<=0?'warning':(cd?cd.tone:'warning'),levelText)+'<span class="r-'+rarity+'">'+levelText+'</span></div></div></div>';
-    html+='<div class="mch-subscription-flow">'+uiProductionFlowHtml(inputs,[{iconHtml:output,title:'預計產出'}],{plain:true})+'</div>';
-    html+='<div class="mch-subscription-bottom" data-sub-countdown="'+escapeHtml(line)+'"><strong class="mch-countdown-value">'+escapeHtml(countdown)+'</strong>'
-      +'<button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
+      +'<div class="mch-subscription-level">'+uiStatusDotHtml(sub.lv<=0?'warning':(cd?cd.tone:'warning'),levelText)+'<span class="r-'+rarity+'">'+levelText+'</span></div></div></div>'
+      +'<div class="mch-trade-stats"><span>預計產出</span><span>'+output+'</span></div>'
+      +'<div class="mch-trade-row" data-sub-countdown="'+escapeHtml(line)+'"><strong class="mch-countdown-value">'+escapeHtml(countdown)+'</strong></div></div>';
+    html+='<div class="mch-trade-side"><div class="mch-trade-costs">';
+    for(const cost of costs)html+='<div class="tech-detail-row"><span class="k" title="'+escapeHtml(cost.label)+'">'+cost.icon+'</span><span class="v">×'+fmtNum(cost.count)+'</span></div>';
+    html+='</div><button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'">選擇訂閱等級</button></div>';
     return html;
   }
   function tradePanelHtml() {
@@ -342,29 +343,22 @@
     const qty=it.stackable?(G._merchantQty||1):1,p=price(it);
     const total=it.exchange?exchangeCost(it.exchange.from,it.exchange.to,(it.exchange.amount||1)*qty):p*qty;
     const have=currencyCount(cur),desc=tradeDescription(it),badge=tradeBadgeText(it,qty);
-    let html='<div class="mch-transaction">';
-    html+='<div class="mch-trade-item"><div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'
+    let html='<div class="mch-trade-content"><div class="mch-trade-item"><div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,40),40):'')
       +(badge?'<span class="mch-trade-pack-count">'+escapeHtml(badge)+'</span>':'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div>'
       +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
-    if(owned)return html+'</div><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div>';
-    html+='<div class="mch-trade-arrow" aria-hidden="true">→</div>'
-      +'<div class="mch-trade-payment"><strong>'+currencyIconHtml(cur,20)+fmtNum(total)+'</strong></div></div>';
-    html+=tradeStatsHtml(it);
-    if(it.cost){
-      html+='<div class="mch-trade-cost">額外需求：';
-      for(const k in it.cost){
-        const ok=materialEquivalent(k)>=it.cost[k];
-        html+='<span class="'+(ok?'cost-ok':'cost-no')+'">'+(MATERIALS[k]?MATERIALS[k].name:k)+' '+materialEquivalent(k)+'/'+it.cost[k]+'</span> ';
-      }
-      html+='</div>';
-    }
-    const canBuy=total>0&&have+0.001>=total;
-    html+='<div class="mch-trade-row">';
+    if(owned)return html+'</div><div class="mch-trade-side"><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div></div>';
+    html+=tradeStatsHtml(it)+'<div class="mch-trade-row">';
     if(it.stackable)html+='<div class="mch-qty-control"><button class="btn" data-mq="dec" aria-label="減少數量">−</button><span class="mch-trade-qty">'+qty+'</span><button class="btn" data-mq="inc" aria-label="增加數量">＋</button></div>';
-    html+='<button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'"'+(canBuy?'':' disabled')+'>'+(canBuy?'確認交易':curName+'不足')+'</button>';
-    html+='</div>';
+    html+='</div></div>';
+    const canBuy=total>0&&have+0.001>=total;
+    html+='<div class="mch-trade-side"><div class="mch-trade-costs"><div class="tech-detail-row"><span class="k">'+currencyIconHtml(cur,18)+'</span><span class="v '+(canBuy?'ok':'bad')+'">'+fmtNum(total)+'</span></div>';
+    if(it.cost)for(const k in it.cost){
+      const ok=materialEquivalent(k)>=it.cost[k],name=MATERIALS[k]?MATERIALS[k].name:k;
+      html+='<div class="tech-detail-row"><span class="k" title="'+escapeHtml(name)+'">'+itemIcon(k,16)+'</span><span class="v '+(ok?'ok':'bad')+'">'+materialEquivalent(k)+'/'+it.cost[k]+'</span></div>';
+    }
+    html+='</div><button class="btn primary mch-buy" data-tid="'+escapeHtml(it.id)+'"'+(canBuy?'':' disabled')+'>'+(canBuy?'確認交易':curName+'不足')+'</button></div>';
     return html;
   }
 

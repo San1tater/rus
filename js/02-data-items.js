@@ -664,7 +664,8 @@ const UI_TEXT_ICON_DEFS={
   '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'},
   '{food}':{key:'food',path:'icons/currency/food.png',kind:'currency'},
   '{ammo}':{key:'ammo',path:'icons/currency/ammo.png',kind:'currency'},
-  '{liquor}':{key:'liquor',path:'icons/currency/liquor.png',kind:'currency'},
+  /* 後院摘要中的私酒是蒸餾實物；等值只在明確的通貨入口使用 currencyIconHtml。 */
+  '{liquor}':{key:'liquor',path:'icons/garden/liquor.png',kind:'item'},
   '{crop}':{key:'crop',path:'icons/currency/crop.png',kind:'currency'}
 };
 const UI_LEGACY_EMOJI_RE=/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu;
@@ -690,8 +691,8 @@ window.currencyIconHtml=currencyIconHtml;
 function itemIcon(id,size){
   const s=size||24;
   if(!id) return "";
-  /* 等值通貨在物品卡、報告與詳情中都使用同一資源，不回落到舊物品圖。 */
-  if(id==='food'||id==='liquor'||id==='ammo'||id==='crop')return currencyIconHtml(id,s);
+  /* 抽象食物／彈藥／作物等值走通貨圖；私酒在物品鏈中是真正的蒸餾產品。 */
+  if(id==='food'||id==='ammo'||id==='crop')return currencyIconHtml(id,s);
   if(typeof SEEDS!=="undefined" && SEEDS[id]){
     const _img = SEEDS[id].img || id;
     return itemIconImage("icons/garden/seeds/" + _img + ".png",s);
