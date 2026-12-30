@@ -388,7 +388,7 @@ var act=u._actor||null,px=(act&&typeof act.x==='number')?act.x:u.x,py=(act&&type
 if(typeof px!=='number'||typeof py!=='number')return null;
 var sc=(typeof window._gardenActorCharPx==='number'&&window._gardenActorCharPx>0)?(window._gardenActorCharPx/386):scale;
 if(!(sc>0))return null;
-var an,fi=0,now=_simNow(),flip=window._unitFaceTarget(u,!!u._facingLeft),target=u._attackTarget||null;
+var an,fi=0,now=_simNow(),flip=window._unitFaceTarget(u,!!u._facingLeft),target=u._attackTarget||u._aimTarget||null;
 var point=_unitAutoAimPoint(u,target,wpId);
 _unitAimPointTrack(u,point,now);
 if(u.alive===false){an='dead';fi=u.animFrame|0;}

@@ -539,7 +539,7 @@ return '<div style="display:flex;align-items:center;justify-content:space-betwee
 + '<b style="font:800 11px/1 Menlo,Consolas,monospace;color:' + color + '">' + v + '</b></div>';
 }
 function _gpHeal(srv){
-if(!srv) return false;
+if(!srv||_servantHealBlocked(srv)) return false;
 var mh = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
 var cur = (typeof srv.hp === 'number') ? srv.hp : mh;
 if(srv.injuredUntil && srv.injuredUntil > Date.now()) cur = 0;
@@ -602,7 +602,7 @@ h += '</div>';
 h += '</div>' + _gpMini('解僱', 'data-gp-fire="1"', GP_RED) + '</div>';
 h += _gpRow('Lv.' + v.lv, v.ex, v.need, '#f0c040', '');
 h += _gpRow('體力', v.st, v.ms, '#3aa0ff', '');
-h += _gpRow('生命', v.hp, v.mh, '#4ade80', _gpMini('治療', 'data-gp-heal="1"', GP_GREEN));
+h += _gpRow('生命', v.hp, v.mh, '#4ade80', _gpMini('治療', 'data-gp-heal="1"'+(window._raidLiveActive?' disabled title="戰鬥中不可治療"':''), GP_GREEN));
 if(srv.injuredUntil && srv.injuredUntil > Date.now()){
 h += '<div style="color:#e05252;font-size:11px;font-weight:bold;padding:3px 0">重傷 · 剩 ' + Math.ceil((srv.injuredUntil - Date.now()) / 60000) + ' min</div>';
 }
@@ -658,7 +658,7 @@ h += '<div style="display:flex;gap:6px;margin-top:6px">';
 h += '<button class="btn" data-gp-act="swap" style="flex:1;' + GP_GOLD + '">' + (ow.length ? '更換' : '指派') + '</button>';
 if(ow.length){
 h += '<button class="btn" data-gp-act="remove" style="flex:1;' + GP_RED + '">移除</button>';
-h += '<button class="btn" data-gp-act="heal" style="flex:1;' + GP_GREEN + '">治療</button>';
+h += '<button class="btn" data-gp-act="heal"'+(window._raidLiveActive?' disabled title="戰鬥中不可治療"':'')+' style="flex:1;' + GP_GREEN + '">治療</button>';
 }
 h += '</div></div>';
 return h;

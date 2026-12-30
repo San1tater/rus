@@ -879,17 +879,17 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     var parts = [];
     if(buildingResults.radioCount > 0) parts.push('無線電×' + fmtNum(buildingResults.radioCount));
     if(buildingResults.armoryCount > 0) parts.push('軍械庫×' + fmtNum(buildingResults.armoryCount));
-    summary += ' 建築產出：' + parts.join('、') + '。';
+    const outputs=buildingResults.items||[];
+    const outputHtml=outputs.length&&typeof uiResourceChipListHtml==='function'?' '+uiResourceChipListHtml(outputs,{size:14}):'';
+    summary += ' 建築產出：' + parts.join('、') + outputHtml + '。';
   }
-  if(exploreResult && (exploreResult.totalEvents > 0 || exploreResult.totalDist > 0 || exploreResult.healCount > 0 || exploreResult.healingPending)){
+  if(exploreResult && (exploreResult.totalEvents > 0 || exploreResult.totalDist > 0 || exploreResult.healCount > 0)){
     var ep = [];
     if(exploreResult.totalDist > 0) ep.push('推進 '+fmtNum(exploreResult.totalDist)+' m');
-    if(exploreResult.unresolved > 0) ep.push('交戰中 ' + fmtNum(exploreResult.unresolved) + ' 場');
     if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
     if(exploreResult.stealthCount > 0) ep.push('拾荒通過 ' + fmtNum(exploreResult.stealthCount) + ' 次');
     if(exploreResult.emptyCount > 0) ep.push('無發現 ' + fmtNum(exploreResult.emptyCount) + ' 次');
     if(exploreResult.healCount > 0) ep.push('治療 ' + fmtNum(exploreResult.healCount) + ' 次（恢復 ' + fmtNum(exploreResult.healAmount) + ' 生命）');
-    if(exploreResult.healingPending) ep.push('治療進行中');
     if(exploreResult.items.length > 0){
       var count = 0;
       for(var i = 0; i < exploreResult.items.length; i++) count += exploreResult.items[i].count;
@@ -909,7 +909,7 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     const exploreRegionName=(typeof REGIONS!=='undefined'&&REGIONS[exploreResult.region]&&REGIONS[exploreResult.region].name)||exploreResult.region||'探索';
     if(ep.length) summary += ' ' + escapeHtml(exploreRegionName) + '：' + ep.join(' · ') + '。';
   }
-  if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || (!exploreResult.totalEvents && !exploreResult.totalDist && !exploreResult.healCount && !exploreResult.healingPending && !exploreResult.unresolved))) summary += ' 無探索或建築結算產出。';
+  if(!buildingResults.radioCount && !buildingResults.armoryCount && (!exploreResult || (!exploreResult.totalEvents && !exploreResult.totalDist && !exploreResult.healCount))) summary += ' 無探索或建築結算產出。';
   if(exploreResult && exploreResult.cappedByTime) summary += '（探索按 8 小時上限結算）';
   if(exploreResult && exploreResult.cappedByEvents) summary += '（探索按 300 個世界步驟上限結算）';
   if(pending) summary += '（分批結算中）';
@@ -919,11 +919,13 @@ let _offlineReportSerial = 0;
 function _updateOfflineReport(baseTime, now, buildingResults, exploreResult, pending){
   var report = state.offlineReportDraft;
   if(!report || !report.open){
-    report = {open:true,reportId:'offline-'+now+'-'+(++_offlineReportSerial),startedAt:baseTime,endedAt:now,buildingResults:{radioCount:0,armoryCount:0},exploreResult:null,extraSealInfo:null};
+    report = {open:true,reportId:'offline-'+now+'-'+(++_offlineReportSerial),startedAt:baseTime,endedAt:now,buildingResults:{radioCount:0,armoryCount:0,items:[]},exploreResult:null,extraSealInfo:null};
   }
   report.endedAt = now;
   report.buildingResults.radioCount += buildingResults.radioCount || 0;
   report.buildingResults.armoryCount += buildingResults.armoryCount || 0;
+  if(!Array.isArray(report.buildingResults.items))report.buildingResults.items=[];
+  report.buildingResults.items=uiMergeItemEntries(report.buildingResults.items.concat(buildingResults.items||[]));
   if(exploreResult){
     if(!report.exploreResult) report.exploreResult = {region:exploreResult.region,totalDist:0,totalEvents:0,wins:0,losses:0,unresolved:0,searchCount:0,stealthCount:0,emptyCount:0,healCount:0,healAmount:0,items:[],exp:0,servant:null,servants:[],seals:{},requestedMs:0,simulatedMs:0,uncappedEvents:0,cappedByTime:false,cappedByEvents:false};
     var out = report.exploreResult;
@@ -957,7 +959,7 @@ function _updateOfflineReport(baseTime, now, buildingResults, exploreResult, pen
   if(report.extraSealInfo) html += ' <span class="win">獲得 ' + report.extraSealInfo.name + ' 信物 ×' + fmtNum(report.extraSealInfo.count) + '</span>';
   var entry = null;
   for(var li = state.logs.length - 1; li >= 0; li--){if(state.logs[li].reportId === report.reportId){entry = state.logs[li];break;}}
-  var reportItems = report.exploreResult ? report.exploreResult.items : [];
+  var reportItems = uiMergeItemEntries((report.buildingResults.items||[]).concat(report.exploreResult?report.exploreResult.items:[]));
   if(entry){entry.t = Date.now();entry.html = html;entry.items = reportItems;}
   else {
     pushLog(html,reportItems,'offline',{scene:'explore',reportId:report.reportId});

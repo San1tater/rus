@@ -483,7 +483,7 @@ function renderCombatInfoPanel(z3){
     { key: 'secondary', label: '副武器' },
     { key: 'throwable', label: '投擲物' }
   ];
-  let html = '<div class="z3-head"><div class="z3-title">彈藥準備</div><div class="z3-btn" id="combat-log-history-btn">檢視記錄</div></div>';
+  let html = '<div class="z3-head"><div class="z3-title">彈藥準備</div></div>';
   html += '<div style="padding:2px 4px;font-size:9px;color:#7a6f60;line-height:1.2;flex:0 0 auto">依序設定優先彈種，留空則自動分配</div>';
   html += '<div style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;padding:4px;gap:2px;overflow:hidden">';
   for(const s of slots){
@@ -491,8 +491,6 @@ function renderCombatInfoPanel(z3){
   }
   html += '</div>';
   z3.innerHTML = html;
-  const historyBtn=z3.querySelector('#combat-log-history-btn');
-  if(historyBtn)historyBtn.onclick=function(){openLogHistory('combat');};
   z3.querySelectorAll('.ammo-slot').forEach(function(el){
     el.onclick = function(){
       openAmmoPicker(el.dataset.slot, parseInt(el.dataset.idx, 10));
@@ -524,7 +522,7 @@ function renderCombat(){
   if(!state.preferences.bossTier) state.preferences.bossTier = {};
   const _bossSelectedTier = state.preferences.bossTier;
 
-  let listHtml = '<div class="boss-list">';
+  let listHtml = '<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('log',14) + ' 日誌</div><div class="z3-btn" id="combat-log-history-btn">檢視記錄</div></div><div class="boss-list">';
   for(const _g of _BOSS_GROUPS){
     const _b1 = BOSSES[_g.baseKey];
     if(!_b1) continue;
@@ -551,6 +549,8 @@ function renderCombat(){
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
+  const historyBtn=z1.querySelector('#combat-log-history-btn');
+  if(historyBtn)historyBtn.onclick=function(){openLogHistory('combat');};
   /* 尚未開戰的 Boss 選擇頁保留裝備與模式切換；開戰後才使用操縱區。 */
   renderCombatEquipZone(z2);
   renderCombatInfoPanel(z3);

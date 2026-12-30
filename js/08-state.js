@@ -2149,6 +2149,8 @@ function _offlineBuildingSettle(now, baseTime){
   const genMult = 1 + genLv * 0.2;
   let radioCount = 0;
   let armoryCount = 0;
+  const produced={};
+  function recordOutput(id,rarity,count){const key=id+'@'+rarity;produced[key]={id:id,rarity:rarity,count:(produced[key]?produced[key].count:0)+count};}
 
   const radioLv = getBuildingLv('radio');
   if(radioLv > 0){
@@ -2160,7 +2162,7 @@ function _offlineBuildingSettle(now, baseTime){
       for(let i = 0; i < times; i++){
         const m = pick(mats);
         const cnt = rndInt(3, 8) * radioLv;
-        invAdd(m, '一般', cnt);
+        invAdd(m, '一般', cnt);recordOutput(m,'一般',cnt);
       }
       radioCount = times;
       state.radioLastTick = last + times * interval;
@@ -2174,14 +2176,14 @@ function _offlineBuildingSettle(now, baseTime){
     if(now-last>=interval){
       const times=Math.floor((now-last)/interval);
       for(let i=0;i<times;i++)for(const item of plan.items){
-        invAdd(item.ammoId,item.rarity,rndInt(item.perPeriodMin,item.perPeriodMax));
+        const count=rndInt(item.perPeriodMin,item.perPeriodMax);invAdd(item.ammoId,item.rarity,count);recordOutput(item.ammoId,item.rarity,count);
       }
       armoryCount=times;
       state.armoryLastTick=last+times*interval;
     }
   }
   processCrafting();
-  return { radioCount, armoryCount };
+  return { radioCount, armoryCount, items:Object.keys(produced).map(function(k){return produced[k];}) };
 }
 
 /* rev-fix-med-position: _stConsumeLowestMed 移至通用库存层 */
@@ -2230,8 +2232,9 @@ function _stTotalMedValue(avgMaxHp){
 
 /* rev-fix-heal-by-value: 按等值醫療值消耗消耗品，從最低稀有度 + 同稀有度字母序開始
  * 返回 { healed: 實際恢復 HP, used: [{id, rarity}, ...] } */
+function _servantHealBlocked(srv){return !!(window._raidLiveActive&&srv&&srv.type==='guard');}
 function _stHealServantByValue(srv, targetHp){
-  if(!srv) return { healed: 0, used: [] };
+  if(!srv||_servantHealBlocked(srv)) return { healed: 0, used: [] };
   const _medbayLv = (typeof getBuildingLv === 'function') ? getBuildingLv('medbay') : 0;
   const _maxHp = (typeof servantMaxHp === 'function') ? servantMaxHp(srv) : 100;
   const _curHp = (typeof srv.hp === 'number') ? srv.hp : _maxHp;
