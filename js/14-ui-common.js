@@ -158,20 +158,18 @@ function uiAmmoStatLine(def,count,countLabel){
 function uiEmptyHint(text, style){
   return '<div class="empty-hint"' + (style ? ' style="' + escapeHtml(style) + '"' : '') + '>' + escapeHtml(String(text)) + '</div>';
 }
-/* 戰報的物品段落只有一種標題、間距與列表結構；語義色只區分獲得與損失。 */
-function uiReportItems(label,items,opts){
+/* 戰報直接輸出實體分類卡，不再獨立成行重複「獲得／掠奪／戰利品」。 */
+function uiReportItems(items,opts){
   opts = Object.assign({namespace:'report',empty:'無'},opts || {});
   const groups = uiItemGroups(items,{namespace:opts.namespace,itemClickable:opts.itemClickable});
-  const tone = opts.tone ? ' ' + opts.tone : '';
-  return '<div class="report-section-title' + tone + '">' + escapeHtml(label) + '</div>' + (groups || uiEmptyHint(opts.empty));
+  return groups || uiEmptyHint(opts.empty);
 }
 /* 生產詳情共用「資源圖標＋數量」與「投入 → 產出」模型；名稱只在明確需要時顯示。 */
 function uiResourceChipHtml(entry,opts){
   const e=typeof entry==='string'?{id:entry}:Object.assign({},entry||{});opts=opts||{};
   const id=e.id||'',rarity=e.rarity||'一般',size=e.size||opts.size||16;
   let icon=e.iconHtml;
-  if(icon==null&&id==='food')icon=currencyIconHtml('food',size);
-  if(icon==null&&id==='ammo')icon=currencyIconHtml('ammo',size);
+  if(icon==null&&EQUIVALENT_ICON_PATHS[id])icon=equivalentIconHtml(id,size);
   if(icon==null&&id)icon=itemIcon(id,size);
   const label=e.label!=null?String(e.label):'';
   const count=e.countText!=null?String(e.countText):(e.count!=null?'×'+fmtNum(e.count):'');
@@ -517,7 +515,7 @@ function uiItemCardList(items,opts){
     const id = it.id || it.cropId, d = itemDef(id), extra = typeof GARDEN_EXTRAS !== 'undefined' && GARDEN_EXTRAS[id];
     let iconHtml = it.iconHtml;
     if(iconHtml == null && it.imgSrc) iconHtml = itemIconImage(it.imgSrc,30);
-    if(iconHtml == null && (id === 'food' || id === 'ammo' || id === 'crop')) iconHtml = currencyIconHtml(id,30);
+    if(iconHtml == null && (id === 'food' || id === 'ammo' || id === 'crop')) iconHtml = equivalentIconHtml(id,30);
     if(iconHtml == null && (SEEDS[id] || CROPS[id] || extra)) iconHtml = _gardenStorageItemIcon(id,30);
     const clickable = opts.itemClickable !== false && it.clickable !== false && !!d;
     html += uiItemCard({
@@ -1299,7 +1297,7 @@ function _renderEquipZoneImpl(z2){
       const _stealthStyle = 'left:' + colX[2] + 'px;top:' + rowY[4] + 'px;width:' + cellSize + 'px;height:' + cellSize + 'px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
       const _stealthIcon = _stealth
         ? '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 4c3 2 5 6 5 11 0 3-3 4-9 4s-9-1-9-4c0-5 2-9 5-11z" fill="currentColor" stroke="none"/><path d="M8 7h8" stroke="#17140f"/><path d="M10 3 7 1M14 3l3-2"/><path d="M7 12c-1 2-1 4 0 6" stroke="#17140f"/></svg>'
-        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M12 1C14.2 4.2 15.2 8 15 11H9C8.8 8 9.8 4.2 12 1Z" fill="currentColor" stroke="none"/><path d="M6 12h12" stroke-width="2.4"/><path d="M12 14v7" stroke-width="3.2"/><path d="M10.5 22h3" stroke-width="2.2"/></g></svg>';
+        : '<svg class="mode-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M12 .8C14.5 4.5 15.5 9 15.2 13H8.8C8.5 9 9.5 4.5 12 .8Z" fill="currentColor" stroke="none"/><path d="M6 14h12" stroke-width="2.4"/><path d="M12 16v5" stroke-width="3.2"/><path d="M10.5 22h3" stroke-width="2.2"/></g></svg>';
       html += '<div class="radio-btn mode-slot' + (_stealth ? '' : ' on') + '" style="' + _stealthStyle + '" data-stealth-toggle="1" data-mode="' + (_stealth ? 'sweep' : 'challenge') + '" aria-pressed="' + (_stealth ? 'true' : 'false') + '">' + _stealthIcon + '<span class="mode-label" style="display:block;font-weight:600">' + (_stealth ? '拾荒' : '襲擊') + '</span></div>';
     }
 

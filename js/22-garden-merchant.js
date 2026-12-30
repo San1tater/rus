@@ -475,7 +475,7 @@ function _gardenUpdateFoodInfo(){
   const consStr = s.consume > 0 ? '-' + s.consume + '/h' : '0/h';
   const lineStr = s.lineConsume > 0 ? ' <span style="color:#e8a33d">-' + s.lineConsume + '/h</span>' : '';
   const prodStr = s.produce > 0 ? '+' + s.produce + '/h' : '0/h';
-  const html = currencyIconHtml('food',16) + ' <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
+  const html = equivalentIconHtml('food',16) + ' <b style="color:#fff">' + fmtNum(s.food) + '</b> <span style="color:#e05252">' + consStr + '</span>' + lineStr + ' <span style="color:#4caf50">' + prodStr + '</span>';
   /* 內容沒變就不寫 DOM：每次 tick 寫 innerHTML 會讓後面的幾何讀取被迫同步排版。 */
   if(el._foodHtml === html) return;
   el._foodHtml = html;
@@ -485,10 +485,10 @@ function _gardenUpdateFoodInfo(){
 /* ===== 產線元數據 ===== */
 function _gardenMerchantLineIcon(lineKey,size){
   const s=size||16;
-  if(lineKey==='food')return currencyIconHtml('food',s);
-  if(lineKey==='seed')return uiIconHtml('seed',s,'icons/ui/seed.png','seed');
-  if(lineKey==='throw')return uiIconHtml('grenade',s,'icons/ui/grenade.png','ui');
-  if(lineKey==='ammo')return currencyIconHtml('ammo',s);
+  if(lineKey==='food')return equivalentIconHtml('food',s);
+  if(lineKey==='seed')return categoryIconHtml('seed',s);
+  if(lineKey==='throw')return categoryIconHtml('grenade',s);
+  if(lineKey==='ammo')return equivalentIconHtml('ammo',s);
   return '';
 }
 function _gardenMerchantLineMeta(lineKey){
@@ -511,8 +511,8 @@ function _gardenMerchantMaterialCosts(cfg){
 function _gardenMerchantCostEntries(cfg,lineKey){
   if(!cfg)return [];
   const out=[];
-  if(cfg.cropValue)out.push({id:'crop',label:'作物值',count:cfg.cropValue,icon:currencyIconHtml('crop',16)});
-  if(cfg.foodCost)out.push({id:'food',label:'食物',count:cfg.foodCost,icon:currencyIconHtml('food',16)});
+  if(cfg.cropValue)out.push({id:'crop',label:'作物值',count:cfg.cropValue,icon:equivalentIconHtml('crop',16)});
+  if(cfg.foodCost)out.push({id:'food',label:'食物',count:cfg.foodCost,icon:equivalentIconHtml('food',16)});
   const costs=_gardenMerchantMaterialCosts(cfg);
   for(const k in costs)out.push({id:k,label:MATERIALS[k]?MATERIALS[k].name:k,count:costs[k],icon:itemIcon(k,16)});
   return out;
@@ -525,13 +525,13 @@ function _gardenMerchantCostChipsHtml(cfg,lineKey){
 function _gardenMerchantProduceStr(cfg, lineKey){
   if(!cfg) return '無';
   /* 圖標已承載產出物，數量旁不再重複寫「投擲物／彈藥／稀有度」文字。 */
-  if(cfg.legend) return uiIconHtml('grenade',14,'icons/ui/grenade.png','ui') + ' ×' + fmtNum(cfg.count);
-  if(lineKey === 'ammo') return currencyIconHtml('ammo',14) + ' ×' + fmtNum(cfg.count);
-  if(lineKey === 'food' && cfg.cropValue) return currencyIconHtml('food',14) + fmtNum(cfg.cropValue);
+  if(cfg.legend) return categoryIconHtml('grenade',14) + ' ×' + fmtNum(cfg.count);
+  if(lineKey === 'ammo') return equivalentIconHtml('ammo',14) + ' ×' + fmtNum(cfg.count);
+  if(lineKey === 'food' && cfg.cropValue) return equivalentIconHtml('food',14) + fmtNum(cfg.cropValue);
   if(cfg.count){
     const _icon = lineKey === 'throw'
-      ? uiIconHtml('grenade',14,'icons/ui/grenade.png','ui')
-      : uiIconHtml('seed',14,'icons/ui/seed.png','seed');
+      ? categoryIconHtml('grenade',14)
+      : categoryIconHtml('seed',14);
     return _icon + ' ×' + fmtNum(cfg.count);
   }
   return '無';
@@ -684,7 +684,7 @@ function renderTradeContent(){
       html += '<div class="mrc-trade-cell-icon">' + _tradeItemIconHtml(item, 32) + '</div>';
       html += '<div class="mrc-trade-cell-name">' + item.name + '</div>';
       const _up = (window.MerchantShop) ? window.MerchantShop.priceOf(item, (window.merchantShopModel ? window.merchantShopModel.level() : 1)) : item.price;
-      html += '<div class="mrc-trade-cell-price">' + (owned ? uiCheckMark()+' 已擁有' : (currencyIconHtml('food',14) + fmtNum(_up))) + '</div>';
+      html += '<div class="mrc-trade-cell-price">' + (owned ? uiCheckMark()+' 已擁有' : (equivalentIconHtml('food',14) + fmtNum(_up))) + '</div>';
       html += '</div>';
     }
   }
@@ -727,7 +727,7 @@ function renderTradeDetail(){
   } else {
     html += '<div></div>';
   }
-  html += '<div class="mrc-td-total">' + currencyIconHtml('food',14) + ' ' + fmtNum(total) + '</div>';
+  html += '<div class="mrc-td-total">' + equivalentIconHtml('food',14) + ' ' + fmtNum(total) + '</div>';
   html += '</div>';
   html += '<button class="mrc-td-buy" data-tid="' + item.id + '"' + (canAfford ? '' : ' disabled') + '>' + (canAfford ? '確認交易' : '食物不足') + '</button>';
   el.innerHTML = html;
@@ -819,7 +819,7 @@ function _openTradeResultDialog(gotItems, title, extraActions){
   let body = '';
   body += '<div class="detail-title" style="color:#4caf50">'+uiCheckMark()+' 購買成功</div>';
   body += '<div class="detail-sub">' + title + '</div>';
-  body += uiReportItems('獲得物品',gotItems,{namespace:'merchant.purchase',empty:'無獲得物品'});
+  body += uiReportItems(gotItems,{namespace:'merchant.purchase',empty:'無獲得物品'});
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   const aa = extraActions || [];

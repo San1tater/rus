@@ -187,8 +187,8 @@ function _openGarageInfoModal(idx, opts){
       + uiStatLine('金屬廢料',Math.floor(metal) + '/' + cost.metal,{valueStyle:'color:' + (metal >= cost.metal ? '#4caf50' : '#e05252')})
       + uiStatLine('齒輪',Math.floor(gears) + '/' + cost.gears,{valueStyle:'color:' + (gears >= cost.gears ? '#4caf50' : '#e05252')})
       + uiStatLine('螺絲',Math.floor(screws) + '/' + cost.screws,{valueStyle:'color:' + (screws >= cost.screws ? '#4caf50' : '#e05252')})
-      + uiStatLine('私酒',Math.round(liq) + '/' + cost.liquorValue,{valueStyle:'color:' + (liq >= cost.liquorValue ? '#4caf50' : '#e05252')})
-      + uiStatLine('彈藥',Math.floor(ammo) + '/' + cost.ammoValue,{valueStyle:'color:' + (ammo >= cost.ammoValue ? '#4caf50' : '#e05252')});
+      + uiStatLine('私酒等值',Math.round(liq) + '/' + cost.liquorValue,{valueStyle:'color:' + (liq >= cost.liquorValue ? '#4caf50' : '#e05252')})
+      + uiStatLine('彈藥等值',Math.floor(ammo) + '/' + cost.ammoValue,{valueStyle:'color:' + (ammo >= cost.ammoValue ? '#4caf50' : '#e05252')});
   }
   const ft = el('div', 'modal-ft');
   ft.innerHTML = isMax
@@ -652,8 +652,8 @@ function _garageRenderHtml(){
       const _fLiq = fmtNum(liq);
       const _fLiqMax = fmtNum(tgt.researchCost.liquor);
       h += '<div class="garage-req-row">';
-      h += '<span class="' + (ammo >= tgt.researchCost.ammoCount ? 'ok' : 'bad') + '"><img src="icons/ammo/545.png' + assetSuffix('icons/ammo/545.png') + '" class="req-icon" alt=""> ' + _fAmmo + '/' + _fAmmoMax + '</span>';
-      h += '<span class="' + (liq >= tgt.researchCost.liquor ? 'ok' : 'bad') + '"><img src="icons/garden/liquor.png' + assetSuffix('icons/garden/liquor.png') + '" class="req-icon" alt=""> ' + _fLiq + '/' + _fLiqMax + '</span>';
+      h += '<span class="' + (ammo >= tgt.researchCost.ammoCount ? 'ok' : 'bad') + '">' + equivalentIconHtml('ammo',16) + ' ' + _fAmmo + '/' + _fAmmoMax + '</span>';
+      h += '<span class="' + (liq >= tgt.researchCost.liquor ? 'ok' : 'bad') + '">' + equivalentIconHtml('liquor',16) + ' ' + _fLiq + '/' + _fLiqMax + '</span>';
       h += '</div>';
     }
   } else {
@@ -1016,7 +1016,7 @@ function _garageResearch(vid){
 function _garageResearchErrMsg(r){
   if(!r) return '研發失敗';
   if(r.err === 'no_ammo') return '彈藥不足（需 ' + r.need + '，現有 ' + r.have + '）';
-  if(r.err === 'no_liquor') return '私酒不足（需 ' + r.need + '，現有 ' + r.have + '）';
+  if(r.err === 'no_liquor') return '私酒等值不足（需 ' + r.need + '，現有 ' + r.have + '）';
   if(r.err === 'no_exp') return '經驗不足（需 ' + r.need + '，現有 ' + r.have + '）';
   if(r.err === 'need_prereq') return '需先研發 ' + r.prereq;
   if(r.err === 'owned') return '已擁有';
@@ -1069,8 +1069,8 @@ function _garageShowTechDetail(vid){
     const canBuy = expDone && ammo >= v.researchCost.ammoCount && liq >= v.researchCost.liquor;
     const isTarget = (g.researchTarget === vid);
     body += '<div class="garage-tech-detail-col-title">研發需求</div>';
-    body += '<div class="tech-detail-row"><span class="k"><img src="icons/ammo/545.png' + assetSuffix('icons/ammo/545.png') + '" class="req-icon" alt=""> 彈藥</span><span class="v ' + (ammo >= v.researchCost.ammoCount ? 'ok' : 'bad') + '">' + Math.floor(ammo) + '/' + v.researchCost.ammoCount + '</span></div>';
-    body += '<div class="tech-detail-row"><span class="k"><img src="icons/garden/liquor.png' + assetSuffix('icons/garden/liquor.png') + '" class="req-icon" alt=""> 私酒</span><span class="v ' + (liq >= v.researchCost.liquor ? 'ok' : 'bad') + '">' + Math.floor(liq) + '/' + v.researchCost.liquor + '</span></div>';
+    body += '<div class="tech-detail-row"><span class="k">' + equivalentIconHtml('ammo',16) + ' 彈藥等值</span><span class="v ' + (ammo >= v.researchCost.ammoCount ? 'ok' : 'bad') + '">' + Math.floor(ammo) + '/' + v.researchCost.ammoCount + '</span></div>';
+    body += '<div class="tech-detail-row"><span class="k">' + equivalentIconHtml('liquor',16) + ' 私酒等值</span><span class="v ' + (liq >= v.researchCost.liquor ? 'ok' : 'bad') + '">' + Math.floor(liq) + '/' + v.researchCost.liquor + '</span></div>';
     body += '<div class="tech-detail-row"><span class="k">經驗</span><span class="v ' + (expDone ? 'ok' : 'bad') + '">' + prog + '/' + need + '</span></div>';
     body += '<div class="tech-detail-btn-col">';
     if(expDone){

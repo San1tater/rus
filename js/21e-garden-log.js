@@ -63,7 +63,7 @@ function _openMerchantBatchDetail(entry){
 
 function _openOfflineGardenDetail(entry){
   const d=entry.detail,items=[];
-  let body='<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">'+(typeof uiTextWithIcons==='function'?uiTextWithIcons(entry.text||'',14):escapeHtml(entry.text||''))+'</div>';
+  let body='<div style="font-size:11px;color:#7a6f60;margin-bottom:8px;line-height:1.5">'+(typeof uiTextWithIcons==='function'?uiTextWithIcons(entry.text||''):escapeHtml(entry.text||''))+'</div>';
   function addMap(map){
     if(!map)return;
     for(const k in map){const sp=k.split('@');items.push({id:sp[0],rarity:sp[1],count:map[k]});}
@@ -86,7 +86,6 @@ function _openBattleLogDetail(entry){
   body += '<div class="detail-sub">' + escapeHtml(entry.region || '') + '</div>';
   body += uiStatLine('時長',_s.durationMs != null ? Math.max(1,Math.round(_s.durationMs / 1000)) + ' s' : '未記錄');
   body += uiStatLine('存活守衛',fmtNum(_s.guardAlive || 0) + ' / ' + fmtNum(_s.guardTotal || 0));
-  body += uiStatLine('來襲敵人',fmtNum(_s.enemyCount || 0));
   body += uiStatLine('擊殺敵人',fmtNum(_s.kills || 0) + ' / ' + fmtNum(_s.enemyCount || 0));
   body += uiStatLine('消耗彈藥',fmtNum(_s.ammoUsed || 0) + ' 發');
   body += uiStatLine('生命傷害',fmtNum(_s.hpDmg != null ? _s.hpDmg : (_s.totalDmg || 0)));
@@ -101,10 +100,10 @@ function _openBattleLogDetail(entry){
     body += '<div class="divider"></div><div style="color:#e05252;font-size:11px">損壞地塊 ' + _s.broken.length + ' 處</div>';
   }
   if(!win && _s.stolen && _s.stolen.length){
-    body += uiReportItems('掠奪',_s.stolen,{namespace:'raid.stolen',tone:'loss'});
+    body += uiReportItems(_s.stolen,{namespace:'raid.stolen'});
   }
   if(win && _s.loot && _s.loot.length){
-    body += uiReportItems('獲得',_s.loot,{namespace:'raid.loot',tone:'gain'});
+    body += uiReportItems(_s.loot,{namespace:'raid.loot'});
   }
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
@@ -230,7 +229,7 @@ function renderGardenLog(box){
       const e = log[i];
       const clickAttr = e.detail ? ' data-log-id="' + e.logId + '"' : '';
       const lineText = e.detail && e.detail.type === 'offline_garden' && typeof uiTextWithIcons === 'function'
-        ? uiTextWithIcons(e.text || '',14) : (e.text || '');
+        ? uiTextWithIcons(e.text || '') : (e.text || '');
       left += '<div class="garden-log-line ' + (e.cls||'') + '"' + clickAttr + '><span class="gl-time">' + _gardenLogTime(e.t) + '</span> ' + lineText + '</div>';
     }
   }

@@ -658,41 +658,47 @@ window.uiStatusDotHtml=uiStatusDotHtml;
 /* 完成、已擁有與目前選中共用同一個對號，不再各頁混用純白符號。 */
 function uiCheckMark(){return '✅';}
 window.uiCheckMark=uiCheckMark;
-/* 純文字日誌不存 HTML；新內容只使用具名 token，不再提供圖形符號相容映射。 */
-const UI_TEXT_ICON_DEFS={
-  '{seed}':{key:'seed',path:'icons/ui/seed.png',kind:'seed'},
-  '{grenade}':{key:'grenade',path:'icons/ui/grenade.png',kind:'ui'},
-  '{food}':{key:'food',path:'icons/currency/food.png',kind:'currency'},
-  '{ammo}':{key:'ammo',path:'icons/currency/ammo.png',kind:'currency'},
-  /* 後院摘要中的私酒是蒸餾實物；等值只在明確的通貨入口使用 currencyIconHtml。 */
-  '{liquor}':{key:'liquor',path:'icons/garden/liquor.png',kind:'item'},
-  '{crop}':{key:'crop',path:'icons/currency/crop.png',kind:'currency'}
+/* 圖標語義只有三類：itemIcon＝實物；equivalentIconHtml＝等值通貨；categoryIconHtml＝通用類別。
+   類別不是商品入口，實物也不能因名稱相同而改走等值圖。 */
+const EQUIVALENT_ICON_PATHS={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png',crop:'icons/currency/crop.png'};
+const CATEGORY_ICON_PATHS={seed:'icons/ui/seed.png',grenade:'icons/ui/grenade.png'};
+function equivalentIconHtml(id,size){
+  const path=EQUIVALENT_ICON_PATHS[id];
+  return path?uiIconHtml(id,size,path,'equivalent'):'';
+}
+function categoryIconHtml(id,size){
+  const path=CATEGORY_ICON_PATHS[id];
+  return path?uiIconHtml(id,size,path,'category'):'';
+}
+window.equivalentIconHtml=equivalentIconHtml;
+window.categoryIconHtml=categoryIconHtml;
+const UI_TEXT_ICON_RENDERERS={
+  '{seed}':function(size){return categoryIconHtml('seed',size);},
+  '{grenade}':function(size){return categoryIconHtml('grenade',size);},
+  '{food}':function(size){return equivalentIconHtml('food',size);},
+  '{ammo}':function(size){return equivalentIconHtml('ammo',size);},
+  /* 後院摘要中的私酒是蒸餾實物；等值需求只能顯式呼叫 equivalentIconHtml。 */
+  '{liquor}':function(size){return itemIcon('liquor',size);},
+  '{crop}':function(size){return equivalentIconHtml('crop',size);}
 };
 const UI_LEGACY_EMOJI_RE=/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu;
 function stripLegacyEmojiText(value){ return String(value==null?'':value).replace(UI_LEGACY_EMOJI_RE,''); }
 window.stripLegacyEmojiText=stripLegacyEmojiText;
-function uiTextWithIcons(text,size){
+const LOG_INLINE_ICON_SIZE=14;
+function uiTextWithIcons(text){
   const src=String(text==null?'':text),re=/\{seed\}|\{grenade\}|\{food\}|\{ammo\}|\{liquor\}|\{crop\}/g;
   let out='',last=0,m;
   while((m=re.exec(src))){
     out+=escapeHtml(src.slice(last,m.index));
-    const d=UI_TEXT_ICON_DEFS[m[0]];
-    out+=uiIconHtml(d.key,size,d.path,d.kind);
+    out+=UI_TEXT_ICON_RENDERERS[m[0]](LOG_INLINE_ICON_SIZE);
     last=m.index+m[0].length;
   }
   return out+escapeHtml(src.slice(last));
 }
 window.uiTextWithIcons=uiTextWithIcons;
-function currencyIconHtml(id,size){
-  const path={food:'icons/currency/food.png',liquor:'icons/currency/liquor.png',ammo:'icons/currency/ammo.png',crop:'icons/currency/crop.png'}[id];
-  return path?uiIconHtml(id,size,path,'currency'):'';
-}
-window.currencyIconHtml=currencyIconHtml;
 function itemIcon(id,size){
   const s=size||24;
   if(!id) return "";
-  /* 抽象食物／彈藥／作物等值走通貨圖；私酒在物品鏈中是真正的蒸餾產品。 */
-  if(id==='food'||id==='ammo'||id==='crop')return currencyIconHtml(id,s);
   if(typeof SEEDS!=="undefined" && SEEDS[id]){
     const _img = SEEDS[id].img || id;
     return itemIconImage("icons/garden/seeds/" + _img + ".png",s);
@@ -710,7 +716,7 @@ function itemIcon(id,size){
 }
 function seedImgHtml(seedId, size){
   const s = (typeof SEEDS !== 'undefined') ? SEEDS[seedId] : null;
-  if(!s) return uiIconHtml('seed',size||16,'icons/ui/seed.png','seed');
+  if(!s) return categoryIconHtml('seed',size||16);
   const img = s.img || seedId;
   return itemIconImage("icons/garden/seeds/" + img + ".png",size||24);
 }

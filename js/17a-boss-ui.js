@@ -109,8 +109,8 @@ function _sweepMaxCount(bid){
   let reason = '';
   if(max <= 0){
     if(maxBySeals <= 0) reason = '信物不足';
-    else if(maxByLiquor <= 0) reason = '私酒不足';
-    else if(maxByAmmo <= 0) reason = '彈藥不足';
+    else if(maxByLiquor <= 0) reason = '私酒等值不足';
+    else if(maxByAmmo <= 0) reason = '彈藥等值不足';
     else reason = '資源不足';
   }
   return {
@@ -355,7 +355,7 @@ function _showBatchSweepResult(bid, vid, level, count, allLoot, servantGained, e
     const sdef = SERVANT_TYPES[servantGained.type];
     body += uiStatLine('獲得僕人','<span style="display:inline-flex;align-items:center;gap:6px">' + uiServantIconBadge(servantGained,24) + '<span>' + escapeHtml(sdef ? sdef.name : '?') + '</span></span>',{html:true});
   }
-  body += uiReportItems('戰利品',allLoot,{namespace:'sweep',empty:'無戰利品'});
+  body += uiReportItems(allLoot,{namespace:'sweep',empty:'無戰利品'});
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '';

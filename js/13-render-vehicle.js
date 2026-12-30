@@ -2557,7 +2557,7 @@ window._openBTRSupportDetail = function(log,onReturn){
     }
   }
 
-  body += uiReportItems('戰利品',loot,{namespace:'btr.loot',empty:'無掉落'});
+  body += uiReportItems(loot,{namespace:'btr.loot',empty:'無掉落'});
 
   const ft = document.createElement('div');
   ft.className = 'modal-ft';

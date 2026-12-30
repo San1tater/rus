@@ -9,6 +9,9 @@ const ENEMIES={
 };
 
 const PISTOL_POOL = ['pm','pb','mp443','aps'];
+/* 普通敵人也會攜帶地區池中的醫療品；高稀有度敵人更有可能攜帶。
+   這裡只分配實際持有，擊殺後能否取得仍由 rollEnemyLoot 統一決定。 */
+const ENEMY_MED_CARRY_CHANCE={'破舊':.12,'一般':.20,'庫存':.30,'精品':.42,'傳奇':.55};
 const ENEMY_WEAPON_POOLS = {
   raider:{t1:['pp19','aks74u','aks74un','ak74','ak74n','ak74m','ak105','akm','akms','akmn','mp133','mp153','mp155','saiga12','toz106','pm','mp443'],t2:['ak103','ak104','rpk16','rpd','rpdn','ak12']},
   raider_vet:{t1:['ak74m','ak103','ak104','ak105','ak12','rpk16','svd','vss','asval'],t2:['pkm','pkp','svd','sv98','rpk16']},
@@ -89,6 +92,7 @@ function generateEnemyInstance(e,t, hpMult, region){
   var primaryWeapon = null;
   var secondaryWeapon = null;
   var grenade = null;
+  var meds = [];
   var hasRPG = false;
   var rpgAmmo = 0;
   var rpgRarity = null;
@@ -175,6 +179,10 @@ rpgDmg = Math.round(_rpgADef.dmg || 100);
     var gid = _grenadePool.length?pick(_grenadePool):pick(['f1','rgd5','rgo','rgn']);
     grenade = { id: gid, count: 1, rarity: rarity };
   }
+  const medPool=_regionModelPool(region,CONSUMABLES,()=>true);
+  if(medPool.length&&Math.random()<(ENEMY_MED_CARRY_CHANCE[rarity]||.20)){
+    meds.push({id:pick(medPool),rarity:rollRarity(),count:1});
+  }
 
   /* 區域血量倍率：難度梯度靠它成立（enemyHpMult）。 */
   if(typeof hpMult === 'number' && hpMult > 0 && hpMult !== 1) hp = Math.max(1, Math.round(hp * hpMult));
@@ -189,6 +197,7 @@ rpgDmg = Math.round(_rpgADef.dmg || 100);
     secondaryWeapon: secondaryWeapon,
     melee: melee,
     grenade: grenade,
+    meds: meds,
     hasRPG: hasRPG,
     rpgAmmo: rpgAmmo,
     rpgRarity: rpgRarity,

@@ -202,6 +202,13 @@ function heroLoop(now, fixedDt){
     try { window._exploreTick(now); } catch(e){ console.warn('[exploreTick]', e); }
   }
   if(typeof window._tickHeroWalkSwitch === 'function') window._tickHeroWalkSwitch(now);
+  /* 可見即時世界持續校準世界時鐘；失焦但仍在分屏運行不是離線。
+     存檔按 5 秒節流，只保存進度，不讓保存動作反過來決定是否離線。 */
+  if(!document.hidden&&!window._offlineSettlementActive&&!window._backgroundSimulationTick){
+    const wallNow=Date.now();state.lastSeen=wallNow;
+    if(!heroLoop._lastPersistAt)heroLoop._lastPersistAt=wallNow;
+    if(wallNow-heroLoop._lastPersistAt>=5000){heroLoop._lastPersistAt=wallNow;save();}
+  }
   updateHeroAnim(now);
   if(window.CombatFeedback) window.CombatFeedback.tick(now);
   /* 可見的最後一步才渲染；背景補算不做無效繪製。 */
