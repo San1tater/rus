@@ -677,8 +677,8 @@ const UI_TEXT_ICON_RENDERERS={
   '{grenade}':function(size){return categoryIconHtml('grenade',size);},
   '{food}':function(size){return equivalentIconHtml('food',size);},
   '{ammo}':function(size){return equivalentIconHtml('ammo',size);},
-  /* 後院摘要中的私酒是蒸餾實物；等值需求只能顯式呼叫 equivalentIconHtml。 */
-  '{liquor}':function(size){return itemIcon('liquor',size);},
+  /* 摘要混合各稀有度產物，必須用抽象等值圖；實物卡仍由 itemIcon 顯示產品。 */
+  '{liquor}':function(size){return equivalentIconHtml('liquor',size);},
   '{crop}':function(size){return equivalentIconHtml('crop',size);}
 };
 const UI_LEGACY_EMOJI_RE=/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu;

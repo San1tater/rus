@@ -358,7 +358,10 @@
       +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
     if(owned)return html+'</div><div class="mch-trade-side"><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div></div>';
     html+=tradeStatsHtml(it)+'<div class="mch-trade-row">';
-    if(it.stackable)html+='<div class="mch-qty-control"><button class="btn" data-mq="dec" aria-label="減少數量">−</button><span class="mch-trade-qty">'+qty+'</span><button class="btn" data-mq="inc" aria-label="增加數量">＋</button></div>';
+    if(it.stackable)html+='<div class="mch-qty-control">'
+      +'<button class="btn" data-mq="-10" aria-label="減少 10">−10</button><button class="btn" data-mq="-5" aria-label="減少 5">−5</button><button class="btn" data-mq="-1" aria-label="減少 1">−</button>'
+      +'<span class="mch-trade-qty">'+qty+'</span>'
+      +'<button class="btn" data-mq="1" aria-label="增加 1">＋</button><button class="btn" data-mq="5" aria-label="增加 5">＋5</button><button class="btn" data-mq="10" aria-label="增加 10">＋10</button></div>';
     html+='</div></div>';
     const canBuy=total>0&&have+0.001>=total;
     html+='<div class="mch-trade-side"><div class="mch-trade-costs"><div class="tech-detail-row"><span class="k">'+equivalentIconHtml(cur,18)+'</span><span class="v '+(canBuy?'ok':'bad')+'">'+fmtNum(have)+'/'+fmtNum(total)+'</span></div>';
@@ -455,8 +458,8 @@
     const q=function(sel){return Array.prototype.slice.call(el.querySelectorAll(sel));};
     q('#mch-trade [data-mq]').forEach(function(b){
       b.onclick=function(){
-        const dec=b.getAttribute('data-mq')==='dec';
-        G._merchantQty=dec?Math.max(1,(G._merchantQty||1)-1):Math.min(99,(G._merchantQty||1)+1);
+        const delta=parseInt(b.getAttribute('data-mq'),10)||0;
+        G._merchantQty=Math.max(1,Math.min(99,(G._merchantQty||1)+delta));
         refreshTradePanel();
       };
     });

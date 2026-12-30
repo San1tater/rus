@@ -424,7 +424,7 @@ const _dep141 = _stDeployMap(s, cap); /* rev-deploy-render */
   const _vname = (typeof VEHICLES !== 'undefined' && VEHICLES[vid]) ? VEHICLES[vid].name : vid;
 
   let html = '<div class="st-header">';
-  html += '<div class="st-title">' + uiIconHtml('station',18,'icons/buildings/station.png','ui') + ' 車站 · ' + _vname + '</div>';
+  html += '<div class="st-title">車站 · ' + _vname + '</div>';
   html += '<div class="st-veh">';
   html += '<span style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;flex:0 0 auto"><span style="color:' + _hpCol + ';font-size:12px;font-weight:bold;font-family:monospace">' + _stFmtNum(_vh.hp) + '/' + _stFmtNum(_vh.max) + '</span>';
   if(_repairTxt) html += '<span style="color:#e05252;font-size:11px">' + _repairTxt + '</span>';

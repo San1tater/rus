@@ -1040,6 +1040,8 @@ if(_statusImg.complete && _statusImg.naturalWidth > 0){
 }
 }
 }
+/* 防禦戰的敵人、屍體與效果接在正常角色之後，共用同一畫布與同一幀。 */
+if(window._raidLiveActive&&typeof window._raidRenderScene==='function')window._raidRenderScene(ctx,now);
 }
 
 
@@ -1181,7 +1183,7 @@ function _formatGardenOfflineSummary(detail, hours, overtimeNote){
   if(liquor)parts.push('{liquor}+'+liquor);
   const raids=detail.raids||{};
   if(raids.count){
-    const rp=['防禦戰 '+raids.count+' 次（'+(raids.wins||0)+'勝/'+(raids.losses||0)+'敗）'];
+    const rp=['防禦戰 '+raids.count+' 次'];
     if(raids.unresolved)rp.push('未決 '+raids.unresolved+' 場');
     if(raids.ammoUsed)rp.push('彈藥 '+raids.ammoUsed+' 發');
     if(raids.guardDown)rp.push('守衛倒地 '+raids.guardDown+' 名');

@@ -2506,7 +2506,11 @@ _suspend(){
     this.missiles = [];
   },
 
-  stop(){ this._cleanup(); this.active = false; }
+  stop(){
+    /* 只有 Boss 當前會話可以保留它明確掛起的探索支援；其他停止都清掉舊快照。 */
+    const keepSuspended=this.active&&this.sessionOwner==='boss'?this._suspended:null;
+    this._cleanup();this.active=false;this.phase=null;this._suspended=keepSuspended;
+  }
 };
 
 window.BTRSupport = BTRSupport;

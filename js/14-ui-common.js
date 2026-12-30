@@ -133,19 +133,16 @@ function uiStatLine(label, value, opts){
   const style = opts.valueStyle ? ' style="' + escapeHtml(opts.valueStyle) + '"' : '';
   return '<div class="stat-line"><span class="k">' + escapeHtml(String(label)) + '</span><span class="v"' + style + '>' + content + '</span></div>';
 }
-/* 彈藥的肉傷值（對軟目標的毀傷）＝基礎傷害 × 構型係數；載具彈藥沒有構型係數 → 基礎值。 */
-function _ammoFleshValue(def){
-  if(!def) return 0;
-  var id = def.id || null;
-  if(!id && typeof AMMO !== 'undefined'){
-    /* 條目物件沒有自帶 id（ALL_ITEMS[id] === AMMO[id] 是同一個參考）→ 反查 id */
-    for(var k in AMMO){ if(AMMO[k] === def){ id = k; break; } }
-  }
-  if(id && typeof AMMO !== 'undefined' && AMMO[id]){
-    return (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(id, AMMO[id].dmg) : (AMMO[id].dmg || 0);
-  }
-  return Math.round(def.dmg || 0);   /* 載具彈藥等無構型係數者 → 基礎值（載具部分不變） */
+/* 所有彈藥傷害顯示共用：先求肉傷，再乘該實物的稀有度；不修改戰鬥數值。 */
+function ammoDisplayDamage(id,rarity){
+  if(typeof AMMO==='undefined'||!id)return 0;
+  const parts=String(id).split('@'),ammoId=parts[0],def=AMMO[ammoId];
+  if(!def)return 0;
+  const rar=rarity||parts[1]||'一般';
+  const flesh=typeof window.ammoFleshDamage==='function'?window.ammoFleshDamage(ammoId,def.dmg||0):(def.dmg||0);
+  return Math.round(flesh*(RARITY_MULT[rar]||1));
 }
+window.ammoDisplayDamage=ammoDisplayDamage;
 /* 彈藥小字：全遊戲只有這一個實作 —— 一律走 uiItemFields（同一套欄位）與
    ammoShortName（同一套簡稱），不再有第二套「傷害／穿深」寫法。 */
 function uiAmmoStatLine(def,count,countLabel){
@@ -292,9 +289,7 @@ function uiItemMainStat(id, def, opts){
   if(def.slot === 'backpack') return null;
   const rar = opts.rarity || '一般';
   if(id && typeof AMMO !== 'undefined' && AMMO[id]){
-    const ad = AMMO[id];
-    const flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(id, ad.dmg) : ad.dmg;
-    return { label:'傷害', value:fmtNum(flesh) };
+    return { label:'傷害', value:fmtNum(ammoDisplayDamage(id,rar)) };
   }
   if(def.slot === 'throwable'){
     /* rev-fix-throw-stat: 主數值＝單發傷害 × 破片數（不是總傷），與使用者指定一致。 */
@@ -475,7 +470,7 @@ function uiItemRow(opts){
   const className = 'item-row' + (opts.className ? ' ' + opts.className : '');
   const style = opts.style ? ' style="' + escapeHtml(opts.style) + '"' : '';
   return '<div class="' + className + '"' + attrText + style + '>'
-    + '<div class="icon ui-fit-box"' + iconStyle + '>' + icon + '</div>'
+    + (opts.showIcon === false ? '' : '<div class="icon ui-fit-box"' + iconStyle + '>' + icon + '</div>')
     + '<div class="info"><div class="nm ' + rarityClass(rarity) + '">' + nameHtml + '</div>'
     + (sub ? '<div class="sub">' + escapeHtml(String(sub)) + '</div>' : '')
     + (opts.extraHtml || '') + '</div>'
@@ -496,7 +491,8 @@ function uiMergeItemEntries(items){
     if(!src) continue;
     const id = src.id || src.cropId || '';
     if(!id) continue;
-    const rarity = src.rarity || '一般', key = id + '@' + rarity;
+    /* 抽象等值沒有實物稀有度，統一以一般呈現；真正的物品仍保留自身檔位。 */
+    const rarity = EQUIVALENT_ICON_PATHS[id] && id !== 'liquor' ? '一般' : (src.rarity || '一般'), key = id + '@' + rarity;
     if(!merged[key]) merged[key] = Object.assign({},src,{id:id,rarity:rarity,count:0});
     merged[key].count += Math.max(0,Number(src.count) || 0);
   }
@@ -690,14 +686,10 @@ function openTacticalAmmoPicker(slot){
     };
   });
 }
-/* 弹药详情：伤害只顯示「肉傷」（對軟目標的毀傷）；基礎傷害（對護板的損耗基準）不對外顯示。 */
-function ammoDamageText(id){
-  if(typeof AMMO === 'undefined' || !id) return null;
-  var _id = String(id).split('@')[0];
-  if(!AMMO[_id]) return null;
-  var base = Math.round(AMMO[_id].dmg || 0);
-  var flesh = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(_id, base) : base;
-  return String(flesh);
+/* 彈藥詳情與卡片共用稀有度乘算後的肉傷。 */
+function ammoDamageText(id,rarity){
+  if(typeof AMMO==='undefined'||!id||!AMMO[String(id).split('@')[0]])return null;
+  return String(ammoDisplayDamage(id,rarity));
 }
 function openSlotDetail(slot){
   const id = state.player.equipped[slot];
@@ -708,7 +700,7 @@ function openSlotDetail(slot){
     const ac = _armorClassWithSub(def);
     const isArmor = slot === 'head' || slot === 'face' || slot === 'top' || slot === 'pants' || slot === 'shoes';
     const dVal = def.dmg != null ? Math.round(def.dmg) : null;
-    const dTxt = ammoDamageText(id);
+    const dTxt = ammoDamageText(id,rar);
     body += '<div class="detail-title ' + rarityClass(rar) + '">' + uiItemIconBadge(id,rar,30) + ' ' + uiItemDisplayName(id,def) + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + _ammoConfigHtml(slot) + '</div>';
     /* 口徑→攻擊屬性→護甲→重量→特性→固定→庫存。 */
     if(def.cal) body += uiStatLine('口徑',def.cal);
@@ -877,7 +869,7 @@ function getDisplayStat(id, rarity, key){
   const d = itemDef(id);
   if(!d) return null;
   const mult = RARITY_MULT[rarity] || 1;
-  if(key === 'dmg' && d.dmg != null) return Math.round(d.dmg);
+  if(key === 'dmg' && d.dmg != null) return AMMO[id]?ammoDisplayDamage(id,rarity):Math.round(d.dmg);
   if(key === 'armor' && d.armor != null && d.armor > 0) return equipArmorValue(id, rarity);
   if(key === 'heal' && d.heal != null) return Math.round(d.heal * mult);
   if(key === 'detectableMult' && d.detectableMult != null) return window.getItemDetectableMult(d,rarity);
@@ -1071,7 +1063,7 @@ function openItemDetail(id, rarity, returnFn){
   if(!d) return;
   const ac = _armorClassWithSub(d);
   const dVal = (d.dmg != null) ? Math.round(d.dmg) : null;
-  const dTxt = ammoDamageText(id);
+  const dTxt = ammoDamageText(id,rarity);
   const isArmorDef = d.slot === 'head' || d.slot === 'face' || d.slot === 'top' || d.slot === 'pants' || d.slot === 'shoes';
   const iconBox = uiItemIconBadge(id,rarity,34,itemIcon(id,30));
   let body = '<div class="detail-title ' + rarityClass(rarity) + '">' + iconBox + ' ' + d.name + (ac ? ' <span class="armor-class">' + ac + '</span>' : '') + '</div>';
@@ -1164,10 +1156,12 @@ function _logTitle(l){
 /* 探索即時欄與歷史記錄共用同一列；物品點擊仍由全局物品入口處理。 */
 function renderLogLine(l,opts){
   opts = opts || {};
-  const actionable = _logActionable(l);
+  const actionable = opts.actionable === true || _logActionable(l);
   const line = document.createElement('div');
-  line.className = 'logline' + (actionable ? ' clickable' : '');
-  const ts = typeof fmtTime === 'function' ? fmtTime(l.t) : '';
+  line.className = 'logline' + (opts.className ? ' ' + opts.className : '') + (actionable ? ' clickable' : '');
+  for(const key of Object.keys(opts.data || {})) line.setAttribute('data-' + key,String(opts.data[key]));
+  if(opts.title) line.title=opts.title;
+  const ts = opts.showTime === false ? '' : (typeof fmtTime === 'function' ? fmtTime(l.t) : '');
   line.innerHTML = (ts ? '<span class="tm">' + ts + '</span> ' : '') + (l.html == null ? '' : l.html);
   if(actionable){
     line.title = _logTitle(l);

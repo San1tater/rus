@@ -380,7 +380,8 @@ function save(){
     /* 探索世界座標、路線、事件與資源後果屬於持續世界，必須保存。 */
     localStorage.setItem(SAVE_KEY, JSON.stringify(persistent));
   }
-  try { _put(); return; } catch(e){}
+  let lastError=null;
+  try { _put(); return true; } catch(e){lastError=e;}
   try {
     var _pre = String(SAVE_KEY).replace(/v[0-9_]+$/, "");
     var _dead = [];
@@ -389,12 +390,14 @@ function save(){
       if(k && k !== SAVE_KEY && _pre && k.indexOf(_pre) === 0) _dead.push(k);
     }
     for(var j = 0; j < _dead.length; j++) localStorage.removeItem(_dead[j]);
-  } catch(e){}
-  try { _put(); return; } catch(e){}
+  } catch(e){lastError=e;}
+  try { _put(); return true; } catch(e){lastError=e;}
   try { _saveCompactBatches(); } catch(e){}
-  try { _put(); return; } catch(e){}
+  try { _put(); return true; } catch(e){lastError=e;}
   try { _saveTrimLogs(); } catch(e){}
-  try { _put(); return; } catch(e){}
+  try { _put(); return true; } catch(e){lastError=e;}
+  console.warn('[save] 存檔寫入失敗',lastError);
+  return false;
 }
 /* 無損合併：除 count 外所有欄位完全相同才併（保鮮／ rarity 等語義不變） */
 function _saveCompactBatches(){
@@ -1265,7 +1268,7 @@ function _calcAttackDamage(atk){
   var wRar = atk.weaponRarity || "一般";
   var baseDmg, fleshDmg;
   if(ammoDef){
-    /* 實戰使用實彈的實際稀有度；顯示端另走未加成基礎值，不能反向影響這裡。 */
+    /* 實戰與顯示都使用實彈的實際稀有度；顯示函式不得反向影響這裡。 */
     baseDmg = Math.round(ammoDef.dmg * (RARITY_MULT[aRar] || 1));
     /* 肉傷＝加成後基礎傷害 × 彈種構型係數（對軟目標用；見 02-data-items.js 肉傷機制） */
     fleshDmg = (typeof window.ammoFleshDamage === 'function') ? window.ammoFleshDamage(atk.ammoId, baseDmg) : baseDmg;

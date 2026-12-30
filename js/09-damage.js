@@ -488,9 +488,8 @@ window._getWeaponBurstFactor = function(weaponId, vid){
 
 /* 標準正態隨機（Box-Muller，clip 3σ） */
 function _gaussRand(){
-  var u = 0, v = 0;
-  while(u === 0) u = Math.random();
-  while(v === 0) v = Math.random();
+  /* 1-random 直接落在 (0,1]，不以拒絕採樣循環等待非零值。 */
+  var u = 1 - Math.random(), v = Math.random();
   var g = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   return Math.max(-3, Math.min(3, g));
 }

@@ -344,15 +344,17 @@ document.addEventListener('visibilitychange',function(){
   else _recoverForeground();
 });
 window.addEventListener('focus',_recoverForeground);
-window.addEventListener('pageshow',_recoverForeground);
-window.addEventListener('beforeunload', function(){
+window.addEventListener('pageshow',function(){_startBackgroundSimulationClock();_recoverForeground();});
+function _persistPageExit(){
   if(window._backgroundSimulationWorker){
     window._backgroundSimulationWorker.terminate();
     window._backgroundSimulationWorker = null;
   }
   if(window._syncExploreWorld)window._syncExploreWorld();
   save();
-});
+}
+window.addEventListener('beforeunload',_persistPageExit);
+window.addEventListener('pagehide',_persistPageExit);
 
 /* ===== 初始化 ===== */
 async function init(){
@@ -362,7 +364,7 @@ async function init(){
   let pendingOfflineBase=null;
   if(loaded){
     const elapsed = Date.now() - (state.lastSeen || Date.now());
-    if(state.offlineWorldJob || elapsed > 60000){
+    if(state.offlineWorldJob || elapsed > 1000){
       /* 保留世界時鐘，首屏先顯示；等效結算在獨立排程提交，不阻塞首個畫面。 */
       pendingOfflineBase=state.lastSeen||Date.now();
       delete state.offlineWorldJob;
@@ -882,7 +884,6 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
   if(exploreResult && (exploreResult.totalEvents > 0 || exploreResult.totalDist > 0 || exploreResult.healCount > 0 || exploreResult.healingPending)){
     var ep = [];
     if(exploreResult.totalDist > 0) ep.push('推進 '+fmtNum(exploreResult.totalDist)+' m');
-    if(exploreResult.wins + exploreResult.losses > 0) ep.push('戰 ' + fmtNum(exploreResult.wins) + '勝/' + fmtNum(exploreResult.losses) + '敗');
     if(exploreResult.unresolved > 0) ep.push('交戰中 ' + fmtNum(exploreResult.unresolved) + ' 場');
     if(exploreResult.searchCount > 0) ep.push('搜 ' + fmtNum(exploreResult.searchCount) + ' 次');
     if(exploreResult.stealthCount > 0) ep.push('拾荒通過 ' + fmtNum(exploreResult.stealthCount) + ' 次');

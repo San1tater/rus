@@ -874,7 +874,7 @@ function _garageOpenTechTree(){
     const hasAllPrereq = (prereqs.length === 0) || prereqs.every(function(pid){ return g.ownedVehicles.indexOf(pid) >= 0; });
     let cls = 'wt-node';
     let mark = '';
-    if(owned && isCurrent){ cls += ' current'; mark = uiCheckMark(); }
+    if(owned && isCurrent){ cls += ' current'; mark = uiStatusDotHtml('running','使用中'); }
     else if(owned){ cls += ' owned'; mark = uiCheckMark(); }
     else if(!hasAllPrereq){ cls += ' locked'; mark = uiStaticIconHtml('lock',18); }
     else if(isResearch){ cls += ' researching'; mark = uiStaticIconHtml('research',18); }

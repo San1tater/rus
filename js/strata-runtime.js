@@ -584,6 +584,9 @@ function initStrataComposer(G) {
       nearCtx.clearRect(0, 0, W, H);
     }
     back.imageSmoothingEnabled = true; front.imageSmoothingEnabled = true;
+    /* 所有場景層使用同一高品質採樣，避免移動時低品質插值造成紋理閃爍。 */
+    back.imageSmoothingQuality = 'high'; front.imageSmoothingQuality = 'high';
+    if(nearCtx){nearCtx.imageSmoothingEnabled = true;nearCtx.imageSmoothingQuality = 'high';}
 
     /* ── 1. 天穹：按世界節點鋪設，相機只裁切可見部分 ── */
     if (on('sky')) drawSky(back, o);
@@ -727,8 +730,9 @@ function initStrataComposer(G) {
           if (sy3 + sh3 > gih) sh3 = gih - sy3;
           if (!isFinite(sy3)) sy3 = 0;
           if (!isFinite(sh3) || sh3 <= 0) sh3 = 1;
-          sy3 = Math.max(0, Math.min(gih - 1, sy3));
-          sh3 = Math.max(1, sh3);
+          /* 源圖裁切固定到整數紋素，目的位置仍保留連續世界精度。 */
+          sy3 = Math.round(Math.max(0, Math.min(gih - 1, sy3)));
+          sh3 = Math.max(1, Math.round(sh3));
           /* 每塊以整數螢幕座標落點，避免浮點 pattern 在高刷新率下反覆改變紋理採樣相位。 */
           var wl2 = x + (0 - heroPx) / kp;
           var n0b = Math.floor((Math.max(wl2, gs.x0) - gs.x0) / gm.w);
@@ -739,7 +743,6 @@ function initStrataComposer(G) {
             if (dx2 + twPx < 0) continue;
             back.drawImage(gt2, 0, sy3, giw, sh3, Math.floor(dx2), row.y, Math.ceil(twPx) + 1, row.h);
           }
-          back.restore();
           back.restore();
         }
       }

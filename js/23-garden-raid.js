@@ -337,7 +337,9 @@ function _gardenRaidGenEnemies(){
 /* ===== 清理殘留 ===== */
 function _raidCleanupAll(){
   window._raidCombatSession = null;
-  const sels = ['.raid-overlay','.raid-guard','.raid-enemy','.raid-enemy-zone','.raid-side','.raid-unit','.raid-sprite','.raid-proj','.raid-dmg','.raid-float','.raid-banner-win','.raid-banner-lose','.raid-unit-sprite','.raid-unit-hpwrap','.raid-unit-name','.raid-hp-wrap','.raid-name','.raid-hp'];
+  window._raidRenderScene = null;
+  window._raidLiveUseActorCanvas = false;
+  const sels = ['.raid-guard','.raid-enemy','.raid-enemy-zone','.raid-side','.raid-unit','.raid-sprite','.raid-proj','.raid-dmg','.raid-float','.raid-banner-win','.raid-banner-lose','.raid-unit-sprite','.raid-unit-hpwrap','.raid-unit-name','.raid-hp-wrap','.raid-name','.raid-hp'];
   for(const sel of sels){
     const all = document.querySelectorAll(sel);
     for(let i = all.length - 1; i >= 0; i--){ try{ all[i].remove(); }catch(e){} }
@@ -631,11 +633,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     let wrapW = wrapRect.width || 320;
     let wrapH = wrapRect.height || 320;
 
-    const overlay = document.createElement('div');
-    overlay.id = 'raid-overlay';
-    overlay.className = 'raid-overlay';
-    overlay.innerHTML = '<canvas class="raid-canvas" id="raid-canvas"></canvas>';
-    wrap.appendChild(overlay);
+    /* 戰鬥直接接入正常後院角色畫布，不建立第二個覆蓋層。 */
 
     /* rev-fix-garden-realscale: 螢幕外敵人氣泡容器（探索模式同款） */
     let _enemyBubbles = page.querySelector('#raid-enemy-bubbles');
@@ -646,16 +644,12 @@ function _gardenRaidShowBattle(guards, enemies, region){
       wrap.appendChild(_enemyBubbles);
     }
 
-    const canvas = overlay.querySelector('#raid-canvas');
-    const dpr = window.getCanvasDpr();
-    canvas.width = Math.max(1, Math.floor(wrapW * dpr));
-    canvas.height = Math.max(1, Math.floor(wrapH * dpr));
-    canvas.style.width = wrapW + 'px';
-    canvas.style.height = wrapH + 'px';
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    const canvas = _gardenGetActorCanvas();
+    if(!canvas){window._raidLiveActive=false;return;}
+    let ctx = null;
+    window._raidLiveUseActorCanvas = true;
+    /* 尺寸、DPR 與採樣由正常後院渲染器統一管理。 */
+    if(typeof _gardenStartActorCanvasLoop==='function')_gardenStartActorCanvasLoop();
 
     /* rev-fix-raid-log-unify: 改用 pushLog 寫入 state.logs */
     const logEntries = [];
@@ -934,6 +928,8 @@ function _gardenRaidShowBattle(guards, enemies, region){
       if(battleState === 'ended') return;
       battleState = 'ended';
       window._raidLiveActive = false;
+      window._raidLiveUseActorCanvas = false;
+      window._raidRenderScene = null;
       try { window._raidSurrenderWorkers = false; } catch(e){}
       /* rev-fix-raid-actor-cleanup: 清空守衛 actor 的 _combatUnit 引用 */
       if(typeof _gardenActors !== 'undefined' && _gardenActors){
@@ -945,8 +941,6 @@ function _gardenRaidShowBattle(guards, enemies, region){
         }
       } catch(e){}
       try {
-        var _ovs = document.querySelectorAll('#raid-overlay');
-        for(var _oi = 0; _oi < _ovs.length; _oi++){ try{ _ovs[_oi].remove(); }catch(_e){} }
         var _bbs = document.querySelectorAll('#raid-enemy-bubbles');
         for(var _bi = 0; _bi < _bbs.length; _bi++){ try{ _bbs[_bi].remove(); }catch(_e){} }
       } catch(e){ console.warn('[endBattle remove ov]', e); }
@@ -975,7 +969,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     /* rev-worldsweep: renderLoop 重寫 — 修復自由變量 sx（ReferenceError）。曳光座標一律帶 tr. 前綴。 */
 function renderLoop(now, fixedDt){
   if(!window._raidLiveActive) return;
-  if(!page.querySelector('#raid-overlay')) return;
+  /* DOM 只決定是否呈現；overlay 被移除或頁面切換時，世界仍須推進並生成結果。 */
   if(!renderLoop._simDriving){
     renderLoop._simDriving=true;
     /* 建立畫布時已有 lastTickTime；第一次背景心跳也包含建立後的完整一秒。 */
@@ -990,7 +984,6 @@ function renderLoop(now, fixedDt){
   var dt = typeof fixedDt==='number'?fixedDt:Math.min(0.05,(nowP-lastTickTime)/1000);
   lastTickTime = nowP;
   tickCombat(nowP, dt);
-  var nowD = Date.now();
   var _PX_PER_METER = _RAID_PX_PER_M;
   if(battleState === 'combat'){
     for(const u of enemyUnits){
@@ -1001,9 +994,14 @@ function renderLoop(now, fixedDt){
   /* 動畫是命中輪廓的一部分，不是裝飾；背景也必須按同一時間推進。
      drawUnit 只讀這裡已更新的狀態，不能在可見時另算一套。 */
   if(battleState !== 'combat') for(const u of enemyUnits) _gardenRaidTickUnitAnimation(u,nowP);
-  /* 移動與實彈已在上方推進；只有可見的最後一步需要畫面與 DOM。 */
+  /* 模擬到這裡完成；呈現由正常後院畫布在同一幀接手。 */
+  if(_simCanRender()&&!window._raidLiveUseActorCanvas&&ctx)_drawRaidScene(ctx,nowP);
+}
+function _drawRaidScene(context,nowP){
+  ctx=context;
   if(!_simCanRender())return;
-  ctx.clearRect(0, 0, wrapW, wrapH);
+  if(typeof nowP!=='number')nowP=_simNow();
+  var nowD=Date.now();
   var _corpses = (typeof corpses !== 'undefined') ? corpses : [];
   if(_corpses.length > 0 && enemyUnits.length === 0){
     for(var ci0 = 0; ci0 < _corpses.length; ci0++){ if(_corpses[ci0].fadeStartAt === 0) _corpses[ci0].fadeStartAt = nowD + 3000; }
@@ -1068,8 +1066,8 @@ var _fps = _deathAnim ? _deathAnim.fps : 12, _frameCount = _deathAnim ? _deathAn
     }
     if(_bub.innerHTML !== _bh) _bub.innerHTML = _bh;
   }
-  /* 最外層才排程；補算與背景心跳不產生第二條動畫循環。 */
 }
+window._raidRenderScene=_drawRaidScene;
     window._raidLiveTick=function(now){renderLoop(now);};
 
     /* rev-fix-raid-remove-noise: 戰鬥開始日誌移除（無意義） */
