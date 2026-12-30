@@ -554,13 +554,13 @@ function _gardenRaidLogBattle(sim, region){
       if(!(used > 0) && !(damage > 0)) continue;
       hasPerformance = true;
       guardAmmoList.push({
-        name:gd.name, alive:!!gd.alive,
+        name:gd.name, rarity:(gd.srv&&gd.srv.rarity)||'一般', alive:!!gd.alive,
         ammoName:option.ammoId?(AMMO[option.ammoId]?AMMO[option.ammoId].name:option.ammoId):((option.def&&option.def.name)||'近戰'),
         ammoRarity:option.ammoRarity||option.weaponRarity||'一般', count:used, hits:option.hits||0, dmg:damage, hpDmg:option.hpDone||0, armorDmg:option.armorDone||0
       });
     }
     if(!hasPerformance) guardAmmoList.push({
-      name:gd.name, alive:!!gd.alive,
+      name:gd.name, rarity:(gd.srv&&gd.srv.rarity)||'一般', alive:!!gd.alive,
       ammoName:gd.ammoId?(AMMO[gd.ammoId]?AMMO[gd.ammoId].name:gd.ammoId):'無彈藥',
       ammoRarity:gd.ammoRarity||'一般', count:0, dmg:0
     });

@@ -19,7 +19,7 @@
     { id: '投擲物', name: '投擲物', svg: '<path d="M8 5c3.1 0 5 2 5 5s-1.9 5-5 5-5-2-5-5 1.9-5 5-5z" fill="currentColor"/><path d="M6 1h4v4H6z" fill="currentColor"/>' },
     { id: '消耗品', name: '消耗品', svg: '<path d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z" fill="currentColor"/>' },
     { id: '配件', name: '配件', svg: '<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/>' },
-    { id: '通貨', name: '通貨', svg: '<path d="M8 .5v15M12 4.2C10.8 3.2 9.6 3 8 3 5.5 3 4 4.2 4 6s1.4 2.5 4 3c2.6.5 4 1.2 4 3s-1.5 3-4 3c-1.8 0-3.1-.4-4-1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' }
+    { id: '通貨', name: '通貨', svg: '<path d="M12 4.2C10.8 3.2 9.6 3 8 3 5.5 3 4 4.2 4 6s1.4 2.5 4 3c2.6.5 4 1.2 4 3s-1.5 3-4 3c-1.8 0-3.1-.4-4-1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 0v16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' }
   ];
   var RARITY_ORDER = ['破舊', '一般', '庫存', '精品', '傳奇', '具名'];
   var SVG = function (inner, size) {
@@ -291,26 +291,27 @@
   /* ── 交易區（固定在下） ── */
   function tradeStatsHtml(it){
     if(it.exchange){
-      const MS=G.MerchantShop,from=MS.CURRENCY[it.exchange.from],to=MS.CURRENCY[it.exchange.to];
-      const amount=it.exchange.amount||1,unitCost=price(it);
-      let html='<div class="mch-trade-stats"><span>每組獲得 '+equivalentIconHtml(it.exchange.to,14)+' ×'+fmtNum(amount)+'</span>'
-        +'<span title="每組支付">'+equivalentIconHtml(it.exchange.from,14)+' ×'+fmtNum(unitCost)+'</span>';
+      const MS=G.MerchantShop,to=MS.CURRENCY[it.exchange.to],amount=it.exchange.amount||1,unitCost=price(it);
+      let physical='';
       if(it.exchange.to==='ammo'){
-        const aid=MS.CURRENCY.ammo.grantItemId||'5.45_ps';
-        html+='<span>入庫 '+itemIcon(aid,16)+'</span>';
+        const meta=MS.CURRENCY.ammo,id=meta.grantItemId||'5.45_ps',rarity=meta.grantRarity||'一般';
+        physical=uiItemIconBadge(id,rarity,22,itemIcon(id,16));
+      }else if(it.exchange.to==='liquor'){
+        const rarity=to.grantRarity||'一般';physical=uiItemIconBadge('liquor',rarity,22,itemIcon('liquor',16));
       }
-      if(it.exchange.to==='liquor')html+='<span>入庫 '+itemIcon('liquor',16)+'</span>';
-      return html+'</div>';
+      return '<div class="mch-trade-stats mch-exchange-stats"><span class="mch-exchange-line">每組獲得 '+equivalentIconHtml(it.exchange.to,14)+' ×'+fmtNum(amount)+(physical?' · 入庫 '+physical:'')+'</span>'
+        +'<span title="每組支付">'+equivalentIconHtml(it.exchange.from,14)+' ×'+fmtNum(unitCost)+'</span></div>';
     }
     if(it.modPart){
-      const kind={scope:'瞄具',grip:'握把',mag:'彈匣'}[it.partKind]||'配件';
-      return '<div class="mch-trade-stats"><span>'+kind+'</span>'+(it.cal?'<span>適用口徑 '+escapeHtml(it.cal)+'</span>':'')+'</div>';
+      const kind={scope:'瞄具',grip:'握把',mag:'彈匣'}[it.partKind]||'配件',desc=tradeDescription(it);
+      return '<div class="mch-trade-stats"><span>'+kind+'</span>'+(it.cal?'<span>適用口徑 '+escapeHtml(it.cal)+'</span>':'')+(desc?'<span>'+escapeHtml(desc)+'</span>':'')+'</div>';
     }
-    const id=it.itemIconId,def=id&&typeof itemDef==='function'?itemDef(id):null;
-    if(!def)return '';
+    const id=it.itemIconId,def=id&&typeof itemDef==='function'?itemDef(id):null,desc=tradeDescription(it);
+    if(!def)return desc?'<div class="mch-trade-stats"><span>'+escapeHtml(desc)+'</span></div>':'';
     const rarity=it.grantRarity||rarityOf(it),main=uiItemMainStat(id,def,{rarity:rarity}),fields=uiItemFields(id,def,{rarity:rarity}),parts=[];
     if(main)parts.push(escapeHtml(main.label)+' '+escapeHtml(main.value));
     for(const f of fields)parts.push(escapeHtml(f[0])+' '+escapeHtml(f[1]));
+    if(desc)parts.push(escapeHtml(desc));
     return parts.length?'<div class="mch-trade-stats"><span>'+parts.join('</span><span>')+'</span></div>':'';
   }
   function merchantCostAvailable(cost,line){
@@ -350,18 +351,17 @@
     const owned=tradeOwned(it);
     const qty=it.stackable?(G._merchantQty||1):1,p=price(it);
     const total=it.exchange?exchangeCost(it.exchange.from,it.exchange.to,(it.exchange.amount||1)*qty):p*qty;
-    const have=currencyCount(cur),desc=tradeDescription(it),badge=tradeBadgeText(it,qty);
+    const have=currencyCount(cur),badge=tradeBadgeText(it,qty);
     let html='<div class="mch-trade-content"><div class="mch-trade-item"><div class="mch-trade-ic ui-fit-box" style="background:'+rarityBg(rarityOf(it))+'">'
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,40),40):'')
       +(badge?'<span class="mch-trade-pack-count">'+escapeHtml(badge)+'</span>':'')+'</div>'
-      +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div>'
-      +(desc?'<div class="mch-trade-desc">'+escapeHtml(desc)+'</div>':'')+'</div></div>';
+      +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div></div></div>';
     if(owned)return html+'</div><div class="mch-trade-side"><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div></div>';
     html+=tradeStatsHtml(it)+'<div class="mch-trade-row">';
     if(it.stackable)html+='<div class="mch-qty-control">'
-      +'<button class="btn" data-mq="-10" aria-label="減少 10">−10</button><button class="btn" data-mq="-5" aria-label="減少 5">−5</button><button class="btn" data-mq="-1" aria-label="減少 1">−</button>'
+      +'<button class="btn" data-mq="-10" aria-label="減少 10">−10</button><button class="btn" data-mq="-1" aria-label="減少 1">−</button>'
       +'<span class="mch-trade-qty">'+qty+'</span>'
-      +'<button class="btn" data-mq="1" aria-label="增加 1">＋</button><button class="btn" data-mq="5" aria-label="增加 5">＋5</button><button class="btn" data-mq="10" aria-label="增加 10">＋10</button></div>';
+      +'<button class="btn" data-mq="1" aria-label="增加 1">＋</button><button class="btn" data-mq="10" aria-label="增加 10">＋10</button></div>';
     html+='</div></div>';
     const canBuy=total>0&&have+0.001>=total;
     html+='<div class="mch-trade-side"><div class="mch-trade-costs"><div class="tech-detail-row"><span class="k">'+equivalentIconHtml(cur,18)+'</span><span class="v '+(canBuy?'ok':'bad')+'">'+fmtNum(have)+'/'+fmtNum(total)+'</span></div>';

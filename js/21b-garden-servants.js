@@ -648,7 +648,7 @@ h += '<div data-gp-srv="' + _gpEsc(s.id) + '" style="display:flex;gap:9px;paddin
 + '<img src="' + ip + sf + '" style="width:100%;height:100%;object-fit:contain" alt=""></div>'
 + '<div style="flex:1;min-width:0">'
 + '<div class="' + rarityClass(s.rarity) + '" style="font-size:12px;font-weight:bold;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _gpEsc(servantLabel(s)) + '</div>'
-+ _gpRow('經驗', v.ex, v.need, '#f0c040', '', true)
++ _gpRow('Lv.' + v.lv, v.ex, v.need, '#f0c040', '', true)
 + _gpRow('體力', v.st, v.ms, '#3aa0ff', '', true)
 + _gpRow('生命', v.hp, v.mh, '#4ade80', '', true)
 + '</div></div>';

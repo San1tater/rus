@@ -465,14 +465,15 @@ function uiItemRow(opts){
     : (background ? ' style="background:' + escapeHtml(background) + '"' : '');
   const name = opts.name != null ? opts.name : uiItemDisplayName(id,def);
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
-  const sub = opts.sub != null ? opts.sub : uiItemFieldsText(id, def, opts);
+  const sub = opts.subHtml != null ? '' : (opts.sub != null ? opts.sub : uiItemFieldsText(id, def, opts));
+  const subHtml = opts.subHtml != null ? String(opts.subHtml) : '';
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const className = 'item-row' + (opts.className ? ' ' + opts.className : '');
   const style = opts.style ? ' style="' + escapeHtml(opts.style) + '"' : '';
   return '<div class="' + className + '"' + attrText + style + '>'
     + (opts.showIcon === false ? '' : '<div class="icon ui-fit-box"' + iconStyle + '>' + icon + '</div>')
     + '<div class="info"><div class="nm ' + rarityClass(rarity) + '">' + nameHtml + '</div>'
-    + (sub ? '<div class="sub">' + escapeHtml(String(sub)) + '</div>' : '')
+    + (subHtml ? '<div class="sub">' + subHtml + '</div>' : (sub ? '<div class="sub">' + escapeHtml(String(sub)) + '</div>' : ''))
     + (opts.extraHtml || '') + '</div>'
     + (count ? '<div class="cnt">' + escapeHtml(String(count)) + '</div>' : '')
     + '</div>';
@@ -1153,7 +1154,24 @@ function _logTitle(l){
   const handler = _logDetailHandler(l);
   return handler ? handler.title || '' : '';
 }
-/* 探索即時欄與歷史記錄共用同一列；物品點擊仍由全局物品入口處理。 */
+let _logItemNamePairs=null,_logItemNameSourceCount=-1;
+function _normalizeLogItemNames(root){
+  const ids=typeof ALL_ITEMS!=='undefined'?Object.keys(ALL_ITEMS):[];
+  if(!_logItemNamePairs||_logItemNameSourceCount!==ids.length){
+    _logItemNameSourceCount=ids.length;
+    _logItemNamePairs=ids.filter(function(id){return id.includes('_')&&uiItemDisplayName(id)!==id;})
+      .map(function(id){return[id,uiItemDisplayName(id)];})
+      .sort(function(a,b){return b[0].length-a[0].length;});
+  }
+  if(!_logItemNamePairs.length)return;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
+  while(walker.nextNode())if(walker.currentNode.nodeValue.includes('_'))nodes.push(walker.currentNode);
+  for(const node of nodes)for(const pair of _logItemNamePairs){
+    if(!node.nodeValue.includes(pair[0]))continue;
+    node.nodeValue=node.nodeValue.split(pair[0]).join(pair[1]);
+  }
+}
+/* 探索、Boss、掃蕩與後院共用同一列；舊記錄中的內部物品 ID 也只在顯示層轉名。 */
 function renderLogLine(l,opts){
   opts = opts || {};
   const actionable = opts.actionable === true || _logActionable(l);
@@ -1163,6 +1181,7 @@ function renderLogLine(l,opts){
   if(opts.title) line.title=opts.title;
   const ts = opts.showTime === false ? '' : (typeof fmtTime === 'function' ? fmtTime(l.t) : '');
   line.innerHTML = (ts ? '<span class="tm">' + ts + '</span> ' : '') + (l.html == null ? '' : l.html);
+  _normalizeLogItemNames(line);
   if(actionable){
     line.title = _logTitle(l);
     line.onclick = function(event){

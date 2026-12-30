@@ -182,8 +182,7 @@ function _openGarageInfoModal(idx, opts){
     + uiStatLine('當前效果','電台次數上限 ' + lv);
   if(!isMax){
     body += uiStatLine('升級後','電台次數上限 ' + (lv + 1))
-      + '<div class="divider"></div>'
-      + '<div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>'
+      + '<div class="report-section-title">升級需求（等值一般）</div>'
       + uiStatLine('金屬廢料',Math.floor(metal) + '/' + cost.metal,{valueStyle:'color:' + (metal >= cost.metal ? '#4caf50' : '#e05252')})
       + uiStatLine('齒輪',Math.floor(gears) + '/' + cost.gears,{valueStyle:'color:' + (gears >= cost.gears ? '#4caf50' : '#e05252')})
       + uiStatLine('螺絲',Math.floor(screws) + '/' + cost.screws,{valueStyle:'color:' + (screws >= cost.screws ? '#4caf50' : '#e05252')})
@@ -874,8 +873,8 @@ function _garageOpenTechTree(){
     const hasAllPrereq = (prereqs.length === 0) || prereqs.every(function(pid){ return g.ownedVehicles.indexOf(pid) >= 0; });
     let cls = 'wt-node';
     let mark = '';
-    if(owned && isCurrent){ cls += ' current'; mark = uiStatusDotHtml('running','使用中'); }
-    else if(owned){ cls += ' owned'; mark = uiCheckMark(); }
+    if(owned && isCurrent){ cls += ' current'; mark = uiCheckMark(); }
+    else if(owned){ cls += ' owned'; mark = uiStatusDotHtml('ready','已研發'); }
     else if(!hasAllPrereq){ cls += ' locked'; mark = uiStaticIconHtml('lock',18); }
     else if(isResearch){ cls += ' researching'; mark = uiStaticIconHtml('research',18); }
     else if(v.researchCost){ cls += ' researchable'; mark = uiStaticIconHtml('research',18); }

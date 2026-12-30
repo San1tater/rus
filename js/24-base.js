@@ -576,8 +576,7 @@ function _openRadioDetail(){
   body += '<div class="divider"></div>';
   body += uiStatLine('週期',Math.round(intervalMs / 1000) + ' s');
   body += uiStatLine('產出','隨機材料 ×' + fmtNum(3 * lv) + '～' + fmtNum(8 * lv) + '（' + fmtNum(perHour) + ' 次/h）');
-  body += '<div class="divider"></div>';
-  body += '<div style="font-size:11px;color:#7a6f60">可能產出</div>';
+  body += '<div class="report-section-title">可能產出</div>';
   for(const id of ['wood','metal','screws','cloth','gears','electronics'])body+=uiItemRow({
     id:id,clickable:false,style:'cursor:default',sub:'每次 '+fmtNum(3*lv)+'～'+fmtNum(8*lv)+' 件'
   });
@@ -806,8 +805,7 @@ function onBuildCell(i){
       '<div class="detail-sub">'+b.desc+'</div>' + uiStatLine('當前效果',curBonus);
     if(!_isMax){
       body += uiStatLine('升級後',nextBonus);
-      body += '<div class="divider"></div>';
-      body += '<div style="font-size:11px;color:#e8a33d;margin-bottom:4px">升級需求（等值一般）</div>';
+      body += '<div class="report-section-title">升級需求（等值一般）</div>';
       for(const [k,v] of Object.entries(upCost)){
         const have=materialEquivalent(k),ok=have>=v;
         body+=uiStatLine(MATERIALS[k].name,have+'/'+v,{valueStyle:ok?'color:#4caf50':'color:#e05252'});

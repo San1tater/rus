@@ -509,7 +509,7 @@ body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;colo
 + '<span>土地</span>' + _gardenFertInfoHtml(plot)
 + '<button class="btn danger" id="soil-del" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button></div>';
 body += _gardenPlotOwnersHtml(idx, 'farmer');
-body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">種植種子</div>';
+body += '<div class="report-section-title">種植種子</div>';
 body += '<div class="st-pd-row"><div class="st-pd-slot" id="gp-seed-slot">'
 + '<div class="st-pd-slot-lbl">種子</div><div class="st-pd-slot-icon empty">＋</div></div></div>';
 const bd = openModal({ title:'土地配置', body:body, onClose:_back });
@@ -634,7 +634,7 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
   let body = '';
   body += '<div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#e8a33d;font-weight:bold">' + _getPlotTypeIconHtml(plot.type, 28, true) + '<span>' + ((GARDEN_PLOT_TYPES[plot.type]||{}).name || '土地') + '</span>' + _gardenFertInfoHtml(plot) + _getSpecialSoilBtnHtml(plot) + '<button class="btn danger" id="gp-act-remove" style="margin-left:auto;padding:4px 10px;font-size:11px;border-radius:5px;flex:0 0 auto">拆除</button></div>';
     body += _gardenPlotOwnersHtml(idx, 'farmer');
-  body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin:10px 0 4px">當前作物</div>';
+  body += '<div class="report-section-title">當前作物</div>';
   body += '<div style="display:flex;align-items:center;gap:8px;padding:8px;background:#1a1510;border:1px solid #2a231c;border-radius:5px">';
   body += uiItemIconBadge(st.cropId,st.rarity,24,cropImgHtml(st.cropId,24));
   body += '<div style="flex:1;min-width:0">';
@@ -653,7 +653,7 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
     const _el = document.getElementById('gp-crop-status');
     if(!_el){ clearInterval(window._gardenCropTimer); window._gardenCropTimer = null; return; }
     const _s = _calcStatus();
-    _el.textContent = _s.text;
+    _el.innerHTML = _s.text;
     _el.style.color = _s.color;
     const _fe = document.getElementById('gp-fert-info');
     if(_fe){

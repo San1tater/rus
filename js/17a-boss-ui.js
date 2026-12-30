@@ -161,12 +161,11 @@ function _openSweepDialog(bid, preserveCount){
   const initialCount = Math.max(1, Math.min(sw.max, parseInt(preserveCount, 10) || 1));
   h += '<input type="range" id="sweep-count" min="1" max="' + sw.max + '" value="' + initialCount + '" style="width:100%;accent-color:#e8a33d;margin:0 0 2px 0;">';
   h += '<div class="divider"></div>';
-  h += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">總計消耗</div>';
+  h += '<div class="report-section-title">總計消耗</div>';
   h += '<div class="stat-line"><span class="k">Boss 信物</span><span class="v" id="sweep-total-seals"></span></div>';
   h += '<div class="stat-line"><span class="k">私酒等值</span><span class="v" id="sweep-total-liquor"></span></div>';
   h += '<div class="stat-line"><span class="k">彈藥等值</span><span class="v" id="sweep-total-ammo"></span></div>';
-  h += '<div class="divider"></div>';
-  h += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">預計獲得</div>';
+  h += '<div class="report-section-title">預計獲得</div>';
   h += '<div class="stat-line"><span class="k">載具經驗</span><span class="v" id="sweep-total-exp" style="color:#4caf50">+' + fmtNum(sw.level * 100) + '</span></div>';
   h += '<div class="stat-line"><span class="k">掉落</span><span class="v" id="sweep-total-loot" style="color:#4caf50">' + fmtNum(2) + ' 件</span></div>';
 

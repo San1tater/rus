@@ -635,8 +635,7 @@ function _stHealAllCrew(vid, onComplete, onReturn){
   let body = '<div class="detail-sub">需要治療 ' + _allInjured.length + ' 名成員</div>';
   body += uiStatLine('總缺失生命',Math.round(_totalMissingHp));
   body += uiStatLine('庫存醫療值',Math.round(_totalMedValue),{valueStyle:_canHeal ? 'color:#4caf50' : 'color:#e05252'});
-  body += '<div class="divider"></div>';
-  body += '<div style="font-size:11px;color:#e8a33d;font-weight:bold;margin-bottom:6px">名單</div>';
+  body += '<div class="report-section-title">名單</div>';
   for(const name of _injuredNames){
     body += '<div style="font-size:11px;color:#a89a85;padding:3px 0">· ' + name + '</div>';
   }
