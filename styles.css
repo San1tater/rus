@@ -1375,8 +1375,8 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
   border-bottom:1px solid #2a231c}
 .mch-balances{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-right:38px}
 .mch-balance{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;font-size:11px;font-weight:700;color:#e8e0d2;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ui-icon-slot,.currency-icon-slot{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:0 0 auto;line-height:0}
-.ui-icon,.currency-icon{display:block;width:100%;height:100%;object-fit:contain;flex:0 0 auto}
+.ui-icon-slot,.equivalent-icon-slot{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:0 0 auto;line-height:0}
+.ui-icon,.equivalent-icon{display:block;width:100%;height:100%;object-fit:contain;flex:0 0 auto}
 .ui-status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
 .ui-status-dot.running{background:#58c98a}.ui-status-dot.warning{background:#e8a33d}.ui-status-dot.error{background:#e05252}
 .mch-sub-status{display:inline-flex;align-items:center;gap:5px}
@@ -1407,7 +1407,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 @media(max-width:420px){.mch-goods .ui-card.mch-name-long .ui-card-nm{font-size:7px;letter-spacing:-.2px}}
 .mch-goods .ui-card-fl{left:4px;right:4px;display:flex;align-items:center;justify-content:space-between;gap:3px}
 .mch-goods .ui-card-dmg{font-size:clamp(10px,12cqw,14px);line-height:1.15;display:flex;align-items:center;gap:0;flex:0 0 auto;min-width:0}
-.mch-goods .ui-card-dmg .currency-icon-slot{margin:0;flex:0 0 auto}
+.mch-goods .ui-card-dmg .equivalent-icon-slot{margin:0;flex:0 0 auto}
 .mch-goods .ui-card-fsub{flex:0 0 auto;margin-left:auto;display:block}
 .mch-goods .ui-card-cnt{margin-left:0;font-size:clamp(8px,10cqw,11px);line-height:1.15}
 .mch-goods::-webkit-scrollbar{display:none}
