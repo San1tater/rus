@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = [
     "icons/weapons", "icons/armor", "icons/consumables", "icons/ammo",
     "icons/garden", "icons/items", "icons/currency",
-    "icons/servants", "icons/vehicle-ammo", "icons/workbench", "icons/merchant",
+    "icons/servants", "icons/vehicle-ammo", "icons/workbench", "icons/merchant", "icons/ui",
 ]
 # 武器分類的唯一來源是遊戲資料；新增槍械不必再同步一份圖片名單。
 weapon_source = (ROOT / "js/02-data-items.js").read_text(encoding="utf-8").split("const WEAPONS=", 1)[1].split("\n};", 1)[0]
@@ -39,7 +39,7 @@ SHOES = {"workboots", "tactboots", "lowaz", "haix", "belleville"}
 MATERIAL_IDS = {"wood", "metal", "screws", "cloth", "gears", "electronics"}
 WIDTH = {"pistol": .90, "melee": .78, "throwable": .50,
          "head": .68, "face": .52, "top": .68, "pants": .50, "shoes": .56,
-         "backpack": .65, "consumable": .68, "ammo": .65, "material": .96, "other": .68}
+         "backpack": .65, "consumable": .68, "ammo": .65, "material": .96, "category_seed": .78, "other": .68}
 for kind in GUN_KINDS:
     WIDTH[kind] = .96
 for kind in list(WIDTH):
@@ -49,6 +49,7 @@ for kind in list(WIDTH):
 def size_class(rel):
     stem = Path(rel).stem
     base = stem.split("_")[0]
+    if rel == "icons/ui/seed.png": return "category_seed"
     if rel.startswith("icons/items/") and stem in MATERIAL_IDS: return "material"
     if rel.startswith("icons/weapons/"):
         kind = weapon_kind(base)
