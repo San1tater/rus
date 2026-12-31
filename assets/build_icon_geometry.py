@@ -50,7 +50,7 @@ def size_class(rel):
     stem = Path(rel).stem
     base = stem.split("_")[0]
     if rel == "icons/ui/seed.png": return "category_seed"
-    if rel in {"icons/ui/check.png", "icons/ui/check-selected.png", "icons/ui/check-researched.png"}: return "check"
+    if rel in {"icons/ui/check.png", "icons/ui/check-selected.png", "icons/ui/check-researched.png", "icons/ui/node-locked.png", "icons/ui/node-researchable.png", "icons/ui/node-researching.png"}: return "check"
     if rel.startswith("icons/items/") and stem in MATERIAL_IDS: return "material"
     if rel.startswith("icons/weapons/"):
         kind = weapon_kind(base)
