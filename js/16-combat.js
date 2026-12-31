@@ -58,7 +58,7 @@ function _skillPointCap(def, target, unit){
   const player = !!(unit && unit.isPlayer), scope = player ? 'player' : 'ally';
   const controlled = hasSkillEffect(player ? 'shootControlledBurst' : 'passengerShootControlled', scope);
   if(!controlled) return 0;
-  if(player && hasSkillEffect('shootEmergency', 'player') && !hasSkillEffect('shootPrecision', 'player') && target && unit && Math.abs(target.worldX - unit.worldX) <= 15) return 0;
+  if(player && hasSkillEffect('shootEmergency', 'player') && !hasSkillEffect('shootPrecision', 'player') && target && unit && _unitDistance(target,unit) <= 15) return 0;
   if(player && hasSkillEffect('shootPrecision', 'player')) return 1;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('短點射') !== -1) return 3;
   if(def && Array.isArray(def.modes) && def.modes.indexOf('長點射') !== -1) return 7;
@@ -1468,10 +1468,10 @@ function _passengerAutonomousActive(c){
   }
   return false;
 }
-function _isDiscovered(en, evWorldX, isV, p, ex, observerX, observerOnly){
-  const dist = Math.abs(evWorldX - (typeof observerX === 'number' ? observerX : ex.worldX));
+function _isDiscovered(en, observer, observerOnly){
+  const dist = _unitDistance(en, observer);
   const _R = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR : function(){ return 80; };
-  if(dist <= _R(p)) return true;
+  if(dist <= _R(observer)) return true;
   /* 切回戰鬥只讀觀察者範圍；自主載員搜敵仍沿用原本的雙向發現。 */
   if(!observerOnly && dist <= _R(en)) return true;
   return false;
@@ -1495,13 +1495,13 @@ function _syncWorldEnemies(now){
         /* rev-fix-concealment-not-fire: 玩家把敵人納入交戰名單，只看「敵人自己的可被發現半徑」，
            不看玩家自身的隱蔽半徑。隱蔽（面罩）只影響「敵人多近才發現玩家」，
            絕不反過來縮短玩家能開火的距離。 */
-        let discovered = Math.abs(en.worldX - ex.worldX) <= (typeof window.getEntityDetectableR === 'function' ? window.getEntityDetectableR(en) : 80);
+        let discovered = _unitDistance(en,ex) <= (typeof window.getEntityDetectableR === 'function' ? window.getEntityDetectableR(en) : 80);
         if(!discovered && typeof hasSkillEffect === 'function' && hasSkillEffect('passengerAutonomous', 'ally')){
           for(let ai = 1; ai < c.allies.length; ai++){
             const a = c.allies[ai];
             if(!a || !a.isPassenger || a.hp <= 0 || a._retreating || a._spawnAt) continue;
             if(typeof _isAmmoHandler === 'function' && _isAmmoHandler(a)) continue;
-            if(_isDiscovered(en, en.worldX, false, a, ex, a.worldX)){ discovered = true; break; }
+            if(_isDiscovered(en, a)){ discovered = true; break; }
           }
         }
         if(!discovered) continue;
@@ -1518,7 +1518,7 @@ function _nearestDiscoveredTarget(unit,candidates){
   if(!unit)return null;var best=null,bestDist=Infinity;
   for(const target of candidates){
     if(!target||target.hp<=0||target._retreating||typeof target.worldX!=='number')continue;
-    var dist=Math.abs(target.worldX-unit.worldX),detectR=(typeof window.getEntityDetectableR==='function')?window.getEntityDetectableR(target):80;
+    var dist=_unitDistance(target,unit),detectR=(typeof window.getEntityDetectableR==='function')?window.getEntityDetectableR(target):80;
     if(dist<=detectR&&dist<bestDist){best=target;bestDist=dist;}
   }
   return best;
@@ -1597,7 +1597,7 @@ function _tickAI(dt, now, session){
     for(let _ai142 = 0; _ai142 < c.allies.length; _ai142++){
       const _a142 = c.allies[_ai142];
       if(_a142.hp <= 0) continue;
-      if(window.canEngage(r, _a142, Math.abs(_a142.worldX - e.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, r) || window.CoverSystem.hasExplosiveTarget(e, _a142))){ _anyTarget142 = true; break; }
+      if(window.canEngage(r, _a142, _unitDistance(_a142,e)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, r) || window.CoverSystem.hasExplosiveTarget(e, _a142))){ _anyTarget142 = true; break; }
     }
     const _coverBoundEnemy = !!(window.CoverSystem && window.CoverSystem.isBound(e));
     if(_isSquadMember){
@@ -1613,7 +1613,7 @@ function _tickAI(dt, now, session){
       const _anchor = (typeof c.getEnemyAnchor === 'function' ? c.getEnemyAnchor(e) : p) || p;
       const _detectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(_anchor) : 80;
       /* 後院來襲者本來就向守衛／地塊推進；隱蔽只延後開火，不把進攻者凍在 40m 外。 */
-      if(c.sceneType === 'raid' || Math.abs(e.worldX - _anchor.worldX) <= _detectR){
+      if(c.sceneType === 'raid' || _unitDistance(e,_anchor) <= _detectR){
         const _dir = e.worldX > _anchor.worldX ? -1 : 1;
         let _boundary = _dir < 0 ? _anchor.worldX + 0.5 : _anchor.worldX - 0.5;
         for(let _aiH25 = 0; _aiH25 < c.allies.length; _aiH25++){
@@ -1663,7 +1663,7 @@ function _autoFireFoot(now, session){
       const _coverThrowable = equippedWeapon('throwable');
       if(_coverThrowable && _coverThrowable.def){
         const _coverThrowRange = _getGrenadePhysics(_coverThrowable.id).maxRange;
-        _playerCoverGrenade = alive.some(function(target){ return window.CoverSystem.protectingCover(target, p) && Math.abs(target.worldX - p.worldX) <= _coverThrowRange; });
+        _playerCoverGrenade = alive.some(function(target){ return window.CoverSystem.protectingCover(target, p) && _unitDistance(target,p) <= _coverThrowRange; });
       }
     }
     if(typeof canAutoUseThrowable === 'function' && canAutoUseThrowable('explore') && (_playerCoverGrenade || Math.random() < 0.10)){
@@ -1672,7 +1672,7 @@ function _autoFireFoot(now, session){
         const _gr = _getGrenadePhysics(_gt.id).maxRange;
         const _gir = [];
         for(let _ga = 0; _ga < alive.length; _ga++){
-          if(window.canEngage(_gr, alive[_ga], Math.abs(alive[_ga].worldX - p.worldX))) _gir.push(alive[_ga]);
+          if(window.canEngage(_gr, alive[_ga], _unitDistance(alive[_ga],p))) _gir.push(alive[_ga]);
         }
         if(_gir.length){
           _gir.sort(function(x, y){
@@ -1681,7 +1681,7 @@ function _autoFireFoot(now, session){
               const yc = window.CoverSystem.protectingCover(y, p) ? 0 : 1;
               if(xc !== yc) return xc - yc;
             }
-            return Math.abs(x.worldX - p.worldX) - Math.abs(y.worldX - p.worldX);
+            return _unitDistance(x,p) - _unitDistance(y,p);
           });
           _playerThrowGrenade(p, _gir[0], now, _gt);
           state.player.throwableStock--;
@@ -1726,7 +1726,7 @@ function _autoFireFoot(now, session){
     const r2 = _rangeOfWeaponDef(a2.weapon.def);
     /* 移動與開火共用可接戰選靶；最近目標尚被掩體擋住時，不拖住對其他開放目標射擊。 */
     const detectable2 = alive.filter(function(target){
-      const distance = Math.abs(target.worldX - a2.worldX);
+      const distance = _unitDistance(target,a2);
       const enemyRange = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(target) : 225;
       return distance <= enemyRange;
     });
@@ -1736,8 +1736,8 @@ function _autoFireFoot(now, session){
     } else if(window.CoverSystem){
       target2 = window.CoverSystem.chooseTarget(a2, detectable2, r2, !!(a2.grenades && a2.grenades.length));
     } else {
-      const inRange2 = detectable2.filter(function(target){ return Math.abs(target.worldX - a2.worldX) <= r2; });
-      inRange2.sort(function(x, y){ return Math.abs(x.worldX - a2.worldX) - Math.abs(y.worldX - a2.worldX); });
+      const inRange2 = detectable2.filter(function(target){ return _unitDistance(target,a2) <= r2; });
+      inRange2.sort(function(x, y){ return _unitDistance(x,a2) - _unitDistance(y,a2); });
       target2 = inRange2[0] || null;
     }
     if(!target2) continue;
@@ -1925,7 +1925,7 @@ function _firePlayer(p, t, now, w){
       const cc = window._combat;
       if(!cc || !cc.active || cc.resolved) return;
       if(!p || p.hp <= 0 || !t || t.hp <= 0) return;
-      if(Math.abs(t.worldX - p.worldX) > _rng) return;
+      if(_unitDistance(t,p) > _rng) return;
       var _ms = (typeof window._meleeStrike === 'function')
         ? window._meleeStrike(p.worldX, t, { weaponId:w.id, weaponType:'近戰', hr:hr, range:_rng })
         : null;
@@ -2009,6 +2009,7 @@ function _firePlayer(p, t, now, w){
       target: t,
       attacker: p,
       startX: p.worldX,
+      startZ: _unitWorldZ(p),
       startY: _shotFxP.world ? _shotFxP.world.y : 1.3,
       muzzleN: mz,
       flightSpeed: _spdF,
@@ -2102,7 +2103,7 @@ function _firePassenger(a, t, now, w, session){
     }
     if(_chosenG141 && _chosenDef141){
       const _gr141 = _rangeOfWeaponDef(_chosenDef141);
-      if(window.canEngage(_gr141, t, Math.abs(t.worldX - a.worldX))){
+      if(window.canEngage(_gr141, t, _unitDistance(t,a))){
         _chosenG141.held = false;
         if(invRemove(_chosenG141.id, _chosenG141.rarity || '一般', 1)) _chosenG141.held = true;
         a._nextGrenadeAt = now + 1500;
@@ -2233,6 +2234,7 @@ taken++;
       target: t,
       attacker: a,
       startX: a.worldX,
+      startZ: _unitWorldZ(a),
       startY: _shotA && typeof _shotA.startY === 'number' ? _shotA.startY : (_shotFxA.world ? _shotFxA.world.y : 1.3),
       muzzleN: mz,
       flightSpeed: (typeof _ammoSpeedForCal === 'function') ? _ammoSpeedForCal(def.cal) : 500,
@@ -2296,7 +2298,7 @@ function _enemyFire(e, now, session){
     if(_a142.hp <= 0) continue;
     if(_a142._retreating) continue;
     if((_btrProtect || _playerExitPending) && _a142.isPlayer) continue;
-    if(window.canEngage(_eRange142, _a142, Math.abs(_a142.worldX - e.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, _eRange142) || window.CoverSystem.hasExplosiveTarget(e, _a142))) aliveAllies.push(_a142);
+    if(window.canEngage(_eRange142, _a142, _unitDistance(_a142,e)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, _eRange142) || window.CoverSystem.hasExplosiveTarget(e, _a142))) aliveAllies.push(_a142);
   }
   if(!aliveAllies.length){
     if(e._rpgTarget) _clearRpgPreparation(e);
@@ -2308,7 +2310,7 @@ function _enemyFire(e, now, session){
       const be = window.CoverSystem.hasExplosiveTarget(e, b) ? 0 : 1;
       if(ae !== be) return ae - be;
     }
-    return Math.abs(a.worldX - e.worldX) - Math.abs(b.worldX - e.worldX);
+    return _unitDistance(a,e) - _unitDistance(b,e);
   });
   const p = aliveAllies[0];
   window._unitSetAttackTarget(e, p);
@@ -2318,7 +2320,7 @@ function _enemyFire(e, now, session){
   if(!_rpgPreparing && e.grenade && e.grenade.count > 0 && (_enemyCoverGrenade || Math.random() < 0.15)){
     const _gDef = (typeof WEAPONS !== 'undefined' && e.grenade.id) ? WEAPONS[e.grenade.id] : null;
     const _gRange = _getGrenadePhysics(e.grenade.id).maxRange;
-    if(window.canEngage(_gRange, p, Math.abs(e.worldX - p.worldX))){
+    if(window.canEngage(_gRange, p, _unitDistance(e,p))){
       e.grenade.count--;
       _enemyThrowGrenade(e,p,now,c);
       e._nextFireAt = now + 1500;
@@ -2327,7 +2329,7 @@ function _enemyFire(e, now, session){
   }
 
   const _rpgRange144 = (typeof RPG_COMBAT_RANGE !== 'undefined') ? RPG_COMBAT_RANGE : 150;
-  const _rpgValid = e.hasRPG && e.rpgAmmo > 0 && window.canEngage(_rpgRange144, p, Math.abs(e.worldX - p.worldX));
+  const _rpgValid = e.hasRPG && e.rpgAmmo > 0 && window.canEngage(_rpgRange144, p, _unitDistance(e,p));
   if(!_rpgValid && e._rpgTarget) _clearRpgPreparation(e);
   if(_rpgValid){
     if(!_tickRpgPreparation(e, p, now)) return;
@@ -2348,7 +2350,7 @@ function _enemyFire(e, now, session){
 if(w){
   var _wdAct = (typeof WEAPONS !== 'undefined') ? WEAPONS[w.id] : null;
   var _rAct = _wdAct ? (_wdAct.slot === 'melee' ? 0.75 : _rangeOfWeaponDef(_wdAct)) : 8;
-  if(!window.canEngage(_rAct, p, Math.abs(p.worldX - e.worldX)) || (window.CoverSystem && !window.CoverSystem.canFireAt(e, p, _rAct))) return;
+  if(!window.canEngage(_rAct, p, _unitDistance(p,e)) || (window.CoverSystem && !window.CoverSystem.canFireAt(e, p, _rAct))) return;
 }
   if(!w) return;
 
@@ -2369,7 +2371,7 @@ if(w){
       if(!p || p.hp <= 0 || !e || e.hp <= 0) return;
       /* 接觸幀重檢射程 —— 起手在範圍內不代表 357ms 後仍在。
          舊版缺此檢查，即 [invisible-melee-kill] 遠距近戰擊倒的根因。 */
-      if(Math.abs(p.worldX - e.worldX) > _rAct) return;
+      if(_unitDistance(p,e) > _rAct) return;
       var _msM = (typeof window._meleeStrike === 'function')
         ? window._meleeStrike(e.worldX, p, { weaponId:w.id, weaponType:'近戰', hr:_hrIdxM, range:_rAct })
         : null;
@@ -2490,6 +2492,7 @@ if(w){
       target: p,
       attacker: e,
       startX: e.worldX,
+      startZ: _unitWorldZ(e),
       startY: _shotE && typeof _shotE.startY === 'number' ? _shotE.startY : (_shotFxE.world ? _shotFxE.world.y : 1.3),
       flightSpeed: _spdE2,
       hr: _hrE2,
@@ -2673,6 +2676,7 @@ const _wNameR2 = (typeof WEAPONS !== 'undefined' && WEAPONS[_wIdR2] && WEAPONS[_
       target: p,
       attacker: e,
       startX: e.worldX,
+      startZ: _unitWorldZ(e),
       startY: 1.3,
       flightSpeed: spdR2,
       hr: hrR2,
@@ -3869,7 +3873,7 @@ window._playerShouldStandStill = function(){
   const r = _rangeOfWeaponDef(w.def);
   for(let i = 0; i < c.enemies.length; i++){
     if(c.enemies[i].hp <= 0) continue;
-    if(window.canEngage(r, c.enemies[i], Math.abs(c.enemies[i].worldX - p.worldX))) return true;
+    if(window.canEngage(r, c.enemies[i], _unitDistance(c.enemies[i],p))) return true;
   }
   /* 載員 firing 時，玩家也站定，避免載員滑行 */
   /* rev-player-autonomy: 玩家前進只由玩家自身狀態與自身射程內敵人決定；載員是隨從，不拖停玩家 */

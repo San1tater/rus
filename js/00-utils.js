@@ -391,6 +391,10 @@ function _unitWorldZ(unit){
   if(typeof unit.playerWorldZ==='number')return unit.playerWorldZ;
   return unit.z||0;
 }
+window._unitDistance = function(a,b){
+  if(!a||!b)return Infinity;
+  return Math.hypot(_unitWorldX(a)-_unitWorldX(b),_unitWorldZ(a)-_unitWorldZ(b));
+};
 function _unitShoulderReference(flip){
   var fallback={x:0,y:1.3},R=window.PuppetRig,B=R&&R.B;
   if(!B)return fallback;
@@ -522,7 +526,7 @@ function _muzzleShotOption(unit,target,w){
 }
 function _updateWeaponCompression(unit,target){
   if(!unit) return;
-  if(!target || typeof target.worldX !== 'number' || Math.abs(target.worldX-_unitWorldX(unit)) > 2){ unit._weaponCompression = 0; return; }
+  if(!target || typeof target.worldX !== 'number' || _unitDistance(target,unit) > 2){ unit._weaponCompression = 0; return; }
   let w = null;
   if(unit.isPlayer) w = _getPW();
   else if(unit.isPassenger) w = unit.weapon;
@@ -534,9 +538,9 @@ function _playerTargetForWeapon(p,w,alive){
   for(const target of alive || []){
     /* 射程內先建立攻擊目標；掩體是否擋住、能否穿透由實彈碰撞結算。
        不得用縮短後的 coverRange 延遲選靶，否則 120m 武器會繼續前進。 */
-    if(window.canEngage(range,target,Math.abs(target.worldX-p.worldX))) candidates.push(target);
+    if(window.canEngage(range,target,_unitDistance(target,p))) candidates.push(target);
   }
-  candidates.sort(function(a,b){return Math.abs(a.worldX-p.worldX)-Math.abs(b.worldX-p.worldX);});
+  candidates.sort(function(a,b){return _unitDistance(a,p)-_unitDistance(b,p);});
   return candidates[0] || null;
 }
 /* 選定槽位：戰鬥中手動點選的槽位優先（且該槽仍裝備武器），否則取
@@ -601,7 +605,7 @@ function _enemyWeaponForTarget(e,p){
     if(!def) continue;
     e._activeWeapon = w;
     const range = _rangeOfWeaponDef(def);
-    if(!window.canEngage(range,p,Math.abs(p.worldX-e.worldX))) continue;
+    if(!window.canEngage(range,p,_unitDistance(p,e))) continue;
     if(def.slot === 'melee') return w;
     if(_muzzleShotOption(e,p,{id:w.id,slot:(e.primaryWeapon===w?'primary':'secondary'),def:def})) return w;
   }

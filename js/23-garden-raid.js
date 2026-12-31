@@ -40,6 +40,10 @@ function _gardenRaidActivateGuardOption(g, option){
   if(changed){ g._magazine = { weaponId:option.id, inMag:0 }; g._magInit = false; g._reloadEnd = 0; }
   return true;
 }
+function _gardenRaidDepth(screenY,wrapH,ppm){
+  const offset=(screenY||0)-wrapH/2;
+  return window.SceneModel&&typeof SceneModel.groundZFromOffset==='function'?SceneModel.groundZFromOffset(offset,ppm):offset/Math.max(.001,ppm);
+}
 function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
   layout = layout || {}; startAt = startAt || 0;
   const wrapW = layout.wrapW || 320, wrapH = layout.wrapH || 320;
@@ -62,6 +66,7 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
     const g = {
       srv:s, id:s.id, name:servantLabel(s), x:x, screenY:screenY, y:0,
       worldX:typeof src.worldX === 'number' ? src.worldX : (pr ? (x - wrapW / 2) / ppm : (((src.towerIdx || 0) % 5) - 2) * 1.5),
+      worldZ:_gardenRaidDepth(screenY,wrapH,ppm),
       hp:maxHp, maxHp:maxHp, armor:armor, maxArmor:armor, armorLevel:armorLevel,
       alive:true, isGuard:true, isPassenger:true, isPlayer:false,
       towerIdx:src.towerIdx, towerCfg:cfg, weaponRarity:src.weaponRarity || '一般',
@@ -105,7 +110,7 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
       ammoId:(src.primaryWeapon && src.primaryWeapon.ammoId) || null, weaponId:(src.primaryWeapon && src.primaryWeapon.id) || 'ak74',
       homeX:homeX, homeY:sy, x:wrapW, targetX:homeX, targetY:sy, screenY:sy, y:0,
       /* 後院使用自己的來襲距離；generateEnemyInstance 的探索 worldX=0 不得帶入。 */
-      worldX:50, hp:src.maxHp, maxHp:src.maxHp,
+      worldX:50, worldZ:_gardenRaidDepth(sy,wrapH,ppm), hp:src.maxHp, maxHp:src.maxHp,
       armor:src.armor || 0, maxArmor:src.maxArmor || 0, alive:true, isGuard:false, isPassenger:false,
       walkSpeed:1.4, hasRPG:!!src.hasRPG, rpgAmmo:src.rpgAmmo || 0, rpgRarity:src.rpgRarity || null,
       rpgWeaponId:src.rpgWeaponId || null, rpgAmmoId:src.rpgAmmoId || null, rpgDmg:src.rpgDmg || 0, rpgPenMM:src.rpgPenMM || 0,
@@ -145,7 +150,7 @@ function _gardenRaidCreateSession(units, hooks){
     tickAnimations:function(now){for(const unit of c.allies.concat(c.enemies))_gardenRaidTickUnitAnimation(unit,now);},
     getEnemyAnchor:function(e){
       let best = null, dist = Infinity;
-      for(const g of c.allies){ if(g.hp <= 0) continue; const d = Math.abs(g.worldX - e.worldX); if(d < dist){best = g;dist = d;} }
+      for(const g of c.allies){ if(g.hp <= 0) continue; const d = _unitDistance(g,e); if(d < dist){best = g;dist = d;} }
       return best;
     },
     prepareAllyWeapon:function(g){
@@ -159,10 +164,10 @@ function _gardenRaidCreateSession(units, hooks){
       return next ? _gardenRaidActivateGuardOption(g,next) : false;
     },
     chooseAllyTarget:function(g, candidates, range){
-      const usable = candidates.filter(function(t){return window.canEngage(range,t,Math.abs(t.worldX-g.worldX)) && (!window.CoverSystem || window.CoverSystem.canFireAt(g,t,range));});
+      const usable = candidates.filter(function(t){return window.canEngage(range,t,_unitDistance(g,t)) && (!window.CoverSystem || window.CoverSystem.canFireAt(g,t,range));});
       if(!usable.length) return null;
       const rpg = usable.filter(function(t){return t.hasRPG && t.rpgAmmo > 0;});
-      return window.CoverSystem ? window.CoverSystem.chooseTarget(g,rpg.length ? rpg : usable,range,false) : usable.sort(function(a,b){return Math.abs(a.worldX-g.worldX)-Math.abs(b.worldX-g.worldX);})[0];
+      return window.CoverSystem ? window.CoverSystem.chooseTarget(g,rpg.length ? rpg : usable,range,false) : usable.sort(function(a,b){return _unitDistance(g,a)-_unitDistance(g,b);})[0];
     },
     onAmmoConsumed:function(g,w,am){
       const option = g._activeOption; if(option) option.ammoUsed++;
@@ -862,6 +867,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
             e.worldX = e.targetWorldX;
             e.x = wrapW * 0.5 + e.worldX * _PXPM;
             e.screenY = e.targetY;
+            e.worldZ = _gardenRaidDepth(e.screenY,wrapH,_PXPM);
             e.state = 'destroying';
             e.destroyUntil = now + 2000;
             e.animName = 'idle'; e.animFrame = 0; e.animNext = 0;
@@ -873,6 +879,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
             /* y 也慢慢走向目標 */
             const _dy = e.targetY - e.screenY;
             if(Math.abs(_dy) > 0.5) e.screenY += Math.sign(_dy) * Math.min(Math.abs(_dy), 180 * dt);
+            e.worldZ = _gardenRaidDepth(e.screenY,wrapH,_PXPM);
             e.animName = 'walk';
           }
         } else if(e.state === 'destroying'){

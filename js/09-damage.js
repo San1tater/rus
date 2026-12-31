@@ -264,7 +264,7 @@ window._getTargetBox = function(tgt){
   }
   return { L:L, H:H, D:D, yFoot:(typeof tgt.y === 'number' ? tgt.y : 0),
     /* 未啟用機動時 _ballisticZ 為 0；一般步兵與舊資料也維持原基準。 */
-    zCenter:(typeof tgt._ballisticZ === 'number' && isFinite(tgt._ballisticZ)) ? tgt._ballisticZ : 0 };
+    zCenter:(typeof tgt._ballisticZ === 'number' && isFinite(tgt._ballisticZ)) ? tgt._ballisticZ : ((typeof tgt.worldZ === 'number' && isFinite(tgt.worldZ)) ? tgt.worldZ : 0) };
 };
 /* ===== rev-aim-model:start =====
    命中幾何分三層，不能再把全部誤差寫成每發獨立高斯：
@@ -348,9 +348,12 @@ var store=opts.chainStore||null, shared=opts.sharedAim||null;
 if(!shared){
   if(store){
     var targetChanged=opts.chainTarget&&store._weaponBurstAimTarget&&store._weaponBurstAimTarget!==opts.chainTarget;
-    if(n===1||!store._weaponBurstAim||targetChanged){
+    var shotChanged=opts.chainShot&&store._weaponBurstAimShot!==opts.chainShot;
+    /* 共有樣本只屬於當次射擊；制導更新經 sharedAim 沿用同一發，不能跨連射鎖住偏差。 */
+    if(n===1||!store._weaponBurstAim||targetChanged||shotChanged){
       store._weaponBurstAim={ y:_gaussRand(), z:_gaussRand() };
       store._weaponBurstAimTarget=opts.chainTarget||null;
+      store._weaponBurstAimShot=opts.chainShot||null;
     }
     shared=store._weaponBurstAim;
   }else shared={ y:_gaussRand(), z:_gaussRand() };
@@ -534,7 +537,9 @@ var _t = cfg.target;
 var _twx = (typeof cfg.targetWorldX==='number') ? cfg.targetWorldX : (_t.worldX||0);
 var _tvx = (typeof cfg.targetVx==='number') ? cfg.targetVx : (_t._vx||0);
 var _ty  = (typeof cfg.targetY==='number') ? cfg.targetY : (_t.y||0);
-var _dist = Math.abs(_twx - (cfg.startX||0));
+var _startZ = (typeof cfg.startZ==='number') ? cfg.startZ : 0;
+var _tz = (typeof cfg.targetWorldZ==='number') ? cfg.targetWorldZ : (typeof _t._ballisticZ==='number' ? _t._ballisticZ : ((typeof _t.worldZ==='number') ? _t.worldZ : 0));
+var _dist = Math.hypot(_twx-(cfg.startX||0),_tz-_startZ);
 var _aabb = window._getTargetAABB(_t);
 var _box  = window._getTargetBox(_t);
 var _rngGate = (typeof cfg.weaponRange==='number'&&cfg.weaponRange>0) ? cfg.weaponRange : Infinity;
@@ -542,10 +547,18 @@ var _halfL = (_box&&_box.L>0) ? _box.L/2 : 0;
 if(_dist - _halfL > _rngGate) return null;
 var _spd = cfg.flightSpeed || 800;
 var _dx0 = _twx - (cfg.startX||0);
-var _sgn0 = (_dx0<0) ? -1 : 1;
+var _dz0 = _tz - _startZ;
 var _tvx0 = (typeof _tvx==='number'&&isFinite(_tvx)) ? _tvx : 0;
-var _close0 = _spd - _sgn0*_tvx0;
-var _flightSec = (_close0>1) ? Math.max(0.016, Math.abs(_dx0)/_close0) : Math.max(0.016, _dist/_spd);
+var _tvz0 = (typeof cfg.targetVz==='number'&&isFinite(cfg.targetVz)) ? cfg.targetVz : ((typeof _t._vz==='number'&&isFinite(_t._vz)) ? _t._vz : 0);
+/* 飛行時間使用同一個 X／Z 世界平面；靜止 X 目標保留原速度公式。 */
+var _qa=_tvx0*_tvx0+_tvz0*_tvz0-_spd*_spd,_qb=2*(_dx0*_tvx0+_dz0*_tvz0),_qc=_dist*_dist;
+var _qd=_qb*_qb-4*_qa*_qc,_flightSec=_dist/_spd;
+if(_qc>0&&_qd>=0&&Math.abs(_qa)>1e-9){
+  var _root=Math.sqrt(_qd),_t1=(-_qb-_root)/(2*_qa),_t2=(-_qb+_root)/(2*_qa);
+  var _positive=[_t1,_t2].filter(function(t){return t>0&&isFinite(t);});
+  if(_positive.length)_flightSec=Math.min.apply(Math,_positive);
+}else if(Math.abs(_qb)>1e-9){_flightSec=Math.max(_flightSec,-_qc/_qb);}
+_flightSec=Math.max(0.016,_flightSec);
 var _bf = (typeof cfg.burstFactor==='number') ? cfg.burstFactor : window._getWeaponBurstFactor(cfg.weaponId, cfg.vid);
 if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount || 1) > 1 && typeof hasSkillEffect === 'function'){
   const allied = cfg.skillOwner === 'ally';
@@ -554,7 +567,7 @@ if((cfg.skillOwner === 'player' || cfg.skillOwner === 'ally') && (cfg.burstCount
 }
 var _o = { weaponId:cfg.weaponId, weaponType:cfg.weaponType, scope:cfg.scope, grip:cfg.grip,
 platform:cfg.platform, rangeErr:cfg.rangeErr, stabMrad:cfg.stabMrad, shooterSpeed:cfg.shooterSpeed, dist:_dist,
-chainStore:(cfg.skillOwner==='player' ? cfg.owner : cfg.attacker), chainTarget:cfg.target };
+chainStore:(cfg.skillOwner==='player' ? cfg.owner : cfg.attacker), chainTarget:cfg.target, chainShot:cfg };
 if((!_o.weaponType||!_o.scope||!_o.grip) && typeof itemDef==='function'){
 var _d = itemDef(cfg.weaponId);
 if(_d){ if(!_o.weaponType) _o.weaponType=_d.type;
@@ -582,10 +595,9 @@ var _scat = window._calcWeaponScatter3D(cfg.weaponRange||15, _hrSkill, cfg.burst
 if(cfg.attacker)cfg.attacker._shotRecoil={mrad:_scat.sigmaRecoil,at:_simNow(),resetMs:cfg.attacker._chainResetMs||600,chain:cfg.burstCount||1};
 var _re = (typeof _scat.rangeErr==='number') ? _scat.rangeErr : 0;
 var _dR = (_re>0) ? (_gaussRand()*_re*_dist) : 0;
-var _flightEst = (_close0>1) ? Math.max(0.016, Math.abs(_dx0+_dR)/_close0) : _flightSec;
+var _flightEst = _dist>0 ? Math.max(0.016,_flightSec*Math.max(0,_dist+_dR)/_dist) : _flightSec;
 var _predictX = window._predictTargetPoint(_twx, _tvx0, _flightEst);
-var _tz = (typeof cfg.targetWorldZ==='number') ? cfg.targetWorldZ : ((typeof _t._ballisticZ==='number') ? _t._ballisticZ : 0);
-var _tvz = (typeof cfg.targetVz==='number') ? cfg.targetVz : ((typeof _t._vz==='number') ? _t._vz : 0);
+var _tvz = _tvz0;
 var _predictZ = window._predictTargetPoint(_tz, _tvz, _flightEst);
 /* 手動抬高只修正「估計距離／分劃」與實際距離之間的落點差。
    主炮自動抬高不在此路徑內；這裡使用本次射擊的同一個測距樣本，避免 X／Y 各自抽一個距離。 */
@@ -687,11 +699,11 @@ var _elapsed=(now-b.startTime)/1000;
 var _remain=Math.max(0, b.flightTimeSec-_elapsed);
 var _curVx=(typeof _t._vx==='number')?_t._vx:b.targetSnapshotVx;
 var _predictX=window._predictTargetPoint(_t.worldX,_curVx,_remain);
-var _curZ=(typeof _t._ballisticZ==='number')?_t._ballisticZ:(b.targetSnapshotZ||0);
+var _curZ=(typeof _t._ballisticZ==='number')?_t._ballisticZ:((typeof _t.worldZ==='number')?_t.worldZ:(b.targetSnapshotZ||0));
 var _curVz=(typeof _t._vz==='number')?_t._vz:(b.targetSnapshotVz||0);
 var _predictZ=window._predictTargetPoint(_curZ,_curVz,_remain);
 var _box=window._getTargetBox(_t)||b.targetBox;
-var _dist=Math.abs((_t.worldX||0)-(b.startX||0));
+var _dist=Math.hypot((_t.worldX||0)-(b.startX||0),_curZ-(b.startZ||0));
 var _tFace=1;
 if(_box&&_dist>0.01) _tFace=Math.max(0.05,(_dist-_box.L/2)/_dist);
 var _o=b.aimOpts||{}; _o.dist=_dist;

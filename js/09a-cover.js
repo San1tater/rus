@@ -119,7 +119,7 @@ function _coverThreat(c, unit){
   let best = null, dist = Infinity;
   for(const other of opponents || []){
     if(!other || other.hp <= 0) continue;
-    const d = Math.abs(other.worldX - unit.worldX);
+    const d = _unitDistance(other, unit);
     if(d < dist){ dist = d; best = other; }
   }
   return best;
@@ -179,7 +179,7 @@ function _coverWeaponRange(unit){
 
 function _coverCanEngage(unit, threat){
   if(!unit||!threat||threat.hp<=0)return false;
-  const range=_coverWeaponRange(unit),distance=Math.abs(threat.worldX-unit.worldX);
+  const range=_coverWeaponRange(unit),distance=_unitDistance(threat,unit);
   if(!(range>0))return false;
   return typeof window.canEngage==='function'?window.canEngage(range,threat,distance):distance<=range;
 }
@@ -560,7 +560,7 @@ const CoverSystem = {
       if(binding && (!binding.threat || binding.threat.hp <= 0 || _coverCanEngage(unit,binding.threat))) this.release(unit, false);
       else if(binding && binding.arrived){
         /* 只有持續無法交戰且敵人沒有接近時才離開；實際受擊會重新計時。 */
-        const distance = Math.abs(binding.threat.worldX - unit.worldX);
+        const distance = _unitDistance(binding.threat, unit);
         if(!binding.idleSince || distance < binding.lastThreatDistance - 0.001) binding.idleSince = now;
         binding.lastThreatDistance = distance;
         if(now - binding.idleSince >= COVER_IDLE_RELEASE_MS) this.release(unit, false);
@@ -607,13 +607,13 @@ const CoverSystem = {
     const range = weapon && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(weapon.def) : 30;
     for(const enemy of c.enemies){
       if(enemy.hp <= 0 || this.protectingCover(enemy, player)) continue;
-      const d = Math.abs(enemy.worldX - player.worldX);
+      const d = _unitDistance(enemy, player);
       const engage = typeof window.canEngage === 'function' ? window.canEngage(range, enemy, d) : d <= range;
       if(engage) return null;
     }
     for(const enemy of c.enemies){
       if(enemy.hp <= 0 || !this.protectingCover(enemy, player)) continue;
-      const d = Math.abs(enemy.worldX - player.worldX);
+      const d = _unitDistance(enemy, player);
       if(d > this.coverRange(player, range, enemy)) return normalSpeed;
     }
     return null;
@@ -662,20 +662,20 @@ const CoverSystem = {
   },
 
   hasExplosiveTarget: function(attacker, target){
-    return !!(target && this.protectingCover(target, attacker) && Math.abs(target.worldX - attacker.worldX) <= this.explosiveRange(attacker));
+    return !!(target && this.protectingCover(target, attacker) && _unitDistance(target, attacker) <= this.explosiveRange(attacker));
   },
 
   canFireAt: function(attacker, target, range){
     const cover = this.protectingCover(target, attacker);
     if(!cover) return true;
     if(attacker._coverApproachTarget === target) return false;
-    return Math.abs(target.worldX - attacker.worldX) <= this.coverRange(attacker, range, target);
+    return _unitDistance(target, attacker) <= this.coverRange(attacker, range, target);
   },
 
   chooseTarget: function(attacker, targets, range, preferCovered){
     const candidates = targets.filter((target) => {
       if(!target || target.hp <= 0) return false;
-      const d = Math.abs(target.worldX - attacker.worldX);
+      const d = _unitDistance(target, attacker);
       const explosive = this.hasExplosiveTarget(attacker, target);
       if(d > range && !explosive) return false;
       return this.canFireAt(attacker, target, range) || explosive;
@@ -686,7 +686,7 @@ const CoverSystem = {
         const bc = this.protectingCover(b, attacker) ? 0 : 1;
         if(ac !== bc) return ac - bc;
       }
-      return Math.abs(a.worldX - attacker.worldX) - Math.abs(b.worldX - attacker.worldX);
+      return _unitDistance(a, attacker) - _unitDistance(b, attacker);
     });
     return candidates[0] || null;
   },
