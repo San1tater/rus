@@ -134,8 +134,9 @@ function _gardenBattleStatusHtml(status){
 }
 function _gardenBattleSummaryHtml(entry, index){
   const sum = entry.summary;
-      const text = (entry.win===true ? uiStaticIconHtml('armor-stat',14)+' 防禦成功' : (entry.win===false?uiStaticIconHtml('skull',14)+' 後院失守':'防禦戰未決')) + ' · ' + (entry.region || '')
-    + ' · 擊殺 ' + (sum.kills != null ? sum.kills : '—') + ' · 彈藥 ' + (sum.ammoUsed || 0) + ' · 傷害 ' + (sum.totalDmg || 0);
+  const status=entry.win===true?'<span class="win">'+uiStaticIconHtml('armor-stat',14)+' 防禦成功</span>':(entry.win===false?'<span class="lose">'+uiStaticIconHtml('skull',14)+' 後院失守</span>':'<span class="run">防禦戰未決</span>');
+  const text = status + ' · ' + escapeHtml(entry.region || '')
+    + ' · 擊殺 ' + (sum.kills != null ? fmtNum(sum.kills) : '—') + ' · 彈藥 ' + fmtNum(sum.ammoUsed || 0) + ' · 傷害 ' + fmtNum(sum.totalDmg || 0);
   return renderLogLine({t:entry.t,html:text},{className:'garden-log-line raid-log-summary',data:{'battle-idx':index,'battle-id':entry.logId},actionable:true,title:'點擊檢視戰鬥詳情'}).outerHTML;
 }
 function _gardenBattleLogHtml(battleLog){

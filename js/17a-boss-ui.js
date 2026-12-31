@@ -1256,7 +1256,7 @@ function manualHeal(){
     if(typeof battleHeroAnim !== 'undefined') battleHeroAnim.healItem = null;
     if(typeof spawnHitFx === 'function'){ spawnHitFx('player', 0, '+' + actualHeal, 'heal'); }
     if(actualHeal>0&&typeof window._spawnHealPlus==='function')window._spawnHealPlus();
-    pushLog('<span class="pl">玩家</span> 使用 ' + itemDef(item.id).name + '，恢復 ' + actualHeal + ' 生命。', [], 'combat');
+    pushLog('<span class="pl">玩家</span> 使用 ' + itemDef(item.id).name + '，恢復 ' + fmtNum(actualHeal) + ' 生命。', [], 'combat');
     if(typeof refreshBattleControlsLive === 'function') refreshBattleControlsLive();
   }, 2000);
   if(typeof refreshBattleControlsLive === 'function') refreshBattleControlsLive();
@@ -1737,6 +1737,6 @@ window._completeSweepBattle = function(b){
   if(window.BTRSupport && window.BTRSupport._suspended) window.BTRSupport._resume();
   if(typeof window._sweepUnlock === 'function') window._sweepUnlock();
   window._sweepLock = false;
-  if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b style="color:#4caf50">×' + fmtNum(total) + '</b> 份獎勵');
+  if(typeof window._sweepLog === 'function') window._sweepLog('結算 <b class="win">×' + fmtNum(total) + '</b> 份獎勵');
   if(typeof callback === 'function') callback();
 };

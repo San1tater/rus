@@ -875,10 +875,10 @@ function _garageOpenTechTree(){
     let mark = '';
     if(owned && isCurrent){ cls += ' current'; mark = uiStaticIconHtml('check-selected',14); }
     else if(owned){ cls += ' owned'; mark = uiStaticIconHtml('check-researched',14); }
-    else if(!hasAllPrereq){ cls += ' locked'; mark = uiStaticIconHtml('lock',18); }
-    else if(isResearch){ cls += ' researching'; mark = uiStaticIconHtml('research',18); }
-    else if(v.researchCost){ cls += ' researchable'; mark = uiStaticIconHtml('research',18); }
-    else { cls += ' locked'; mark = '?'; }
+    else if(!hasAllPrereq){ cls += ' locked'; mark = uiStaticIconHtml('node-locked',14); }
+    else if(isResearch){ cls += ' researching'; mark = uiStaticIconHtml('node-researching',14); }
+    else if(v.researchCost){ cls += ' researchable'; mark = uiStaticIconHtml('node-researchable',14); }
+    else { cls += ' locked'; mark = uiStaticIconHtml('node-locked',14); }
 
     nodesHtml += '<div class="' + cls + '" data-tech-node="' + n.vid + '" style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px">'
       + '<div class="wt-node-img"><img draggable="false" src="icons/vehicles/' + n.vid + '.png' + assetSuffix('icons/vehicles/' + n.vid + '.png') + '" data-fallback="1" alt=""></div>'
@@ -1068,9 +1068,9 @@ function _garageShowTechDetail(vid){
     const canBuy = expDone && ammo >= v.researchCost.ammoCount && liq >= v.researchCost.liquor;
     const isTarget = (g.researchTarget === vid);
     body += '<div class="garage-tech-detail-col-title">研發需求</div>';
-    body += '<div class="tech-detail-row"><span class="k">' + equivalentIconHtml('ammo',16) + ' 彈藥等值</span><span class="v ' + (ammo >= v.researchCost.ammoCount ? 'ok' : 'bad') + '">' + Math.floor(ammo) + '/' + v.researchCost.ammoCount + '</span></div>';
-    body += '<div class="tech-detail-row"><span class="k">' + equivalentIconHtml('liquor',16) + ' 私酒等值</span><span class="v ' + (liq >= v.researchCost.liquor ? 'ok' : 'bad') + '">' + Math.floor(liq) + '/' + v.researchCost.liquor + '</span></div>';
-    body += '<div class="tech-detail-row"><span class="k">經驗</span><span class="v ' + (expDone ? 'ok' : 'bad') + '">' + prog + '/' + need + '</span></div>';
+    body += '<div class="tech-detail-row"><span class="k" title="彈藥等值">' + equivalentIconHtml('ammo',16) + '</span><span class="v ' + (ammo >= v.researchCost.ammoCount ? 'ok' : 'bad') + '">' + fmtNum(ammo) + '/' + fmtNum(v.researchCost.ammoCount) + '</span></div>';
+    body += '<div class="tech-detail-row"><span class="k" title="私酒等值">' + equivalentIconHtml('liquor',16) + '</span><span class="v ' + (liq >= v.researchCost.liquor ? 'ok' : 'bad') + '">' + fmtNum(liq) + '/' + fmtNum(v.researchCost.liquor) + '</span></div>';
+    body += '<div class="tech-detail-row"><span class="k" title="研發經驗">' + uiStaticIconHtml('global-exp',16) + '</span><span class="v ' + (expDone ? 'ok' : 'bad') + '">' + fmtNum(prog) + '/' + fmtNum(need) + '</span></div>';
     body += '<div class="tech-detail-btn-col">';
     if(expDone){
       body += '<button class="btn primary tech-detail-action" id="m-buy"' + (canBuy ? '' : ' disabled') + '>購買</button>';
@@ -1095,12 +1095,12 @@ function _garageShowTechDetail(vid){
   const _showTransfer = !owned && hasAllPrereq && !!v.researchCost && _ge > 0 && _prog < _need && _maxT > 0;
   if(_showTransfer){
     body += '<div class="garage-transfer-row" id="garage-transfer-row" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:6px">';
-    body += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:#7a6f60;font-size:11px">' + uiStaticIconHtml('global-exp',14) + ' 全局經驗</span><span style="color:#a45ede;font-weight:bold;font-family:Menlo,Consolas,monospace;font-size:14px">' + _ge + '</span></div>';
+    body += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:#7a6f60;font-size:11px" title="全局經驗">' + uiStaticIconHtml('global-exp',14) + '</span><span style="color:#a45ede;font-weight:bold;font-family:Menlo,Consolas,monospace;font-size:14px">' + fmtNum(_ge) + '</span></div>';
     body += '<div class="garage-transfer-slider-wrap">';
-    body += '<div class="garage-transfer-slider-info"><span>轉入數量</span><span><b id="gt-x">0</b> / ' + _maxT + '</span></div>';
+    body += '<div class="garage-transfer-slider-info"><span>轉入數量</span><span><b id="gt-x">0</b> / ' + fmtNum(_maxT) + '</span></div>';
     body += '<input type="range" id="gt-slider" min="0" max="' + _maxT + '" value="0">';
-    body += '<div class="garage-transfer-slider-info"><span>轉入後全局經驗</span><b id="gt-after-ge">' + _ge + '</b></div>';
-    body += '<div class="garage-transfer-slider-info"><span>轉入後研發進度</span><b id="gt-after-prog">' + Math.floor(_prog) + ' / ' + _need + '</b></div>';
+    body += '<div class="garage-transfer-slider-info"><span>轉入後全局經驗</span><b id="gt-after-ge">' + fmtNum(_ge) + '</b></div>';
+    body += '<div class="garage-transfer-slider-info"><span>轉入後研發進度</span><b id="gt-after-prog">' + fmtNum(_prog) + ' / ' + fmtNum(_need) + '</b></div>';
     body += '<div class="garage-transfer-slider-actions"><button class="btn primary" id="gt-confirm" disabled>確認轉入</button></div>';
     body += '</div></div>';
   }
@@ -1150,9 +1150,9 @@ function _garageShowTechDetail(vid){
     if(slider && confirmBtn){
       const _upd = function(){
         const x = parseInt(slider.value, 10) || 0;
-        xEl.textContent = x;
-        afterGeEl.textContent = _ge - x;
-        afterProgEl.textContent = Math.floor(_prog + x) + ' / ' + _need;
+        xEl.textContent = fmtNum(x);
+        afterGeEl.textContent = fmtNum(_ge - x);
+        afterProgEl.textContent = fmtNum(_prog + x) + ' / ' + fmtNum(_need);
         confirmBtn.disabled = (x <= 0);
       };
       slider.oninput = _upd;

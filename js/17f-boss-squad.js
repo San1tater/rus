@@ -480,7 +480,7 @@
     if(!a._hitLogged){
       a._hitLogged=true;
       const kind=fx&&fx.blast>0?'爆破損壞':'表層剝落';
-      window._sweepLog('命中 '+doorDisplayName(a)+'，'+kind+(fx?' −'+Math.round(fx.hpLost):''));
+      window._sweepLog('命中 '+doorDisplayName(a)+'，'+kind+(fx?' −'+fmtNum(fx.hpLost):''));
     }
     const ratio=a.hp/a.maxHp,stage=ratio<=.25?3:(ratio<=.5?2:(ratio<=.75?1:0));
     if(stage>(a._structureLogStage||0)&&a.hp>0){a._structureLogStage=stage;window._sweepLog(doorDisplayName(a)+'結構完整度 '+Math.ceil(ratio*100)+'%');}
@@ -1219,7 +1219,7 @@
           const loot=outcome==='ammo'?window._rollSweepLoot(b.bossId):[];
           b.resultData.loot=loot;
           const text=outcome==='ammo'?'彈藥耗盡，按實際擊殺結算':'未全滅，無額外獎勵';
-          if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 掃蕩 <b>'+bossDef.name+'</b>：'+text+'（'+dead.length+'/'+total+'）。',loot,'combat');
+          if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 掃蕩 <b>'+bossDef.name+'</b>：'+text+'（'+fmtNum(dead.length)+'/'+fmtNum(total)+'）。',loot,'combat');
           if(typeof save==='function')save();
           showBattleResult(bossDef,b,loot);
         };
@@ -1239,7 +1239,7 @@
     }else if(outcome==='dead')state.stats.deaths++;
     b.resultData={bossDef:bossDef,victory:outcome==='cleared',outcome:outcome,extracted:outcome==='extracted',loot:loot,squad:dead.map(function(a){return a.id;}),progress:total?dead.length/total:0};
     const resultText=outcome==='cleared'?'<span class="win">編組全滅</span>':(outcome==='extracted'?'<span class="win">已撤離</span>':'<span class="lose">失敗</span>');
-    if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 挑戰 <b>'+bossDef.name+'</b>：'+resultText+'，擊殺 '+dead.length+'/'+total+'，造成傷害 '+Math.round(b.damageDealt)+'。',loot,'combat');
+    if(typeof pushLog==='function')pushLog('<span class="pl">玩家</span> 挑戰 <b>'+bossDef.name+'</b>：'+resultText+'，擊殺 '+fmtNum(dead.length)+'/'+fmtNum(total)+'，造成傷害 '+fmtNum(b.damageDealt)+'。',loot,'combat');
     save();
     if(window._combatCleanup)window._combatCleanup();
     b.active=false;

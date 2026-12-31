@@ -661,9 +661,9 @@ function _stOpenRepairDialog(vid, onComplete, onReturn){
   const metal = repair.metal, gears = repair.gears, screws = repair.screws, canRepair = repair.canRepair;
 
   let body = '<div style="font-size:11px;color:#7a6f60;margin-bottom:8px">完好度 ' + _vh.pct + '%，需消耗材料</div>';
-  body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>金屬廢料</span><span style="color:' + (metal >= _c.metal ? '#4caf50' : '#e05252') + '">' + Math.floor(metal) + '/' + _c.metal + '</span></div>';
-  body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>齒輪</span><span style="color:' + (gears >= _c.gears ? '#4caf50' : '#e05252') + '">' + Math.floor(gears) + '/' + _c.gears + '</span></div>';
-  body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>螺絲</span><span style="color:' + (screws >= _c.screws ? '#4caf50' : '#e05252') + '">' + Math.floor(screws) + '/' + _c.screws + '</span></div>';
+  body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>金屬廢料</span><span style="color:' + (metal >= _c.metal ? '#4caf50' : '#e05252') + '">' + fmtNum(metal) + '/' + fmtNum(_c.metal) + '</span></div>';
+  body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>齒輪</span><span style="color:' + (gears >= _c.gears ? '#4caf50' : '#e05252') + '">' + fmtNum(gears) + '/' + fmtNum(_c.gears) + '</span></div>';
+  body += '<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span>螺絲</span><span style="color:' + (screws >= _c.screws ? '#4caf50' : '#e05252') + '">' + fmtNum(screws) + '/' + fmtNum(_c.screws) + '</span></div>';
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="st-repair-ok"' + (canRepair ? '' : ' disabled') + '>維修</button>';
@@ -698,7 +698,7 @@ function _stPickBelt(vid, wid){
     const _rowDesc = (_descMap && _descMap[k]) || pr.desc;
     body += uiItemRow({
       id:null,name:pr.name,sub:_rowDesc,iconBackground:false,
-      attrs:{'data-preset':k},countText:on?uiCheckMark():'',
+      attrs:{'data-preset':k},countHtml:on?uiStaticIconHtml('check-selected',14):'',
       style:on?'border-color:#e8a33d;background:#2a1f10':'',
       iconHtml:itemIconImage('icons/vehicle-ammo/belts/belt_' + pr.img + '.png',32)
     });

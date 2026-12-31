@@ -1580,7 +1580,7 @@ grenades: passengerGrenadeRefs(p)
 /* rev-combatfix: 勝利後不再瞬間補滿 —— 交由 _tick 治療觸發逐次 2s 治療 */
 var _hcW = (typeof findNextConsumable === 'function') ? findNextConsumable() : null;
 if(!_hcW && typeof pushLog === 'function'){
-pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無醫療包），生命 ' + Math.round(state.player.hp) + '/' + state.player.maxHp, [], 'explore');
+pushLog('<span class="pl">玩家</span> <span class="lose">受傷</span>（無醫療包），生命 ' + fmtNum(state.player.hp) + '/' + fmtNum(state.player.maxHp), [], 'explore');
 }
 }
       if(typeof save === 'function') save();
@@ -2657,7 +2657,7 @@ var applied = window._applyHealItems(items), used = applied.used;
 if(applied.total > 0){
 if(typeof refreshPlayerStats === 'function') refreshPlayerStats();
 if(typeof pushLog === 'function' && used.length){
-pushLog('<span class="pl">玩家</span> 使用 ' + used.map(function(u){ return fmtItemSpan(u.id, u.rarity, 1); }).join('、') + ' 恢復至 ' + Math.round(state.player.hp) + ' 生命', [], 'explore');
+pushLog('<span class="pl">玩家</span> 使用 ' + used.map(function(u){ return fmtItemSpan(u.id, u.rarity, 1); }).join('、') + ' 恢復至 ' + fmtNum(state.player.hp) + ' 生命', [], 'explore');
 }
 }
 ex.mode = 'walk';

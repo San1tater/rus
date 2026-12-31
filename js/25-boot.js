@@ -698,9 +698,11 @@ function _offlineCombatProfile(attacker,target,worldNow){
     if(typeof _skillAimSolution==='function'){const solved=_skillAimSolution(w.id,ammo&&ammo.id,target,attacker,aimY,shotHr,attacker.isPlayer?'player':(attacker.isPassenger?'ally':'enemy'));aimY=solved.aimY;shotHr=solved.hr;}
     const scatter=_calcWeaponScatter3D(range,shotHr,chain,bf,box,Math.max(.05,(Math.min(dist,engageR)-box.L/2)/Math.max(.001,Math.min(dist,engageR))),{weaponId:w.id,weaponType:w.def.type,scope:w.def.scope||null,grip:w.def.grip||null,platform:'handheld',dist:Math.min(dist,engageR),chainStore:attacker,chainTarget:target});
     const impactY=(box.yFoot||0)+aimY+(scatter.sy||0)+(scatter.recoilY||0),impactZ=(box.zCenter||0)+(scatter.sz||0)+(scatter.recoilZ||0);
+    /* 機率以散佈前的平均彈著為中心；不得把已抽樣的落點再套一次同份散佈。 */
+    const probabilityY=(box.yFoot||0)+aimY+(scatter.recoilY||0),probabilityZ=(box.zCenter||0)+(scatter.recoilZ||0);
     const sigmaY=Math.sqrt(Math.pow(scatter.sigmaAim||0,2)+Math.pow(scatter.baseScatter||0,2));
     const sigmaZ=Math.sqrt(Math.pow(scatter.sigmaAim||0,2)+Math.pow(typeof scatter.sigmaRecoilZ==='number'?scatter.sigmaRecoilZ:scatter.baseScatter||0,2));
-    hitProbability+=_offlineHitProbability(target,box,impactY,impactZ,sigmaY,sigmaZ,rigParts);
+    hitProbability+=_offlineHitProbability(target,box,probabilityY,probabilityZ,sigmaY,sigmaZ,rigParts);
     const hit=_raySegFrontFace(startX,1.3,0,target.worldX,impactY,impactZ,target.worldX,box,target,rigParts);if(!hit)continue;
     hits++;
     const previous=window._hitCtx;window._hitCtx={target:target,attacker:attacker,part:hit.part||'top',armorPart:hit.armorPart||hit.part||'top',x:hit.x,y:hit.y,z:hit.z,isDirect:true};

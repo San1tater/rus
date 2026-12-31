@@ -467,6 +467,7 @@ function uiItemRow(opts){
   const nameHtml = opts.nameHtml != null ? String(opts.nameHtml) : escapeHtml(String(name));
   const sub = opts.subHtml != null ? '' : (opts.sub != null ? opts.sub : uiItemFieldsText(id, def, opts));
   const subHtml = opts.subHtml != null ? String(opts.subHtml) : '';
+  const countHtml = opts.countHtml != null ? String(opts.countHtml) : null;
   const count = opts.countText != null ? opts.countText : (opts.count != null ? '×' + fmtNum(opts.count) : '');
   const className = 'item-row' + (opts.className ? ' ' + opts.className : '');
   const style = opts.style ? ' style="' + escapeHtml(opts.style) + '"' : '';
@@ -475,7 +476,7 @@ function uiItemRow(opts){
     + '<div class="info"><div class="nm ' + rarityClass(rarity) + '">' + nameHtml + '</div>'
     + (subHtml ? '<div class="sub">' + subHtml + '</div>' : (sub ? '<div class="sub">' + escapeHtml(String(sub)) + '</div>' : ''))
     + (opts.extraHtml || '') + '</div>'
-    + (count ? '<div class="cnt">' + escapeHtml(String(count)) + '</div>' : '')
+    + (countHtml !== null ? '<div class="cnt">' + countHtml + '</div>' : (count ? '<div class="cnt">' + escapeHtml(String(count)) + '</div>' : ''))
     + '</div>';
 }
 
@@ -1199,7 +1200,6 @@ function openLogHistory(scene){
   if(!logs.length) body.innerHTML = uiEmptyHint('暫無記錄');
   for(const l of logs){
     const line = renderLogLine(l,{onReturn:function(){ openLogHistory(scope); }});
-    line.style.padding = '5px 0';
     body.appendChild(line);
   }
   openModal({title:'歷史記錄',body:body,full:true});
