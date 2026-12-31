@@ -239,23 +239,8 @@ async function cacheNetworkAsset(request, path, expectedHash) {
   const buffer = await response.clone().arrayBuffer();
   const actualHash = await sha256Hex(buffer);
   if (expectedHash && actualHash !== expectedHash) {
-    /* rev-sw-accept-replaced: 同名檔案被使用者替換後，內容雜湊必然改變。
-       舊版直接 409，導致所有消耗品圖標讀不到。改為接受網路版本、更新該路徑的覆寫記錄，
-       之後同一檔案就走新內容（離線時仍能讀到）。 */
-    if (path) {
-      await mutateOverrides(async function(overrides) {
-        await putBlob(actualHash, buffer);
-        overrides[path] = {
-          sha256: actualHash,
-          bytes: buffer.byteLength,
-          group: 'runtime',
-          revision: new URL(request.url).searchParams.get('v')
-        };
-      });
-    } else {
-      await putBlob(actualHash, buffer);
-    }
-    return storedBlob(actualHash);
+    /* 內容定址資源不得接受錯誤雜湊，更不能把它寫成新版覆寫；保留舊有正確內容並於下次重試。 */
+    throw new Error('Asset hash mismatch: ' + path);
   }
   if (!expectedHash && path) {
     await mutateOverrides(async function(overrides) {
