@@ -641,6 +641,33 @@ function _offlineNormalCdf(x){
   const sign=x<0?-1:1,z=Math.abs(x),t=1/(1+0.2316419*z),p=0.3989422804014327*Math.exp(-z*z/2)*(0.319381530*t-0.356563782*t*t+1.781477937*t*t*t-1.821255978*t*t*t*t+1.330274429*t*t*t*t*t);
   return sign>0?1-p:p;
 }
+function _offlineNormalMass(lo,hi,mean,sigma){
+  const s=Math.max(.001,sigma);return Math.max(0,_offlineNormalCdf((hi-mean)/s)-_offlineNormalCdf((lo-mean)/s));
+}
+/* 等效命中率與實彈共用 09b 的當下人偶部件；舊 AABB 會把高於 1.7 m 的頭部瞄準判成零命中。
+   只在 Y/Z 投影上求部件聯集，重疊的頭／臉與四肢不重複累計。 */
+function _offlineHitProbability(target,box,impactY,impactZ,sigmaY,sigmaZ,rigParts){
+  const foot=box.yFoot||0,zc=box.zCenter||0,isHuman=target&&!target.isVehicle&&!target.isBoss&&!target.isStructure;
+  const rects=[];
+  if(isHuman&&rigParts&&rigParts.length){
+    for(const p of rigParts){const b=p&&p.bounds;if(b&&b.y1>b.y0&&b.z1>b.z0)rects.push({y0:b.y0,y1:b.y1,z0:b.z0,z1:b.z1});}
+  }else if(isHuman){
+    const H=box.H>0?box.H:1.7,k=H/1.7;
+    for(const b of window._humanSilhouetteBands())if(b.y1>b.y0&&b.hw>0)rects.push({y0:foot+b.y0*k,y1:foot+b.y1*k,z0:zc-b.hw*k,z1:zc+b.hw*k});
+  }else rects.push({y0:foot,y1:foot+box.H,z0:zc-box.D/2,z1:zc+box.D/2});
+  if(!rects.length)return 0;
+  const ys=[];for(const r of rects){ys.push(r.y0,r.y1);}ys.sort(function(a,b){return a-b;});
+  let probability=0;
+  for(let i=1;i<ys.length;i++){
+    const y0=ys[i-1],y1=ys[i];if(!(y1>y0))continue;const mid=(y0+y1)/2,intervals=[];
+    for(const r of rects)if(r.y0<=mid&&r.y1>=mid)intervals.push([r.z0,r.z1]);
+    intervals.sort(function(a,b){return a[0]-b[0];});let zMass=0,start=NaN,end=NaN;
+    function flush(){if(!isFinite(start))return;zMass+=_offlineNormalMass(start,end,impactZ,sigmaZ);start=NaN;end=NaN;}
+    for(const interval of intervals){if(!isFinite(start)){start=interval[0];end=interval[1];continue;}if(interval[0]<=end)end=Math.max(end,interval[1]);else{flush();start=interval[0];end=interval[1];}}
+    flush();probability+=_offlineNormalMass(y0,y1,impactY,sigmaY)*Math.min(1,zMass);
+  }
+  return Math.max(0,Math.min(1,probability));
+}
 function _offlineCombatProfile(attacker,target,worldNow){
   const w=_offlineWeapon(attacker);
   if((!w||!w.def)&&attacker.isPassenger&&!attacker.isGuard&&typeof _retreatPassenger==='function')_retreatPassenger(attacker,attacker._combatSession);
@@ -661,6 +688,7 @@ function _offlineCombatProfile(attacker,target,worldNow){
   const rate=w.def.cal&&!w.support?mag/(mag/(rpm/60)+1):rpm/60;
   let hr=attacker.isSupport?window._vehicleGunnerHitRate(attacker.vehicleId,w.id):(attacker.isPlayer?getHitRate(w.def.type):(attacker.isPassenger?servantHitRate(attacker.srv):Math.round((attacker.hitBase||0.55)*100)));
   const box=_getTargetBox(target);if(!box)return null;
+  const rigParts=target&&!target.isVehicle&&!target.isBoss&&!target.isStructure&&typeof window._humanRigParts==='function'?window._humanRigParts(target,box):null;
   const samples=6;let hits=0,loss=0,hitProbability=0;
   const direction=target.worldX>=attacker.worldX?1:-1,startX=target.worldX-direction*Math.min(dist,engageR);
   for(let i=0;i<samples;i++){
@@ -669,11 +697,11 @@ function _offlineCombatProfile(attacker,target,worldNow){
     let shotHr=hr;
     if(typeof _skillAimSolution==='function'){const solved=_skillAimSolution(w.id,ammo&&ammo.id,target,attacker,aimY,shotHr,attacker.isPlayer?'player':(attacker.isPassenger?'ally':'enemy'));aimY=solved.aimY;shotHr=solved.hr;}
     const scatter=_calcWeaponScatter3D(range,shotHr,chain,bf,box,Math.max(.05,(Math.min(dist,engageR)-box.L/2)/Math.max(.001,Math.min(dist,engageR))),{weaponId:w.id,weaponType:w.def.type,scope:w.def.scope||null,grip:w.def.grip||null,platform:'handheld',dist:Math.min(dist,engageR),chainStore:attacker,chainTarget:target});
-    const impactY=aimY+(scatter.sy||0)+(scatter.recoilY||0),impactZ=(scatter.sz||0)+(scatter.recoilZ||0);
-    const sigma=Math.max(.001,Math.sqrt(Math.pow(scatter.sigmaAim||0,2)+Math.pow(scatter.baseScatter||0,2)));
-    const py=_offlineNormalCdf((box.H-impactY)/sigma)-_offlineNormalCdf(-impactY/sigma),pz=_offlineNormalCdf((box.D/2-impactZ)/sigma)-_offlineNormalCdf((-box.D/2-impactZ)/sigma);
-    hitProbability+=Math.max(0,Math.min(1,py*pz));
-    const hit=_raySegFrontFace(startX,1.3,0,target.worldX,impactY,impactZ,target.worldX,box,target);if(!hit)continue;
+    const impactY=(box.yFoot||0)+aimY+(scatter.sy||0)+(scatter.recoilY||0),impactZ=(box.zCenter||0)+(scatter.sz||0)+(scatter.recoilZ||0);
+    const sigmaY=Math.sqrt(Math.pow(scatter.sigmaAim||0,2)+Math.pow(scatter.baseScatter||0,2));
+    const sigmaZ=Math.sqrt(Math.pow(scatter.sigmaAim||0,2)+Math.pow(typeof scatter.sigmaRecoilZ==='number'?scatter.sigmaRecoilZ:scatter.baseScatter||0,2));
+    hitProbability+=_offlineHitProbability(target,box,impactY,impactZ,sigmaY,sigmaZ,rigParts);
+    const hit=_raySegFrontFace(startX,1.3,0,target.worldX,impactY,impactZ,target.worldX,box,target,rigParts);if(!hit)continue;
     hits++;
     const previous=window._hitCtx;window._hitCtx={target:target,attacker:attacker,part:hit.part||'top',armorPart:hit.armorPart||hit.part||'top',x:hit.x,y:hit.y,z:hit.z,isDirect:true};
     try{const r=_resolveSingleAttack({ammoId:ammo&&ammo.id,ammoRarity:ammo&&ammo.rarity||'一般',weaponRarity:w.rarity||attacker.rarity||'一般',penMM:ammo&&ammo.def?ammo.def.penMM||0:w.def.penMM||0,fallbackDmg:w.def.dmg||20},target,{part:hit.part||'top',armorPart:hit.armorPart||hit.part||'top'});loss+=Math.max(0,r.hpLost||0)+Math.max(0,r.armorLost||0);}finally{window._hitCtx=previous;}
@@ -879,9 +907,7 @@ function _formatOfflineSummary(elapsed, buildingResults, exploreResult, overtime
     var parts = [];
     if(buildingResults.radioCount > 0) parts.push('無線電×' + fmtNum(buildingResults.radioCount));
     if(buildingResults.armoryCount > 0) parts.push('軍械庫×' + fmtNum(buildingResults.armoryCount));
-    const outputs=buildingResults.items||[];
-    const outputHtml=outputs.length&&typeof uiResourceChipListHtml==='function'?' '+uiResourceChipListHtml(outputs,{size:14}):'';
-    summary += ' 建築產出：' + parts.join('、') + outputHtml + '。';
+    summary += ' 建築產出：' + parts.join('、') + '。';
   }
   if(exploreResult && (exploreResult.totalEvents > 0 || exploreResult.totalDist > 0 || exploreResult.healCount > 0)){
     var ep = [];

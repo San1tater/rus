@@ -522,7 +522,7 @@ function renderCombat(){
   if(!state.preferences.bossTier) state.preferences.bossTier = {};
   const _bossSelectedTier = state.preferences.bossTier;
 
-  let listHtml = '<div class="z3-head"><div class="z3-title">' + uiStaticIconHtml('log',14) + ' 日誌</div><div class="z3-btn" id="combat-log-history-btn">檢視記錄</div></div><div class="boss-list">';
+  let listHtml = '<div class="boss-list">';
   for(const _g of _BOSS_GROUPS){
     const _b1 = BOSSES[_g.baseKey];
     if(!_b1) continue;
@@ -549,8 +549,6 @@ function renderCombat(){
   }
   listHtml += '</div>';
   z1.innerHTML = listHtml;
-  const historyBtn=z1.querySelector('#combat-log-history-btn');
-  if(historyBtn)historyBtn.onclick=function(){openLogHistory('combat');};
   /* 尚未開戰的 Boss 選擇頁保留裝備與模式切換；開戰後才使用操縱區。 */
   renderCombatEquipZone(z2);
   renderCombatInfoPanel(z3);

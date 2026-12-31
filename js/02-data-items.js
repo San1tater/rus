@@ -655,8 +655,8 @@ function uiStatusDotHtml(tone,label){
   return '<span class="ui-status-dot '+kind+'" title="'+escapeHtml(label||'')+'" aria-label="'+escapeHtml(label||'')+'"></span>';
 }
 window.uiStatusDotHtml=uiStatusDotHtml;
-/* 完成、已擁有與目前選中共用同一個對號，不再各頁混用純白符號。 */
-function uiCheckMark(){return '✅';}
+/* 完成、已擁有與目前選中共用同一張 PNG 對號，不混用 emoji、文字或狀態點。 */
+function uiCheckMark(size){return uiStaticIconHtml('check',size||14);}
 window.uiCheckMark=uiCheckMark;
 /* 圖標語義只有三類：itemIcon＝實物；equivalentIconHtml＝等值通貨；categoryIconHtml＝通用類別。
    類別不是商品入口，實物也不能因名稱相同而改走等值圖。 */

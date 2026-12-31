@@ -712,7 +712,7 @@ function _renderGarageDockList(){
     h += '<div class="gd-img"><img src="icons/vehicles/' + vid + '.png' + assetSuffix('icons/vehicles/' + vid + '.png') + '" alt=""></div>';
     h += '<div class="gd-name">' + v.name + '</div>';
     if(isResearching) h += '<div class="gd-mark">' + uiStaticIconHtml('research',18) + '</div>';
-    else if(isCurrent) h += '<div class="gd-mark">'+uiCheckMark()+'</div>';
+    else if(isCurrent) h += '<div class="gd-mark">'+uiStaticIconHtml('check-selected',14)+'</div>';
     h += '</div>';
   }
   listEl.innerHTML = h;
@@ -873,8 +873,8 @@ function _garageOpenTechTree(){
     const hasAllPrereq = (prereqs.length === 0) || prereqs.every(function(pid){ return g.ownedVehicles.indexOf(pid) >= 0; });
     let cls = 'wt-node';
     let mark = '';
-    if(owned && isCurrent){ cls += ' current'; mark = uiCheckMark(); }
-    else if(owned){ cls += ' owned'; mark = uiStatusDotHtml('ready','已研發'); }
+    if(owned && isCurrent){ cls += ' current'; mark = uiStaticIconHtml('check-selected',14); }
+    else if(owned){ cls += ' owned'; mark = uiStaticIconHtml('check-researched',14); }
     else if(!hasAllPrereq){ cls += ' locked'; mark = uiStaticIconHtml('lock',18); }
     else if(isResearch){ cls += ' researching'; mark = uiStaticIconHtml('research',18); }
     else if(v.researchCost){ cls += ' researchable'; mark = uiStaticIconHtml('research',18); }
