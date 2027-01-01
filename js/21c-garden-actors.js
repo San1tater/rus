@@ -121,8 +121,7 @@ function _gardenFarmExecute(srv, task, t, actor, isOffline){
     if(!gardenStorageRemove(task.seedId, task.rarity, 1)) return { ok: false };
     const seed = SEEDS[task.seedId];
     if(!seed) return { ok: false };
-    const _sbP = _getSoilBonus(plot.type);
-    const growMs = Math.max(1000, Math.round(seed.growMs * (1 - _sbP.grow)));
+    const growMs = _gardenGrowDurationMs(seed, plot.type);
     plot.crop = { seedId: task.seedId, rarity: task.rarity, plantedAt: t, matureAt: t + growMs, cleanupUntil: 0 };
     plot.lastSeed = task.seedId; plot.lastRarity = task.rarity;
     servantAddExp(srv, 2);

@@ -359,8 +359,10 @@
       +(typeof _tradeItemIconHtml==='function'?uiFitIconMarkup(null,_tradeItemIconHtml(it,40),40):'')
       +(badge?'<span class="mch-trade-pack-count">'+escapeHtml(badge)+'</span>':'')+'</div>'
       +'<div class="mch-trade-info"><div class="mch-trade-name">'+escapeHtml(it.fullName||it.name||it.id)+'</div></div></div>';
+    /* 已擁有只移除購買操作，不移除商品屬性與說明。 */
+    html+=tradeStatsHtml(it);
     if(owned)return html+'</div><div class="mch-trade-side"><div class="mch-trade-owned">'+uiCheckMark()+' 已擁有</div></div>';
-    html+=tradeStatsHtml(it)+'<div class="mch-trade-row">';
+    html+='<div class="mch-trade-row">';
     if(it.stackable)html+='<div class="mch-qty-control">'
       +'<button class="btn" data-mq="-10" aria-label="減少 10">−10</button><button class="btn" data-mq="-1" aria-label="減少 1">−</button>'
       +'<span class="mch-trade-qty">'+qty+'</span>'

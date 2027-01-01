@@ -55,23 +55,27 @@ function servantSlots(rarity, type){
 function servantExpNeed(lv){ return Math.max(10, lv * 40); }
 
 var GARDEN_PLOT_TYPES = {
-  soil:    { name: '土地',   icon: '', imgIcon: 'soil', desc: '基礎土地，無增減' },
+  soil:    { name: '普通土地', icon: '', imgIcon: 'soil', desc: '普通策略 ｜ 生長時間與單次產量無增減' },
   tower:   { name: '哨塔',   icon: '<span style="color:#e05252;font-weight:bold">✖</span>', desc: '自動防禦', bg: 'tower_bg' },
   shed:    { name: '工棚',   desc: '容納一個監工', bg: 'shed_bg' },
   compost: { name: '堆肥區', desc: '轉化腐爛食物', bg: 'compost_bg' },
   fridge:  { name: '保鮮櫃', desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
   distillery: { name: '蒸餾室', icon: itemIcon('liquor',16), desc: '作物釀成私酒', bg: 'distillery_bg' },
-  black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長 <span style="color:#4caf50">↑20%</span> ｜ 產量 <span style="color:#4caf50">↑20%</span>' },
-  red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長週期不變 ｜ 產量 <span style="color:#4caf50">↑50%</span>' }
+  black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長時間 <span style="color:#4caf50">−25%</span> ｜ 單次產量 <span style="color:#e05252">−25%</span>' },
+  red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長時間 <span style="color:#e05252">+25%</span> ｜ 單次產量 <span style="color:#4caf50">+25%</span>' }
 };
 var SPECIAL_SOIL_BONUS = {
   soil:       { grow: 0,     yield: 0 },
-  /* 平級策略：黑土 1.2 / 0.8，紅土 1.5 / 1.0，理論單位時間產出同為 1.5 倍。 */
-  black_soil: { grow: 0.20,  yield: 0.20 },
-  red_soil:   { grow: 0, yield: 0.50 }
+  /* 三種平級策略：黑土短週期低單產，紅土長週期高單產；普通土不作純下位。 */
+  black_soil: { grow: 0.25,  yield: -0.25 },
+  red_soil:   { grow: -0.25, yield: 0.25 }
 };
 function _isSoilType(t){ return t === 'soil' || t === 'black_soil' || t === 'red_soil'; }
 function _getSoilBonus(t){ return SPECIAL_SOIL_BONUS[t] || SPECIAL_SOIL_BONUS.soil; }
+function _gardenGrowDurationMs(seed, type){
+  if(!seed || !(seed.growMs > 0)) return 1000;
+  return Math.max(1000, Math.round(seed.growMs * (1 - _getSoilBonus(type).grow)));
+}
 
 const DISTILL_PERIOD_MS = 5 * 60 * 1000;
 const DISTILL_COST = 50;

@@ -587,8 +587,7 @@ function gardenPlantSeed(idx, seedId, rarity){
     return;
   }
   const now = Date.now();
-  const _sbG = _getSoilBonus(plot.type);
-  const growMs = Math.max(1000, Math.round(seed.growMs * (1 - _sbG.grow)));
+  const growMs = _gardenGrowDurationMs(seed, plot.type);
   plot.crop = { seedId: seedId, rarity: rarity, plantedAt: now, matureAt: now + growMs, cleanupUntil: 0 };
   plot.lastSeed = seedId;
   plot.lastRarity = rarity;
@@ -623,14 +622,14 @@ function openGardenCropDetailWithRemove(idx, st, returnFn){
     const _seed = SEEDS[_c.seedId];
     if(!_seed) return { text: '', color: '#a89a85' };
     if(_c.cleanupUntil && _c.cleanupUntil > 0){
-      return { text: uiStaticIconHtml('cleaning',12) + ' 清理中 · 剩 ' + Math.max(0, Math.ceil((_c.cleanupUntil - _now) / 1000)) + ' s', color: '#a89a85' };
+      return { text: '清理中 · 剩 ' + Math.max(0, Math.ceil((_c.cleanupUntil - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     if(_now < _c.matureAt){
-      return { text: '<span style="display:inline-flex;width:12px;height:12px;vertical-align:middle">' + cropStageImgHtml(st.cropId,'sprout',12) + '</span> 生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' s', color: '#a89a85' };
+      return { text: '生長中 · 剩 ' + Math.max(0, Math.ceil((_c.matureAt - _now) / 1000)) + ' s', color: '#a89a85' };
     }
     const _rottenAt = _c.matureAt + _seed.rotMs;
-    if(_now < _rottenAt) return { text: uiCheckMark()+' 已成熟', color: '#4caf50' };
-    return { text: '<span style="display:inline-flex;width:12px;height:12px;vertical-align:middle">' + cropStageImgHtml(st.cropId,'rotten',12) + '</span> 已腐爛', color: '#e05252' };
+    if(_now < _rottenAt) return { text: '已成熟', color: '#4caf50' };
+    return { text: '已腐爛', color: '#e05252' };
   }
   const _st0 = _calcStatus();
   let body = '';
