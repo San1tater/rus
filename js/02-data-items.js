@@ -509,6 +509,27 @@ function itemDef(id){
   if(def)ALL_ITEMS[id]=def;
   return def||null;
 }
+/* 所有模式的物品顯示名唯一出口；戰鬥核心不依賴 UI 文件載入。 */
+const UI_ITEM_SHORT_NAMES={
+  asval:'AS VAL',maska:'Maska',balaclava:'Balaclava',gp7:'GP-7',ballglasses:'6B50',
+  defender2:'Defender 2',lowaz:'Lowa',ifak:'IFAK',salewa:'Salewa',surv12:'Surv12',ai2:'AI-2'
+};
+function uiItemDisplayName(id, def){
+  const _id = String(id || '').split('@')[0];
+  const d = def || (_id && typeof itemDef === 'function' ? itemDef(_id) : null);
+  if(_id.startsWith('mod_')&&typeof window.modPartDisplayName==='function')return window.modPartDisplayName(_id);
+  if(d&&d.named&&d.baseId){
+    const base=typeof itemDef==='function'?itemDef(d.baseId):null;
+    return uiItemDisplayName(d.baseId,base);
+  }
+  if(UI_ITEM_SHORT_NAMES[_id])return UI_ITEM_SHORT_NAMES[_id];
+  if(_id && typeof AMMO !== 'undefined' && AMMO[_id] && typeof ammoShortName==='function') return ammoShortName(_id, AMMO[_id]);
+  let name=(d&&d.name)||_id||'';
+  const simple=(typeof WEAPONS!=='undefined'&&WEAPONS[_id])||(typeof ARMOR!=='undefined'&&ARMOR[_id]);
+  if(simple)name=name.split(/\s+/)[0];
+  return name;
+}
+
 function resolveIconId(id){
   if(!id) return '';
   /* rev-fix-id-suffix: 清理误加的 .png 后缀（导出数据问题） */
@@ -655,8 +676,8 @@ function uiStatusDotHtml(tone,label){
   return '<span class="ui-status-dot '+kind+'" title="'+escapeHtml(label||'')+'" aria-label="'+escapeHtml(label||'')+'"></span>';
 }
 window.uiStatusDotHtml=uiStatusDotHtml;
-/* 完成、已擁有與目前選中共用同一張 PNG 對號，不混用 emoji、文字或狀態點。 */
-function uiCheckMark(size){return uiStaticIconHtml('check',size||14);}
+/* 完成、已擁有與目前選中都使用清晰的 selected PNG，不再退回舊深綠描邊版本。 */
+function uiCheckMark(size){return uiStaticIconHtml('check-selected',size||14);}
 window.uiCheckMark=uiCheckMark;
 /* 圖標語義只有三類：itemIcon＝實物；equivalentIconHtml＝等值通貨；categoryIconHtml＝通用類別。
    類別不是商品入口，實物也不能因名稱相同而改走等值圖。 */

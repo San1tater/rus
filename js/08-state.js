@@ -352,16 +352,17 @@ window.getActiveRegions = function(){
 
 /* 存檔只保留世界資料；掩體槽位、彈道代理等運行期側表不得進入 JSON 物件圖。 */
 const SAVE_TRANSIENT_KEYS = new Set(['wrap','canvas','sprite','_coverBinding','_coverTrial','_coverApproachTarget','_wpProxy','_combatSession']);
-function _saveCopy(value, path){
+function _saveCopy(value, path, isRoot){
   if(!value || typeof value!=='object') return value;
   if(path.has(value)) return undefined;
   const out=Array.isArray(value)?[]:{};
   path.add(value);
   for(const key of Object.keys(value)){
-    if(SAVE_TRANSIENT_KEYS.has(key)) continue;
+    /* 本局探索只存在於目前頁面的運行狀態；冷啟動本來就會重篩地圖，不能寫入長期存檔。 */
+    if((isRoot&&key==='explore')||SAVE_TRANSIENT_KEYS.has(key)) continue;
     const item=value[key];
     if(typeof item==='function') continue;
-    const copy=_saveCopy(item,path);
+    const copy=_saveCopy(item,path,false);
     if(copy!==undefined) out[key]=copy;
   }
   path.delete(value);
@@ -376,8 +377,7 @@ function save(){
      順序：清自家舊版存檔鍵 → 無損合併批次 → 日誌上限 → 每步重試。 */
   function _put(){
     if(typeof window._captureSupportWorldState==='function')window._captureSupportWorldState();
-    const persistent=_saveCopy(state,new WeakSet());
-    /* 探索世界座標、路線、事件與資源後果屬於持續世界，必須保存。 */
+    const persistent=_saveCopy(state,new WeakSet(),true);
     localStorage.setItem(SAVE_KEY, JSON.stringify(persistent));
   }
   let lastError=null;
@@ -529,8 +529,6 @@ function load(){
       if(!Array.isArray(srv.assignedPlots)) srv.assignedPlots = [];
       if(!Array.isArray(srv.talents)) srv.talents = [];
     }
-
-    if(!state.explore || typeof state.explore !== 'object') state.explore = {};
 
     if(!state.garage || typeof state.garage !== 'object') state.garage = {};
     if(!Array.isArray(state.garage.ownedVehicles)) state.garage.ownedVehicles = ['btr80'];
@@ -843,15 +841,10 @@ function _sanitizeState(){
     }
   }
 
-  /* 3. explore region */
-  if(state.explore && typeof state.explore === 'object'){
-    for(const k in state.explore){
-      const r = k.split('#')[0];
-      if(typeof REGIONS !== 'undefined' && !REGIONS[r]){
-        removed.push('explore.' + k);
-        delete state.explore[k];
-      }
-    }
+  /* 3. 本局探索不是長期資料；由本地地圖資源重新生成，不保留舊世界鏡像。 */
+  if(state.explore !== undefined){
+    delete state.explore;
+    removed.push('explore');
   }
 
   /* 4. ammoOrder */

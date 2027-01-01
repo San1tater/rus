@@ -107,14 +107,7 @@ function _gardenFarmExecute(srv, task, t, actor, isOffline){
     if(t < c.matureAt) return { ok: false };
     const rottenAt = c.matureAt + seed.rotMs;
     if(t >= rottenAt) return { ok: false };
-    const mult = RARITY_MULT[c.rarity] || 1;
-    const _fB = 1 + ((srv.lv || 1) - 1) * 0.05;
-    const _foB = 1 + gardenGetForemanBonus();
-    const _jitter = isOffline ? 1 : (0.8 + Math.random() * 0.4);
-    let count = Math.max(1, Math.round(seed.baseYield * mult * _fB * _foB * _jitter));
-    if(plot.fertilized && t < (plot.fertExpireAt || 0)){ count = Math.round(count * 1.3); }
-    const _sbH = _getSoilBonus(plot.type);
-    count = Math.max(1, Math.round(count * (1 + _sbH.yield)));
+    const count = _gardenHarvestCount(plot,srv,isOffline,t);
     plot.fertilized = false; plot.fertExpireAt = 0;
     gardenStorageAdd(seed.cropId, c.rarity, count);
     plot.crop = null;

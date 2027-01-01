@@ -51,7 +51,8 @@
      price     : 基礎價格（以食物計）
      cost      : 額外需要的特定資源（更苛刻的兌換條件，可與 price 並存）
      limit     : 限時限量（每次補貨的件數上限）
-     rarity    : 商品稀有度（受等級解鎖限制）
+     rarity    : 商品顯示／補貨檔位（受等級解鎖限制）
+     minLv     : 單品的實際商人解鎖等級；與玩法強度無關
      blind     : 盲盒包（便宜，隨機內容）
      modPart   : 改装配件 id（解鎖後工作台可用） */
   var ITEMS = [];
@@ -66,6 +67,7 @@
 
   function canBuy(item, lv) {
     if (!item) return false;
+    if (item.minLv && lv < item.minLv) return false;
     if (item.rarity && !LEVEL.canSellRarity(lv, item.rarity)) return false;
     return true;
   }
@@ -98,7 +100,7 @@
     var maxTier = unlocked.length - 1;
     var out = [];
     var pool = (catalog || []).filter(function (it) {
-      return it && it.rarity && unlocked.indexOf(it.rarity) >= 0;
+      return it && it.rarity && canBuy(it,lv);
     });
     if (!pool.length) return out;
     var n = 1 + Math.floor(rand() * 3);

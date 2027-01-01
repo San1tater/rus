@@ -743,8 +743,8 @@ function _gardenRaidShowBattle(guards, enemies, region){
       onUnitDown:function(target,attacker,event){
         if(target.isGuard){
           if(window._raidActiveBattleEntry){
-            const weapon=event.weapon&&event.weapon.def?event.weapon.def.name:'武器';
-            const html='<b class="r-'+(target.srv&&target.srv.rarity||'一般')+'">'+target.name+'</b> 被 '+attacker.name+' 用 '+weapon+' <span class="lose">擊倒</span>';
+            const weapon=event.weapon?'<span class="'+rarityClass(event.weapon.rarity||'一般')+'">'+escapeHtml(uiItemDisplayName(event.weapon.id,event.weapon.def)||'武器')+'</span>':'武器';
+            const html='<b class="'+rarityClass(target.srv&&target.srv.rarity||'一般')+'">'+escapeHtml(target.name)+'</b> 被 '+escapeHtml(attacker.name)+' 用 '+weapon+' <span class="lose">擊倒</span>';
             window._raidActiveBattleEntry.kills.push({t:Date.now(),html:html});
             if(typeof _gardenRefreshBattleLogNow==='function')_gardenRefreshBattleLogNow();
           }
@@ -752,9 +752,9 @@ function _gardenRaidShowBattle(guards, enemies, region){
         }
         corpses.push({x:target.x,y:target.screenY,id:target.id,animStart:Date.now(),fadeStartAt:0,fadeDuration:1000,unit:target});
         if(window._raidActiveBattleEntry){
-          const from = '<span class="r-'+((attacker.srv&&attacker.srv.rarity)||'一般')+'">'+attacker.name+'</span>';
-          const weapon = event.weapon && event.weapon.def ? event.weapon.def.name : '武器';
-          const html = from+' 用 '+weapon+' 擊殺 <b class="r-'+(target.rarity||'一般')+'">'+target.name+'</b>';
+          const from = '<span class="'+rarityClass((attacker.srv&&attacker.srv.rarity)||'一般')+'">'+escapeHtml(attacker.name)+'</span>';
+          const weapon = event.weapon?'<span class="'+rarityClass(event.weapon.rarity||'一般')+'">'+escapeHtml(uiItemDisplayName(event.weapon.id,event.weapon.def)||'武器')+'</span>':'武器';
+          const html = from+' 用 '+weapon+' 擊殺 <b class="'+rarityClass(target.rarity||'一般')+'">'+escapeHtml(target.name)+'</b>';
           window._raidActiveBattleEntry.kills.push({t:Date.now(),html:html});
           if(typeof window._gardenTrimBattleEntryLog==='function')window._gardenTrimBattleEntryLog(window._raidActiveBattleEntry);
           if(typeof _gardenRefreshBattleLogNow==='function')_gardenRefreshBattleLogNow();

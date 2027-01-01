@@ -61,13 +61,14 @@ var GARDEN_PLOT_TYPES = {
   compost: { name: '堆肥區', desc: '轉化腐爛食物', bg: 'compost_bg' },
   fridge:  { name: '保鮮櫃', desc: '作物保鮮 24h → 48h', bg: 'fridge_bg' },
   distillery: { name: '蒸餾室', icon: itemIcon('liquor',16), desc: '作物釀成私酒', bg: 'distillery_bg' },
-  black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長 <span style="color:#4caf50">↑10%</span> ｜ 產量 <span style="color:#4caf50">↑30%</span>' },
-  red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長 <span style="color:#e05252">↓25%</span> ｜ 產量 <span style="color:#4caf50">↑60%</span>' }
+  black_soil: { name: '黑土', imgIcon: 'black_soil', special: true, desc: '生長 <span style="color:#4caf50">↑20%</span> ｜ 產量 <span style="color:#4caf50">↑20%</span>' },
+  red_soil:   { name: '紅土', imgIcon: 'red_soil',   special: true, desc: '生長週期不變 ｜ 產量 <span style="color:#4caf50">↑50%</span>' }
 };
 var SPECIAL_SOIL_BONUS = {
   soil:       { grow: 0,     yield: 0 },
-  black_soil: { grow: 0.10,  yield: 0.30 },
-  red_soil:   { grow: -0.25, yield: 0.60 }
+  /* 平級策略：黑土 1.2 / 0.8，紅土 1.5 / 1.0，理論單位時間產出同為 1.5 倍。 */
+  black_soil: { grow: 0.20,  yield: 0.20 },
+  red_soil:   { grow: 0, yield: 0.50 }
 };
 function _isSoilType(t){ return t === 'soil' || t === 'black_soil' || t === 'red_soil'; }
 function _getSoilBonus(t){ return SPECIAL_SOIL_BONUS[t] || SPECIAL_SOIL_BONUS.soil; }
@@ -127,8 +128,9 @@ const MERCHANT_TRADE_ITEMS = [
     { id: 'seed_legend',  name: '傳奇種子包', desc: '傳奇種子×1', price: 1000, rarity: '傳奇', stackable: true, seedPack:{ rarity:'傳奇', count:1 } }
   ]},
   { category: '特殊地塊', items: [
-    { id: 'black_soil', name: '黑土地', desc: GARDEN_PLOT_TYPES.black_soil.desc, price: 10000, rarity: '傳奇', imgIcon: 'black_soil', oneTime: true },
-    { id: 'red_soil',   name: '紅土地', desc: GARDEN_PLOT_TYPES.red_soil.desc, price: 30000, rarity: '傳奇', imgIcon: 'red_soil',   oneTime: true }
+    /* 同價、同顯示檔位；解鎖時間不同，玩法強度不是上下級。 */
+    { id: 'black_soil', name: '黑土地', desc: GARDEN_PLOT_TYPES.black_soil.desc, price: 15000, rarity: '精品', minLv:31, imgIcon: 'black_soil', oneTime: true },
+    { id: 'red_soil',   name: '紅土地', desc: GARDEN_PLOT_TYPES.red_soil.desc, price: 15000, rarity: '精品', minLv:41, imgIcon: 'red_soil',   oneTime: true }
   ]},
   { category: '彈藥', items: [
     { id: 'ammo_supply_worn',    name: '破舊彈藥包', desc: '破舊彈藥×20', price: 30,  rarity: '破舊', imgIcon: 'ammo_pack', stackable: true, ammoPack:{ rarity:'破舊', count:20 } },

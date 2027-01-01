@@ -31,7 +31,7 @@
       const player=new Map(),squad=new Map();
       for(const a of actorsOf(b)){
         if(a.hp<=0)continue;
-        const dist=Math.abs(a.worldX-px);
+        const dist=_unitDistance(a,b);
         if(b.sweep||((a.routeId||'main')===pr&&dist<=window.getEntityDetectableR(a))){
           a._seenByPlayer=true;
           player.set(a.id,{target:a,routeId:a.routeId||'main',x:a.worldX,z:a.worldZ||0,seenAt:now,sourceId:'player'});
@@ -41,7 +41,7 @@
         }
       }
       if(!b.sweep){
-        const scout=actorsOf(b).find(function(a){return a.hp>0&&a._behavior.recon&&Math.abs(a.worldX-px)<=b.engagedRange;});
+        const scout=actorsOf(b).find(function(a){return a.hp>0&&a._behavior.recon&&_unitDistance(a,b)<=b.engagedRange;});
         s.sharedPlayerSeen=!!scout;
         if(scout){
           for(const a of actorsOf(b)){
@@ -97,7 +97,7 @@
       b.aimSource='auto';
     }
     const a=Contacts.targets(b).slice().sort(function(x,y){
-      return Math.abs(x.worldX-b.playerWorldX)-Math.abs(y.worldX-b.playerWorldX);
+      return _unitDistance(x,b)-_unitDistance(y,b);
     })[0]||null;
     s.selectedId=a?a.id:null;
     return a;
@@ -247,7 +247,7 @@
         if(!battle || !squadOf(battle)) return;
         e.preventDefault(); e.stopPropagation();
         const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
-        const list=Contacts.targets(battle).slice().sort(function(a,c){ return Math.abs(a.worldX-battle.playerWorldX)-Math.abs(c.worldX-battle.playerWorldX); });
+        const list=Contacts.targets(battle).slice().sort(function(a,c){ return _unitDistance(a,battle)-_unitDistance(c,battle); });
         for(const a of list){
           const hit=actorPointerRect(battle,a),rect=hit.aim;
           if(x<hit.x || x>hit.x+hit.w || y<hit.y || y>hit.y+hit.h) continue;
@@ -585,7 +585,7 @@
   window.isAimPartInRange=function(){
     if(typeof battle==='undefined'||!battle)return false;
     const a=selected(battle);if(!a||a.hp<=0)return false;
-    const dist=Math.abs(a.worldX-battle.playerWorldX);
+    const dist=_unitDistance(a,battle);
     const range=(battle.playerWeaponRangeM||30)+HUMAN_BOX.width/2;
     return dist<=range;
   };
@@ -674,14 +674,14 @@
     const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
     const a=selected(battle);if(!a)return;
     ctx.save();ctx.globalAlpha=.48;drawActor(ctx,battle,a,true);ctx.restore();
-    const lbl=document.getElementById('boss-ghost-lbl');if(lbl)lbl.textContent='虛影 · '+window._fmtDistN(Math.abs(a.worldX-battle.playerWorldX))+'m · '+a.name;
+    const lbl=document.getElementById('boss-ghost-lbl');if(lbl)lbl.textContent='虛影 · '+window._fmtDistN(_unitDistance(a,battle))+'m · '+a.name;
   };
   window._bossOffscreenUpdate=function(){
     if(!battle||!squadOf(battle))return;
     const m=window._bossOffscreenMount();if(!m)return;
     const a=selected(battle);
     if(!a){m.bub.classList.remove('on');m.gh.classList.remove('on');return;}
-    const dist=Math.abs(a.worldX-battle.playerWorldX),off=battle.bx>1.02||battle.bx<-.02;
+    const dist=_unitDistance(a,battle),off=battle.bx>1.02||battle.bx<-.02;
     const show=off&&dist<=a.detectableR&&!battle.settling&&battle.active;
     m.bub.classList.toggle('on',show);if(!show)battle.ghostOpen=false;
     m.bub.classList.toggle('open',!!battle.ghostOpen);
@@ -852,7 +852,7 @@
   /* ===== 敵方實彈 → 玩家 ===== */
   function squadEnemyFire(a,now){
     const b=battle;if(!b||!squadOf(b))return;
-    const c=b._squad.combat,p=c.allies[0],dist=Math.abs(a.worldX-p.worldX);
+    const c=b._squad.combat,p=c.allies[0],dist=_unitDistance(a,p);
     const range=_eRange(a);
     const contact=Contacts.squadContact(b,a);
     if(contact)window._unitSetAttackTarget(a,p);
@@ -870,7 +870,7 @@
     if(fire.melee){
       a._fireAnimName='attack_melee';a._fireAnimStart=now;a._fireAnimUntil=now+571;a._nextFireAt=now+Math.max(500,60000/(wd.rpm||120));
       setTimeout(function(){
-        if(!battle||battle.settling||a.hp<=0||p.hp<=0||Math.abs(a.worldX-p.worldX)>_eRange(a))return;
+        if(!battle||battle.settling||a.hp<=0||p.hp<=0||_unitDistance(a,p)>_eRange(a))return;
         const ms=window._meleeStrike(a.worldX,p,{weaponId:w.id,weaponType:'近戰',hr:Math.round(a._behavior.hitBase*100),range:_eRange(a)});if(!ms)return;
         const prev=window._hitCtx;window._hitCtx={target:p,attacker:a,part:ms.part,x:ms.x,y:ms.y,z:ms.z,isDirect:true,melee:true};
         try{const r=_resolveSingleAttack({ammoId:null,ammoRarity:'一般',weaponRarity:a.rarity,penMM:wd.penMM||3,fallbackDmg:wd.dmg||25},p,{part:ms.part});p.hp=Math.max(0,p.hp-r.hpLost);p.armor=Math.max(0,p.armor-r.armorLost);spawnHitFx('player',0,'-'+r.totalShown,r.crit?'crit':'',battle.px,battle.py);window._bossHurtPlayer(battle,500);c._hurtUntil=battle._hurtUntil;if(p.hp<=0)endBattle(false);}finally{window._hitCtx=prev;}

@@ -119,7 +119,10 @@
   }
   /* 只顯示「當前等級可售」的檔位；未解鎖的不顯示。 */
   function sellableTiers() { return levelTiers(); }
-  function unlocked(it) { return sellableTiers().indexOf(rarityOf(it)) >= 0; }
+  function unlocked(it) {
+    const MS=G.MerchantShop;
+    return MS&&typeof MS.canBuy==='function'?MS.canBuy(it,level()):sellableTiers().indexOf(rarityOf(it))>=0&&level()>=(it.minLv||1);
+  }
 
   /* ── 通貨：私酒／彈藥以「一般稀有度＝1」計等值；入庫媒介與估值分開 ── */
   function _currencyPhysicalValue(cur) {

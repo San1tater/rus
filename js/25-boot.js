@@ -350,7 +350,6 @@ function _persistPageExit(){
     window._backgroundSimulationWorker.terminate();
     window._backgroundSimulationWorker = null;
   }
-  if(window._syncExploreWorld)window._syncExploreWorld();
   save();
 }
 window.addEventListener('beforeunload',_persistPageExit);
@@ -387,7 +386,7 @@ async function init(){
   /* 冷啟動是全新的本局探索：生命／護甲恢復，舊本局世界不帶入。
      地區與路線都從目前已選地圖池重新隨機；庫存、解鎖與其他長期狀態不變。 */
   restoreFreshPlayer();
-  state.explore={};
+  delete state.explore;
   refreshPlayerStats();
   const _pool = (typeof getActiveRegions==='function')?getActiveRegions():['廢棄工廠'];
   const _freshPool=_pool.length?_pool:['廢棄工廠'];
@@ -738,7 +737,15 @@ function _offlineApplyEquivalent(plan,seconds,worldNow){
   const actual=armorLoss+hpLoss;
   attacker.dmgDone=(attacker.dmgDone||0)+actual;attacker.hpDone=(attacker.hpDone||0)+hpLoss;attacker.armorDone=(attacker.armorDone||0)+armorLoss;
   if(attacker.isGuard&&attacker._activeOption){const o=attacker._activeOption;o.dmgDone=(o.dmgDone||0)+actual;o.hpDone=(o.hpDone||0)+hpLoss;o.armorDone=(o.armorDone||0)+armorLoss;o.hits=(o.hits||0)+Math.round(used*plan.hitPerShot);}
-  if(target.hp<=0){target.alive=false;if(target.isGuard&&target.srv){target.srv.hp=0;target.srv.injuredUntil=worldNow+seconds*1000+4*3600000;target.srv._injuredDown=true;}}
+  if(target.hp<=0){
+    target.alive=false;
+    if(target.isGuard&&target.srv){target.srv.hp=0;target.srv.injuredUntil=worldNow+seconds*1000+4*3600000;target.srv._injuredDown=true;}
+    if(target.isSupport&&target.support){
+      target.support.hp=0;
+      _markVehicleDestroyedAt(target.vehicleId,worldNow+seconds*1000);
+      _finishOfflineSupport();
+    }
+  }
   if(attacker.isSupport&&target.hp<=0&&!target._offlineSupportKillCounted){target._offlineSupportKillCounted=true;attacker.support.killCount=(attacker.support.killCount||0)+1;attacker.support.kills=attacker.support.kills||{};attacker.support.kills[target.eid||target.id]=(attacker.support.kills[target.eid||target.id]||0)+1;}
   return actual;
 }
@@ -752,7 +759,7 @@ function _offlineCombatEquivalent(ev,budgetMs,ex,worldNow,providedAllies){
   const cycleLimit=initialEnemies.length+allies.length+16;
   function plansFor(units,targets,preferPlayer){
     const out=[];for(const a of units){if(!a||a.hp<=0||a._retreating)continue;const alive=targets.filter(t=>t&&t.hp>0&&!t._retreating);if(!alive.length)continue;
-      alive.sort(function(x,y){return Math.abs(x.worldX-a.worldX)-Math.abs(y.worldX-a.worldX);});const target=preferPlayer&&alive.find(t=>t.isPlayer)||alive[0],p=_offlineCombatProfile(a,target,worldNow+elapsed*1000);if(p)out.push(p);}return out;
+      alive.sort(function(x,y){return _unitDistance(x,a)-_unitDistance(y,a);});const target=preferPlayer&&alive.find(t=>t.isPlayer)||alive[0],p=_offlineCombatProfile(a,target,worldNow+elapsed*1000);if(p)out.push(p);}return out;
   }
   /* 每次只求下一個擊倒／支援結束事件；目標倒下後才重算距離與選靶。 */
   while(elapsed<budgetSec){
@@ -898,7 +905,6 @@ function _offlineExploreSettle(now,baseTime){
   }
   const items=Object.keys(allLoot).map(function(k){return allLoot[k];}),exp=wins*3;
   if(exp>0)addExp(exp);
-  _syncExploreWorld();
   return{region:region,elapsedMs:cursor-baseTime,requestedMs:requestedMs,simulatedMs:cursor-baseTime,uncappedEvents:processedEvents,cappedByTime:false,cappedByEvents:false,totalDist:Math.max(0,Math.round(ex.worldX-startX)),totalEvents:processedEvents,plannedEvents:processedEvents,wins:wins,losses:losses,unresolved:unresolved,searchCount:searchCount,stealthCount:stealthCount,emptyCount:emptyCount,healCount:healCount,healAmount:healAmount,healingPending:healingPending,items:items,exp:exp,servant:servant,servants:servants,seals:seals};
 }
 

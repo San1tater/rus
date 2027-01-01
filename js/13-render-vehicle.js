@@ -1494,9 +1494,8 @@ const BTRSupport = {
     const _toVehicle = function(c){
       c.sceneType = 'vehicle';
       const _wz = (typeof BTRSupport.vehicleWorldZ === 'number') ? BTRSupport.vehicleWorldZ : 0;
-      const _zo = (typeof BTRSupport._vehicleZOrigin === 'number') ? BTRSupport._vehicleZOrigin : _wz;
       c.allies = [{ isVehicle:true, vehicleId:_vid, hp:_vh, maxHp:_vh, armorGrid:[30,20,15], armorLevel:5,
-        worldX:_leadWX(c), worldZ:_wz, _ballisticZ:_wz - _zo, _vz:0 }];
+        worldX:_leadWX(c), worldZ:_wz, _vz:0 }];
       /* rev-refund-mag: 上車前已裝填的彈匣退回庫存，不憑空消失 */
 if(c._playerMag && c._playerMag.inMag > 0 && c._playerMag.ammoRef && typeof invAdd === 'function'){
 invAdd(c._playerMag.ammoRef.id, c._playerMag.ammoRef.rarity || '一般', c._playerMag.inMag);
@@ -1530,8 +1529,9 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
   },
 
   _updateSupport(phaseT, now){
-    this.shakeX = Math.sin(now / 40) * 1.5;
-    this.shakeY = Math.cos(now / 55) * 1.2;
+    /* 車體反應跟隨累積世界位移；不以時間正弦製造水平往返或停車假晃動。 */
+    this.shakeX = 0;
+    this.shakeY = Math.cos(this._driveAnimTime || 0) * 1.2;
     this._fireReadyMuzzles(now);
   },
   _muzzleRangeM(m){
@@ -1546,7 +1546,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       for(const m of this.muzzles){
         const range = this._muzzleRangeM(m);
         const candidate = (typeof window._pickBTRTarget === 'function') ? window._pickBTRTarget(m.weaponId, m._syncGroup) : null;
-        if(!candidate || candidate.hp <= 0 || !window.canEngage(range, candidate, Math.abs(candidate.worldX - p.worldX))) continue;
+        if(!candidate || candidate.hp <= 0 || !window.canEngage(range, candidate, _unitDistance(candidate,p))) continue;
         if(candidate === previous){ retained = candidate; retainedRange = range; }
         if(!fallback){ fallback = candidate; fallbackRange = range; }
       }
@@ -1582,12 +1582,12 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       if(m._syncGroup === 'main'){
         if(_mainTarget && m._preselectedTarget !== _mainTarget && _p){
           const _rM = this._muzzleRangeM(m);
-          if(window.canEngage(_rM, _mainTarget, Math.abs(_mainTarget.worldX - _p.worldX))) m._preselectedTarget = _mainTarget;
+          if(window.canEngage(_rM, _mainTarget, _unitDistance(_mainTarget,_p))) m._preselectedTarget = _mainTarget;
         }
       } else {
         if(_mainTarget && _p){
           const _r = this._muzzleRangeM(m);
-          if(window.canEngage(_r, _mainTarget, Math.abs(_mainTarget.worldX - _p.worldX))){
+          if(window.canEngage(_r, _mainTarget, _unitDistance(_mainTarget,_p))){
             m._preselectedTarget = _mainTarget;
             continue;
           }
@@ -1598,15 +1598,18 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(const m of _ready){ this._fireMuzzle(m, now); }
   },
 
-  _kickCameraShake(weaponId, now){
+  _kickCameraShake(weaponId, now, muzzle){
     let amp = 0.85, duration = 120;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ amp = 2.2; duration = 260; }
     else if(weaponId === '2a70'){ amp = 2.0; duration = 250; }
     else if(weaponId === '2a28'){ amp = 1.8; duration = 240; }
     else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ amp = 1.45; duration = 190; }
     else if(weaponId === 'atgm'){ amp = 0.9; duration = 180; }
+    /* 反衝是開火當下的峰值，不從零淡入；方向只取決於實際炮口，不改世界座標。 */
+    const dirX = muzzle && Number.isFinite(muzzle.mx) ? muzzle.mx * 2 - 1 : 1;
+    const dirY = muzzle && Number.isFinite(muzzle.my) ? 0.5 - muzzle.my : -0.28;
     if(!this.cameraShakes) this.cameraShakes = [];
-    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp });
+    this.cameraShakes.push({ startTime:now, duration:duration, amp:amp, dirX:dirX, dirY:dirY });
     if(this.cameraShakes.length > 10) this.cameraShakes.splice(0, this.cameraShakes.length - 10);
   },
   _cameraShakeOffset(now){
@@ -1615,16 +1618,9 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     for(let i = 0; i < shakes.length; i++){
       const s = shakes[i], t = (now - s.startTime) / s.duration;
       if(t < 0 || t >= 1) continue;
-      if(t < 0.12){
-        const kick = t / 0.12;
-        x -= s.amp * kick;
-        y -= s.amp * 0.28 * kick;
-      } else {
-        const recovery = (t - 0.12) / 0.88;
-        const envelope = (1 - recovery) * (1 - recovery);
-        x -= s.amp * envelope * Math.cos(recovery * Math.PI * 3);
-        y -= s.amp * 0.28 * envelope * Math.cos(recovery * Math.PI * 4);
-      }
+      const envelope = (1 - t) * (1 - t);
+      x -= s.amp * s.dirX * envelope;
+      y -= s.amp * s.dirY * envelope;
       shakes[write++] = s;
     }
     shakes.length = write;
@@ -1651,14 +1647,16 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     /* 一次平移整個世界相機；所有世界物件保持相對位置，HUD 不動，世界座標不變。 */
     root.style.translate = offset.x.toFixed(2) + 'px ' + offset.y.toFixed(2) + 'px';
   },
-  _kickVehicleBody(weaponId, now){
-    /* 所有車載武器都可有鏡頭衝量；只有主炮才把逐發衝量傳給整個車體。 */
-    this._kickCameraShake(weaponId, now);
+  _kickVehicleBody(weaponId, now, muzzle){
+    /* 所有實際開火共用同一反衝入口；主炮與機槍只有量級差異，沒有第二套觸發流程。 */
+    this._kickCameraShake(weaponId, now, muzzle);
     const isMain = (weaponId === '2a46' || weaponId === '2a46m1' || weaponId === '2a70' || weaponId === '2a28');
-    if(!isMain) return;
-    let ratio = 0.014, duration = 520, minAmp = 2.4;
+    let ratio = 0.0018, duration = 110, minAmp = 0.45;
+    if(isMain){ ratio = 0.014; duration = 520; minAmp = 2.4; }
     if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
     else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
+    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ ratio = 0.004; duration = 180; minAmp = 0.9; }
+    else if(weaponId === 'atgm'){ ratio = 0; duration = 1; minAmp = 0; }
     const ampX = Math.max(minAmp, this.targetW * ratio);
     if(!this.fireShakes) this.fireShakes = [];
     this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * 0.46 });
@@ -1724,7 +1722,7 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
       return;
     }
     m.lastFireAt = now;
-    this._kickVehicleBody(m.weaponId, now);
+    this._kickVehicleBody(m.weaponId, now, m);
     const ann = VEHICLE_ANNOTATIONS[this.vehicleId];
     const fireShake = this._fireShakeOffset(now);
     const basePx = _vehicleScreenX(this) * this.width + (this.shakeX || 0) + fireShake.x;
@@ -2084,7 +2082,6 @@ if(!this.erasedMissileImgs) this.erasedMissileImgs = [];
       const _targetZ = window._combat.allies[0];
       _targetZ.worldZ = this.vehicleWorldZ;
       _targetZ._vz = this._vehicleVz;
-      _targetZ._ballisticZ = this.vehicleWorldZ - this._vehicleZOrigin;
     }
     if(this._lastAnimWorldX == null){ this._lastAnimWorldX = this.vehicleWorldX; this._lastAnimWorldZ = this.vehicleWorldZ; }
     const _animDX = this.vehicleWorldX - this._lastAnimWorldX;

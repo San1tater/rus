@@ -151,14 +151,14 @@ window._ensureWorldEnemyPosition = function(enemy,ev,index){
    （ENEMY_DETECTABLE_R：稀有度越高越難被發現，精品 90m、傳奇 45m），
    不再被玩家自身的隱蔽半徑截短 —— 玩家穿傳奇面罩時原本會把 90m 的敵人壓到 40m 才出現氣泡。
    交火（可射擊／可接戰）仍由 canEngage 與武器射程把關，發現與交火是兩件事。 */
-var _spottedCache = { ex: null, px: NaN, t: 0, list: [] };
+var _spottedCache = { ex: null, px: NaN, pz: NaN, t: 0, list: [] };
 window._collectSpottedEnemies = function(ex, px){
   var out = [];
   if(!ex || !Array.isArray(ex.nodes)) return out;
-  var base = (typeof px === 'number' && isFinite(px)) ? px : ex.worldX;
+  var base = (typeof px === 'number' && isFinite(px)) ? px : ex.worldX, observerZ = _unitWorldZ(ex);
   /* 每幀都掃整張地圖太浪費：位移小於 0.5m 或 250ms 內直接沿用上一次結果。 */
   var _now = _simNow();
-  if(_spottedCache.ex === ex && Math.abs(base - _spottedCache.px) < 0.5 && (_now - _spottedCache.t) < 250) return _spottedCache.list;
+  if(_spottedCache.ex === ex && Math.abs(base - _spottedCache.px) < 0.5 && Math.abs(observerZ - _spottedCache.pz) < 0.5 && (_now - _spottedCache.t) < 250) return _spottedCache.list;
   for(var i = 0; i < ex.nodes.length; i++){
     var node = ex.nodes[i];
     if(!node || !Array.isArray(node.events)) continue;
@@ -170,12 +170,12 @@ window._collectSpottedEnemies = function(ex, px){
         if(!enemy || enemy.hp <= 0) continue;
         window._ensureWorldEnemyPosition(enemy,ev,k);
         var R = window.getEntityDetectableR(enemy);
-        if(Math.abs(enemy.worldX - base) > R) continue;
+        if(_unitDistance(enemy,{worldX:base,worldZ:observerZ}) > R) continue;
         out.push(enemy);
       }
     }
   }
-  _spottedCache = { ex: ex, px: base, t: _now, list: out };
+  _spottedCache = { ex: ex, px: base, pz: observerZ, t: _now, list: out };
   return out;
 };
 
@@ -386,9 +386,10 @@ function _unitWorldX(unit){
 }
 function _unitWorldZ(unit){
   if(!unit)return 0;
-  if(typeof unit._ballisticZ==='number')return unit._ballisticZ;
+  /* worldZ 是唯一絕對深度；_ballisticZ 只作舊資料後備，不得覆蓋它。 */
   if(typeof unit.worldZ==='number')return unit.worldZ;
   if(typeof unit.playerWorldZ==='number')return unit.playerWorldZ;
+  if(typeof unit._ballisticZ==='number')return unit._ballisticZ;
   return unit.z||0;
 }
 window._unitDistance = function(a,b){
@@ -417,7 +418,7 @@ window._unitAutoAimPoint = function(unit,target,weaponId){
     var owner=unit.isPlayer?'player':(unit.isPassenger?'ally':'enemy');
     var solved=window._skillAimSolution(weaponId||null,null,target,unit,aimY,30,owner);if(solved&&typeof solved.aimY==='number')aimY=solved.aimY;
   }}catch(e){}
-  return{x:target.worldX,y:aimY,z:(typeof target._ballisticZ==='number'?target._ballisticZ:(typeof target.worldZ==='number'?target.worldZ:(target.z||0))),target:target};
+  return{x:target.worldX,y:aimY,z:_unitWorldZ(target),target:target};
 };
 function _unitPoseDead(unit){return !!(unit&&(unit.hp<=0||unit.playerHp<=0||unit.alive===false||unit._injuredDown||unit._deathStart||unit.animName==='dead'||unit.animName==='death'));}
 /* 重瞄起點只保存武器對準的基礎角度。後座是本次射擊的暫態偏移，
@@ -690,7 +691,7 @@ window._unitFaceTarget = function(unit, fallback){
       let best=null,bestDist=Infinity;
       for(const e of c.enemies){
         if(!e||e.hp<=0||typeof e.worldX!=='number')continue;
-        const d=Math.abs(e.worldX-(unit.worldX||0));
+        const d=_unitDistance(e,unit);
         if(d>window.getEntityDetectableR(e))continue;
         if(d<bestDist){best=e;bestDist=d;}
       }

@@ -248,28 +248,6 @@ function ammoShortName(id, def){
   }
   return t;
 }
-/* 統一顯示名稱：彈藥用簡稱，其他物品用單行型號；卡片、清單與詳情共用。 */
-/* 卡片與清單只顯示單行型號；內部改造 id、描述性別名不暴露給玩家。 */
-const UI_ITEM_SHORT_NAMES={
-  asval:'AS VAL',maska:'Maska',balaclava:'Balaclava',gp7:'GP-7',ballglasses:'6B50',
-  defender2:'Defender 2',lowaz:'Lowa',ifak:'IFAK',salewa:'Salewa',surv12:'Surv12',ai2:'AI-2'
-};
-function uiItemDisplayName(id, def){
-  const _id = String(id || '').split('@')[0];
-  const d = def || (_id && typeof itemDef === 'function' ? itemDef(_id) : null);
-  if(_id.startsWith('mod_')&&typeof window.modPartDisplayName==='function')return window.modPartDisplayName(_id);
-  /* 改造版本沿用基礎武器型號；紫色背景與圖片已表達改造與配件。 */
-  if(d&&d.named&&d.baseId){
-    const base=typeof itemDef==='function'?itemDef(d.baseId):null;
-    return uiItemDisplayName(d.baseId,base);
-  }
-  if(UI_ITEM_SHORT_NAMES[_id])return UI_ITEM_SHORT_NAMES[_id];
-  if(_id && typeof AMMO !== 'undefined' && AMMO[_id]) return ammoShortName(_id, AMMO[_id]);
-  let name=(d&&d.name)||_id||'';
-  const simple=(typeof WEAPONS!=='undefined'&&WEAPONS[_id])||(typeof ARMOR!=='undefined'&&ARMOR[_id]);
-  if(simple)name=name.split(/\s+/)[0];
-  return name;
-}
 /* 統一物品欄位：倉庫、配置、儲備、商人、詳情全部共用同一套欄位定義與詞彙。
    規則：
    · 彈藥的「傷害」一律顯示肉傷（對軟目標的毀傷），基礎傷害只存在於彈藥表本身；
@@ -754,6 +732,7 @@ function openSlotDetail(slot){
   const tidy = ft.querySelector('#m-tidy');
   if(tidy) tidy.onclick = function(){
     let rpt = '';
+    const beforeSaveBytes=(localStorage.getItem(SAVE_KEY)||'').length;
     if(typeof window._resetPuppetDerivedData === 'function'){
       window._resetPuppetDerivedData();
       rpt += '<div style="color:#e8a33d;font-weight:bold;font-size:12px;margin-bottom:6px">已重建人偶資料</div>';
@@ -762,7 +741,10 @@ function openSlotDetail(slot){
     const merged = consolidateInventoryDuplicates();
     const sync = _sanitizeState();
     const legacyCleared = _stripLegacyEmojiLogs();
-    save();
+    const saved=save(),afterSaveBytes=saved?(localStorage.getItem(SAVE_KEY)||'').length:beforeSaveBytes;
+    const reducedBytes=Math.max(0,beforeSaveBytes-afterSaveBytes);
+    if(saved&&reducedBytes>=1024)rpt+='<div style="color:#e8a33d;font-size:12px;margin-bottom:6px">存檔精簡 '+fmtNum(Math.round(reducedBytes/1024))+' KB</div>';
+    if(!saved)rpt+='<div class="empty-hint">存檔寫入失敗，本次整理尚未保存</div>';
     if(!rpt && !invalid.length && !merged.length && !sync.removed.length && !sync.fixed.length && !legacyCleared){
       rpt = '<div class="empty-hint">背包乾淨，無需整理</div>';
     } else {
@@ -1160,9 +1142,16 @@ function _normalizeLogItemNames(root){
   const ids=typeof ALL_ITEMS!=='undefined'?Object.keys(ALL_ITEMS):[];
   if(!_logItemNamePairs||_logItemNameSourceCount!==ids.length){
     _logItemNameSourceCount=ids.length;
-    _logItemNamePairs=ids.filter(function(id){return id.includes('_')&&uiItemDisplayName(id)!==id;})
-      .map(function(id){return[id,uiItemDisplayName(id)];})
-      .sort(function(a,b){return b[0].length-a[0].length;});
+    const seen=Object.create(null),pairs=[];
+    for(const id of ids){
+      const def=typeof itemDef==='function'?itemDef(id):null,display=uiItemDisplayName(id,def);
+      /* 舊日誌可能保存的是 def.name（含大寫改造名），不只是小寫物品 ID。 */
+      for(const alias of [id,def&&def.name]){
+        if(typeof alias!=='string'||!alias.includes('_')||alias===display||seen[alias])continue;
+        seen[alias]=true;pairs.push([alias,display]);
+      }
+    }
+    _logItemNamePairs=pairs.sort(function(a,b){return b[0].length-a[0].length;});
   }
   if(!_logItemNamePairs.length)return;
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];

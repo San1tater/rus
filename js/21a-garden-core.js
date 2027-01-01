@@ -55,11 +55,11 @@ function _applySpecialSoil(typeId){
 
 
 function _openApplySoilDialog(typeId){
-  const names = { black_soil: '黑土地', red_soil: '紅土地' };
   const ft = document.createElement('div');
   ft.className = 'modal-ft';
   ft.innerHTML = '<button class="btn primary" id="m-apply">立即套用</button><button class="btn ghost" id="m-later">稍後</button>';
-  openModal({ title: '套用特殊土地', body: '<div style="font-size:12px;line-height:1.6">購買成功！是否立即將所有土地改造為 <b style="color:#e8a33d">' + (names[typeId] || typeId) + '</b>？</div>', footer: ft });
+  const typeName = GARDEN_PLOT_TYPES[typeId] ? GARDEN_PLOT_TYPES[typeId].name : '土地';
+  openModal({ title: '套用特殊土地', body: '<div style="font-size:12px;line-height:1.6">購買成功！是否立即將所有土地改造為 <b style="color:#e8a33d">' + escapeHtml(typeName) + '</b>？</div>', footer: ft });
   ft.querySelector('#m-apply').onclick = function(){ _applySpecialSoil(typeId); closeModal(); };
   ft.querySelector('#m-later').onclick = closeModal;
 }
@@ -71,14 +71,16 @@ function _openApplySpecificSoilDialog(idx){
   if(!plot) return;
   const avail = _getAvailableSoilTypes(plot.type);
   if(!avail.length) return;
-  const names = { soil: '土地（預設）', black_soil: '黑土地', red_soil: '紅土地' };
   let body = '<div style="font-size:10px;color:#7a6f60;margin-bottom:8px">選擇要全局套用的土地類型（影響所有已種植的土地）。</div>';
   for(const t of avail){
+    const def = GARDEN_PLOT_TYPES[t];
+    if(!def) continue;
     body += uiItemRow({
       id:null, attrs:{'data-tid':t},
       iconHtml:_getPlotTypeIconHtml(t, 30),
-      nameHtml:escapeHtml(names[t] || t),
-      sub:escapeHtml(GARDEN_PLOT_TYPES[t] ? GARDEN_PLOT_TYPES[t].desc : '')
+      nameHtml:escapeHtml(def.name + (t === 'soil' ? '（預設）' : '')),
+      /* 土地描述是項目內部的可信格式內容；交給 subHtml，避免把標籤或實體碼顯示給玩家。 */
+      subHtml:def.desc || ''
     });
   }
   const bd = openModal({ title: '選擇土地類型', body: body });
@@ -456,7 +458,7 @@ function openGardenPlotPicker(idx, returnFn){
     row.className = 'item-row';
     row.setAttribute('data-type', key);
     const _iconHtml = _getPlotTypeIconHtml(key, 28);
-    row.innerHTML = uiItemRow({ id:null, nameHtml:escapeHtml(t.name), sub:escapeHtml(t.desc), iconHtml:'<span style="font-size:20px">' + _iconHtml + '</span>' });
+    row.innerHTML = uiItemRow({ id:null, nameHtml:escapeHtml(t.name), subHtml:t.desc || '', iconHtml:'<span style="font-size:20px">' + _iconHtml + '</span>' });
     body.appendChild(row);
   }
   const _pickerOnClose = (typeof returnFn === 'function') ? returnFn : closeModal;
@@ -1005,6 +1007,16 @@ function _gardenLog(text, cls, rarity, detail){
 }
 
 
+/* 手動與僕人收穫共用同一份土地／施肥／稀有度計算；人物加成只屬於實際工作的僕人。 */
+function _gardenHarvestCount(plot, srv, isOffline, now){
+  const c=plot&&plot.crop,seed=c&&SEEDS[c.seedId];if(!seed)return 0;
+  const rarityMult=RARITY_MULT[c.rarity]||1,workerMult=srv?1+((srv.lv||1)-1)*.05:1;
+  const foremanMult=srv?1+gardenGetForemanBonus():1,jitter=isOffline?1:(.8+Math.random()*.4);
+  let count=Math.max(1,Math.round(seed.baseYield*rarityMult*workerMult*foremanMult*jitter));
+  if(plot.fertilized&&now<(plot.fertExpireAt||0))count=Math.round(count*1.3);
+  const soil=_getSoilBonus(plot.type);return Math.max(1,Math.round(count*(1+soil.yield)));
+}
+
 function gardenHarvest(idx){
   try {
     const plots = _gardenGetPlots();
@@ -1017,12 +1029,7 @@ function gardenHarvest(idx){
     if(now < c.matureAt){ return; }
     const rottenAt = c.matureAt + seed.rotMs;
     if(now >= rottenAt){ return; }
-    const baseYield = seed.baseYield;
-    const mult = RARITY_MULT[c.rarity] || 1;
-    const expected = baseYield * mult;
-    const jitter = 0.8 + Math.random() * 0.4;
-    let count = Math.max(1, Math.round(expected * jitter));
-    if(plot.fertilized && now < (plot.fertExpireAt || 0)){ count = Math.round(count * 1.3); }
+    const count = _gardenHarvestCount(plot,null,false,now);
     plot.fertilized = false;
     plot.fertExpireAt = 0;
     gardenStorageAdd(seed.cropId, c.rarity, count);

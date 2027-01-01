@@ -263,8 +263,8 @@ window._getTargetBox = function(tgt){
     if(!(D > 0)) D = L;
   }
   return { L:L, H:H, D:D, yFoot:(typeof tgt.y === 'number' ? tgt.y : 0),
-    /* 未啟用機動時 _ballisticZ 為 0；一般步兵與舊資料也維持原基準。 */
-    zCenter:(typeof tgt._ballisticZ === 'number' && isFinite(tgt._ballisticZ)) ? tgt._ballisticZ : ((typeof tgt.worldZ === 'number' && isFinite(tgt.worldZ)) ? tgt.worldZ : 0) };
+    /* 絕對 worldZ 優先；舊資料的 _ballisticZ 只在沒有 worldZ 時後備。 */
+    zCenter:(typeof tgt.worldZ === 'number' && isFinite(tgt.worldZ)) ? tgt.worldZ : ((typeof tgt._ballisticZ === 'number' && isFinite(tgt._ballisticZ)) ? tgt._ballisticZ : 0) };
 };
 /* ===== rev-aim-model:start =====
    命中幾何分三層，不能再把全部誤差寫成每發獨立高斯：
@@ -538,7 +538,7 @@ var _twx = (typeof cfg.targetWorldX==='number') ? cfg.targetWorldX : (_t.worldX|
 var _tvx = (typeof cfg.targetVx==='number') ? cfg.targetVx : (_t._vx||0);
 var _ty  = (typeof cfg.targetY==='number') ? cfg.targetY : (_t.y||0);
 var _startZ = (typeof cfg.startZ==='number') ? cfg.startZ : 0;
-var _tz = (typeof cfg.targetWorldZ==='number') ? cfg.targetWorldZ : (typeof _t._ballisticZ==='number' ? _t._ballisticZ : ((typeof _t.worldZ==='number') ? _t.worldZ : 0));
+var _tz = (typeof cfg.targetWorldZ==='number') ? cfg.targetWorldZ : _unitWorldZ(_t);
 var _dist = Math.hypot(_twx-(cfg.startX||0),_tz-_startZ);
 var _aabb = window._getTargetAABB(_t);
 var _box  = window._getTargetBox(_t);
@@ -699,7 +699,7 @@ var _elapsed=(now-b.startTime)/1000;
 var _remain=Math.max(0, b.flightTimeSec-_elapsed);
 var _curVx=(typeof _t._vx==='number')?_t._vx:b.targetSnapshotVx;
 var _predictX=window._predictTargetPoint(_t.worldX,_curVx,_remain);
-var _curZ=(typeof _t._ballisticZ==='number')?_t._ballisticZ:((typeof _t.worldZ==='number')?_t.worldZ:(b.targetSnapshotZ||0));
+var _curZ=(typeof _t.worldZ==='number'||typeof _t.playerWorldZ==='number')?_unitWorldZ(_t):((typeof _t._ballisticZ==='number')?_t._ballisticZ:(b.targetSnapshotZ||0));
 var _curVz=(typeof _t._vz==='number')?_t._vz:(b.targetSnapshotVz||0);
 var _predictZ=window._predictTargetPoint(_curZ,_curVz,_remain);
 var _box=window._getTargetBox(_t)||b.targetBox;

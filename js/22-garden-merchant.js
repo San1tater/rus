@@ -676,6 +676,8 @@ function renderTradeContent(){
   html += '<div class="mrc-trade-grid">';
   for(const cat of MERCHANT_TRADE_ITEMS){
     for(const item of cat.items){
+      const merchantLv=window.merchantShopModel?window.merchantShopModel.level():1;
+      if(window.MerchantShop&&!window.MerchantShop.canBuy(item,merchantLv))continue;
       const sel = (window._tradeSelectedId === item.id) ? ' on' : '';
       const owned = _isTradeOwned(item);
       const ownedCls = owned ? ' owned' : '';
@@ -749,6 +751,8 @@ function buyTradeItem(itemId, qty){
   qty = qty || 1;
   const item = findTradeItem(itemId);
   if(!item) return;
+  const merchantLv=window.merchantShopModel?window.merchantShopModel.level():1;
+  if(window.MerchantShop&&!window.MerchantShop.canBuy(item,merchantLv))return;
   if(_isTradeOwned(item)) return;
   const g = _gardenMerchantInit();
   /* 等級折扣：價格以 MerchantShop.priceOf（含等級折扣）為準。 */

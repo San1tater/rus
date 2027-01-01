@@ -1821,7 +1821,7 @@ function _exploreMuzzleWorldFromN(unit,mz){
   const c=window._combat;if(!c||!unit||!mz)return null;
   const fx=document.getElementById('combat-overlay'),W=fx?_viewW(fx):400,H=fx?_viewH(fx):500,sm=c.sm||{screenRightWorld:2,bgPixelsPerMeter:H*.34};
   const cameraX=(!c.sweep&&window._explore&&window._explore.active&&typeof window._exploreViewX==='function')?window._exploreViewX():((c.allies[0]&&c.allies[0].worldX)||0);
-  const hr=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=sm.screenRightWorld||2,centerN=hr+(unit.worldX-cameraX)/srw*(1-hr),z=(typeof unit.worldZ==='number'?unit.worldZ:(unit._ballisticZ||0));
+  const hr=typeof EXPLORE_HERO_X_RATIO==='number'?EXPLORE_HERO_X_RATIO:.25,srw=sm.screenRightWorld||2,centerN=hr+(unit.worldX-cameraX)/srw*(1-hr),z=_unitWorldZ(unit);
   const ppm=sm.bgPixelsPerMeter||H*.34,ground=(window.SceneModel&&SceneModel.groundYRatio)?SceneModel.groundYRatio(z,.95,ppm,H):.95;
   return{x:unit.worldX+(mz.x-centerN)*srw/(1-hr),y:(ground-mz.y)*H/ppm,z:z};
 }
@@ -1945,7 +1945,7 @@ function _firePlayer(p, t, now, w){
       if(t.hp <= 0 && !t._meleeKillLogged){
         t._meleeKillLogged = true;
         const _en = (typeof ENEMIES !== 'undefined' && ENEMIES[t.eid]) ? ENEMIES[t.eid].name : t.eid;
-        const _wName = w.def ? w.def.name : (w.id || '武器');
+        const _wName = uiItemDisplayName(w.id,w.def) || '武器';
         const _wCls = (typeof rarityClass === 'function') ? rarityClass(w.rarity || '一般') : '';
         if(typeof pushLog === 'function'){
           pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (t.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
@@ -2039,7 +2039,7 @@ function _firePlayer(p, t, now, w){
         }
         if(tgt.hp <= 0){
           const _en = (typeof ENEMIES !== 'undefined' && ENEMIES[tgt.eid]) ? ENEMIES[tgt.eid].name : tgt.eid;
-          const _wName = (w && w.def) ? w.def.name : (w && w.id ? w.id : '武器');
+          const _wName = uiItemDisplayName(w && w.id,w && w.def) || '武器';
           const _wCls = (typeof rarityClass === 'function') ? rarityClass(w.rarity || '一般') : '';
           if(typeof pushLog === 'function'){
             pushLog('<span class="pl">玩家</span> 用 <span class="' + _wCls + '">' + _wName + '</span> 擊殺 <b class="r-' + (tgt.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
@@ -2268,7 +2268,7 @@ taken++;
         }
         if(tgt.hp <= 0){
           const eName = (typeof ENEMIES !== 'undefined' && ENEMIES[tgt.eid]) ? ENEMIES[tgt.eid].name : tgt.eid;
-          const _wName = (w && w.def) ? w.def.name : (w && w.id ? w.id : '武器');
+          const _wName = uiItemDisplayName(w && w.id,w && w.def) || '武器';
           const _wCls = (typeof rarityClass === 'function') ? rarityClass(w.rarity || '一般') : '';
           if(typeof pushLog === 'function'){
             const _aRar = (a.srv && a.srv.rarity) ? a.srv.rarity : '一般';
@@ -2514,7 +2514,7 @@ if(w){
           /* rev-crit-per-part: 暴擊改由 _vHitVehicle 逐部件擲，此處傳未加成 eff。 */
           if(typeof window._vHitVehicle === 'function'){
             const _eNameV2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
-            const _wNameV2 = (w && w.id && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
+            const _wNameV2 = uiItemDisplayName(w && w.id,(w && w.def) || (w && WEAPONS[w.id])) || '武器';
             const _wRarV2 = (w && w.rarity) || '一般';
             const _wCalMM2 = (typeof window._calToMM === 'function') ? window._calToMM(WEAPONS[w.id].cal) : 7.62;
             window._vHitVehicle(tgt, dmgE2, _penMME2, w.ammoId || 'unknown', _eNameV2, _wNameV2, _wRarV2, e.rarity || '一般', _spdE2, _wCalMM2,
@@ -2538,7 +2538,7 @@ if(w){
           _reportCombatOutcome(tgt, '-' + (rE2.hpLost + rE2.armorLost), rE2.crit ? 'crit' : '', { hitWorldX: hitX, hitWorldY: hitY, result:rE2 });
           if(tgt.hp <= 0 && !c._playerKiller){
             var _eNameK2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
-            var _wNameK2 = (w && w.id && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
+            var _wNameK2 = uiItemDisplayName(w && w.id,(w && w.def) || (w && WEAPONS[w.id])) || '武器';
             c._playerKiller = { name: _eNameK2, weapon: _wNameK2, wRarity: (w && w.rarity) || e.rarity || '一般', aRarity: e.rarity || '一般' };
           }
           if(tgt.hp <= 0){
@@ -2580,7 +2580,7 @@ if(w){
             if(typeof pushLog === 'function'){
               const _eNameCK2 = (typeof ENEMIES !== 'undefined' && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : e.eid;
               const _eClsCK2 = (typeof rarityClass === 'function') ? rarityClass(e.rarity || '一般') : '';
-              const _wNameCK2 = (w && w.id && WEAPONS[w.id]) ? WEAPONS[w.id].name : (w && w.id ? w.id : '武器');
+              const _wNameCK2 = uiItemDisplayName(w && w.id,(w && w.def) || (w && WEAPONS[w.id])) || '武器';
               const _wClsCK2 = (typeof rarityClass === 'function') ? rarityClass((w && w.rarity) || e.rarity || '一般') : '';
               const _sClsK2 = (typeof rarityClass === 'function') ? rarityClass(tgt.srv.rarity || '一般') : '';
               const _sNameK2 = (typeof servantLabel === 'function') ? servantLabel(tgt.srv) : '載員';
@@ -2665,7 +2665,7 @@ const dmgR2 = _aDefR2 ? Math.round(_aDefR2.dmg || 100) : (e.rpgDmg || 100);
 const penMMR2 = (typeof e.rpgPenMM === 'number' && e.rpgPenMM > 0) ? e.rpgPenMM : (_aDefR2 ? (_aDefR2.penMM || 0) : 600);
 const spdR2 = (_aDefR2 && _aDefR2.speed) ? _aDefR2.speed : window._rpg27Spd();
 const calR2 = (_aDefR2 && _aDefR2.caliberMM) ? _aDefR2.caliberMM : window._rpg27Cal();
-const _wNameR2 = (typeof WEAPONS !== 'undefined' && WEAPONS[_wIdR2] && WEAPONS[_wIdR2].name) ? WEAPONS[_wIdR2].name : 'RPG';
+const _wNameR2 = uiItemDisplayName(_wIdR2,typeof WEAPONS !== 'undefined'?WEAPONS[_wIdR2]:null) || 'RPG';
     const hrR2 = Math.round((e.hitBase || 0.6) * 100);
     window._weaponFire({
       owner: c,
@@ -3061,7 +3061,7 @@ function _resolveGrenadeOnEnemies(c, gDef, gRar, hitRate, wRarity, ownerInfo, on
       if(typeof pushLog === 'function'){
         const _oc = ownerInfo ? ownerInfo.cls : 'pl';
         const _on = ownerInfo ? ownerInfo.name : '玩家';
-        pushLog('<span class="' + _oc + '">' + _on + '</span> 用 <span class="' + _wCls + '">' + (gDef.name || '手榴彈') + '</span> 擊殺 <b class="r-' + (r.target.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
+        pushLog('<span class="' + _oc + '">' + _on + '</span> 用 <span class="' + _wCls + '">' + escapeHtml(uiItemDisplayName(gDef.id,gDef) || '手榴彈') + '</span> 擊殺 <b class="r-' + (r.target.rarity || '一般') + '">' + _en + '</b>', [], window._combatLogScene(c));
       }
       if(typeof onKill === 'function') onKill(r.target);
     }
@@ -3266,7 +3266,7 @@ function _enemyThrowGrenade(e, p, now, session){
             const _wClsGK = (typeof rarityClass === 'function') ? rarityClass(gRar || '一般') : '';
             const _sClsGK = (typeof rarityClass === 'function') ? rarityClass(r.target.srv.rarity || '一般') : '';
             const _sNameGK = (typeof servantLabel === 'function') ? servantLabel(r.target.srv) : '載員';
-            pushLog('<span class="' + _sClsGK + '">' + _sNameGK + '</span> 被 <span class="' + _eClsGK + '">' + _eNameGK + '</span> 用 <span class="' + _wClsGK + '">' + (gDef.name || '手榴彈') + '</span> <span class="lose">擊倒</span>', [], 'explore');
+            pushLog('<span class="' + _sClsGK + '">' + _sNameGK + '</span> 被 <span class="' + _eClsGK + '">' + _eNameGK + '</span> 用 <span class="' + _wClsGK + '">' + escapeHtml(uiItemDisplayName(gDef.id,gDef) || '手榴彈') + '</span> <span class="lose">擊倒</span>', [], 'explore');
           }
         }
         _reportCombatOutcome(r.target, '-' + shown, r.hpLost > 0 ? '' : 'armor', { result:r, fragment:true, explosive:true });
@@ -3944,7 +3944,7 @@ if(typeof window._applyWorldAnchor === 'function') window._applyWorldAnchor(c, s
 var eName = (typeof ENEMIES !== 'undefined' && e && ENEMIES[e.eid]) ? ENEMIES[e.eid].name : (e ? e.eid : '???');
 var _rpgLG = (typeof window._enemyRpgLoadout === 'function') ? window._enemyRpgLoadout(e) : null;
 var _wIdG = (_rpgLG && _rpgLG.w) || 'rpg18';
-var _wNameG = (typeof WEAPONS !== 'undefined' && WEAPONS[_wIdG] && WEAPONS[_wIdG].name) ? WEAPONS[_wIdG].name : 'RPG';
+var _wNameG = uiItemDisplayName(_wIdG,typeof WEAPONS !== 'undefined'?WEAPONS[_wIdG]:null) || 'RPG';
 var _crit = {
   rate: (typeof calcCritRate === 'function') ? calcCritRate(rarR, aRar) : 0.1,
   mult: (typeof calcCritMult === 'function') ? calcCritMult(rarR, aRar) : 1.5

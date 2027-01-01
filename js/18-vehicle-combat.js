@@ -327,9 +327,9 @@ function _p28PickDensest(tg, p){
     let sc = 1;
     for(let j = 0; j < tg.length; j++){
       if(i === j) continue;
-      if(Math.abs(tg[j].worldX - tg[i].worldX) <= 12) sc++;
+      if(_unitDistance(tg[j],tg[i]) <= 12) sc++;
     }
-    const dist = Math.abs(tg[i].worldX - p.worldX);
+    const dist = _unitDistance(tg[i],p);
     const score = sc * 1000 - dist;
     if(score > bestScore){ bestScore = score; best = tg[i]; }
   }
@@ -359,7 +359,7 @@ window._pickBTRTarget = function(wid, syncGroup){
 
   let tg = [];
   for(let a = 0; a < alive.length; a++){
-    if(window.canEngage(r, alive[a], Math.abs(alive[a].worldX - p.worldX))) tg.push(alive[a]);
+    if(window.canEngage(r, alive[a], _unitDistance(alive[a],p))) tg.push(alive[a]);
   }
   if(c.sweep&&typeof window._bossSweepFilterTargets==='function')tg=window._bossSweepFilterTargets(wid,tg);
   if(!tg.length) return null;
@@ -373,11 +373,11 @@ window._pickBTRTarget = function(wid, syncGroup){
     if(_st && _st.hp > 0 && tg.indexOf(_st) >= 0) return _st;
   }
 
-  const bd = function(x, y){ return Math.abs(x.worldX - p.worldX) - Math.abs(y.worldX - p.worldX); };
+  const bd = function(x, y){ return _unitDistance(x,p) - _unitDistance(y,p); };
   const isSplashWid = (wid === '2a70' || wid === '2a28' || wid === '2a46' || wid === '2a46m1');
 
   if(wid === 'atgm'){
-    tg.sort(function(a, b){ return Math.abs(b.worldX - p.worldX) - Math.abs(a.worldX - p.worldX); });
+    tg.sort(function(a, b){ return _unitDistance(b,p) - _unitDistance(a,p); });
     return tg[0];
   }
 
@@ -741,6 +741,7 @@ const _bulletRef = window._weaponFire({
       attacker: p,
       startX: _mzStartX,
       startY: _mzStartY,
+      startZ: _unitWorldZ(p),
       flightSpeed: _spd,
       hr: hr,
       /* 穿深必須跟著這一發實彈走，否則掩體會把車載武器誤當成 0mm。 */
@@ -1671,16 +1672,26 @@ window._vHitVehicle = function(veh, dmg, penMM, ammoId, attackerName, weaponName
 window._vEnsureDamage = _vEnsureDamage;
 window._vGetArmor = _vGetArmor;
 
-function _detonate(vid, veh, hitPart){
+/* 載具全毀的唯一狀態出口；線上實彈與等效結算共用，世界時點由呼叫場景提供。 */
+function _markVehicleDestroyedAt(vid, worldNow){
   const d = _vEnsureDamage(vid);
   d.destroyed = true;
   d.disabled = true;
-  d.repairUntil = window._worldTimestamp() + 8 * 3600 * 1000;
+  d.repairUntil = worldNow + 8 * 3600 * 1000;
   d.ammoRackDamage = _vAmmoRackMax();
   d.members.driver = 0;
   d.members.gunner = 0;
   d.members.commander = 0;
   d.members.player = 0;
+  if(state.vehicleAmmo && state.vehicleAmmo[vid]){
+    for(const wid in state.vehicleAmmo[vid]) state.vehicleAmmo[vid][wid].current = 0;
+  }
+  return d;
+}
+window._markVehicleDestroyedAt = _markVehicleDestroyedAt;
+
+function _detonate(vid, veh, hitPart){
+  const d = _markVehicleDestroyedAt(vid, window._worldTimestamp());
   /* [v236] 标记殉爆，供 onResolve 判断不覆盖失败 */
   if(window._combat) window._combat._detonated = true;
   /* rev-detonate-part: 標註穿透部位。hitPart 由呼叫端明確傳入 ——
@@ -1695,10 +1706,7 @@ function _detonate(vid, veh, hitPart){
   const _playerOnBoard180 = (typeof window._isPlayerMounted === 'function' ? window._isPlayerMounted() : false);
 
   if(!_playerOnBoard180){
-    /* [v180 F7] 玩家已下車：只摧毀載具（彈藥架歸零、部件全毀），不殺玩家和載員 */
-    if(state.vehicleAmmo && state.vehicleAmmo[vid]){
-      for(const _wid180 in state.vehicleAmmo[vid]) state.vehicleAmmo[vid][_wid180].current = 0;
-    }
+    /* 玩家已下車：共用全毀出口已處理載具與車載彈藥，不殺玩家和載員。 */
     if(typeof pushLog === 'function'){
       pushLog('<span class="run">' + _vNameOf(vid) + ' 彈藥架</span><span class="lose">殉爆</span>' + _pSufD + '（玩家已下車，無人員傷亡）', [], 'explore');
     }
@@ -1736,10 +1744,6 @@ if(_srvD){ _srvD.hp = 0; _srvD.injuredUntil = _now + 4 * 3600 * 1000; _srvD._inj
   const _ex = window._explore;
   if(_ex){ _ex.mode = 'dead'; _ex.deadUntil = _simNow() + 60000; _ex._currentSpeed = 0; _ex.combatEvent = null; }
   if(typeof window._playHeroDeath === 'function') window._playHeroDeath(); /* rev-fix-detonate-death */
-
-  if(state.vehicleAmmo && state.vehicleAmmo[vid]){
-    for(const wid in state.vehicleAmmo[vid]) state.vehicleAmmo[vid][wid].current = 0;
-  }
 
   if(typeof window._vDetonateFx === 'function') window._vDetonateFx(veh);
   if(typeof pushLog === 'function'){
@@ -1937,11 +1941,10 @@ c._forceLeaveAt = 0;
     c._playerReloadEnd = 0;
     c._fireAnim = null;
     c._playerAnimUntil = 0;
-    const _exWX = (window._explore && typeof window._explore.worldX === 'number') ? window._explore.worldX : 0;
     /* 下車不改變敵人的世界位置；左右兩側只保留玩家目前可發現的活敵。 */
     const _leaveDetectR = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
     c.enemies = c.enemies.filter(function(e){
-      return e.hp > 0 && isFinite(e.worldX) && Math.abs(e.worldX - _exWX) <= _leaveDetectR;
+      return e.hp > 0 && isFinite(e.worldX) && _unitDistance(e,c.allies[0]) <= _leaveDetectR;
     });
     /* [v178 R5] 缺陷A2/A3/A4+D：下車後清後方事件 + 復位 ex 狀態。
        引擎/履帶/駕駛員陣亡走 enterWreckMode → 本分支 → 3.5s 後 _finishWreck

@@ -287,33 +287,17 @@ function _appendExploreMap(ex){
   }
   for(const cover of m.covers||[]){if(typeof cover.worldX==='number')cover.worldX+=off;}
   ex.nodes=ex.nodes.concat(m.nodes);ex.covers=(ex.covers||[]).concat(m.covers||[]);ex.totalLen=off+(m.totalLen||0);
-  _syncExploreWorld();return true;
+  return true;
 }
 window._appendExploreMap=_appendExploreMap;
 
 function _ensureES(region, ri){
-  if(!state.explore) state.explore = {};
-  const k = region + '#' + ri;
-  let ex = state.explore[k];
+  /* 只復用目前頁面仍在運行的世界線；地圖定義由本地資源重新生成，不建立 state.explore 鏡像。 */
+  const current=window._explore;
   const revision = (window.STRATA && window.STRATA.ready() && window.STRATA.map()) ? window.STRATA.map().revision : null;
-  if(ex && revision && ex.mapRevision !== revision) ex = null;
-  if(!ex || !ex.nodes || !ex.nodes.length){
-    const m = _genMap(region, ri);
-    ex = { nodes: m.nodes, covers: m.covers, totalLen: m.totalLen, worldX: 0, routeIdx: ri, mapRevision: m.mapRevision };
-    state.explore[k] = ex;
-  }
-  /* 舊存檔事件補回地圖所屬區域，供地區掉落與載具信物判定使用。 */
-  if(ex && Array.isArray(ex.nodes)){
-    for(var _ni = 0; _ni < ex.nodes.length; _ni++){
-      var _nd = ex.nodes[_ni];
-      if(!_nd || !Array.isArray(_nd.events)) continue;
-      for(var _ei = 0; _ei < _nd.events.length; _ei++){
-        var _ev = _nd.events[_ei];
-        if(_ev && !_ev.region) _ev.region = _nd.region || region;
-      }
-    }
-  }
-  return ex;
+  if(current&&current.active&&current.region===region&&current.routeIdx===ri&&Array.isArray(current.nodes)&&current.nodes.length&&(!revision||current.mapRevision===revision))return current;
+  const m=_genMap(region,ri);
+  return{nodes:m.nodes,covers:m.covers,totalLen:m.totalLen,worldX:0,routeIdx:ri,mapRevision:m.mapRevision};
 }
 
 /* rev-fix-speed-unify: 速度計算底層共用 */
@@ -456,7 +440,7 @@ function _combatHasLiveContact(c){
   const playerRange = pw && pw.def && typeof _rangeOfWeaponDef === 'function' ? _rangeOfWeaponDef(pw.def) : 0;
   for(const enemy of c.enemies || []){
     if(!enemy || enemy.hp <= 0) continue;
-    const dist = Math.abs(enemy.worldX - p.worldX);
+    const dist = _unitDistance(enemy,p);
     if(playerRange > 0 && window.canEngage(playerRange,enemy,dist)) return true;
     const enemyRange = typeof _eRange === 'function' ? _eRange(enemy) : 0;
     if(enemyRange > 0 && window.canEngage(enemyRange,p,dist)) return true;
@@ -1375,7 +1359,7 @@ window._eventCombatContact = function(ev,ex,playerDetectR){
   for(let i=0;i<ev.content.length;i++){
     const en=ev.content[i];if(!en||en.hp<=0)continue;
     window._ensureWorldEnemyPosition(en,ev,i);
-    const d=Math.abs(en.worldX-ex.worldX);
+    const d=_unitDistance(en,ex);
     if(d<out.distance)out.distance=d;
     if(d<=playerDetectR)out.noticed=true;
     if(range>0&&window.canEngage(range,en,d))out.canPlayer=true;
@@ -1525,7 +1509,7 @@ grenades: passengerGrenadeRefs(p)
         /* rev-fix-concealment-not-fire: 開戰收集＝玩家當前能接戰的敵人（武器射程 ∧ 敵人自身可被發現半徑），
            或近到已經會注意到玩家的敵人。玩家隱蔽（面罩）只用於「敵人多近才發現玩家」，
            絕不反過來縮短玩家能開火的距離。 */
-        const _distC = Math.abs(_en.worldX - ex.worldX);
+        const _distC = _unitDistance(_en,ex);
         const _pdC = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR({isPlayer:true}) : 80;
         const _pwC = (typeof _getPW === 'function') ? _getPW() : null;
         const _pRangeC = (_pwC && _pwC.def && typeof _rangeOfWeaponDef === 'function') ? _rangeOfWeaponDef(_pwC.def) : 0;
@@ -1699,7 +1683,7 @@ function _tickAlliesPositions(now){
     for(let j = 0; j < c.enemies.length; j++){
       const e = c.enemies[j];
       if(e.hp <= 0) continue;
-      const dist = Math.abs(e.worldX - a.worldX);
+      const dist = _unitDistance(e,a);
       if(dist > _servantR) continue;
       if(dist < _nearestDist){ _nearestDist = dist; _nearest = e; }
     }
@@ -1739,7 +1723,7 @@ function _tickAlliesPositions(now){
       if(window.CoverSystem){
         const _detectable = c.enemies.filter(function(enemy){
           if(enemy.hp <= 0) return false;
-          const distance = Math.abs(enemy.worldX - a.worldX);
+          const distance = _unitDistance(enemy,a);
           const enemyRange = (typeof ENEMY_DETECTABLE_R !== 'undefined' && ENEMY_DETECTABLE_R[enemy.rarity]) ? ENEMY_DETECTABLE_R[enemy.rarity] : 225;
           return distance <= enemyRange;
         });
@@ -1843,7 +1827,7 @@ var _pH = _cH.allies[0];
 var _rH = (typeof window.getEntityDetectableR === 'function') ? window.getEntityDetectableR(_pH) : 80;
 for(var _eiH = 0; _eiH < _cH.enemies.length; _eiH++){
 var _enH = _cH.enemies[_eiH];
-if(_enH && _enH.hp > 0 && Math.abs(_enH.worldX - _pH.worldX) <= _rH && !(window.CoverSystem && window.CoverSystem.isInCover(_pH))){ _engageH = true; break; }
+if(_enH && _enH.hp > 0 && _unitDistance(_enH,_pH) <= _rH && !(window.CoverSystem && window.CoverSystem.isInCover(_pH))){ _engageH = true; break; }
 }
 }
 if(_hurtH || _engageH){
@@ -1937,7 +1921,7 @@ if(ph === 'wreck' && ex._lastBtrPhase !== 'wreck') _disembark();
       for(let _ei = 0; _ei < _c.enemies.length; _ei++){
         const _en = _c.enemies[_ei];
         if(_en.hp <= 0) continue;
-        if(Math.abs(_en.worldX - _p.worldX) <= _playerRH && !(window.CoverSystem && window.CoverSystem.isInCover(_p))){ _inEngageH = true; break; }
+        if(_unitDistance(_en,_p) <= _playerRH && !(window.CoverSystem && window.CoverSystem.isInCover(_p))){ _inEngageH = true; break; }
       }
     }
   }
@@ -2155,33 +2139,7 @@ const _relWXNC = _itNC.worldX - _slotTgtNC;
     window._renderExploreWorldEnemies();
     window._renderExploreEnemyIndicator();
   }
-  if(!ex._lastSaveAt || now - ex._lastSaveAt > 500){
-    ex._lastSaveAt = now;
-    _syncExploreWorld();
-  }
 }
-
-/* 探索是連續世界；不能只保存初始地圖與一個世界座標。 */
-function _syncExploreWorld(){
-  const ex=window._explore;
-  if(!ex||!ex.region||!Array.isArray(ex.nodes))return;
-  _pruneExploreHistory(ex);
-  const key=ex.region+'#'+ex.routeIdx;
-  if(!state.explore)state.explore={};
-  let saved=state.explore[key];
-  if(!saved){
-    saved={worldX:0,routeIdx:ex.routeIdx,mapRevision:ex.mapRevision};
-    state.explore[key]=saved;
-  }
-  saved.worldX=ex.worldX;
-  saved.nodes=ex.nodes;
-  saved.covers=ex.covers||[];
-  saved.totalLen=ex.totalLen;
-  saved.routeIdx=ex.routeIdx;
-  saved.mapRevision=ex.mapRevision;
-  saved.passengerSupportEnded=!!ex.passengerSupportEnded;
-}
-window._syncExploreWorld=_syncExploreWorld;
 
 /* ============== 進入地圖 ============== */
 function _startMap(region, ri){
@@ -2201,8 +2159,6 @@ function _startMap(region, ri){
   }else{
     const fresh=_genMap(region,ri);
     persisted={nodes:fresh.nodes,covers:fresh.covers||[],totalLen:fresh.totalLen,worldX:0,routeIdx:ri,mapRevision:fresh.mapRevision};
-    if(!state.explore)state.explore={};
-    state.explore[region+'#'+ri]=persisted;
   }
   ex.region = region;
   ex.routeIdx = ri;
