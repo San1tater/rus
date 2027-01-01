@@ -1648,15 +1648,13 @@ c._playerMag = { inMag:0, ammoRef:null, weaponId:null };
     root.style.translate = offset.x.toFixed(2) + 'px ' + offset.y.toFixed(2) + 'px';
   },
   _kickVehicleBody(weaponId, now, muzzle){
-    /* 所有實際開火共用同一反衝入口；主炮與機槍只有量級差異，沒有第二套觸發流程。 */
+    /* 鏡頭與車體是不同通道：同軸機槍只給鏡頭小幅反衝，主炮才傳到車體。 */
     this._kickCameraShake(weaponId, now, muzzle);
     const isMain = (weaponId === '2a46' || weaponId === '2a46m1' || weaponId === '2a70' || weaponId === '2a28');
-    let ratio = 0.0018, duration = 110, minAmp = 0.45;
-    if(isMain){ ratio = 0.014; duration = 520; minAmp = 2.4; }
+    if(!isMain) return;
+    let ratio = 0.014, duration = 520, minAmp = 2.4;
     if(weaponId === '2a46' || weaponId === '2a46m1'){ ratio = 0.018; duration = 620; minAmp = 3.2; }
     else if(weaponId === '2a70'){ ratio = 0.016; duration = 580; minAmp = 2.8; }
-    else if(weaponId === '2a42' || weaponId === '2a72' || weaponId === '2a72_fast'){ ratio = 0.004; duration = 180; minAmp = 0.9; }
-    else if(weaponId === 'atgm'){ ratio = 0; duration = 1; minAmp = 0; }
     const ampX = Math.max(minAmp, this.targetW * ratio);
     if(!this.fireShakes) this.fireShakes = [];
     this.fireShakes.push({ startTime:now, duration:duration, ampX:ampX, ampY:ampX * 0.46 });

@@ -841,11 +841,9 @@ function _sanitizeState(){
     }
   }
 
-  /* 3. 本局探索不是長期資料；由本地地圖資源重新生成，不保留舊世界鏡像。 */
-  if(state.explore !== undefined){
-    delete state.explore;
-    removed.push('explore');
-  }
+  /* 3. 本局探索不是長期資料；由本地地圖資源重新生成，不保留舊世界鏡像。
+     這是既定欄位退役，不是無效資料修復，不得混入 sanitize 異常警告。 */
+  if(state.explore !== undefined) delete state.explore;
 
   /* 4. ammoOrder */
   if(state.preferences && state.preferences.ammoOrder){
