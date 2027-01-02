@@ -81,9 +81,16 @@ function _skillFireGate(unit, cap, now){
  */
 function getUnitAnimState(unit, now){
   if(!unit) return { name: 'idle', startTime: now };
-  const moving = typeof unit._vx === 'number' && Math.abs(unit._vx) > 0.0001;
+  /* rev-fix-move-anim-travel: 移動量依專案自己的運動量定義（motionStep 的 travel）：
+     屏幕位移換算的公尺＋深度位移。垂直定位就是 z 軸映射，
+     純深度位移也是移動，必須播移動動畫。 */
+  const _travel = Math.hypot(
+    typeof unit._vx === 'number' ? unit._vx : 0,
+    typeof unit._vz === 'number' ? unit._vz : 0);
+  const moving = _travel > 0.0001;
   if(moving){
-    const moveName = unit._coverBinding && !unit._coverBinding.arrived ? 'run' : 'walk';
+    /* 走／跑的選擇：場面指定奔跑（撤退）時用 run，其餘沿用既有規則。 */
+    const moveName = (unit._runMode || (unit._coverBinding && !unit._coverBinding.arrived)) ? 'run' : 'walk';
     return updatePuppetMoveState(unit, moveName, now);
   }
   if(unit._hurtUntil && now < unit._hurtUntil){
@@ -1171,11 +1178,25 @@ function _updateEnemyVx(c, dt){
     for(var _i = 0; _i < c.enemies.length; _i++){
       var _e = c.enemies[_i];
       if(!_e) continue;
-      if(typeof _e._lastWorldX !== 'number'){ _e._lastWorldX = _e.worldX; _e._vx = 0; continue; }
+      if(typeof _e._lastWorldX !== 'number'){
+        _e._lastWorldX = _e.worldX;
+        _e._lastWorldZ = (typeof _e.worldZ === 'number') ? _e.worldZ : null;
+        _e._vx = 0; _e._vz = 0; continue;
+      }
       var _evx = (_e.worldX - _e._lastWorldX) / dt;
       if(!isFinite(_evx)) _evx = 0;
       _e._vx = _evx;
       _e._lastWorldX = _e.worldX;
+      /* rev-fix-move-anim-world: 深度速度與水平速度同一入口；
+         只有真的帶深度的敵人才有數值（載員／玩家的深度由各自的狀態機提供）。 */
+      var _evz = 0;
+      if(typeof _e.worldZ === 'number'){
+        var _lastZ = (typeof _e._lastWorldZ === 'number') ? _e._lastWorldZ : _e.worldZ;
+        _evz = (_e.worldZ - _lastZ) / dt;
+        if(!isFinite(_evz)) _evz = 0;
+        _e._lastWorldZ = _e.worldZ;
+      }
+      _e._vz = _evz;
     }
   }
   /* rev-fix-allies-vx: 玩家/載員也維護 _vx，供敵人投雷預判（原僅維護 c.enemies，導致敵雷對玩家/載員預判退化為 0） */
@@ -1542,6 +1563,26 @@ function _updateAimPoints(c,now){
   for(const unit of c.enemies){var target=_combatAimTarget(unit,c.allies);_updateWeaponCompression(unit,target);window._unitAimPointTrack(unit,window._unitAutoAimPoint(unit,target,_aimWeaponId(unit)),now);}
 }
 
+/* rev-fix-advance-shared: 共用推進方向 —— 沿世界位移（X 與深度）前進，
+   總步行速度不變；探索／Boss／後院／離線結算共用同一條規則。
+   回傳方向的單位向量與可用步長，對站距離（邊界）由呼叫端套用。 */
+function _advanceVector(unit, target, dt, speed, minGap){
+  if(!unit || !target) return null;
+  const hasX = typeof target.worldX === 'number';
+  const hasZ = (typeof unit.worldZ === 'number') && (typeof target.worldZ === 'number');
+  if(!hasX && !hasZ) return null;
+  const ux = (typeof unit.worldX === 'number') ? unit.worldX : 0;
+  const uz = (typeof unit.worldZ === 'number') ? unit.worldZ : 0;
+  const dx = hasX ? target.worldX - ux : 0;
+  const dz = hasZ ? target.worldZ - uz : 0;
+  const d = Math.hypot(dx, dz);
+  if(!(d > 0.001)) return null;
+  const gap = (typeof minGap === 'number' && minGap > 0) ? minGap : 0;
+  const step = Math.min(d - gap, (typeof speed === 'number' && speed > 0 ? speed : 1.4) * dt);
+  if(!(step > 0)) return null;
+  return { ux:dx / d, uz:dz / d, step:step };
+}
+
 function _tickAI(dt, now, session){
   const c = session || window._combat;
   if(!c) return;
@@ -1600,6 +1641,10 @@ function _tickAI(dt, now, session){
       if(window.canEngage(r, _a142, _unitDistance(_a142,e)) && (!window.CoverSystem || window.CoverSystem.canFireAt(e, _a142, r) || window.CoverSystem.hasExplosiveTarget(e, _a142))){ _anyTarget142 = true; break; }
     }
     const _coverBoundEnemy = !!(window.CoverSystem && window.CoverSystem.isBound(e));
+    /* rev-fix-advance-scene-target: 場景自帶進場目標時，移動規則由該場景自訂
+       （後院：走向自己的隊形位置）；能不能開火仍由統一交戰邏輯 canEngage 判定。
+       探索／Boss 沒有這個鉤子，行為不變。 */
+    const _apprTarget = (typeof c.getEnemyApproachTarget === 'function') ? c.getEnemyApproachTarget(e) : null;
     if(_isSquadMember){
       /* 編組成員不進探索接近／撤退移動；下方實彈判定與開火保持不變。 */
     } else if(_coverBoundEnemy){
@@ -1608,6 +1653,16 @@ function _tickAI(dt, now, session){
       const _anchor = (typeof c.getEnemyAnchor === 'function' ? c.getEnemyAnchor(e) : p) || p;
       const _dir = e.worldX > _anchor.worldX ? -1 : 1;
       e.worldX = _dir < 0 ? Math.max(_anchor.worldX + 0.5, e.worldX - 1.4 * dt) : Math.min(_anchor.worldX - 0.5, e.worldX + 1.4 * dt);
+    } else if(_apprTarget){
+      /* 場景可以要求原地不動（射擊／破壞中），或自訂速度。 */
+      if(!_apprTarget.hold){
+        const _apprSpeed = (typeof _apprTarget.speed === 'number' && _apprTarget.speed > 0) ? _apprTarget.speed : 1.4;
+        const _adv = _advanceVector(e, _apprTarget, dt, _apprSpeed, 0);
+        if(_adv){
+          e.worldX += _adv.ux * _adv.step;
+          if(_adv.uz) e.worldZ += _adv.uz * _adv.step;
+        }
+      }
     } else if(!_anyTarget142){
       /* 未進實際射程時，前方與後方都沿目標方向接近；只有超出發現半徑才待命。 */
       const _anchor = (typeof c.getEnemyAnchor === 'function' ? c.getEnemyAnchor(e) : p) || p;
@@ -1622,7 +1677,16 @@ function _tickAI(dt, now, session){
           if(_dir < 0 && _aH25.worldX < e.worldX) _boundary = Math.max(_boundary, _aH25.worldX + 0.5);
           else if(_dir > 0 && _aH25.worldX > e.worldX) _boundary = Math.min(_boundary, _aH25.worldX - 0.5);
         }
-        const _next = e.worldX + _dir * Math.min(8, 1.4 * dt);
+        /* rev-fix-approach-depth: 接近方向同時含 X 與深度（屏幕高度定位就是 z 軸映射），
+           總步行速度維持 1.4m/s；深度只在雙方都帶深度時收斂，
+           探索／Boss 的地面單位深度恆 0，行為與改動前一致。 */
+        let _stepX = Math.min(8, 1.4 * dt);
+        const _adv = _advanceVector(e, _anchor, dt, 1.4, 0);
+        if(_adv){
+          _stepX = Math.abs(_adv.ux) * _adv.step;
+          if(_adv.uz) e.worldZ += _adv.uz * _adv.step;
+        }
+        const _next = e.worldX + _dir * _stepX;
         e.worldX = _dir < 0 ? Math.max(_boundary, _next) : Math.min(_boundary, _next);
       }
     }
@@ -2312,7 +2376,10 @@ function _enemyFire(e, now, session){
     }
     return _unitDistance(a,e) - _unitDistance(b,e);
   });
-  const p = aliveAllies[0];
+  /* 優先目標由場景決定（後院：最近守衛，等距時隨機）；未提供時沿用最近者。 */
+  const p = (typeof c.chooseEnemyTarget === 'function')
+    ? (c.chooseEnemyTarget(e, aliveAllies, _eRange142) || aliveAllies[0])
+    : aliveAllies[0];
   window._unitSetAttackTarget(e, p);
 
   const _enemyCoverGrenade = !!(window.CoverSystem && window.CoverSystem.protectingCover(p, e));

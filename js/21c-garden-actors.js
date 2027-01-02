@@ -790,9 +790,14 @@ if(typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.attack_melee && !GAME_ANIMS.g
    守衛（21c actor 層）與敵人（23 raid 覆蓋層）同為 1.7m 人形、共用同一 rig，
    必須共用同一標稱身高，否則同一場景出現兩種尺度。
    模組載入即匯出：23 與 _getRaidMuzzleWorld 直接取用，不依賴首幀渲染。 */
-const GARDEN_CHAR_PX = 56;
+/* 人偶標稱高不再寫死 px：＝地塊邊長 × 比例（21a 算好實際尺寸）。
+   地塊用 vh 跟著視窗高度走，人偶跟地塊走 → 比例固定、畫出高度恆為地塊的 1.5 倍。 */
+const GARDEN_CHAR_PX = (typeof window._gardenCharPx === 'number' && window._gardenCharPx > 0)
+  ? window._gardenCharPx
+  : (typeof _gardenActorNominal === 'function' ? _gardenActorNominal(GARDEN_TILE_DESIGN_PX) : 56);
 window.GARDEN_CHAR_PX = GARDEN_CHAR_PX;
 window._gardenActorCharPx = GARDEN_CHAR_PX;
+
 
 function _gardenGetActorCanvas(){
   const p = document.getElementById('garden-page');
@@ -836,9 +841,14 @@ ctx.imageSmoothingEnabled = true;
 ctx.imageSmoothingQuality = 'high';
 ctx.clearRect(0, 0, w, h);
 if(typeof _raidDrawHuman !== 'function') return;
-const SCALE = GARDEN_CHAR_PX / 386;
+/* 每一幀取最新的人偶尺寸（地塊尺寸改變時同步），世界比例尺也用它。 */
+const CHAR_PX = (typeof window._gardenCharPx === 'number' && window._gardenCharPx > 0)
+  ? window._gardenCharPx : GARDEN_CHAR_PX;
+window.GARDEN_CHAR_PX = CHAR_PX;
+window._gardenActorCharPx = CHAR_PX;
+const SCALE = CHAR_PX / 386;
 const plots = _gardenGetPlots();
-const SPEED = 55;
+const SPEED = 55 * (CHAR_PX / (typeof _gardenActorNominal === 'function' ? _gardenActorNominal(GARDEN_TILE_DESIGN_PX) : 56));
 const _deadAnim = (typeof GAME_ANIMS !== 'undefined' && GAME_ANIMS.dead) ? GAME_ANIMS.dead : { frameCount:8, fps:8 };
 const _deadMs = Math.round(_deadAnim.frameCount / _deadAnim.fps * 1000);
 const _sortedActors = _gardenActors.slice().sort(function(a, b){ return (a.y || 0) - (b.y || 0); });
@@ -978,7 +988,7 @@ const _bw = 34, _bh = 4;
 const _bx = a.x - _bw / 2;
 /* rev-fix-guard-bars: 血條剛好在姓名條上方；其上方再補一條藍色護甲條。
    舊版把血條放到 a.y - GARDEN_CHAR_PX*1.26 - 26，明顯高於姓名條。 */
-const _nameTop = a.y - GARDEN_CHAR_PX - 25;
+const _nameTop = a.y - CHAR_PX - 25;
 const _by = _nameTop - 7;
 const _ay = _by - 6;
 const _armorMax = _cu.maxArmor || 0;
@@ -1001,7 +1011,7 @@ ctx.font = 'bold 9px -apple-system, sans-serif';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'bottom';
 const _tw = ctx.measureText(_lbl).width;
-const _by2 = _isDown ? (a.y - 22) : (a.y - GARDEN_CHAR_PX - 14);
+const _by2 = _isDown ? (a.y - 22) : (a.y - CHAR_PX - 14);
 ctx.fillStyle = 'rgba(0,0,0,0.72)';
 ctx.fillRect(a.x - _tw/2 - 3, _by2 - 11, _tw + 6, 12);
 ctx.fillStyle = '#fff';
@@ -1022,8 +1032,8 @@ if(!_statusImg){
 }
 if(_statusImg.complete && _statusImg.naturalWidth > 0){
   const _iconSize = 14;
-  const _iconX = a.x + GARDEN_CHAR_PX * 0.40;
-  const _iconY = a.y - GARDEN_CHAR_PX * 1.15;
+  const _iconX = a.x + CHAR_PX * 0.40;
+  const _iconY = a.y - CHAR_PX * 1.15;
   ctx.save();
   ctx.shadowColor = '#000';
   ctx.shadowBlur = 3;

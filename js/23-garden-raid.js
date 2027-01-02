@@ -40,15 +40,87 @@ function _gardenRaidActivateGuardOption(g, option){
   if(changed){ g._magazine = { weaponId:option.id, inMag:0 }; g._magInit = false; g._reloadEnd = 0; }
   return true;
 }
-function _gardenRaidDepth(screenY,wrapH,ppm){
-  const offset=(screenY||0)-wrapH/2;
-  return window.SceneModel&&typeof SceneModel.groundZFromOffset==='function'?SceneModel.groundZFromOffset(offset,ppm):offset/Math.max(.001,ppm);
+/* ===== 後院版面模型 =====
+   後院是俯視的正方形地塊網格（4 欄 × 5 列），沒有探索／Boss 的透視平面：
+   深度就是地塊的「列」。地塊是方的 → 深度與寬度同一比例，
+   所以 z 用與 x 相同的公尺／像素（比例尺＝演員身高 1.7m），
+   不借用探索／Boss 的地面寬度；後院總深度由地塊列數決定，不是 5m。
+   版面尺寸讀 CSS（grid-template-rows / rowGap），離線結算沒有 DOM 時用同一組設計值。
+   這一版也刪掉舊的自造 rowGap 車道——舊車道與地塊列無關，敵人不在後院的排上，
+   守衛的槍口自然指不到那一排。 */
+const GARDEN_RAID_GRID_ROWS = 5;
+const GARDEN_RAID_GRID_COLS = 4;
+const GARDEN_RAID_PLOT_PX = 64;      /* 離線用：地塊邊長（設計值） */
+const GARDEN_RAID_GRID_GAP_PX = 4;   /* 離線用：地塊間距（設計值） */
+const GARDEN_RAID_SPAWN_X = 50;
+const GARDEN_RAID_SPAWN_COL_STEP = 1.5;
+const GARDEN_RAID_EXIT_MARGIN_M = 2;
+function _gardenRaidLayout(layout){
+  layout = layout || {};
+  const wrapW = layout.wrapW || 320, wrapH = layout.wrapH || 320;
+  const charPx = layout.charPx || window._gardenCharPx || (typeof _gardenActorNominal === 'function' ? _gardenActorNominal(GARDEN_TILE_DESIGN_PX) : 56);
+  /* 後院自己的公尺／像素：演員身高 1.7m。俯視正方形網格 → x 與 z 同一比例。 */
+  const ppm = charPx / 1.7;
+  const grid = layout.grid || null;
+  const wrapRect = layout.wrapRect || {left:0,top:0};
+  /* 版面尺寸以 CSS 為準（地塊是正方形，欄與列同寬）。 */
+  let plotPx = GARDEN_RAID_PLOT_PX, gapPx = GARDEN_RAID_GRID_GAP_PX;
+  if(grid && typeof window.getComputedStyle === 'function'){
+    const cs = window.getComputedStyle(grid);
+    if(cs){
+      const rowsCss = (cs.gridTemplateRows||'').split(' ').filter(Boolean).map(parseFloat);
+      const colsCss = (cs.gridTemplateColumns||'').split(' ').filter(Boolean).map(parseFloat);
+      if(rowsCss.length === GARDEN_RAID_GRID_ROWS && rowsCss.every(function(v){return v > 0;})) plotPx = rowsCss[0];
+      if(colsCss.length === GARDEN_RAID_GRID_COLS && colsCss.every(function(v){return v > 0;})) plotPx = Math.min(plotPx, colsCss[0]);
+      const gap = parseFloat(cs.rowGap || cs.gap || '');
+      if(isFinite(gap) && gap >= 0) gapPx = gap;
+    }
+  }
+  const pitch = plotPx + gapPx;
+  const designW = GARDEN_RAID_GRID_COLS * plotPx + (GARDEN_RAID_GRID_COLS - 1) * gapPx;
+  /* 實測優先（DOM 可能被 CSS 縮放）；離線結算沒有 DOM，用設計值對齊。 */
+  let gridLeft = (wrapW - designW) / 2, gridBottom = wrapH, scale = 1;
+  if(grid){
+    const gr = grid.getBoundingClientRect();
+    if(gr && gr.width > 0 && gr.height > 0){
+      gridLeft = gr.left - wrapRect.left;
+      gridBottom = gr.top - wrapRect.top + gr.height;
+      scale = gr.width / designW;
+    }
+  }
+  /* 地塊落腳線＝地塊下緣內縮一個間距（守衛與敵人共用同一條線）。 */
+  const plots = [], rows = [];
+  for(let r = 0; r < GARDEN_RAID_GRID_ROWS; r++) rows.push({row:r, screenY:0, worldZ:0, plotIdxs:[]});
+  for(let idx = 0; idx < GARDEN_RAID_GRID_ROWS * GARDEN_RAID_GRID_COLS; idx++){
+    const col = idx % GARDEN_RAID_GRID_COLS, row = Math.floor(idx / GARDEN_RAID_GRID_COLS);
+    const screenX = gridLeft + (col * pitch + plotPx / 2) * scale;
+    const screenY = gridBottom - (GARDEN_RAID_GRID_ROWS - 1 - row) * pitch * scale - gapPx * scale;
+    plots.push({idx:idx, col:col, row:row, screenX:screenX, screenY:screenY, worldX:0, worldZ:0});
+    rows[row].plotIdxs.push(idx);
+  }
+  const groundY = rows[GARDEN_RAID_GRID_ROWS - 1].plotIdxs.length
+    ? plots[rows[GARDEN_RAID_GRID_ROWS - 1].plotIdxs[0]].screenY : wrapH;
+  for(let r = 0; r < GARDEN_RAID_GRID_ROWS; r++){
+    rows[r].screenY = rows[r].plotIdxs.length ? plots[rows[r].plotIdxs[0]].screenY : groundY;
+    rows[r].worldZ = (rows[r].screenY - groundY) / ppm;
+  }
+  for(const p of plots){
+    p.worldX = (p.screenX - wrapW / 2) / ppm;
+    p.worldZ = (p.screenY - groundY) / ppm;
+  }
+  return {
+    wrapW:wrapW, wrapH:wrapH, ppm:ppm, metersPerPx:1 / ppm, grid:grid, wrapRect:wrapRect,
+    plots:plots, rows:rows, groundY:groundY,
+    plotAt:function(idx){ return (typeof idx === 'number' && idx >= 0 && idx < plots.length) ? plots[idx] : null; },
+    depthOf:function(screenY){ return ((screenY||0) - groundY) / ppm; },
+    screenYOf:function(worldZ){ return groundY + (worldZ||0) * ppm; }
+  };
 }
 function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
   layout = layout || {}; startAt = startAt || 0;
-  const wrapW = layout.wrapW || 320, wrapH = layout.wrapH || 320;
-  const charPx = layout.charPx || window.GARDEN_CHAR_PX || 64;
-  const ppm = charPx / 1.7, grid = layout.grid || null, wrapRect = layout.wrapRect || {left:0,top:0};
+  /* 版面模型（深度＝地塊列、地塊世界座標）是守衛與敵人共用的唯一來源：
+     即時（有 DOM）與離線（無 DOM）走同一條換算。 */
+  const model = _gardenRaidLayout(layout);
   const guardUnits = [];
   for(const src of guards || []){
     const ammoPools = {};
@@ -59,14 +131,14 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
       armor += equipArmorValue(id,eqRar[slot] || '一般');
       const d = ARMOR[id]; if(d && d.level) armorLevel = Math.max(armorLevel,d.level);
     }
-    const plotEl = grid && grid.querySelector('.gp-plot[data-idx="' + src.towerIdx + '"]');
-    const pr = plotEl && plotEl.getBoundingClientRect();
-    const x = pr ? pr.left - wrapRect.left + pr.width / 2 : wrapW / 2 + (((src.towerIdx || 0) % 5) - 2) * ppm * 1.5;
-    const screenY = pr ? pr.top - wrapRect.top + pr.height - 4 : wrapH * 0.72;
+    const plot = model.plotAt(src.towerIdx);
+    const x = plot ? plot.screenX : model.wrapW / 2;
+    const screenY = plot ? plot.screenY : model.wrapH * 0.72;
     const g = {
       srv:s, id:s.id, name:servantLabel(s), x:x, screenY:screenY, y:0,
-      worldX:typeof src.worldX === 'number' ? src.worldX : (pr ? (x - wrapW / 2) / ppm : (((src.towerIdx || 0) % 5) - 2) * 1.5),
-      worldZ:_gardenRaidDepth(screenY,wrapH,ppm),
+      /* 守衛站在自己的地塊上：世界座標與深度都由地塊換算，離線（無 DOM）時也成立。 */
+      worldX: plot ? plot.worldX : 0,
+      worldZ: plot ? plot.worldZ : model.depthOf(screenY),
       hp:maxHp, maxHp:maxHp, armor:armor, maxArmor:armor, armorLevel:armorLevel,
       alive:true, isGuard:true, isPassenger:true, isPlayer:false,
       towerIdx:src.towerIdx, towerCfg:cfg, weaponRarity:src.weaponRarity || '一般',
@@ -92,14 +164,28 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
     guardUnits.push(g);
   }
   const enemyUnits = [], n = (enemies || []).length;
-  const cols = n <= 3 ? 1 : (n <= 6 ? 2 : 3), rowsPerCol = Math.ceil(n / Math.max(1,cols));
-  const rowGap = Math.min(78,Math.max(52,Math.floor((wrapH - 80) / Math.max(1,rowsPerCol))));
+  const rowCount = model.rows.length;
   for(let i = 0; i < n; i++){
-    const src = enemies[i], eid = src.eid || src.id, col = i % cols, row = Math.floor(i / cols);
-    const rows = col === cols - 1 ? n - col * rowsPerCol : rowsPerCol;
-    const jx = Math.sin((i + 1) * 12.9898) * 8, jy = Math.sin((i + 1) * 7.13) * 7;
-    const homeX = wrapW - 30 - col * 50 + jx, topY = Math.max(60,wrapH / 2 - rowGap * rows / 2 + 30);
-    const sy = topY + row * rowGap + jy;
+    const src = enemies[i], eid = src.eid || src.id;
+    /* rev-fix-raid-raid-ai: 每名敵人有自己的「所在行」（後院地塊的排），
+       並在該行內隨機指定一塊地；沒有守衛時就走向那塊地並破壞它。
+       出生在畫面外的公路上，深度由所在行決定 → 出生就有 z 分佈。 */
+    const row = i % rowCount;
+    const rowPlots = model.rows[row].plotIdxs;
+    /* 指定地塊＝自己那一行裡有東西可破的（已建成、未損壞）地塊；
+       該行沒有可破的地塊時才退回行內任一地塊。 */
+    const _plots = _gardenGetPlots();
+    const _rowBuilt = rowPlots.filter(function(idx){
+      const p = _plots[idx];
+      return !!(p && p.type && !p.broken);
+    });
+    const _rowAll = rowPlots;
+    const _pool = _rowBuilt.length ? _rowBuilt : _rowAll;
+    const plotIdx = _pool.length ? _pool[Math.floor(Math.random() * _pool.length)] : -1;
+    const spawnY = model.rows[row].screenY + (Math.random() - 0.5) * 14;
+    const spawnZ = model.depthOf(spawnY);
+    /* 同一行的敵人橫向錯開，避免疊在同一點。 */
+    const stagger = Math.floor(i / rowCount) * GARDEN_RAID_SPAWN_COL_STEP;
     enemyUnits.push({
       id:eid, eid:eid, name:src.name || ((typeof ENEMIES !== 'undefined' && ENEMIES[eid]) ? ENEMIES[eid].name : eid),
       primaryWeapon:src.primaryWeapon || null, secondaryWeapon:src.secondaryWeapon || null, melee:src.melee || null,
@@ -108,22 +194,26 @@ function _gardenRaidBuildUnits(guards, enemies, layout, startAt){
       hitBase:src.hitBase || 0.55, armorLevel:src.armorLevel || 1,
       helmet:src.helmet || null, body:src.body || null, helmetRarity:src.helmetRarity || '一般', bodyRarity:src.bodyRarity || '一般', rarity:src.rarity || '一般',
       ammoId:(src.primaryWeapon && src.primaryWeapon.ammoId) || null, weaponId:(src.primaryWeapon && src.primaryWeapon.id) || 'ak74',
-      homeX:homeX, homeY:sy, x:wrapW, targetX:homeX, targetY:sy, screenY:sy, y:0,
+      x:model.wrapW, screenY:spawnY, y:0,
       /* 後院使用自己的來襲距離；generateEnemyInstance 的探索 worldX=0 不得帶入。 */
-      worldX:50, worldZ:_gardenRaidDepth(sy,wrapH,ppm), hp:src.maxHp, maxHp:src.maxHp,
+      worldX:GARDEN_RAID_SPAWN_X + stagger, worldZ:spawnZ, hp:src.maxHp, maxHp:src.maxHp,
+      /* 防衛戰行為狀態：所在行與一開始指定的地塊（守衛全滅後回去破壞它）。 */
+      _raid:{ mode:'advance', guard:null, plotIdx:plotIdx, destroyUntil:0 },
       armor:src.armor || 0, maxArmor:src.maxArmor || 0, alive:true, isGuard:false, isPassenger:false,
       walkSpeed:1.4, hasRPG:!!src.hasRPG, rpgAmmo:src.rpgAmmo || 0, rpgRarity:src.rpgRarity || null,
       rpgWeaponId:src.rpgWeaponId || null, rpgAmmoId:src.rpgAmmoId || null, rpgDmg:src.rpgDmg || 0, rpgPenMM:src.rpgPenMM || 0,
       grenade:src.grenade || null, animName:'idle', animFrame:0, _nextFireAt:startAt + 800 + Math.random() * 500,
-      destroyUntil:0, targetFieldIdx:-1, gone:false
+      gone:false
     });
   }
-  return {guards:guardUnits,enemies:enemyUnits};
+  return {guards:guardUnits,enemies:enemyUnits,model:model};
 }
 function _gardenRaidTickUnitAnimation(u,now){
   if(!u || u.gone) return;
   let desired, start;
-  if(u.hp <= 0 || u.alive === false){ desired = 'death'; start = u._deathStart || now; }
+  /* rev-fix-raid-death-anim: 倒地動畫只有 'dead' 一個名稱；
+     木偶動畫集不存在 'death'，舊寫法讓影格時間退成 idle 的 4 格 @4fps。 */
+  if(u.hp <= 0 || u.alive === false){ desired = 'dead'; start = u._deathStart || now; }
   else {
     let action;
     if(typeof getUnitAnimState === 'function' && typeof updatePuppetMoveState === 'function') action = getUnitAnimState(u,now);
@@ -131,8 +221,10 @@ function _gardenRaidTickUnitAnimation(u,now){
     else if(u._fireAnimUntil && now < u._fireAnimUntil) action = {name:u._fireAnimName || 'fire_primary',startTime:u._fireAnimStart || now};
     else if(u._hurtUntil && now < u._hurtUntil) action = {name:'hurt',startTime:u._hurtStart || now};
     else action = {name:'idle',startTime:now};
+    /* 共用動畫狀態機是唯一入口（探索／Boss／後院同一套），
+       移動量由共用入口看 travel（屏幕位移＋深度位移）。 */
     if(action.name !== 'idle'){ desired = action.name === 'death' ? 'dead' : action.name; start = action.startTime; }
-    else { desired = Math.abs(u._vx || 0) > 0.001 ? 'walk' : 'idle'; start = u._animStart; }
+    else { desired = 'idle'; start = u._animStart; }
   }
   if(u._lastAnimName !== desired || typeof start !== 'number'){ start = typeof start === 'number' ? start : now; u._lastAnimName = desired; }
   u.animName = desired; u._animStart = start;
@@ -146,8 +238,27 @@ function _gardenRaidCreateSession(units, hooks){
   const c = {
     active:true, resolved:false, sceneType:'raid', visualEffects:false, allies:units.guards, enemies:units.enemies,
     bullets:[], rpgSmoke:[], sparks:[], explosions:[], covers:[], pendingActions:[], tracers:null,
-    sm:{screenRightWorld:50,bgPixelsPerMeter:(window.GARDEN_CHAR_PX || 64) / 1.7},
-    tickAnimations:function(now){for(const unit of c.allies.concat(c.enemies))_gardenRaidTickUnitAnimation(unit,now);},
+    sm:{screenRightWorld:50,bgPixelsPerMeter:(window._gardenCharPx || window.GARDEN_CHAR_PX || 64) / 1.7},
+    /* 守衛的動畫由後院角色畫布寫入（21c），這裡只更新敵人，避免兩個寫入者。 */
+    tickAnimations:function(now){for(const unit of c.enemies)_gardenRaidTickUnitAnimation(unit,now);},
+    /* 場景自訂的接近規則（後院：守衛索敵 → 靠攏／交火 → 破壞 → 離場）。
+       回傳 hold 表示原地不動（射擊／破壞中）；回傳世界座標表示朝該點前進。 */
+    getEnemyApproachTarget:function(e){
+      return (typeof hooks.getEnemyApproachTarget === 'function') ? hooks.getEnemyApproachTarget(e) : null;
+    },
+    /* 敵人的優先目標（後院：最近守衛，距離實質相等時隨機選一個）。 */
+    chooseEnemyTarget:function(e, candidates, range){
+      const TIE_EPS = 0.01;
+      const list = (candidates || []).filter(function(t){ return t && t.hp > 0; });
+      if(!list.length) return null;
+      let best = list[0], bestD = _unitDistance(best, e), ties = [best];
+      for(let i = 1; i < list.length; i++){
+        const d = _unitDistance(list[i], e);
+        if(d < bestD - TIE_EPS){ bestD = d; best = list[i]; ties = [list[i]]; }
+        else if(Math.abs(d - bestD) <= TIE_EPS) ties.push(list[i]);
+      }
+      return ties.length > 1 ? ties[Math.floor(Math.random() * ties.length)] : best;
+    },
     getEnemyAnchor:function(e){
       let best = null, dist = Infinity;
       for(const g of c.allies){ if(g.hp <= 0) continue; const d = _unitDistance(g,e); if(d < dist){best = g;dist = d;} }
@@ -469,26 +580,18 @@ function _gardenRaidApplyResult(sim, region, options){
   if(sim.win===false){
     if(sim.brokenPlots === undefined){
     const plots = _gardenGetPlots();
-    /* rev-fix-offline-broken-count: 與在線「活敵數決定破壞程度」對齊 */
-    const _aliveEnemiesP11 = (sim.enemies ? sim.enemies.filter(function(e){ return e.alive; }).length : 0);
-    let n;
-    if(sim.guards.filter(function(g){ return g.alive; }).length === 0){
-      n = Math.max(1, Math.min(_aliveEnemiesP11 || 1, 3));
-    } else {
-      n = 1;
-    }
-    const candidates = [];
-    for(let i = 0; i < 20; i++){
-      const p = plots[i];
-      if(!p || !p.type) continue;
-      if(p.broken) continue;
-      candidates.push(i);
-    }
+    /* 離線結算沒有逐幀 AI，但破壞對象與在線同一條規則：
+       倖存的敵人破壞自己一開始指定的地塊（指定＝所在行內有東西可破的地塊），
+       不是另抽一批隨機地塊。 */
+    const _aliveEnemiesP11 = (sim.enemies ? sim.enemies.filter(function(e){ return e.alive; }) : []);
     const broken = [];
-    for(let k = 0; k < n && candidates.length; k++){
-      const pos = Math.floor(Math.random() * candidates.length);
-      const idx = candidates.splice(pos, 1)[0];
+    const _used = {};
+    for(const e of _aliveEnemiesP11){
+      const idx = (e._raid && typeof e._raid.plotIdx === 'number') ? e._raid.plotIdx : -1;
+      if(idx < 0 || _used[idx]) continue;
       const p = plots[idx];
+      if(!p || !p.type || p.broken) continue;
+      _used[idx] = true;
       p.broken = true;
       if(p.crop) p.crop = null;
       broken.push(idx);
@@ -678,8 +781,10 @@ function _gardenRaidShowBattle(guards, enemies, region){
     }
 
     /* rev-raid-char-scale: 與守衛共用 21c 的標稱身高，敵人不再自算一套尺度。
-       下游 SCALE / px-per-meter / MUZZLE_* / 火花 / 屍體全由此推導。 */
-    const CHAR_PX = window.GARDEN_CHAR_PX;
+       下游 SCALE / px-per-meter / MUZZLE_* / 火花 / 屍體全由此推導。
+       rev-garden-grid-scale: 地塊跟著視窗縮放時，人偶與世界比例尺用同一個係數，
+       否則敵人與守衛的大小、地塊深度會跟著視窗漂移。 */
+    const CHAR_PX = (typeof window._gardenCharPx === 'number' && window._gardenCharPx > 0) ? window._gardenCharPx : window.GARDEN_CHAR_PX;
     const SCALE = CHAR_PX / 386;
     /* rev-raid-world-scale: 世界→像素唯一換算（人高 1.7m）。
        特效與世界座標一律走此源，不再各自用 wrapW 或重複算式。 */
@@ -691,6 +796,7 @@ function _gardenRaidShowBattle(guards, enemies, region){
     const _t0 = _simNow();
     const _raidUnits = _gardenRaidBuildUnits(guards,enemies,{wrapW:wrapW,wrapH:wrapH,grid:grid,wrapRect:wrapRect,charPx:CHAR_PX},_t0);
     const guardUnits = _raidUnits.guards, enemyUnits = _raidUnits.enemies;
+    const _raidModel = _raidUnits.model;
     const initialEnemies = enemyUnits.slice();
     /* rev-fix-raid-guard-pos: actor 只提供螢幕投影；世界座標與彈道 y 不被像素覆寫。 */
     if(typeof _gardenActors !== 'undefined' && _gardenActors && _gardenActors.length){
@@ -700,6 +806,10 @@ function _gardenRaidShowBattle(guards, enemies, region){
           if(_ga.id === _gu.srv.id){
             if(typeof _ga.x === 'number') _gu.x = _ga.x;
             if(typeof _ga.y === 'number') _gu.screenY = _ga.y;
+            /* 守衛的世界座標與深度都由實際站位換算（與畫面同一條線），
+               命中箱的 z 與瞄準投影不會與看到的腳底線脫節。 */
+            _gu.worldX = (_gu.x - wrapW / 2) / _RAID_PX_PER_M;
+            _gu.worldZ = _raidModel.depthOf(_gu.screenY);
             _ga._combatUnit = _gu; _gu._actor = _ga; break;
           }
         }
@@ -715,8 +825,14 @@ function _gardenRaidShowBattle(guards, enemies, region){
       Math.random = function(){_raidVisualSeed = (_raidVisualSeed * 1664525 + 1013904223) >>> 0; return _raidVisualSeed / 4294967296;};
       try { return fn(); } finally { Math.random = original; }
     }
+    function _syncRaidEnemyScreen(u){
+      if(!u) return;
+      u.x = wrapW * 0.5 + u.worldX * _RAID_PX_PER_M;
+      u.screenY = _raidModel.screenYOf(u.worldZ);
+    }
     function _raidUnitScreen(u){const a=u&&u._actor;return{x:a&&typeof a.x==='number'?a.x:(u&&u.x)||0,y:a&&typeof a.y==='number'?a.y:(u&&u.screenY)||0};}
     const raidSession = _gardenRaidCreateSession(_raidUnits,{
+      getEnemyApproachTarget:function(e){ return _raidApproachTarget(e); },
       getShotContext:function(attacker,target,w,isEnemy){
         let sx, sy;
         if(attacker.isGuard){
@@ -763,14 +879,14 @@ function _gardenRaidShowBattle(guards, enemies, region){
     });
     window._raidCombatSession = raidSession;
     let battleState = 'combat';
+    let guardsDown = false;
     let lastTickTime = _t0;
     const brokenPlots = [];
 
     function drawUnit(u, now){
       if(u.gone) return;
-      if(!u.alive && u.animName !== 'death'){
-        u.animName = 'death'; u.animFrame = 0; u.animNext = 0;
-      }
+      /* rev-fix-raid-corpse-once: 屍體由 corpses 陣列統一繪製（帶淡出），這裡不再畫一次。 */
+      if(!u.alive) return;
       let ox = 0;
       if(now < (u._hurtUntil || 0)){
         const t = 1 - (u._hurtUntil - now) / 220;
@@ -795,140 +911,114 @@ function _gardenRaidShowBattle(guards, enemies, region){
       /* rev-fix-raid-no-force-end: 移除 8 秒強制結束 */
     }
 
-    function startDestroyPhase(){
-      triggerSurrender();
-      const plots = _gardenGetPlots();
-      for(const e of enemyUnits){
-        if(e.gone) continue;
-        if(!e.alive){ e.gone = true; e.state = 'dead_before_destroy'; continue; }
+    /* ===== 後院防衛戰 AI =====
+       1. 沒發現守衛：走向自己那一行、一開始指定的地塊；抵達且未受阻就破壞它，
+          再向右跑離後院畫面。
+       2. 發現守衛：以最近的一個為目標（距離相同時隨機選）；射程足夠就站定交火，
+          不足就沿兩者連線移動到射擊距離。
+       3. 擊斃一個守衛後還有守衛：繼續對最近目標射擊／靠攏。
+       4. 守衛全滅：回到一開始指定的地塊破壞它。
+       移動方向以世界座標給出（X 與深度一起走，總步行速度 1.4m/s）；
+       能不能開火仍由統一交戰邏輯 canEngage 判定。 */
+    const _raidExitX = (_raidModel.wrapW / 2) / _raidModel.ppm + GARDEN_RAID_EXIT_MARGIN_M;
+    function _raidNearestGuard(e){
+      /* 最近守衛；距離實質相等（1cm 內）時隨機選一個，不讓陣列順序決定優先目標。 */
+      const TIE_EPS = 0.01;
+      let best = null, bestD = Infinity, ties = [];
+      for(const g of guardUnits){
+        if(!g.alive || g.hp <= 0) continue;
+        const d = _unitDistance(g, e);
+        if(d < bestD - TIE_EPS){ bestD = d; best = g; ties = [g]; }
+        else if(best && Math.abs(d - bestD) <= TIE_EPS) ties.push(g);
       }
-      const alive = enemyUnits.filter(function(e){ return e.alive && !e.gone; });
-      const candidates = [];
-      for(let i = 0; i < plots.length; i++){
-        const p = plots[i];
-        if(!p || !p.type) continue;
-        if(p.broken) continue;
-        candidates.push(i);
-      }
-      const _PXPM = _RAID_PX_PER_M;
-      let _ci = 0;
-      for(const e of alive){
-        e.state = 'walk_to_field';
-        if(candidates.length){
-          const idx = candidates[_ci % candidates.length];
-          _ci++;
-          e.targetFieldIdx = idx;
-          const plotEl = grid.querySelector('.gp-plot[data-idx="' + idx + '"]');
-          if(plotEl){
-            const pr = plotEl.getBoundingClientRect();
-            /* rev-fix-raid-destroy-worldx: 用 worldX 而非像素 */
-            e.targetX = pr.left - wrapRect.left + pr.width / 2;
-            e.targetY = pr.top - wrapRect.top + pr.height - 4;
-            e.targetWorldX = ((pr.left - wrapRect.left + pr.width / 2) - wrapW / 2) / _PXPM;
-          } else {
-            e.state = 'running_away';
-            e.targetWorldX = null;
-            e.targetX = wrapW + 200;
-            e.targetY = e.screenY;
-          }
-        } else {
-          e.state = 'running_away';
-          e.targetWorldX = null;
-          e.targetX = wrapW + 200;
-          e.targetY = e.screenY;
-        }
-      }
-      addLog(uiStaticIconHtml('nav-combat',14) + ' 敵人開始破壞田地', 'kill');
+      if(ties.length > 1) best = ties[Math.floor(Math.random() * ties.length)];
+      return best ? {guard:best, dist:bestD} : null;
     }
-
-    function tickDestroyPhase(now, dt){
-      const liveEnemies = enemyUnits.filter(function(e){ return !e.gone; });
-      if(!liveEnemies.length){
-        if(battleState === 'destroying'){
-          battleState = 'ending';
-          setTimeout(function(){ endBattle(false); }, 400);
-        }
-        return;
+    function _raidApproachTarget(e){
+      const st = e && e._raid;
+      if(!st) return null;
+      const now = _simNow();
+      /* 破壞中：站在地塊上不移動（射擊與瞄準仍照共用流程走）。 */
+      if(st.mode === 'destroy') return {hold:true};
+      /* 撤退：向右跑出後院畫面右緣（目標永遠在右側，不會往回走）。 */
+      if(st.mode === 'flee'){
+        if(e.worldX >= _raidExitX) return {hold:true};
+        return {worldX:Math.max(_raidExitX, e.worldX + 1), worldZ:e.worldZ, speed:e.walkSpeed};
       }
-      const _PXPM = _RAID_PX_PER_M;
-      const _walkSpeedM = 1.4;
-      for(const e of liveEnemies){
-        if(e.state === 'walk_to_field'){
-          if(typeof e.targetWorldX !== 'number'){
-            /* 無格子 → 跑走 */
-            e.state = 'running_away';
-            e.targetX = wrapW + 200;
-            e.targetY = e.screenY;
-            continue;
+      const found = _raidNearestGuard(e);
+      const detectR = found ? (window.getEntityDetectableR(found.guard) || 0) : 0;
+      if(found && found.dist <= detectR){
+        /* 發現守衛：以最近者為目標。射程足夠 → 站定交火；不足 → 沿連線靠攏到射擊距離。 */
+        st.mode = 'engage'; st.guard = found.guard;
+        const range = _eRange(e);
+        if(window.canEngage(range, found.guard, found.dist)) return {hold:true};
+        const engageDist = Math.min(range, detectR);
+        const want = Math.max(0, engageDist - 0.5);
+        const dx = found.guard.worldX - e.worldX;
+        const dz = (found.guard.worldZ || 0) - (e.worldZ || 0);
+        const len = Math.hypot(dx, dz) || 1;
+        return {worldX:e.worldX + dx / len * want, worldZ:(e.worldZ || 0) + dz / len * want, speed:e.walkSpeed};
+      }
+      /* 沒有守衛（或尚未發現）：走向一開始指定的地塊。 */
+      st.mode = 'advance'; st.guard = null;
+      const plot = _raidModel.plotAt(st.plotIdx);
+      /* 指定地塊已被破壞（或不存在）：沒有東西可破，直接向右離場。 */
+      const _plots = _gardenGetPlots();
+      const _plotData = (st.plotIdx >= 0) ? _plots[st.plotIdx] : null;
+      if(!plot || (_plotData && _plotData.broken)){
+        st.mode = 'flee';
+        return {worldX:Math.max(_raidExitX, e.worldX + 1), worldZ:e.worldZ, speed:e.walkSpeed};
+      }
+      const dx = plot.worldX - e.worldX, dz = plot.worldZ - (e.worldZ || 0);
+      if(Math.hypot(dx, dz) <= 0.3){
+        /* 抵達且未受阻：破壞這塊地。 */
+        st.mode = 'destroy'; st.destroyUntil = now + 2000;
+        addLog(e.name + ' 開始破壞田地', 'kill');
+        return {hold:true};
+      }
+      return {worldX:plot.worldX, worldZ:plot.worldZ, speed:e.walkSpeed};
+    }
+    /* 定時轉移：破壞完成 → 地塊損壞 → 向右撤退；離開畫面即消失。 */
+    function tickRaidAI(now){
+      for(const e of enemyUnits){
+        if(!e || e.gone || !e._raid) continue;
+        const st = e._raid;
+        if(st.mode === 'destroy' && now >= st.destroyUntil){
+          const plots = _gardenGetPlots();
+          const plot = plots[st.plotIdx];
+          if(plot && !plot.broken){
+            plot.broken = true;
+            if(plot.crop) plot.crop = null;
+            brokenPlots.push(st.plotIdx);
+            addLog(((GARDEN_PLOT_TYPES[plot.type] || {}).name || '設施') + ' 被破壞', 'kill');
           }
-          const _dxWX = e.targetWorldX - e.worldX;
-          /* rev-fix-raid-destroy-worldx: 用 worldX 移動 */
-          if(Math.abs(_dxWX) < 0.3){
-            e.worldX = e.targetWorldX;
-            e.x = wrapW * 0.5 + e.worldX * _PXPM;
-            e.screenY = e.targetY;
-            e.worldZ = _gardenRaidDepth(e.screenY,wrapH,_PXPM);
-            e.state = 'destroying';
-            e.destroyUntil = now + 2000;
-            e.animName = 'idle'; e.animFrame = 0; e.animNext = 0;
-            addLog(e.name + ' 開始破壞田地', 'kill');
-          } else {
-            const _stepM = Math.min(Math.abs(_dxWX), _walkSpeedM * dt);
-            e.worldX += Math.sign(_dxWX) * _stepM;
-            e.x = wrapW * 0.5 + e.worldX * _PXPM;
-            /* y 也慢慢走向目標 */
-            const _dy = e.targetY - e.screenY;
-            if(Math.abs(_dy) > 0.5) e.screenY += Math.sign(_dy) * Math.min(Math.abs(_dy), 180 * dt);
-            e.worldZ = _gardenRaidDepth(e.screenY,wrapH,_PXPM);
-            e.animName = 'walk';
-          }
-        } else if(e.state === 'destroying'){
-          if(now >= e.destroyUntil){
-            if(e.targetFieldIdx >= 0){
-              const plots = _gardenGetPlots();
-              const plot = plots[e.targetFieldIdx];
-              if(plot && !plot.broken){
-                plot.broken = true;
-                if(plot.crop) plot.crop = null;
-                brokenPlots.push(e.targetFieldIdx);
-                addLog(((GARDEN_PLOT_TYPES[plot.type] || {}).name || '設施') + ' 被破壞', 'kill');
-              }
-            }
-            e.state = 'running_away';
-            e.targetX = wrapW + 200;
-            e.targetY = e.screenY;
-          }
-        } else if(e.state === 'running_away'){
-          const dx = e.targetX - e.x;
-          const d = Math.abs(dx);
-          if(d < 6){
-            e.gone = true;
-            e.alive = false;
-          } else {
-            const step=Math.min(d,180*dt*1.6),dir=Math.sign(dx);
-            e.x+=dir*step;
-            /* 撤退同樣先推進世界座標，不能只留下螢幕位移。 */
-            e.worldX+=dir*step/_PXPM;
-            e.animName = 'walk';
-          }
+          st.mode = 'flee';
+        }
+        e._runMode = (st.mode === 'flee');
+        if(st.mode === 'flee' && e.worldX >= _raidExitX){
+          e.gone = true; e.alive = false; e._runMode = false;
         }
       }
-      /* 與即時接戰共用「世界位移 → 速度」入口，破壞與撤退才會產生正確行走動畫。 */
-      if(typeof _updateEnemyVx==='function')_updateEnemyVx(raidSession,dt);
     }
 
     function tickCombat(now, dt){
       if(battleState === 'combat'){
         _advanceCombatCore(raidSession,dt,now);
+        /* 共用 AI 可能已推進深度；螢幕位置由世界座標同步，兩者不會脫節。 */
+        for(const e of enemyUnits){ if(e && !e.gone) _syncRaidEnemyScreen(e); }
+        tickRaidAI(now);
+        if(!guardsAlive() && !guardsDown){
+          /* 後院失守：僕人投降，敵人依新規則回去破壞自己指定的地塊再離場。 */
+          guardsDown = true;
+          triggerSurrender();
+          addLog(uiStaticIconHtml('skull',14) + ' 後院失守','lose');
+          addLog(uiStaticIconHtml('nav-combat',14) + ' 敵人開始破壞田地', 'kill');
+        }
         if(!enemiesAlive()){
           battleState = 'ending'; raidSession.active = false;
-          setTimeout(function(){endBattle(true);},4000); return;
+          setTimeout(function(){ endBattle(!guardsDown); }, guardsDown ? 400 : 4000); return;
         }
-        if(!guardsAlive()){
-          battleState = 'destroying'; raidSession.active = false;
-          addLog(uiStaticIconHtml('skull',14) + ' 後院失守','lose'); startDestroyPhase(); return;
-        }
-      } else if(battleState === 'destroying') tickDestroyPhase(now,dt);
+      }
     }
 
     function endBattle(win){
@@ -991,19 +1081,14 @@ function renderLoop(now, fixedDt){
   var dt = typeof fixedDt==='number'?fixedDt:Math.min(0.05,(nowP-lastTickTime)/1000);
   lastTickTime = nowP;
   tickCombat(nowP, dt);
-  var _PX_PER_METER = _RAID_PX_PER_M;
-  if(battleState === 'combat'){
-    for(const u of enemyUnits){
-      if(!u.alive || typeof u.worldX !== 'number') continue;
-      u.x = wrapW * 0.5 + u.worldX * _PX_PER_METER;
-    }
-  }
+  /* 敵人的螢幕座標由 tickCombat 的世界座標同步處理（唯一換算），此處不另算。 */
   /* 動畫是命中輪廓的一部分，不是裝飾；背景也必須按同一時間推進。
      drawUnit 只讀這裡已更新的狀態，不能在可見時另算一套。 */
   if(battleState !== 'combat') for(const u of enemyUnits) _gardenRaidTickUnitAnimation(u,nowP);
   /* 模擬到這裡完成；呈現由正常後院畫布在同一幀接手。 */
   if(_simCanRender()&&!window._raidLiveUseActorCanvas&&ctx)_drawRaidScene(ctx,nowP);
 }
+
 function _drawRaidScene(context,nowP){
   ctx=context;
   if(!_simCanRender())return;

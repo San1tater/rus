@@ -193,6 +193,33 @@ function _ensureGardenPage(){
 }
 
 
+/* ===== 後院版面 =====
+   地塊＝俯視地面方塊，人偶＝直立角色。兩者的畫面尺寸都由視窗高度決定
+   （地塊用 CSS 的 vh），比例固定，不寫死 px。
+   最上面一行的人偶會往上突出地塊，還要加姓名條與狀態條，
+   所以頭頂空間必須剛好放得下這些（下方 headroom 依實際尺寸算出來）。 */
+const GARDEN_TILE_DESIGN_PX = 64;        /* 設計邊長（離線結算用，無 vh 時的基準） */
+const GARDEN_TILE_GAP_RATIO = 4 / 64;    /* 地塊間距／地塊邊長 */
+const GARDEN_GRID_COLS = 4;
+const GARDEN_GRID_ROWS = 5;
+const GARDEN_ACTOR_TILE_RATIO = 1.5;    /* 人偶身高／地塊邊長（設計值） */
+const GARDEN_RIG_NOMINAL_H = 386;       /* rig 名義身高（rig px） */
+const GARDEN_RIG_VISUAL_H = 538;        /* rig 實際畫出的外觀身高（rig px，實測：含頭頂裝備） */
+/* 動畫區高度＝4 列地塊＋間隙＋人偶(1.5T)＋頭頂 ＝ 6T（方程）。
+   動畫區高度是固定的視窗比例；方程用來反解「地塊的 vh」，
+   人偶高度再從地塊求出來，所以恆為 1.5 倍；作物與建築同理跟著地塊走。 */
+const GARDEN_ANIM_ROWS_TILE = GARDEN_GRID_ROWS + (GARDEN_ACTOR_TILE_RATIO - 1) + 0.25; /* 5T + 0.5T(頭) + 0.25T(頭頂餘量) */
+const GARDEN_ANIM_TILE_DIV = GARDEN_ANIM_ROWS_TILE + (GARDEN_GRID_ROWS - 1) * GARDEN_TILE_GAP_RATIO; /* ＝6T */
+/* 人偶標稱高＝地塊邊長 × 比例，再換算回 rig 名義身高。
+   換算用「畫出的外觀高」而不是素材框高，否則戴帽／盔的角色會比設計值高一截。 */
+function _gardenActorNominal(tile){
+  return tile * GARDEN_ACTOR_TILE_RATIO * GARDEN_RIG_NOMINAL_H / GARDEN_RIG_VISUAL_H;
+}
+/* 頭頂空間＝人偶畫出高超出地塊的部分 與 姓名條／血條那一疊，取較大者。 */
+function _gardenHeadroom(tile){
+  /* 頭頂空間＝動畫區(6T) − 網格(5T＋間距)，由方程推得，不是另定的常數。 */
+  return tile * (GARDEN_ANIM_ROWS_TILE - GARDEN_GRID_ROWS) + 2;
+}
 function _fitGardenGrid(){
   const p = document.getElementById('garden-page');
   if(!p) return;
@@ -203,15 +230,21 @@ function _fitGardenGrid(){
   const wrapW = wrap.clientWidth - 40;
   const wrapH = wrap.clientHeight - 20;
   if(wrapW <= 0 || wrapH <= 0) return;
-  const gridW = 4 * 64 + 3 * 4;
-  const gridH = 5 * 64 + 4 * 4;
-  const HEAD_SPACE = 45;
-  const availH = wrapH - HEAD_SPACE;
-  if(availH <= 0) return;
-  if(gridW <= wrapW && gridH <= availH) return;
-  const scale = Math.min(wrapW / gridW, availH / gridH, 1);
-  grid.style.transform = 'scale(' + scale + ')';
-  grid.style.transformOrigin = 'bottom center';
+  /* 地塊邊長由視窗可用高度決定（不是寫死 px、也不封頂）：
+     先扣掉最上面一行人偶的頭頂空間，剩下的高度平分給 5 列；寬度不足時改用寬度。
+     地塊一變，人偶與世界比例尺跟著變（21c／23 共用）。 */
+  /* 先後關係：視窗 → 動畫區（與探索頁 zone1 同高，版面決定）→ 方程反解地塊
+     → 人偶（1.5 倍）與作物／建築的縮放都跟著地塊走。
+     動畫區可用高度 A ＝ 6T → T ＝ A／6；寬度不足時才縮小地塊。 */
+  const A = Math.max(120, wrapH);
+  let tile = A / GARDEN_ANIM_TILE_DIV;
+  const byWidth = (wrapW - (GARDEN_GRID_COLS - 1) * GARDEN_TILE_GAP_RATIO * tile) / GARDEN_GRID_COLS;
+  if(byWidth < tile) tile = byWidth;
+  if(!(tile > 0)) return;
+  grid.style.setProperty('--gp-tile', tile + 'px');
+  /* 發佈實際尺寸：人偶與世界換算都以此為準。 */
+  window._gardenTilePx = tile;
+  window._gardenCharPx = _gardenActorNominal(tile);
 }
 
 /* ===== 地塊 ===== */
@@ -375,7 +408,7 @@ function renderGardenGrid(){
   for(let i = 0; i < 20; i++){
     const plot = plots[i];
     if(plot && plot.broken){
-      html += '<div class="gp-plot broken" data-type="broken" data-idx="' + i + '"><div class="gp-plot-icon" style="color:#e05252;font-weight:bold;font-size:22px">✖</div><div class="gp-plot-lbl">損壞</div></div>';
+      html += '<div class="gp-plot broken" data-type="broken" data-idx="' + i + '"><div class="gp-plot-icon broken-mark">✖</div><div class="gp-plot-lbl">損壞</div></div>';
       continue;
     }
     if(plot && plot.type){
@@ -384,11 +417,11 @@ function renderGardenGrid(){
       const st = (isSoil && plot.crop) ? _gardenCropStatus(plot, now) : null;
       if(st){
         let icon = t.icon, lbl = t.name, extraCls = '';
-        if(st.status === 'growing'){ icon = cropStageImgHtml(st.cropId, 'sprout', 52); lbl = st.remaining + ' s'; }
-        else if(st.status === 'mature'){ icon = cropStageImgHtml(st.cropId, 'mature', 52); lbl = '成熟'; extraCls = ' mature'; }
-        else if(st.status === 'rotten'){ icon = cropStageImgHtml(st.cropId, 'rotten', 52); lbl = '腐爛'; extraCls = ' rotten'; }
-        else if(st.status === 'cleaning'){ icon = uiStaticIconHtml('cleaning',52); lbl = st.remaining + ' s'; extraCls = ' cleaning'; }
-        html += '<div class="gp-plot built has-crop' + extraCls + '" data-type="' + plot.type + '" data-idx="' + i + '">' + (plot.fertilized ? '<div class="gp-fert-mark">' + uiStaticIconHtml('fertilized',14) + '</div>' : '') + '<div class="gp-plot-icon">' + icon + '</div><div class="gp-plot-lbl">' + lbl + '</div></div>';
+        if(st.status === 'growing'){ icon = cropStageImgHtml(st.cropId, 'sprout', '81.25%'); lbl = st.remaining + ' s'; }
+        else if(st.status === 'mature'){ icon = cropStageImgHtml(st.cropId, 'mature', '81.25%'); lbl = '成熟'; extraCls = ' mature'; }
+        else if(st.status === 'rotten'){ icon = cropStageImgHtml(st.cropId, 'rotten', '81.25%'); lbl = '腐爛'; extraCls = ' rotten'; }
+        else if(st.status === 'cleaning'){ icon = uiStaticIconHtml('cleaning','81.25%'); lbl = st.remaining + ' s'; extraCls = ' cleaning'; }
+        html += '<div class="gp-plot built has-crop' + extraCls + '" data-type="' + plot.type + '" data-idx="' + i + '">' + (plot.fertilized ? '<div class="gp-fert-mark">' + uiStaticIconHtml('fertilized','21.9%') + '</div>' : '') + '<div class="gp-plot-icon">' + icon + '</div><div class="gp-plot-lbl">' + lbl + '</div></div>';
       } else if(isSoil || t.bg){
         html += '<div class="gp-plot built" data-type="' + plot.type + '" data-idx="' + i + '"><div class="gp-plot-lbl">' + t.name + '</div></div>';
       } else {
