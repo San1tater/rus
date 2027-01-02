@@ -218,32 +218,32 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 #garden-page{position:absolute;top:0;right:0;bottom:0;left:0;height:100%;box-sizing:border-box;z-index:9000;background:linear-gradient(180deg,#0e0c0a 0%,#151210 100%);display:none;flex-direction:column;overflow:hidden}
 #garden-page.on{display:flex}
 .gp-grid-wrap{flex:1 1 0;min-height:0;display:flex;justify-content:center;overflow:hidden;}
-.gp-grid{display:grid;grid-template-columns:repeat(4,64px);grid-template-rows:repeat(5,64px);gap:4px;flex:0 0 auto}
-.gp-plot{width:64px;height:64px;background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;user-select:none;transition:transform .1s,border-color .15s,background .15s;box-sizing:border-box;padding-bottom:12px}
+.gp-grid{--gp-tile:64px;display:grid;grid-template-columns:repeat(4,var(--gp-tile));grid-template-rows:repeat(5,var(--gp-tile));gap:calc(var(--gp-tile)*0.0625);flex:0 0 auto}
+.gp-plot{width:var(--gp-tile);height:var(--gp-tile);background:rgba(30,25,20,.85);border:1.5px solid #3a2f25;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;user-select:none;transition:transform .1s,border-color .15s,background .15s;box-sizing:border-box;padding-bottom:12px}
 .gp-plot:active{transform:scale(.94)}
 /* 作物是地塊上方的生長投影，允許越出方格；其他建築仍維持原裁切。 */
 .gp-plot.has-crop{overflow:visible;z-index:2}
-.gp-plot.empty .gp-plot-icon{font-size:22px;color:#4a4038;line-height:1}
+.gp-plot.empty .gp-plot-icon{font-size:calc(var(--gp-tile)*0.344);color:#4a4038;line-height:1}
 .gp-plot.empty{background-image:url('icons/garden/plot_default.png');background-size:cover;background-position:center;background-color:rgba(30,25,20,.85)}
 .gp-plot.built{border-color:#8a5f18;background-image:url('icons/garden/plot_default.png');background-size:cover;background-position:center;background-color:#241d16}
 .gp-plot.built[data-type="soil"]{background-image:url('icons/garden/soil.png')}
 .gp-plot.broken{background-image:url('icons/garden/plot_default.png');background-size:cover;background-position:center}
-.gp-plot.built .gp-plot-lbl{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:8px;color:var(--c-accent);background:rgba(0,0,0,.55);padding:1px 0}
+.gp-plot.built .gp-plot-lbl{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:calc(var(--gp-tile)*0.125);color:var(--c-accent);background:rgba(0,0,0,.55);padding:1px 0}
 .gp-plot.mature{border-color:#4caf50;box-shadow:0 0 8px rgba(76,175,80,.55), inset 0 0 0 999px rgba(76,175,80,0.12)}
 .gp-plot.mature .gp-plot-lbl{color:#7ee07e}
 .gp-plot.rotten{border-color:#e05252;box-shadow:inset 0 0 0 999px rgba(224,82,82,0.35)}
 .gp-plot.rotten .gp-plot-lbl{color:#e05252}
 .gp-plot.cleaning{border-color:#7a6f60;box-shadow:inset 0 0 0 999px rgba(122,111,96,0.35)}
 .gp-plot.cleaning .gp-plot-lbl{color:#a89a85}
-.gp-plot-icon{font-size:26px;line-height:1;pointer-events:none}
+.gp-plot-icon{font-size:calc(var(--gp-tile)*0.406);line-height:1;pointer-events:none}
 .gp-plot-lbl{pointer-events:none}
-.gp-func{flex:0 0 auto;border-top:1px solid #2a231c;background:#17140f;display:flex;flex-direction:column}
+.gp-func{flex:1 1 0;min-height:0;border-top:1px solid #2a231c;background:#17140f;display:flex;flex-direction:column;overflow:hidden}
 .gp-tabs{display:flex;border-bottom:1px solid #2a231c;flex:0 0 auto}
 .gp-tab{flex:1;display:flex;align-items:center;justify-content:center;color:#7a6f60;cursor:pointer;border-bottom:2px solid transparent;user-select:none;transition:color .15s,border-color .15s,background .15s}
 .gp-tab.on{color:var(--c-accent);border-bottom-color:var(--c-accent);background:#1a1510}
 .gp-tab:active{background:#241d16}
 .gp-content{overflow-y:auto;color:#a89a85;font-size:11px}
-.gp-content{height:220px;overflow:hidden;padding:0;position:relative;display:block}
+.gp-content{flex:1 1 0;min-height:0;overflow-y:auto;padding:0;position:relative;display:block}
 .gs-cols{position:absolute;inset:0;display:flex;padding:6px;box-sizing:border-box}
 .gs-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;padding:0 6px;overflow:hidden;box-sizing:border-box}
 .gs-cols > .gs-col + .gs-col{border-left:1px solid var(--c-accent)}
@@ -352,7 +352,7 @@ html,body{height:100%;overflow:hidden;background:#0e0c0a;color:#ddd;font-family:
 .tower-guard-btn{width:44px;padding:4px 2px;border-radius:6px;border:1.5px solid #3a2f25;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;user-select:none;transition:transform .1s,border-color .15s}
 .tower-guard-btn:hover{border-color:var(--c-accent)}
 .tower-guard-btn:active{transform:scale(.95)}
-.gp-plot.broken .gp-plot-icon{color:#e05252;font-weight:bold;font-size:24px;text-shadow:0 0 3px #000}
+.gp-plot.broken .gp-plot-icon{color:#e05252;font-weight:bold;font-size:calc(var(--gp-tile)*0.344);text-shadow:0 0 3px #000}
 
 .srv-portrait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70%;height:70%;object-fit:contain;pointer-events:none;z-index:1}
 .gs-cell.filled.srv{padding:0 0 12px 0;display:flex;align-items:center;justify-content:center;position:relative}
